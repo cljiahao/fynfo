@@ -2,12 +2,16 @@
 id: '204'
 slug: investment-api
 area: security
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-11-28
 approved: 2026-11-28
-shipped: # YYYY-MM-DD, set on impl merge
+shipped: 2026-11-29 # YYYY-MM-DD, set on impl merge
 impl_pr: # link to impl PR, set on shipped
+  - https://github.com/cljiahao/fynfo/pull/85 # core: migration, sealed-box, Ed25519 verify, RPCs
+  - https://github.com/cljiahao/fynfo/pull/87 # routes
+  - https://github.com/cljiahao/fynfo/pull/86 # caller UI
+  - https://github.com/cljiahao/fynfo/pull/88 # budget setting, publish-on-unlock, journal keypair, timeline
 supersedes:
 constitution_satisfies:
   - '§2.1'
@@ -238,3 +242,21 @@ S1 first; S2-S4 then run in parallel on disjoint files.
 
 - Retention of `invest_api_audit` (proposal: 90 days, pruned by RPC).
 - Whether `journal:meta` needs pagination beyond `since` (proposal: cap 500 rows).
+
+## Implementation notes / drift
+
+Where the shipped code differs from the approved text above:
+
+- `weekly_budget` lives in a new encrypted table `invest_settings` (migration
+  `20261128000205_invest_journal_key_write.sql`), not in `planner_settings`, which holds plaintext
+  columns and cannot hold a money figure. The payload is encrypted at rest under the DEK.
+- An extra RPC `invest_api_set_journal_key(uuid, text, text)` (same migration, `service_role` only)
+  registers the per-user journal keypair; the spec's RPC list omitted it.
+- A request with a valid signature and nonce but without the required scope returns
+  `403 {"error":"forbidden"}`, not the identical 401. Every earlier failure (bad or missing headers,
+  unknown, expired or revoked key, bad signature, replay) still returns the identical 401. Handlers
+  with a finer check (journal event type) also return 403.
+- Requests whose `keyId` parses but matches no key are still written to the audit log with a null
+  caller. Useful for probe detection; the edge rate limit covers floods. Requests with no parseable
+  `keyId` are not audited.
+- The audit `endpoint` column is truncated to 64 characters in `invest_api_audit_write`.
