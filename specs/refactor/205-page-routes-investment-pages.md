@@ -2,12 +2,12 @@
 id: 205
 slug: page-routes-investment-pages
 area: refactor
-status: approved
+status: shipped
 author: Claude
 created: 2026-11-30
 approved: 2026-11-30
-shipped:
-impl_pr:
+shipped: 2026-11-30
+impl_pr: https://github.com/cljiahao/fynfo/pull/90
 constitution_satisfies:
   - '§7.1'
 constitution_overrides: []
