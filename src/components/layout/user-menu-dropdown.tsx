@@ -67,7 +67,7 @@ export function UserMenuDropdown({
         </DropdownMenuItem>
 
         <DropdownMenuItem asChild>
-          <Link href="/dashboard/settings/api-callers">
+          <Link href={PAGE_ROUTES.API_CALLERS}>
             <KeyRound className="mr-2 size-4" />
             API callers
           </Link>

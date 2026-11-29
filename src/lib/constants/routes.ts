@@ -10,6 +10,8 @@ export const PAGE_ROUTES = {
   EXPENSES: '/dashboard/expenses',
   HOUSEHOLD: '/dashboard/household',
   PROFILE: '/dashboard/profile',
+  INVESTMENTS: '/dashboard/investments',
+  API_CALLERS: '/dashboard/settings/api-callers',
 } as const;
 
 export const API_ROUTES = {
