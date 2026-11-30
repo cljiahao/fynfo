@@ -10,27 +10,17 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import {
-  computeHoldings,
-  finiteProduct,
-  holdingMarkets,
-  resolveMarket,
-  useExchangeRate,
-  useStockPrices,
-  useTrades,
-  validExchangeRate,
-} from '@/features/equity';
 import { formatSGD } from '@/lib/utils/currency';
-import { loadLocal, saveLocal } from '@/lib/utils/local-store';
-import { useEffect, useMemo, useState } from 'react';
+import { saveLocal } from '@/lib/utils/local-store';
+import { useEffect, useState } from 'react';
 import {
-  computeInvestmentBreakdown,
-  computeMarketEquity,
-  computeQuarterSpend,
-  getCurrentQuarter,
-  sumCat,
-  type MarketBudgets,
-} from '../lib/investment-math';
+  CASH_ALLOC_KEY,
+  loadCashAlloc,
+  loadRatios,
+  RATIOS_KEY,
+  useInvestmentBudgets,
+} from '../hooks/use-investment-budgets';
+import { type MarketBudgets } from '../lib/investment-math';
 import type { SnapshotData } from '../types';
 import { DeployableCashBreakdown } from './deployable-cash-breakdown';
 import { MarketDeploymentCard } from './market-deployment-card';
@@ -47,9 +37,6 @@ interface InvestmentBreakdownProps {
   onBudgetsChange?: (budgets: MarketBudgets | null) => void;
 }
 
-const CASH_ALLOC_KEY = 'fynfo-cash-allocation';
-const RATIOS_KEY = 'fynfo-investment-ratios';
-
 export function InvestmentBreakdown({
   investmentAmount,
   emergencyFundGoal,
@@ -59,35 +46,8 @@ export function InvestmentBreakdown({
   onBudgetsChange,
 }: InvestmentBreakdownProps) {
   const { mask, canReveal } = useAmountVisibility();
-  const { data: trades, isError: tradesError } = useTrades();
-
-  // useMemo justified: iterates all trades to aggregate holdings by market
-  const holdings = useMemo(() => computeHoldings(trades ?? []), [trades]);
-
-  const heldTickers = holdings.map((h) => h.ticker);
-  const { data: prices, isError: pricesError } = useStockPrices(
-    heldTickers,
-    holdingMarkets(holdings)
-  );
-  const { data: exchangeRate, isError: rateError } = useExchangeRate(
-    'USD',
-    'SGD'
-  );
-  const rate =
-    !rateError && validExchangeRate(exchangeRate) ? exchangeRate : null;
-
-  const { sgEquity, usEquity } = computeMarketEquity(
-    holdings,
-    pricesError ? undefined : prices,
-    rate
-  );
-
-  const [ratios, setRatios] = useState(() =>
-    loadLocal(RATIOS_KEY, { rsp: 30, us: 20, sg: 50 })
-  );
-  const [cashAlloc, setCashAlloc] = useState(() =>
-    loadLocal(CASH_ALLOC_KEY, { sg: 60, us: 40 })
-  );
+  const [ratios, setRatios] = useState(loadRatios);
+  const [cashAlloc, setCashAlloc] = useState(loadCashAlloc);
 
   const updateRatio = (key: 'rsp' | 'us' | 'sg', v: number) =>
     canReveal() &&
@@ -103,90 +63,46 @@ export function InvestmentBreakdown({
     saveLocal(CASH_ALLOC_KEY, next);
   };
 
-  // Current quarter
   const {
-    label: qLabel,
-    start: qStart,
-    end: qEnd,
-    daysLeft: qDaysLeft,
-  } = getCurrentQuarter();
-
-  // useMemo justified: filters and sums trades for current quarter per market
-  const { sgSpent, usSpent } = useMemo(
-    () => computeQuarterSpend(trades ?? [], qStart, qEnd, resolveMarket),
-    [trades, qStart, qEnd]
-  );
-
-  const currentSavings = snapshot ? sumCat(snapshot.entries, 'savings') : 0;
-  const currentBonds = snapshot ? sumCat(snapshot.entries, 'bonds') : 0;
-
-  const {
-    totalRatio,
-    rspMonthly,
-    sgMonthly,
-    usMonthly,
-    sgQuarterly,
-    usQuarterly,
-    bondsSurplus,
-    bondsShortfall,
-    totalDeployable,
-    sgCash,
-    usCash,
-    sgTarget,
-    usTarget,
-    sgAvailable,
-    usAvailable,
-    sgDeployPct,
-    usDeployPct,
-    budgets,
-  } = useMemo(
-    () =>
-      computeInvestmentBreakdown({
-        investmentAmount,
-        ratios,
-        cashAlloc,
-        savings: currentSavings,
-        bonds: currentBonds,
-        emergencyFundGoal,
-        warChestGoal,
-        householdEarmark,
-        sgEquity: sgEquity ?? 0,
-        usEquity: usEquity ?? 0,
-        sgSpent,
-        usSpent:
-          usSpent === 0
-            ? 0
-            : rate === null
-              ? 0
-              : (finiteProduct(usSpent, rate) ?? 0),
-      }),
-    [
-      investmentAmount,
-      ratios,
-      cashAlloc,
-      currentSavings,
-      currentBonds,
-      emergencyFundGoal,
-      warChestGoal,
-      householdEarmark,
-      sgEquity,
-      usEquity,
-      sgSpent,
-      usSpent,
-      rate,
-    ]
-  );
-
-  const estimatesReady =
-    !tradesError &&
-    trades !== undefined &&
-    sgEquity !== null &&
-    usEquity !== null &&
-    (usSpent === 0 ||
-      (rate !== null && finiteProduct(usSpent, rate) !== null)) &&
-    Object.values(budgets).every((market) =>
-      Object.values(market).every(Number.isFinite)
-    );
+    breakdown: {
+      totalRatio,
+      rspMonthly,
+      sgMonthly,
+      usMonthly,
+      sgQuarterly,
+      usQuarterly,
+      bondsSurplus,
+      bondsShortfall,
+      totalDeployable,
+      sgCash,
+      usCash,
+      sgTarget,
+      usTarget,
+      sgAvailable,
+      usAvailable,
+      sgDeployPct,
+      usDeployPct,
+      budgets,
+    },
+    estimatesReady,
+    holdings,
+    sgEquity,
+    usEquity,
+    sgSpent,
+    usSpent,
+    usSpentSgd,
+    currentSavings,
+    currentBonds,
+    quarter: { label: qLabel, daysLeft: qDaysLeft },
+  } = useInvestmentBudgets({
+    investmentAmount,
+    emergencyFundGoal,
+    warChestGoal,
+    householdEarmark,
+    snapshot,
+    ratios,
+    cashAlloc,
+  });
   useEffect(() => {
     onBudgetsChange?.(estimatesReady ? budgets : null);
   }, [budgets, estimatesReady, onBudgetsChange]);
@@ -212,12 +128,7 @@ export function InvestmentBreakdown({
       market: {
         label: 'US',
         quarterly: usQuarterly,
-        spent:
-          usSpent === 0
-            ? 0
-            : rate === null
-              ? 0
-              : (finiteProduct(usSpent, rate) ?? 0),
+        spent: usSpentSgd,
         equity: usEquity ?? 0,
         target: usTarget,
         available: usAvailable,

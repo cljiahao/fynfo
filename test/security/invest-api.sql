@@ -192,6 +192,7 @@ BEGIN
     IF SQLERRM <> 'invalid caller' THEN RAISE; END IF;
   END;
   v_caller := public.invest_api_create_caller(u6, 'made', ARRAY['summary:read','journal:meta'], k_valid);
+  PERFORM public.invest_api_create_caller(u6, 'deciding', ARRAY['journal:append:decision'], k_valid);
 
   -- add_key: the new key authenticates; another user cannot add to this caller.
   SELECT a.key_id INTO v_key FROM public.invest_api_add_key(u6, c6, k_valid) a;

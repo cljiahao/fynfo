@@ -6,15 +6,15 @@ import { ensureJournalPrivateKey } from './journal-keys';
 import {
   buildSummaryPlaintext,
   publishInputSchema,
-  readWeeklyBudget,
   sealForEligibleCallers,
   unavailable,
 } from './publish-payload';
 
 /**
  * The surplus is computed in the browser (the expense override is per-browser) and only
- * validated here (holdings travel the same way, sealed for callers only); the user id comes from the session. Returns how many callers received a
- * fresh summary; 0 when no weekly budget is set yet.
+ * validated here (holdings and the investable split travel the same way, sealed for callers
+ * only); the user id comes from the session. Returns how many callers received a
+ * fresh summary.
  */
 export async function publishInvestmentSummary(
   input: unknown
@@ -27,9 +27,6 @@ export async function publishInvestmentSummary(
   // as soon as the user starts publishing.
   await ensureJournalPrivateKey(supabase, userId, dek);
 
-  const weeklyBudget = await readWeeklyBudget(supabase, userId, dek);
-  if (weeklyBudget === null) return { published: 0 };
-
   const { data, error } = await supabase
     .from('invest_api_callers')
     .select('id, x25519_public_key, scopes, revoked_at')
@@ -40,9 +37,9 @@ export async function publishInvestmentSummary(
     data,
     buildSummaryPlaintext(
       parsed.data.surplus,
-      weeklyBudget,
       new Date(),
-      parsed.data.holdings
+      parsed.data.holdings,
+      parsed.data.investable
     )
   );
   const results = await Promise.allSettled(

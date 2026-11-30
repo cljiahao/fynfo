@@ -31,6 +31,7 @@ const SCOPE = z.enum([
   'journal:append:plan',
   'journal:append:sell_flag',
   'journal:append:verdict',
+  'journal:append:decision',
 ]);
 const AUTHENTICATED_ROWS = z.array(
   z.object({
@@ -48,13 +49,13 @@ const META_ROWS = z.array(
   z.object({
     id: z.uuid(),
     caller: z.string(),
-    event_type: z.enum(['plan', 'sell_flag', 'verdict']),
+    event_type: z.enum(['plan', 'sell_flag', 'verdict', 'decision']),
     created_at: z.string(),
   })
 );
 
 export type InvestScope = z.infer<typeof SCOPE>;
-export type InvestEventType = 'plan' | 'sell_flag' | 'verdict';
+export type InvestEventType = 'plan' | 'sell_flag' | 'verdict' | 'decision';
 export type AuthenticatedKey = {
   callerId: string;
   userId: string;

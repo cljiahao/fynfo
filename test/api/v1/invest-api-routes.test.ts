@@ -57,7 +57,8 @@ type Scope =
   | 'journal:meta'
   | 'journal:append:plan'
   | 'journal:append:sell_flag'
-  | 'journal:append:verdict';
+  | 'journal:append:verdict'
+  | 'journal:append:decision';
 
 function authed(scopes: Scope[]) {
   return {
@@ -298,6 +299,7 @@ describe('GET /api/v1/journal/public-key', () => {
     'journal:append:plan',
     'journal:append:sell_flag',
     'journal:append:verdict',
+    'journal:append:decision',
   ] as const)('succeeds with %s', async (scope) => {
     rpc.authenticateKey.mockResolvedValue(authed([scope]));
     rpc.getJournalPublicKey.mockResolvedValue('pubkey');
@@ -314,6 +316,7 @@ describe('POST /api/v1/journal', () => {
     ['plan', 'journal:append:plan'],
     ['sell_flag', 'journal:append:sell_flag'],
     ['verdict', 'journal:append:verdict'],
+    ['decision', 'journal:append:decision'],
   ] as const)('appends a %s event with its scope', async (type, scope) => {
     rpc.authenticateKey.mockResolvedValue(authed([scope]));
     rpc.appendJournal.mockResolvedValue(ROW_ID);

@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  computeHouseholdPlan,
   householdGoalsSeries,
   householdRecommendations,
   useHouseholdPlan,
@@ -23,20 +22,14 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { QueryContent } from '@/components/widgets';
 import { useExpenses } from '@/features/expenses';
-import {
-  calculateMonthlyCpfForPlanning,
-  trailingTwelveMonths,
-  useSalaryRecords,
-} from '@/features/salary';
+import { trailingTwelveMonths, useSalaryRecords } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_DIVIDEND_SPEND_SHARE_PCT,
   DEFAULT_DIVIDEND_SPEND_THRESHOLD_PCT,
-  DEFAULT_EMERGENCY_MONTHS,
   DEFAULT_INSURANCE_PCT,
-  DEFAULT_WAR_CHEST_MONTHS,
   EXPENSE_TREND_WINDOW_MONTHS,
 } from '../constants';
 import { useExpensesOverride } from '../hooks/use-expenses-override';
@@ -47,15 +40,17 @@ import {
 } from '../hooks/use-planner-settings';
 import { expenseTrend } from '../lib/expense-trend';
 import type { FreedomGoalEnd } from '../lib/freedom-projection';
-import { derivePersonalSurplus } from '../lib/personal-surplus';
+import {
+  computePlannerFigures,
+  DEFAULT_PLANNER_SETTINGS,
+} from '../lib/planner-figures';
 import {
   calcRecentAvgExpense,
   calcRecentInsuranceAvg,
-  computeSalaryPlan,
   computeShortfallImpact,
   insuranceHintPct,
-  planStateLine,
   plannedSavingsRatePct,
+  planStateLine,
   shortfallImpactMonths,
   sumByCategory,
   type RecentAvgExpense,
@@ -134,19 +129,6 @@ function goalEnds(
     }))
     .sort((a, b) => a.endMonth.localeCompare(b.endMonth));
 }
-
-const DEFAULT_SETTINGS: PlannerSettingsData = {
-  emergencyMonths: DEFAULT_EMERGENCY_MONTHS,
-  warChestMonths: DEFAULT_WAR_CHEST_MONTHS,
-  titheEnabled: true,
-  tithePct: 10,
-  allowanceEnabled: false,
-  allowancePct: 5,
-  expenseBufferPct: 0,
-  insurancePct: DEFAULT_INSURANCE_PCT,
-  dividendSpendThresholdPct: DEFAULT_DIVIDEND_SPEND_THRESHOLD_PCT,
-  dividendSpendSharePct: DEFAULT_DIVIDEND_SPEND_SHARE_PCT,
-};
 
 export function SalaryPlanner(props: SalaryPlannerProps) {
   const {
@@ -227,7 +209,7 @@ export function SalaryPlanner(props: SalaryPlannerProps) {
           {...props}
           salary={latestSalary?.recurring ?? 0}
           otherIncome={otherIncome}
-          initialSettings={savedSettings ?? DEFAULT_SETTINGS}
+          initialSettings={savedSettings ?? DEFAULT_PLANNER_SETTINGS}
           recentAvg={recentAvg}
           recentShort={recentShort}
           insuranceAvg={insuranceAvg}
@@ -364,47 +346,25 @@ function SalaryPlannerInner({
     ? sumByCategory(snapshot.entries, 'savings')
     : 0;
   const currentBonds = snapshot ? sumByCategory(snapshot.entries, 'bonds') : 0;
-
-  const planBase = {
+  const { plan, householdPlan, householdEarmark } = computePlannerFigures({
     salary,
     expenses,
-    emergencyMonths,
-    warChestMonths,
-    titheEnabled,
-    tithePctInput,
-    allowanceEnabled,
-    allowancePctInput,
-    currentSavings,
-    currentBonds,
-    expenseBufferPct,
-    insurancePctInput: insurancePct,
-  };
-  // The surplus depends only on savings, bonds and expenses, so it is known
-  // before the household figure and the two steps never form a cycle.
-  const surplus =
-    derivePersonalSurplus({
-      snapshots: snapshot ? [snapshot] : [],
-      settings: { emergencyMonths, warChestMonths },
-      averageExpense: expenses,
-      override: expenses,
-    }) ?? 0;
-  const householdPlan = readyInput
-    ? computeHouseholdPlan(readyInput, { surplus, now })
-    : null;
-  const householdMonthlyDeduction = householdPlan ? householdPlan.monthly : 0;
-
-  const employeeCpfMonthly = calculateMonthlyCpfForPlanning(
-    salary,
-    now.getFullYear(),
-    now.getMonth() + 1
-  );
-  const plan = computeSalaryPlan({
-    ...planBase,
-    householdMonthlyDeduction,
-    employeeCpfMonthly,
+    settings: {
+      emergencyMonths,
+      warChestMonths,
+      titheEnabled,
+      tithePctInput,
+      allowanceEnabled,
+      allowancePctInput,
+      expenseBufferPct,
+      insurancePct,
+    },
+    snapshot,
+    household: readyInput,
+    now,
   });
+  const householdMonthlyDeduction = householdPlan ? householdPlan.monthly : 0;
   const { investmentAmt, emergencyFundGoal, warChestGoal } = plan;
-  const householdEarmark = householdPlan ? householdPlan.surplusUsed : 0;
   const shortfall = plan.householdShortfallAmt;
   const recommendations =
     readyInput && householdPlan

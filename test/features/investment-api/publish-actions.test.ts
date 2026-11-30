@@ -27,8 +27,6 @@ vi.mock('@/integrations/services/invest-api-rpc', () => ({
   setJournalKey: (...args: unknown[]) => setJournalKey(...args),
 }));
 
-const { setWeeklyBudget, getWeeklyBudget } =
-  await import('@/features/investment-api/actions/publish-budget');
 const { publishInvestmentSummary } =
   await import('@/features/investment-api/actions/publish-summary');
 const { MAX_HOLDINGS, buildSummaryPlaintext, holdingsSchema } =
@@ -50,10 +48,6 @@ function caller(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function seedBudget(weeklyBudget: number) {
-  return setWeeklyBudget({ weeklyBudget });
-}
-
 beforeEach(() => {
   publishSummary.mockReset();
   setJournalKey.mockReset();
@@ -70,39 +64,6 @@ beforeEach(() => {
   );
 });
 
-describe('weekly budget', () => {
-  it('round-trips encrypted and never stores the number in plaintext', async () => {
-    await seedBudget(300);
-    const stored = stub.upserts[0]?.payload as { payload: string };
-    expect(stored.payload).not.toContain('300');
-    expect(stored.payload).not.toContain('weekly_budget');
-    expect(await getWeeklyBudget()).toBe(300);
-  });
-
-  it('is null before it is set', async () => {
-    expect(await getWeeklyBudget()).toBeNull();
-  });
-
-  it.each([-1, Number.NaN, Infinity, 2e9, '300', null])(
-    'rejects %s',
-    async (bad) => {
-      await expect(setWeeklyBudget({ weeklyBudget: bad })).rejects.toThrow();
-      expect(stub.upserts).toHaveLength(0);
-    }
-  );
-
-  it('rejects unknown fields', async () => {
-    await expect(
-      setWeeklyBudget({ weeklyBudget: 1, userId: 'x' })
-    ).rejects.toThrow();
-  });
-
-  it('treats a tampered stored payload as unavailable', async () => {
-    stub.tables.invest_settings = [{ payload: 'not-ciphertext' }];
-    await expect(getWeeklyBudget()).rejects.toThrow();
-  });
-});
-
 describe('publishInvestmentSummary', () => {
   it('seals once per eligible caller and skips revoked or unscoped ones', async () => {
     const a = caller();
@@ -110,7 +71,6 @@ describe('publishInvestmentSummary', () => {
     const revoked = caller({ revoked_at: '2026-11-01T00:00:00Z' });
     const noScope = caller({ scopes: ['journal:append:plan'] });
     stub.tables.invest_api_callers = [a.row, b.row, revoked.row, noScope.row];
-    await seedBudget(250);
 
     const result = await publishInvestmentSummary({ surplus: 1234.56 });
 
@@ -126,7 +86,6 @@ describe('publishInvestmentSummary', () => {
       );
       expect(opened).toEqual({
         surplus: 1234.56,
-        weekly_budget: 250,
         currency: 'SGD',
         as_of: new Date().toISOString().slice(0, 10),
       });
@@ -136,7 +95,6 @@ describe('publishInvestmentSummary', () => {
   it('seals holdings when given and omits the key when absent', async () => {
     const a = caller();
     stub.tables.invest_api_callers = [a.row];
-    await seedBudget(250);
     const holdings = [{ ticker: 'VWRA', market: 'US', shares: 2.5 }];
     const openLast = () =>
       JSON.parse(
@@ -164,7 +122,6 @@ describe('publishInvestmentSummary', () => {
     [{ ...row, costBasis: 5 }],
   ])('rejects an invalid holding %#', async (bad) => {
     stub.tables.invest_api_callers = [caller().row];
-    await seedBudget(250);
     await expect(
       publishInvestmentSummary({ surplus: 1, holdings: [bad] })
     ).rejects.toThrow();
@@ -172,7 +129,6 @@ describe('publishInvestmentSummary', () => {
 
   it('rejects more than 50 holdings and accepts exactly 50', async () => {
     stub.tables.invest_api_callers = [caller().row];
-    await seedBudget(250);
     const many = (n: number) => Array.from({ length: n }, () => row);
     await expect(
       publishInvestmentSummary({ surplus: 1, holdings: many(51) })
@@ -183,6 +139,13 @@ describe('publishInvestmentSummary', () => {
   });
 
   it('seals a worst-case full holdings list within the 8192-char column limit', () => {
+    const money = 999_999_999.123456;
+    const market = {
+      quarterly: money,
+      quarter_remaining: money,
+      deployable_cash: money,
+    };
+    const investable = { sg: market, us: market };
     const worst = Array.from({ length: MAX_HOLDINGS }, () => ({
       ticker: 'X'.repeat(20),
       market: 'US' as const,
@@ -190,20 +153,66 @@ describe('publishInvestmentSummary', () => {
     }));
     const plaintext = buildSummaryPlaintext(
       -999_999_999.123456,
-      999_999_999.123456,
       new Date(),
-      worst
+      worst,
+      investable
     );
     const sealed = seal(generateJournalKeyPair().publicKey, plaintext);
     expect(sealed.length).toBeLessThanOrEqual(8192);
     expect(holdingsSchema.safeParse([...worst, worst[0]]).success).toBe(false);
   });
 
-  it('publishes nothing without a weekly budget', async () => {
-    stub.tables.invest_api_callers = [caller().row];
+  it('publishes without any weekly budget and omits investable when absent', async () => {
+    const a = caller();
+    stub.tables.invest_api_callers = [a.row];
     expect(await publishInvestmentSummary({ surplus: 5 })).toEqual({
-      published: 0,
+      published: 1,
     });
+    const opened = JSON.parse(
+      open(
+        a.pair.privateKey,
+        publishSummary.mock.calls[0]?.[2] as string
+      ).toString('utf8')
+    );
+    expect(opened).not.toHaveProperty('investable');
+    expect(opened).not.toHaveProperty('weekly_budget');
+  });
+
+  it('seals investable when given, matching the contract shape', async () => {
+    const a = caller();
+    stub.tables.invest_api_callers = [a.row];
+    const investable = {
+      sg: { quarterly: 1500, quarter_remaining: 900, deployable_cash: 2000 },
+      us: { quarterly: 900, quarter_remaining: 900, deployable_cash: 0 },
+    };
+    await publishInvestmentSummary({ surplus: 5, investable });
+    const opened = JSON.parse(
+      open(
+        a.pair.privateKey,
+        publishSummary.mock.calls[0]?.[2] as string
+      ).toString('utf8')
+    );
+    expect(opened).toEqual({
+      surplus: 5,
+      currency: 'SGD',
+      as_of: new Date().toISOString().slice(0, 10),
+      investable,
+    });
+  });
+
+  const money = { quarterly: 1, quarter_remaining: 1, deployable_cash: 1 };
+  it.each([
+    [{ sg: { ...money, quarterly: -1 }, us: money }],
+    [{ sg: { ...money, deployable_cash: Number.NaN }, us: money }],
+    [{ sg: { ...money, quarter_remaining: 2e9 }, us: money }],
+    [{ sg: money }],
+    [{ sg: money, us: { ...money, extra: 1 } }],
+    [{ sg: money, us: money, rsp: money }],
+  ])('rejects an invalid investable %#', async (bad) => {
+    stub.tables.invest_api_callers = [caller().row];
+    await expect(
+      publishInvestmentSummary({ surplus: 1, investable: bad })
+    ).rejects.toThrow();
     expect(publishSummary).not.toHaveBeenCalled();
   });
 
@@ -213,7 +222,6 @@ describe('publishInvestmentSummary', () => {
     {},
     { surplus: 1, userId: 'x' },
   ])('rejects invalid input %j', async (bad) => {
-    await seedBudget(10);
     await expect(publishInvestmentSummary(bad)).rejects.toThrow();
     expect(publishSummary).not.toHaveBeenCalled();
   });
@@ -222,7 +230,6 @@ describe('publishInvestmentSummary', () => {
     const a = caller();
     const b = caller();
     stub.tables.invest_api_callers = [a.row, b.row];
-    await seedBudget(250);
     publishSummary.mockRejectedValueOnce(new Error('db detail'));
     expect(await publishInvestmentSummary({ surplus: 1 })).toEqual({
       published: 1,
@@ -231,7 +238,6 @@ describe('publishInvestmentSummary', () => {
 
   it('throws an opaque error when every publish fails', async () => {
     stub.tables.invest_api_callers = [caller().row, caller().row];
-    await seedBudget(250);
     publishSummary.mockRejectedValue(new Error('db detail'));
     const error = await publishInvestmentSummary({ surplus: 1 }).catch(
       (e: Error) => e

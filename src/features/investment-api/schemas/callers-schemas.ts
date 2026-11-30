@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const CALLER_PRESETS = {
-  atlas: ['summary:read', 'journal:meta'],
+  atlas: ['summary:read', 'journal:meta', 'journal:append:decision'],
   ballast: ['summary:read', 'journal:append:plan', 'journal:append:sell_flag'],
   acciaux: ['journal:append:verdict'],
 } as const;

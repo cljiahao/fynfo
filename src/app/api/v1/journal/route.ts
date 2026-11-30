@@ -18,6 +18,7 @@ export const POST = withLogging(
       'journal:append:plan',
       'journal:append:sell_flag',
       'journal:append:verdict',
+      'journal:append:decision',
     ],
     async ({ key, body }) => {
       let raw: unknown;

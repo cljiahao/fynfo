@@ -4,6 +4,7 @@ const EVENT_LABELS: Record<TimelineEvent['eventType'], string> = {
   plan: 'Plan',
   sell_flag: 'Sell flag',
   verdict: 'Verdict',
+  decision: 'Decision',
 };
 
 interface Props {

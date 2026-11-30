@@ -9,7 +9,12 @@ const BASE64URL = /^[A-Za-z0-9_-]+$/;
 const CURSOR_TIMESTAMP =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
 
-export const eventTypeSchema = z.enum(['plan', 'sell_flag', 'verdict']);
+export const eventTypeSchema = z.enum([
+  'plan',
+  'sell_flag',
+  'verdict',
+  'decision',
+]);
 
 export const summaryResponseSchema = z.object({
   sealed: z.string(),
