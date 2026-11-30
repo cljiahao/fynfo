@@ -2,12 +2,12 @@
 id: 169
 slug: expenses-read-perf
 area: fix
-status: approved
+status: shipped
 author: Claude
 created: 2026-11-03
 approved: 2026-11-03
-shipped:
-impl_pr:
+shipped: 2026-11-03
+impl_pr: 4b366d0
 supersedes:
 constitution_satisfies:
   ['§2.1', '§2.2', '§2.3', '§4.1', '§4.2', '§5.2', '§5.4', '§6.3']

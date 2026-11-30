@@ -2,12 +2,12 @@
 id: '201'
 slug: household-member-names
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-11-27
 approved: 2026-11-27 # approved_by Clarence, conversationally, for exactly this design
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # direct to main, set on shipped
+shipped: 2026-11-27 # YYYY-MM-DD, set on impl merge
+impl_pr: 5881f26 # direct to main, set on shipped
 supersedes: # none
 constitution_satisfies:
   - '§1.1'
