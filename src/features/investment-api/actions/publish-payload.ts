@@ -1,8 +1,6 @@
 import 'server-only';
 
-import { decryptPayload, encryptPayload } from '@/lib/crypto';
 import { seal } from '@/lib/sealed-box';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { MAX_HOLDINGS } from '../lib/holdings-limit';
 
@@ -10,10 +8,6 @@ export { MAX_HOLDINGS };
 
 export const MAX_MONEY = 1_000_000_000;
 
-export const weeklyBudgetSchema = z.number().min(0).max(MAX_MONEY);
-export const weeklyBudgetInputSchema = z.strictObject({
-  weeklyBudget: weeklyBudgetSchema,
-});
 export const HOLDING_MARKETS = ['SG', 'US'] as const;
 
 // Ticker, market and share count only: cost and value stay out of the summary.
@@ -24,24 +18,32 @@ export const holdingSchema = z.strictObject({
 });
 export const holdingsSchema = z.array(holdingSchema).max(MAX_HOLDINGS);
 
+const moneySchema = z.number().min(0).max(MAX_MONEY);
+const marketInvestableSchema = z.strictObject({
+  quarterly: moneySchema,
+  quarter_remaining: moneySchema,
+  deployable_cash: moneySchema,
+});
+// SGD figures from the planner; the RSP DCA is excluded by construction.
+export const investableSchema = z.strictObject({
+  sg: marketInvestableSchema,
+  us: marketInvestableSchema,
+});
+
 export const publishInputSchema = z.strictObject({
   surplus: z.number().min(-MAX_MONEY).max(MAX_MONEY),
+  // Absent means the planner inputs were not loaded; it is never sent as zeros.
+  investable: investableSchema.optional(),
   // Absent means the trades were unavailable; [] means there are genuinely no positions.
   holdings: holdingsSchema.optional(),
 });
 
-// What is encrypted at rest in invest_settings.payload.
-const storedBudgetSchema = z.strictObject({
-  weekly_budget: weeklyBudgetSchema,
-});
-const settingsRowsSchema = z.array(z.object({ payload: z.string().min(1) }));
-
 // What callers open from the sealed summary.
 const summaryPlaintextSchema = z.strictObject({
   surplus: z.number().min(-MAX_MONEY).max(MAX_MONEY),
-  weekly_budget: weeklyBudgetSchema,
   currency: z.literal('SGD'),
   as_of: z.iso.date(),
+  investable: investableSchema.optional(),
   holdings: holdingsSchema.optional(),
 });
 
@@ -58,51 +60,18 @@ export function unavailable(): never {
   throw new Error('Investment settings unavailable');
 }
 
-export function encodeBudget(weeklyBudget: number, dek: Buffer): string {
-  return encryptPayload(
-    JSON.stringify(storedBudgetSchema.parse({ weekly_budget: weeklyBudget })),
-    dek
-  );
-}
-
-export function decodeBudget(payload: string, dek: Buffer): number {
-  try {
-    return storedBudgetSchema.parse(JSON.parse(decryptPayload(payload, dek)))
-      .weekly_budget;
-  } catch {
-    return unavailable();
-  }
-}
-
-/** Null when the user has not set a budget yet. */
-export async function readWeeklyBudget(
-  supabase: SupabaseClient,
-  userId: string,
-  dek: Buffer
-): Promise<number | null> {
-  const { data, error } = await supabase
-    .from('invest_settings')
-    .select('payload')
-    .eq('user_id', userId);
-  if (error) return unavailable();
-  const rows = settingsRowsSchema.safeParse(data);
-  if (!rows.success) return unavailable();
-  const row = rows.data[0];
-  return row ? decodeBudget(row.payload, dek) : null;
-}
-
 export function buildSummaryPlaintext(
   surplus: number,
-  weeklyBudget: number,
   now: Date,
-  holdings?: z.infer<typeof holdingsSchema>
+  holdings?: z.infer<typeof holdingsSchema>,
+  investable?: z.infer<typeof investableSchema>
 ): string {
   return JSON.stringify(
     summaryPlaintextSchema.parse({
       surplus,
-      weekly_budget: weeklyBudget,
       currency: 'SGD',
       as_of: now.toISOString().slice(0, 10),
+      ...(investable === undefined ? {} : { investable }),
       ...(holdings === undefined ? {} : { holdings }),
     })
   );

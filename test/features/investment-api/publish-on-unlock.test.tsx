@@ -16,13 +16,44 @@ let snapshots: { data: unknown };
 let settings: { isSuccess: boolean; data: unknown };
 let expenses: { data: unknown };
 let trades: { isSuccess: boolean; isError: boolean; data: unknown };
-let budget: { isSuccess: boolean; data: number | null };
+type Budget = {
+  target: number;
+  quarterly: number;
+  quarterSpent: number;
+  quarterRemaining: number;
+  deployableCash: number;
+};
+let budgets: { sg: Budget; us: Budget } | null;
+
+function makeBudgets(deployableCash: number) {
+  const one = {
+    target: 0,
+    quarterly: 900,
+    quarterSpent: 0,
+    quarterRemaining: 900,
+    deployableCash,
+  };
+  return { sg: one, us: { ...one, quarterly: 600, quarterRemaining: 600 } };
+}
+const investableFor = (deployableCash: number) => ({
+  sg: {
+    quarterly: 900,
+    quarter_remaining: 900,
+    deployable_cash: deployableCash,
+  },
+  us: {
+    quarterly: 600,
+    quarter_remaining: 600,
+    deployable_cash: deployableCash,
+  },
+});
 
 vi.mock('@/features/assets', () => ({
   calcRecentAvgExpense: () => ({ average: 1000 }),
   derivePersonalSurplus: ({ snapshots: s }: { snapshots: unknown[] }) =>
     s.length > 0 ? 4321 : null,
   useExpensesOverride: () => ({ override: null }),
+  useInvestableBudgets: () => budgets,
   usePlannerSettings: () => settings,
   useSnapshots: () => snapshots,
 }));
@@ -38,8 +69,7 @@ vi.mock('@/features/equity', () => ({
     })),
 }));
 vi.mock('@/features/expenses', () => ({ useExpenses: () => expenses }));
-vi.mock('@/features/investment-api/hooks/use-publish-budget', () => ({
-  useWeeklyBudget: () => budget,
+vi.mock('@/features/investment-api/hooks/use-publish-summary', () => ({
   usePublishSummary: () => ({ mutate }),
 }));
 
@@ -52,7 +82,7 @@ beforeEach(() => {
   snapshots = { data: [{ entries: [] }] };
   settings = { isSuccess: true, data: null };
   expenses = { data: [] };
-  budget = { isSuccess: true, data: 200 };
+  budgets = makeBudgets(2000);
   trades = { isSuccess: true, isError: false, data: [] };
 });
 afterEach(() => {
@@ -66,7 +96,11 @@ describe('usePublishSummaryOnUnlock', () => {
     rerender();
     rerender();
     expect(mutate).toHaveBeenCalledTimes(1);
-    expect(mutate.mock.calls[0]?.[0]).toEqual({ surplus: 4321, holdings: [] });
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      surplus: 4321,
+      investable: investableFor(2000),
+      holdings: [],
+    });
   });
 
   it('sends only ticker, market and shares for each position', () => {
@@ -78,6 +112,7 @@ describe('usePublishSummaryOnUnlock', () => {
     renderHook(() => usePublishSummaryOnUnlock('u1'));
     expect(mutate.mock.calls[0]?.[0]).toEqual({
       surplus: 4321,
+      investable: investableFor(2000),
       holdings: [{ ticker: 'VWRA', market: 'US', shares: 2.5 }],
     });
   });
@@ -88,6 +123,7 @@ describe('usePublishSummaryOnUnlock', () => {
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate.mock.calls[0]?.[0]).toEqual({
       surplus: 4321,
+      investable: investableFor(2000),
       holdings: undefined,
     });
   });
@@ -105,6 +141,7 @@ describe('usePublishSummaryOnUnlock', () => {
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate.mock.calls[0]?.[0]).toEqual({
       surplus: 4321,
+      investable: investableFor(2000),
       holdings: undefined,
     });
   });
@@ -119,8 +156,6 @@ describe('usePublishSummaryOnUnlock', () => {
     ['snapshots', () => (snapshots = { data: undefined })],
     ['settings', () => (settings = { isSuccess: false, data: undefined })],
     ['expenses', () => (expenses = { data: undefined })],
-    ['budget loading', () => (budget = { isSuccess: false, data: null })],
-    ['budget unset', () => (budget = { isSuccess: true, data: null })],
     ['empty snapshots', () => (snapshots = { data: [] })],
   ])('does not publish from partial data (%s)', (_name, apply) => {
     apply();
@@ -152,9 +187,46 @@ describe('usePublishSummaryOnUnlock', () => {
     expect(mutate).toHaveBeenCalledTimes(2);
   });
 
-  it('publishes again when the saved budget changes', () => {
+  it('publishes without a weekly budget and omits investable until the planner loads', () => {
+    budgets = null;
     const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
-    budget = { isSuccess: true, data: 350 };
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      surplus: 4321,
+      investable: undefined,
+      holdings: [],
+    });
+    budgets = makeBudgets(2000);
+    rerender();
+    expect(mutate).toHaveBeenCalledTimes(2);
+    expect(mutate.mock.calls[1]?.[0]).toHaveProperty(
+      'investable',
+      investableFor(2000)
+    );
+  });
+
+  it('omits investable when a figure is not a usable number', () => {
+    budgets = makeBudgets(Number.NaN);
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutate.mock.calls[0]?.[0]).toHaveProperty('investable', undefined);
+  });
+
+  it('publishes again when the investable figures change', () => {
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    budgets = makeBudgets(2100);
+    rerender();
+    expect(mutate).toHaveBeenCalledTimes(2);
+    rerender();
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
+
+  it('publishes again when the holdings change', () => {
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    trades = {
+      isSuccess: true,
+      isError: false,
+      data: [{ ticker: 'VWRA', shares: 1 }],
+    };
     rerender();
     expect(mutate).toHaveBeenCalledTimes(2);
   });
@@ -164,10 +236,10 @@ describe('usePublishSummaryOnUnlock', () => {
     const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
     expect(mutate).toHaveBeenCalledTimes(1);
     publishedResult = 1;
-    budget = { isSuccess: true, data: 201 };
+    budgets = makeBudgets(2100);
     rerender();
     expect(mutate).toHaveBeenCalledTimes(2);
-    budget = { isSuccess: true, data: 201 };
+    budgets = makeBudgets(2100);
     rerender();
     expect(mutate).toHaveBeenCalledTimes(2);
   });

@@ -14,7 +14,7 @@
       },
       "event_type": {
         "type": "string",
-        "enum": ["plan", "sell_flag", "verdict"]
+        "enum": ["plan", "sell_flag", "verdict", "decision"]
       },
       "created_at": {
         "type": "string"

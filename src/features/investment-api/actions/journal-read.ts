@@ -12,7 +12,7 @@ const JOURNAL_ROWS = z.array(
   z.object({
     id: z.uuid(),
     caller_id: z.uuid(),
-    event_type: z.enum(['plan', 'sell_flag', 'verdict']),
+    event_type: z.enum(['plan', 'sell_flag', 'verdict', 'decision']),
     occurred_at: z.iso.datetime({ offset: true }),
     sealed: z.string(),
   })

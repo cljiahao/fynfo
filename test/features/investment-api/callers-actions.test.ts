@@ -91,7 +91,7 @@ describe('investment api caller actions', () => {
   });
 
   it.each([
-    ['atlas', ['summary:read', 'journal:meta']],
+    ['atlas', ['summary:read', 'journal:meta', 'journal:append:decision']],
     [
       'ballast',
       ['summary:read', 'journal:append:plan', 'journal:append:sell_flag'],

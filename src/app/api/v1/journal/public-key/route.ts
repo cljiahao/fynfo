@@ -12,6 +12,7 @@ export const GET = withLogging(
       'journal:append:plan',
       'journal:append:sell_flag',
       'journal:append:verdict',
+      'journal:append:decision',
     ],
     async ({ key }) => {
       const publicKey = await getJournalPublicKey(key.callerId);
