@@ -1,10 +1,10 @@
 {
   "templatecentral_version": "6.0.4",
   "stack": "nextjs",
-  "seeded_at": "2026-11-03",
+  "seeded_at": "2026-11-30",
   "seeded_files": {
     "AGENTS.md": {
-      "origin_hash": "0e6031031ed4f15cb461b33c951ddd82a57235ca9557c6ffc5ef666e4884cc36",
+      "origin_hash": "7832ab8d216c04ddc00d1776274f6361b9fca9b147410bd8b9155e67dd02ea81",
       "path": "AGENTS.md"
     },
     "CLAUDE.md": {
@@ -12,11 +12,11 @@
       "path": "CLAUDE.md"
     },
     ".claude/settings.json": {
-      "origin_hash": "ef77138650315c6ede1950e552711b2e6e867333fdd794f20cfe9d4e79d31ac2",
+      "origin_hash": "f5b63c0aeb7c2edd4cdb5dab2a564c02b43968c75addf49c05270be9f25f1878",
       "path": ".claude/settings.json"
     },
     ".claude/skills/next-verify/SKILL.md": {
-      "origin_hash": "b192aec675c2c5a73c91522b749826ef08f7aa7ebf37e4436b78b36bdb09f51f",
+      "origin_hash": "7714d6f271863993565fc2f41ff0b4bdcc9d3a61f785353b8843c93ab106350f",
       "path": ".claude/skills/next-verify/SKILL.md"
     },
     ".claude/skills/regen-harness/SKILL.md": {
@@ -24,11 +24,11 @@
       "path": ".claude/skills/regen-harness/SKILL.md"
     },
     ".claude/hooks/guard-destructive-bash.mjs": {
-      "origin_hash": "aeb65ce6a18cbe0a02cd39d064be51b5c6fef0c5d8caf263ee4885fbc3c74e97",
+      "origin_hash": "97e9714bc3ef6d36f7d168d70fd3080d115c51ed18115c1264ed2eccacf53f6e",
       "path": ".claude/hooks/guard-destructive-bash.mjs"
     },
     ".claude/hooks/guard-protected-paths.mjs": {
-      "origin_hash": "5b83b36359fa07474385cf8ef13bea8bcdb764bdb4ce350cfb7aec4294c45f5a",
+      "origin_hash": "801ab8df06bc79dbf10fc86b7d61794a35fd5002e8119d4c2783ea41387d2bd4",
       "path": ".claude/hooks/guard-protected-paths.mjs"
     },
     ".claude/hooks/injection-guard.mjs": {
@@ -44,7 +44,7 @@
       "path": ".claude/hooks/session-banner.mjs"
     },
     ".claude/hooks/stop-tests.mjs": {
-      "origin_hash": "3e91464f48f7f3ec5be9188ffaab69f92f2d36e08f1aa1d4692f266e67b34967",
+      "origin_hash": "0a40c2111b4df1a1cc9f00625b43cde29cc082128cb842a51e32c94c1f9aa73a",
       "path": ".claude/hooks/stop-tests.mjs"
     }
   }
