@@ -10,6 +10,7 @@ import {
 import { computeHoldings, useTrades } from '@/features/equity';
 import { useExpenses } from '@/features/expenses';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAX_HOLDINGS } from '../lib/holdings-limit';
 import { usePublishSummary, useWeeklyBudget } from './use-publish-budget';
 
 const DAY_CHECK_MS = 10 * 60 * 1000;
@@ -59,17 +60,18 @@ export function usePublishSummaryOnUnlock(userId: string): void {
         })
       : null;
   // Holdings are omitted when trades failed, so a failed read never looks like "no positions".
-  const holdings = useMemo(
-    () =>
-      trades.isSuccess
-        ? computeHoldings(trades.data).map(({ ticker, market, shares }) => ({
-            ticker,
-            market,
-            shares,
-          }))
-        : undefined,
-    [trades.isSuccess, trades.data]
-  );
+  // Above the cap the list would not fit the stored summary, so it is left out rather than
+  // failing the surplus publish.
+  const holdings = useMemo(() => {
+    if (!trades.isSuccess) return undefined;
+    const net = computeHoldings(trades.data);
+    if (net.length > MAX_HOLDINGS) return undefined;
+    return net.map(({ ticker, market, shares }) => ({
+      ticker,
+      market,
+      shares,
+    }));
+  }, [trades.isSuccess, trades.data]);
   const tradesSettled = trades.isSuccess || trades.isError;
   const weeklyBudget = budget.isSuccess ? budget.data : null;
 

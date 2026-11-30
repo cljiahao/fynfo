@@ -92,6 +92,23 @@ describe('usePublishSummaryOnUnlock', () => {
     });
   });
 
+  it('omits holdings above 50 positions but still publishes the surplus', () => {
+    trades = {
+      isSuccess: true,
+      isError: false,
+      data: Array.from({ length: 51 }, (_, i) => ({
+        ticker: `T${i}`,
+        shares: 1,
+      })),
+    };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      surplus: 4321,
+      holdings: undefined,
+    });
+  });
+
   it('waits while trades are still loading', () => {
     trades = { isSuccess: false, isError: false, data: undefined };
     renderHook(() => usePublishSummaryOnUnlock('u1'));

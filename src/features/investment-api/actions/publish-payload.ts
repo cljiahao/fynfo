@@ -4,6 +4,9 @@ import { decryptPayload, encryptPayload } from '@/lib/crypto';
 import { seal } from '@/lib/sealed-box';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { MAX_HOLDINGS } from '../lib/holdings-limit';
+
+export { MAX_HOLDINGS };
 
 export const MAX_MONEY = 1_000_000_000;
 
@@ -11,9 +14,6 @@ export const weeklyBudgetSchema = z.number().min(0).max(MAX_MONEY);
 export const weeklyBudgetInputSchema = z.strictObject({
   weeklyBudget: weeklyBudgetSchema,
 });
-// Worst-case payload (20-char tickers, long floats) must seal to <= 8192 chars, the
-// invest_summaries.sealed CHECK, so holdings can never block the surplus publish.
-export const MAX_HOLDINGS = 50;
 export const HOLDING_MARKETS = ['SG', 'US'] as const;
 
 // Ticker, market and share count only: cost and value stay out of the summary.
