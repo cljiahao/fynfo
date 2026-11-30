@@ -209,13 +209,20 @@ S1 first; S2-S4 then run in parallel on disjoint files.
   sealed to its own key; it cannot read the journal, other callers' summaries or other users' data.
 - **Residual**: availability (DoS) is bounded by Vercel, not eliminated; a stolen caller private key stays valid until revoked or expired.
 
+## Household members
+
+- The API is per auth user, not per household owner. Any member can register their own callers and publish their own sealed summary.
+- Each member's summary and journal are isolated by `user_id`. The RPCs require `user_id = p_user_id`.
+- A member's investable figures subtract only their own share of joint household goals.
+- Each member uses their own callers. Sharing across members stays out of scope (see below).
+
 ## Out of scope
 
 - Any new dependency; any caller UI beyond fynfo's own management page; portfolio totals, CSPX or
   holdings data in the API.
 - Caller-side code (Ballast, acciaux, Atlas plans are separate).
-- Journal edit/delete, caller writes other than journal append, multi-user or household sharing of
-  the API.
+- Journal edit/delete, caller writes other than journal append, sharing one member's summary or
+  journal with another member, or one caller reading several members.
 - Applying Vercel Firewall rules (owner action, documented only).
 - Editing `AGENTS.md`/`CLAUDE.md`.
 
