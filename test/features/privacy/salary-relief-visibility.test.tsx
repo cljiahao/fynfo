@@ -1,14 +1,22 @@
+import type { ComponentProps } from 'react';
 // @vitest-environment jsdom
 import {
   AmountVisibilityProvider,
   AmountVisibilityToggle,
 } from '@/features/privacy';
-import { SalarySummary } from '@/features/salary/components/salary-summary';
+import { useProfile } from '@/features/profile/hooks/use-profile';
+import { SalarySummary as SalarySummaryBase } from '@/features/salary/components/salary-summary';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { salaryRow } from '../../helpers/salary-fixture';
+
+function SalarySummary(
+  props: Omit<ComponentProps<typeof SalarySummaryBase>, 'profile'>
+) {
+  return <SalarySummaryBase {...props} profile={useProfile()} />;
+}
 const api = vi.hoisted(() => ({
   getProfile: vi.fn(),
   upsertProfile: vi.fn(),

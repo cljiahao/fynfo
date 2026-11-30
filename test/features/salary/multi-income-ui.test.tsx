@@ -28,14 +28,16 @@ const actions = vi.hoisted(() => ({
   deleteSalaryRecord: vi.fn(),
 }));
 vi.mock('@/features/salary/actions/salary-actions', () => actions);
-vi.mock('@/features/profile', () => ({
-  useProfile: () => ({
-    data: { birthYear: 1990, isNsman: false, residencyStatus: 'resident' },
-    isPending: false,
-    isError: false,
-    refetch: vi.fn(),
-  }),
-}));
+const profileSource = {
+  data: {
+    birthYear: 1990,
+    isNsman: false,
+    residencyStatus: 'resident' as const,
+  },
+  isPending: false,
+  isError: false,
+  refetch: vi.fn(),
+};
 vi.mock('@/features/salary/hooks/use-tax-reliefs', () => ({
   useTaxReliefs: () => ({
     data: [],
@@ -227,7 +229,7 @@ describe('useSalaryYtdStats', () => {
   const id = (m: number) => `${year}-${String(m).padStart(2, '0')}`;
 
   function stats(records: SalaryData[]) {
-    return renderHook(() => useSalaryYtdStats(records), {
+    return renderHook(() => useSalaryYtdStats(records, profileSource), {
       wrapper: ({ children }) => (
         <QueryClientProvider client={new QueryClient()}>
           {children}

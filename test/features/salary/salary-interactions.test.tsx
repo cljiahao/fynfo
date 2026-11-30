@@ -1,7 +1,9 @@
+import type { ComponentProps } from 'react';
 // @vitest-environment jsdom
+import { useProfile } from '@/features/profile/hooks/use-profile';
 import { SalaryFormDialog } from '@/features/salary/components/salary-form';
-import { SalarySummary } from '@/features/salary/components/salary-summary';
-import { SalarySummaryCards } from '@/features/salary/components/salary-summary-cards';
+import { SalarySummary as SalarySummaryBase } from '@/features/salary/components/salary-summary';
+import { SalarySummaryCards as SalarySummaryCardsBase } from '@/features/salary/components/salary-summary-cards';
 import { SalaryTable } from '@/features/salary/components/salary-table';
 import { TaxReliefsDialog } from '@/features/salary/components/tax-reliefs-dialog';
 import type { SalaryData } from '@/features/salary/types';
@@ -18,6 +20,18 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { salaryRow, savedMonth } from '../../helpers/salary-fixture';
+
+function SalarySummary(
+  props: Omit<ComponentProps<typeof SalarySummaryBase>, 'profile'>
+) {
+  return <SalarySummaryBase {...props} profile={useProfile()} />;
+}
+
+function SalarySummaryCards(
+  props: Omit<ComponentProps<typeof SalarySummaryCardsBase>, 'profile'>
+) {
+  return <SalarySummaryCardsBase {...props} profile={useProfile()} />;
+}
 
 const actions = vi.hoisted(() => ({
   getSalaryRecords: vi.fn(),

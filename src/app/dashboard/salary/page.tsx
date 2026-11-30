@@ -3,6 +3,7 @@
 import { DashboardError } from '@/components/layout/dashboard-error';
 import { Button } from '@/components/ui/button';
 import { PageHeader, PageViews } from '@/components/widgets';
+import { useProfile } from '@/features/profile';
 import {
   SalaryChart,
   SalaryFormDialog,
@@ -17,6 +18,7 @@ import { SalarySkeleton } from './salary-skeleton';
 
 export default function SalaryPage() {
   const { data: records, isLoading, isError, refetch } = useSalaryRecords();
+  const profile = useProfile();
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | undefined>();
 
@@ -59,7 +61,11 @@ export default function SalaryPage() {
             label: 'Trends',
             content: (
               <>
-                <SalarySummaryCards compact records={records ?? []} />
+                <SalarySummaryCards
+                  compact
+                  records={records ?? []}
+                  profile={profile}
+                />
                 <SalaryChart records={records ?? []} />
               </>
             ),
@@ -67,7 +73,9 @@ export default function SalaryPage() {
           {
             id: 'tax',
             label: 'Tax & CPF',
-            content: <SalarySummary records={records ?? []} />,
+            content: (
+              <SalarySummary records={records ?? []} profile={profile} />
+            ),
           },
         ]}
       />
