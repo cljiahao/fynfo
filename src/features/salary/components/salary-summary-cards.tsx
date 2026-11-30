@@ -6,11 +6,15 @@ import { Button } from '@/components/ui/button';
 import { StatCard } from '@/components/widgets';
 import { formatSGDWhole } from '@/lib/utils/currency';
 import { Banknote, Calculator, Receipt, TrendingUp } from 'lucide-react';
-import { useSalaryYtdStats } from '../hooks/use-salary-ytd-stats';
+import {
+  useSalaryYtdStats,
+  type ProfileSource,
+} from '../hooks/use-salary-ytd-stats';
 import type { SalaryData } from '../types';
 
 interface SalarySummaryCardsProps {
   records: SalaryData[];
+  profile: ProfileSource;
   compact?: boolean;
 }
 
@@ -20,6 +24,7 @@ function formatIncome(value: number): string {
 
 export function SalarySummaryCards({
   records,
+  profile,
   compact = false,
 }: SalarySummaryCardsProps) {
   const { mask } = useAmountVisibility();
@@ -35,7 +40,7 @@ export function SalarySummaryCards({
     profileState,
     reliefState,
     retryReliefs,
-  } = useSalaryYtdStats(records);
+  } = useSalaryYtdStats(records, profile);
 
   return (
     <div

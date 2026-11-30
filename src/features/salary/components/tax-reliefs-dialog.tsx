@@ -127,7 +127,7 @@ function TaxReliefsDialogInner({
             <div className="space-y-4">
               {/* Auto-computed reliefs */}
               <div>
-                <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
+                <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide">
                   Auto-computed (from profile)
                 </p>
                 <div className="space-y-2">
@@ -156,8 +156,8 @@ function TaxReliefsDialogInner({
 
               {/* Additional reliefs */}
               <div>
-                <p className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
-                  Additional Reliefs
+                <p className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide">
+                  Additional reliefs
                 </p>
                 <div className="space-y-3">
                   {RELIEF_CATALOG.map((def) => (

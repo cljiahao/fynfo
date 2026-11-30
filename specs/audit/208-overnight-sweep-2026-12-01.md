@@ -37,7 +37,11 @@ Approval of findings is not claimed. Each batch below records its own evidence, 
 ## Batches
 
 - A housekeeping: this record, shipped-status flips for specs 169, 170, 181, 184 and 201, and a dated roadmap note. PR: pending.
-- B lint residuals: ordinary lint and code fixes from the audit-152 residual list (HR10 ALL-CAPS label and barrel cycle). PR: pending.
+- B lint residuals: ordinary lint and code fixes from the audit-152 residual list (HR10 ALL-CAPS label and barrel cycle).
+  - Paths: `src/features/salary/hooks/use-salary-ytd-stats.ts`, `src/features/salary/components/{salary-summary,salary-summary-cards,tax-reliefs-dialog}.tsx`, `src/app/dashboard/salary/page.tsx`.
+  - Evidence: `salary/hooks/use-salary-ytd-stats.ts` imported `@/features/profile`, whose `hooks/use-export-data.ts` and `lib/export-data.ts` import `@/features/salary`.
+  - Change: the salary page now calls `useProfile` and passes the query to the salary summary components; the salary feature no longer imports profile. The two section labels drop the `uppercase` class and use sentence case.
+  - Rollback: revert the commit. PR: pending.
 - C hooks suppressions: removal or justification of react-hooks `eslint-disable` suppressions (HR6). PR: pending.
 - D spec drafts: specs 209 and 210 drafted for owner approval; no implementation. PR: pending.
 

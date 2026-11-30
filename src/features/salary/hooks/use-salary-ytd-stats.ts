@@ -1,4 +1,3 @@
-import { useProfile } from '@/features/profile';
 import { estimateAnnualCpf, estimateRecordedCpf } from '../lib/cpf-estimate';
 import {
   calculateTaxSummary,
@@ -12,6 +11,24 @@ import {
 } from '../lib/tax-reliefs';
 import type { SalaryData } from '../types';
 import { useTaxReliefs } from './use-tax-reliefs';
+
+/**
+ * Structural slice of the profile query, supplied by the page so the salary
+ * feature does not import the profile barrel (which imports salary for export).
+ */
+export interface ProfileSource {
+  data:
+    | {
+        birthYear: number | null;
+        isNsman: boolean;
+        residencyStatus: TaxProfileContext['residencyStatus'];
+      }
+    | null
+    | undefined;
+  isPending: boolean;
+  isError: boolean;
+  refetch: () => unknown;
+}
 
 export interface SalaryYtdStats {
   profileState: 'loading' | 'error' | 'incomplete' | 'ready';
@@ -32,8 +49,11 @@ export interface SalaryYtdStats {
   trueSummary: TaxSummary | null;
 }
 
-export function useSalaryYtdStats(records: SalaryData[]): SalaryYtdStats {
-  const { data: profile, isPending, isError, refetch } = useProfile();
+export function useSalaryYtdStats(
+  records: SalaryData[],
+  profileSource: ProfileSource
+): SalaryYtdStats {
+  const { data: profile, isPending, isError, refetch } = profileSource;
   const profileState = isPending
     ? 'loading'
     : isError

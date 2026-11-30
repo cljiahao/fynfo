@@ -16,7 +16,10 @@ import { formatSGD } from '@/lib/utils/currency';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useSalaryYtdStats } from '../hooks/use-salary-ytd-stats';
+import {
+  useSalaryYtdStats,
+  type ProfileSource,
+} from '../hooks/use-salary-ytd-stats';
 import { type TaxSummary } from '../lib/tax-cpf';
 import type { SalaryData } from '../types';
 import { TaxReliefsDialog } from './tax-reliefs-dialog';
@@ -28,6 +31,7 @@ export interface ReliefItem {
 
 interface SalarySummaryProps {
   records: SalaryData[];
+  profile: ProfileSource;
 }
 
 function Row({
@@ -228,7 +232,7 @@ function SummaryColumn({
   );
 }
 
-export function SalarySummary({ records }: SalarySummaryProps) {
+export function SalarySummary({ records, profile }: SalarySummaryProps) {
   const { hidden, canReveal } = useAmountVisibility();
   const [reliefDialogOpen, setReliefDialogOpen] = useState(false);
   const {
@@ -247,7 +251,7 @@ export function SalarySummary({ records }: SalarySummaryProps) {
     reliefState,
     retryReliefs,
     reliefItems,
-  } = useSalaryYtdStats(records);
+  } = useSalaryYtdStats(records, profile);
 
   if (profileState !== 'ready') {
     return (
