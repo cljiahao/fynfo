@@ -1,7 +1,9 @@
 -- Adds the 'decision' journal event and its scope so the Atlas caller can log buy/sell/hold
 -- decisions. Existing callers and keys keep the scopes they were created with; re-register
 -- Atlas, or run the UPDATEs in the PR description, to grant the new scope.
-ALTER TABLE public.invest_api_callers DROP CONSTRAINT invest_api_callers_scopes_check;
+BEGIN;
+
+ALTER TABLE public.invest_api_callers DROP CONSTRAINT IF EXISTS invest_api_callers_scopes_check;
 ALTER TABLE public.invest_api_callers ADD CONSTRAINT invest_api_callers_scopes_check CHECK (
   cardinality(scopes) > 0
   AND scopes <@ ARRAY['summary:read', 'journal:meta', 'journal:append:plan',
@@ -9,7 +11,7 @@ ALTER TABLE public.invest_api_callers ADD CONSTRAINT invest_api_callers_scopes_c
                         'journal:append:decision']::text[]
 );
 
-ALTER TABLE public.invest_api_keys DROP CONSTRAINT invest_api_keys_scopes_check;
+ALTER TABLE public.invest_api_keys DROP CONSTRAINT IF EXISTS invest_api_keys_scopes_check;
 ALTER TABLE public.invest_api_keys ADD CONSTRAINT invest_api_keys_scopes_check CHECK (
   cardinality(scopes) > 0
   AND scopes <@ ARRAY['summary:read', 'journal:meta', 'journal:append:plan',
@@ -17,7 +19,7 @@ ALTER TABLE public.invest_api_keys ADD CONSTRAINT invest_api_keys_scopes_check C
                         'journal:append:decision']::text[]
 );
 
-ALTER TABLE public.invest_journal DROP CONSTRAINT invest_journal_event_type_check;
+ALTER TABLE public.invest_journal DROP CONSTRAINT IF EXISTS invest_journal_event_type_check;
 ALTER TABLE public.invest_journal ADD CONSTRAINT invest_journal_event_type_check
   CHECK (event_type IN ('plan', 'sell_flag', 'verdict', 'decision'));
 
@@ -47,3 +49,5 @@ BEGIN
   RETURN v_id;
 END;
 $$;
+
+COMMIT;

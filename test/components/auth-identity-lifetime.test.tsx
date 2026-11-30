@@ -62,6 +62,10 @@ vi.mock('@/components/layout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/components/layout')>();
   return { ...actual, DashboardNavbar: () => null, SiteFooter: () => null };
 });
+vi.mock(
+  '@/features/investment-api/components/timeline-summary-publisher',
+  () => ({ TimelineSummaryPublisher: () => null })
+);
 vi.mock('@/features/auth/components/idle-lock-watcher', () => ({
   IdleLockWatcher: () => null,
 }));
