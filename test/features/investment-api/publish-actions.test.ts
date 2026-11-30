@@ -130,6 +130,55 @@ describe('publishInvestmentSummary', () => {
     }
   });
 
+  it('seals holdings when given and omits the key when absent', async () => {
+    const a = caller();
+    stub.tables.invest_api_callers = [a.row];
+    await seedBudget(250);
+    const holdings = [{ ticker: 'VWRA', market: 'US', shares: 2.5 }];
+    const openLast = () =>
+      JSON.parse(
+        open(
+          a.pair.privateKey,
+          publishSummary.mock.calls.at(-1)?.[2] as string
+        ).toString('utf8')
+      );
+
+    await publishInvestmentSummary({ surplus: 1, holdings });
+    expect(openLast().holdings).toEqual(holdings);
+    await publishInvestmentSummary({ surplus: 1, holdings: [] });
+    expect(openLast().holdings).toEqual([]);
+    await publishInvestmentSummary({ surplus: 1 });
+    expect(openLast()).not.toHaveProperty('holdings');
+  });
+
+  const row = { ticker: 'VWRA', market: 'US', shares: 1 };
+  it.each([
+    [{ ...row, shares: 0 }],
+    [{ ...row, shares: -1 }],
+    [{ ...row, market: 'HK' }],
+    [{ ...row, ticker: '' }],
+    [{ ...row, ticker: 'X'.repeat(21) }],
+    [{ ...row, costBasis: 5 }],
+  ])('rejects an invalid holding %#', async (bad) => {
+    stub.tables.invest_api_callers = [caller().row];
+    await seedBudget(250);
+    await expect(
+      publishInvestmentSummary({ surplus: 1, holdings: [bad] })
+    ).rejects.toThrow();
+  });
+
+  it('rejects more than 500 holdings and accepts exactly 500', async () => {
+    stub.tables.invest_api_callers = [caller().row];
+    await seedBudget(250);
+    const many = (n: number) => Array.from({ length: n }, () => row);
+    await expect(
+      publishInvestmentSummary({ surplus: 1, holdings: many(501) })
+    ).rejects.toThrow();
+    await expect(
+      publishInvestmentSummary({ surplus: 1, holdings: many(500) })
+    ).resolves.toEqual({ published: 1 });
+  });
+
   it('publishes nothing without a weekly budget', async () => {
     stub.tables.invest_api_callers = [caller().row];
     expect(await publishInvestmentSummary({ surplus: 5 })).toEqual({
