@@ -42,6 +42,11 @@ export function deriveYahooSymbol(
   return market === 'SG' ? `${upper}.SI` : upper;
 }
 
+/** SGX code without the Yahoo `.SI` suffix, for consumers that append it themselves. */
+export function deriveSgxCode(ticker: string): string {
+  return deriveYahooSymbol(ticker, 'SG').replace(/\.SI$/, '');
+}
+
 export function resolveMarket(trade: {
   ticker: string;
   market?: Market;

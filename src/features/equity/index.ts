@@ -9,7 +9,7 @@ export { averageMonthlyTTM, expenseCoverage } from './lib/dividend-breakdown';
 export { dividendSummary } from './lib/dividend-metrics';
 export { computeHoldings, holdingMarkets, investedBasis } from './lib/holdings';
 export type { Holding } from './lib/holdings';
-export { getMarket, resolveMarket } from './lib/ticker-map';
+export { deriveSgxCode, getMarket, resolveMarket } from './lib/ticker-map';
 export {
   finiteProduct,
   holdingPrice,
