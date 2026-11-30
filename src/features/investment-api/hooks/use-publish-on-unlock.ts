@@ -13,6 +13,7 @@ import { useExpenses } from '@/features/expenses';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_HOLDINGS } from '../lib/holdings-limit';
 import { toInvestable } from '../lib/investable';
+import { toPublishedHoldings } from '../lib/publish-holdings';
 import { usePublishSummary } from './use-publish-summary';
 
 const DAY_CHECK_MS = 10 * 60 * 1000;
@@ -68,11 +69,7 @@ export function usePublishSummaryOnUnlock(userId: string): void {
     if (!trades.isSuccess) return undefined;
     const net = computeHoldings(trades.data);
     if (net.length > MAX_HOLDINGS) return undefined;
-    return net.map(({ ticker, market, shares }) => ({
-      ticker,
-      market,
-      shares,
-    }));
+    return toPublishedHoldings(net);
   }, [trades.isSuccess, trades.data]);
   const tradesSettled = trades.isSuccess || trades.isError;
   // Left out until the planner inputs load, so callers never see invented zeros.
