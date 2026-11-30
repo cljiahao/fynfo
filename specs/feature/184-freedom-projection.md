@@ -2,12 +2,12 @@
 id: '184'
 slug: freedom-projection
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-11-10
 approved: 2026-11-11 # owner-authorized in chat 2026-11-11 ("Approve and land"), after review of commit 0290193
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # no PR (direct to main), set on shipped
+shipped: 2026-11-12 # YYYY-MM-DD, set on impl merge
+impl_pr: 39d2486 # no PR (direct to main), set on shipped
 supersedes:
 constitution_satisfies:
   - '§1.1'

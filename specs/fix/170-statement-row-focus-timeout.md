@@ -2,10 +2,12 @@
 id: 170
 slug: statement-row-focus-timeout
 area: fix
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: claude (sonnet 5.5, 2026-11-03)
 created: 2026-11-03
 approved: 2026-11-03 # Clarence, 2026-11-03, in chat: fix the flaky statement-row-focus test / reduce the timeout
+shipped: 2026-11-03
+impl_pr: 299340f
 supersedes:
 constitution_satisfies:
   - '§4.2' # test-only change
