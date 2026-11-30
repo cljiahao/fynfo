@@ -1,6 +1,7 @@
 import {
   generateJournalKeyPair,
   open,
+  seal,
   unwrapJournalPrivateKey,
 } from '@/lib/sealed-box';
 import crypto from 'node:crypto';
@@ -30,6 +31,8 @@ const { setWeeklyBudget, getWeeklyBudget } =
   await import('@/features/investment-api/actions/publish-budget');
 const { publishInvestmentSummary } =
   await import('@/features/investment-api/actions/publish-summary');
+const { MAX_HOLDINGS, buildSummaryPlaintext, holdingsSchema } =
+  await import('@/features/investment-api/actions/publish-payload');
 const { ensureJournalPrivateKey } =
   await import('@/features/investment-api/actions/journal-keys');
 
@@ -167,16 +170,33 @@ describe('publishInvestmentSummary', () => {
     ).rejects.toThrow();
   });
 
-  it('rejects more than 500 holdings and accepts exactly 500', async () => {
+  it('rejects more than 50 holdings and accepts exactly 50', async () => {
     stub.tables.invest_api_callers = [caller().row];
     await seedBudget(250);
     const many = (n: number) => Array.from({ length: n }, () => row);
     await expect(
-      publishInvestmentSummary({ surplus: 1, holdings: many(501) })
+      publishInvestmentSummary({ surplus: 1, holdings: many(51) })
     ).rejects.toThrow();
     await expect(
-      publishInvestmentSummary({ surplus: 1, holdings: many(500) })
+      publishInvestmentSummary({ surplus: 1, holdings: many(50) })
     ).resolves.toEqual({ published: 1 });
+  });
+
+  it('seals a worst-case full holdings list within the 8192-char column limit', () => {
+    const worst = Array.from({ length: MAX_HOLDINGS }, () => ({
+      ticker: 'X'.repeat(20),
+      market: 'US' as const,
+      shares: 123456.78901234567,
+    }));
+    const plaintext = buildSummaryPlaintext(
+      -999_999_999.123456,
+      999_999_999.123456,
+      new Date(),
+      worst
+    );
+    const sealed = seal(generateJournalKeyPair().publicKey, plaintext);
+    expect(sealed.length).toBeLessThanOrEqual(8192);
+    expect(holdingsSchema.safeParse([...worst, worst[0]]).success).toBe(false);
   });
 
   it('publishes nothing without a weekly budget', async () => {
