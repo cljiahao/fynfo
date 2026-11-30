@@ -1,6 +1,7 @@
 import {
   generateJournalKeyPair,
   open,
+  seal,
   unwrapJournalPrivateKey,
 } from '@/lib/sealed-box';
 import crypto from 'node:crypto';
@@ -30,6 +31,8 @@ const { setWeeklyBudget, getWeeklyBudget } =
   await import('@/features/investment-api/actions/publish-budget');
 const { publishInvestmentSummary } =
   await import('@/features/investment-api/actions/publish-summary');
+const { MAX_HOLDINGS, buildSummaryPlaintext, holdingsSchema } =
+  await import('@/features/investment-api/actions/publish-payload');
 const { ensureJournalPrivateKey } =
   await import('@/features/investment-api/actions/journal-keys');
 
@@ -128,6 +131,72 @@ describe('publishInvestmentSummary', () => {
         as_of: new Date().toISOString().slice(0, 10),
       });
     }
+  });
+
+  it('seals holdings when given and omits the key when absent', async () => {
+    const a = caller();
+    stub.tables.invest_api_callers = [a.row];
+    await seedBudget(250);
+    const holdings = [{ ticker: 'VWRA', market: 'US', shares: 2.5 }];
+    const openLast = () =>
+      JSON.parse(
+        open(
+          a.pair.privateKey,
+          publishSummary.mock.calls.at(-1)?.[2] as string
+        ).toString('utf8')
+      );
+
+    await publishInvestmentSummary({ surplus: 1, holdings });
+    expect(openLast().holdings).toEqual(holdings);
+    await publishInvestmentSummary({ surplus: 1, holdings: [] });
+    expect(openLast().holdings).toEqual([]);
+    await publishInvestmentSummary({ surplus: 1 });
+    expect(openLast()).not.toHaveProperty('holdings');
+  });
+
+  const row = { ticker: 'VWRA', market: 'US', shares: 1 };
+  it.each([
+    [{ ...row, shares: 0 }],
+    [{ ...row, shares: -1 }],
+    [{ ...row, market: 'HK' }],
+    [{ ...row, ticker: '' }],
+    [{ ...row, ticker: 'X'.repeat(21) }],
+    [{ ...row, costBasis: 5 }],
+  ])('rejects an invalid holding %#', async (bad) => {
+    stub.tables.invest_api_callers = [caller().row];
+    await seedBudget(250);
+    await expect(
+      publishInvestmentSummary({ surplus: 1, holdings: [bad] })
+    ).rejects.toThrow();
+  });
+
+  it('rejects more than 50 holdings and accepts exactly 50', async () => {
+    stub.tables.invest_api_callers = [caller().row];
+    await seedBudget(250);
+    const many = (n: number) => Array.from({ length: n }, () => row);
+    await expect(
+      publishInvestmentSummary({ surplus: 1, holdings: many(51) })
+    ).rejects.toThrow();
+    await expect(
+      publishInvestmentSummary({ surplus: 1, holdings: many(50) })
+    ).resolves.toEqual({ published: 1 });
+  });
+
+  it('seals a worst-case full holdings list within the 8192-char column limit', () => {
+    const worst = Array.from({ length: MAX_HOLDINGS }, () => ({
+      ticker: 'X'.repeat(20),
+      market: 'US' as const,
+      shares: 123456.78901234567,
+    }));
+    const plaintext = buildSummaryPlaintext(
+      -999_999_999.123456,
+      999_999_999.123456,
+      new Date(),
+      worst
+    );
+    const sealed = seal(generateJournalKeyPair().publicKey, plaintext);
+    expect(sealed.length).toBeLessThanOrEqual(8192);
+    expect(holdingsSchema.safeParse([...worst, worst[0]]).success).toBe(false);
   });
 
   it('publishes nothing without a weekly budget', async () => {

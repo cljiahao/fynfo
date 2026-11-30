@@ -8,13 +8,14 @@ type Callbacks = {
 };
 
 let publishedResult = 1;
-const mutate = vi.fn((_surplus: number, options?: Callbacks) => {
+const mutate = vi.fn((_input: unknown, options?: Callbacks) => {
   options?.onSuccess?.({ published: publishedResult });
   options?.onSettled?.();
 });
 let snapshots: { data: unknown };
 let settings: { isSuccess: boolean; data: unknown };
 let expenses: { data: unknown };
+let trades: { isSuccess: boolean; isError: boolean; data: unknown };
 let budget: { isSuccess: boolean; data: number | null };
 
 vi.mock('@/features/assets', () => ({
@@ -24,6 +25,17 @@ vi.mock('@/features/assets', () => ({
   useExpensesOverride: () => ({ override: null }),
   usePlannerSettings: () => settings,
   useSnapshots: () => snapshots,
+}));
+vi.mock('@/features/equity', () => ({
+  useTrades: () => trades,
+  computeHoldings: (rows: { ticker: string; shares: number }[]) =>
+    rows.map((r) => ({
+      ticker: r.ticker,
+      market: 'US',
+      shares: r.shares,
+      avgBuyPrice: 99,
+      costBasis: 99,
+    })),
 }));
 vi.mock('@/features/expenses', () => ({ useExpenses: () => expenses }));
 vi.mock('@/features/investment-api/hooks/use-publish-budget', () => ({
@@ -41,6 +53,7 @@ beforeEach(() => {
   settings = { isSuccess: true, data: null };
   expenses = { data: [] };
   budget = { isSuccess: true, data: 200 };
+  trades = { isSuccess: true, isError: false, data: [] };
 });
 afterEach(() => {
   cleanup();
@@ -53,7 +66,53 @@ describe('usePublishSummaryOnUnlock', () => {
     rerender();
     rerender();
     expect(mutate).toHaveBeenCalledTimes(1);
-    expect(mutate.mock.calls[0]?.[0]).toBe(4321);
+    expect(mutate.mock.calls[0]?.[0]).toEqual({ surplus: 4321, holdings: [] });
+  });
+
+  it('sends only ticker, market and shares for each position', () => {
+    trades = {
+      isSuccess: true,
+      isError: false,
+      data: [{ ticker: 'VWRA', shares: 2.5 }],
+    };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      surplus: 4321,
+      holdings: [{ ticker: 'VWRA', market: 'US', shares: 2.5 }],
+    });
+  });
+
+  it('omits holdings when trades failed to load', () => {
+    trades = { isSuccess: false, isError: true, data: undefined };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      surplus: 4321,
+      holdings: undefined,
+    });
+  });
+
+  it('omits holdings above 50 positions but still publishes the surplus', () => {
+    trades = {
+      isSuccess: true,
+      isError: false,
+      data: Array.from({ length: 51 }, (_, i) => ({
+        ticker: `T${i}`,
+        shares: 1,
+      })),
+    };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      surplus: 4321,
+      holdings: undefined,
+    });
+  });
+
+  it('waits while trades are still loading', () => {
+    trades = { isSuccess: false, isError: false, data: undefined };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutate).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -4,6 +4,9 @@ import { decryptPayload, encryptPayload } from '@/lib/crypto';
 import { seal } from '@/lib/sealed-box';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { MAX_HOLDINGS } from '../lib/holdings-limit';
+
+export { MAX_HOLDINGS };
 
 export const MAX_MONEY = 1_000_000_000;
 
@@ -11,8 +14,20 @@ export const weeklyBudgetSchema = z.number().min(0).max(MAX_MONEY);
 export const weeklyBudgetInputSchema = z.strictObject({
   weeklyBudget: weeklyBudgetSchema,
 });
+export const HOLDING_MARKETS = ['SG', 'US'] as const;
+
+// Ticker, market and share count only: cost and value stay out of the summary.
+export const holdingSchema = z.strictObject({
+  ticker: z.string().min(1).max(20),
+  market: z.enum(HOLDING_MARKETS),
+  shares: z.number().positive().finite(),
+});
+export const holdingsSchema = z.array(holdingSchema).max(MAX_HOLDINGS);
+
 export const publishInputSchema = z.strictObject({
   surplus: z.number().min(-MAX_MONEY).max(MAX_MONEY),
+  // Absent means the trades were unavailable; [] means there are genuinely no positions.
+  holdings: holdingsSchema.optional(),
 });
 
 // What is encrypted at rest in invest_settings.payload.
@@ -27,6 +42,7 @@ const summaryPlaintextSchema = z.strictObject({
   weekly_budget: weeklyBudgetSchema,
   currency: z.literal('SGD'),
   as_of: z.iso.date(),
+  holdings: holdingsSchema.optional(),
 });
 
 const CALLER_ROWS = z.array(
@@ -78,7 +94,8 @@ export async function readWeeklyBudget(
 export function buildSummaryPlaintext(
   surplus: number,
   weeklyBudget: number,
-  now: Date
+  now: Date,
+  holdings?: z.infer<typeof holdingsSchema>
 ): string {
   return JSON.stringify(
     summaryPlaintextSchema.parse({
@@ -86,6 +103,7 @@ export function buildSummaryPlaintext(
       weekly_budget: weeklyBudget,
       currency: 'SGD',
       as_of: now.toISOString().slice(0, 10),
+      ...(holdings === undefined ? {} : { holdings }),
     })
   );
 }

@@ -13,7 +13,7 @@ import {
 
 /**
  * The surplus is computed in the browser (the expense override is per-browser) and only
- * validated here; the user id comes from the session. Returns how many callers received a
+ * validated here (holdings travel the same way, sealed for callers only); the user id comes from the session. Returns how many callers received a
  * fresh summary; 0 when no weekly budget is set yet.
  */
 export async function publishInvestmentSummary(
@@ -38,7 +38,12 @@ export async function publishInvestmentSummary(
 
   const targets = sealForEligibleCallers(
     data,
-    buildSummaryPlaintext(parsed.data.surplus, weeklyBudget, new Date())
+    buildSummaryPlaintext(
+      parsed.data.surplus,
+      weeklyBudget,
+      new Date(),
+      parsed.data.holdings
+    )
   );
   const results = await Promise.allSettled(
     targets.map((t) => publishSummary(userId, t.callerId, t.sealed))

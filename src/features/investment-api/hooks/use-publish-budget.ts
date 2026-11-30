@@ -4,6 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getWeeklyBudget, setWeeklyBudget } from '../actions/publish-budget';
 import { publishInvestmentSummary } from '../actions/publish-summary';
 
+export type SummaryHolding = {
+  ticker: string;
+  market: 'SG' | 'US';
+  shares: number;
+};
+
 export const WEEKLY_BUDGET_KEY = ['invest-weekly-budget'] as const;
 
 export function useWeeklyBudget() {
@@ -23,8 +29,13 @@ export function useSetWeeklyBudget() {
   });
 }
 
+export type PublishSummaryInput = {
+  surplus: number;
+  holdings?: SummaryHolding[];
+};
+
 export function usePublishSummary() {
   return useMutation({
-    mutationFn: (surplus: number) => publishInvestmentSummary({ surplus }),
+    mutationFn: (input: PublishSummaryInput) => publishInvestmentSummary(input),
   });
 }
