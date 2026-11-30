@@ -10,7 +10,7 @@ import {
 } from '@/features/assets';
 import { computeHoldings, useTrades } from '@/features/equity';
 import { useExpenses } from '@/features/expenses';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { MAX_HOLDINGS } from '../lib/holdings-limit';
 import { toInvestable } from '../lib/investable';
 import { toPublishedHoldings } from '../lib/publish-holdings';
@@ -81,13 +81,12 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const investableKey =
     investable === undefined ? '-' : JSON.stringify(investable);
 
-  useEffect(() => {
-    if (surplus === null || !tradesSettled) return;
-    const key = `${userId}:${day}:${investableKey}:${holdingsKey}`;
-    if (published.current === key || inFlight.current === key) return;
+  // Reads the latest figures at publish time; the keys below are what trigger a republish.
+  const publish = useEffectEvent((key: string, figures: typeof surplus) => {
+    if (figures === null) return;
     inFlight.current = key;
     mutate(
-      { surplus, investable, holdings },
+      { surplus: figures, investable, holdings },
       {
         onSuccess: (result) => {
           if (result.published > 0) published.current = key;
@@ -97,7 +96,12 @@ export function usePublishSummaryOnUnlock(userId: string): void {
         },
       }
     );
-    // holdings and investable are read at publish time; their keys are the triggers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keys stand in for the objects
-  }, [userId, day, surplus, investableKey, holdingsKey, tradesSettled, mutate]);
+  });
+
+  useEffect(() => {
+    if (surplus === null || !tradesSettled) return;
+    const key = `${userId}:${day}:${investableKey}:${holdingsKey}`;
+    if (published.current === key || inFlight.current === key) return;
+    publish(key, surplus);
+  }, [userId, day, surplus, investableKey, holdingsKey, tradesSettled]);
 }
