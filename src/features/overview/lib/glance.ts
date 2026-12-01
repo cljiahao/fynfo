@@ -1,6 +1,10 @@
 import type { SnapshotData } from '@/features/assets';
 import type { ExpenseData } from '@/features/expenses';
-import { isCountedInExpenseTotals } from '@/features/expenses';
+import {
+  isCountedInExpenseTotals,
+  isSpendingRecord,
+  ledgerEffect,
+} from '@/features/expenses';
 import type { SalaryData } from '@/features/salary';
 
 type AssetEntryData = SnapshotData['entries'][number];
@@ -123,15 +127,6 @@ export function salaryGlance(salary: SalaryData[]): SalaryGlance | undefined {
   };
 }
 
-function userAmount(expense: ExpenseData): number {
-  if (expense.splitType === 'shared' && expense.splits.length > 0) {
-    return (
-      expense.amount - expense.splits.reduce((sum, s) => sum + s.amount, 0)
-    );
-  }
-  return expense.amount;
-}
-
 export interface SpendingGlance {
   /** Counted personal spending in the month. */
   total: number;
@@ -152,13 +147,14 @@ export function spendingGlance(
   let lastExpenseDate: string | undefined;
   let firstKey: string | undefined;
   for (const expense of expenses) {
-    if (!isCountedInExpenseTotals(expense.type)) continue;
+    if (!isCountedInExpenseTotals(expense.type) || !isSpendingRecord(expense))
+      continue;
     const day = expense.date.slice(0, 10);
     if (!lastExpenseDate || day > lastExpenseDate) lastExpenseDate = day;
     const key = expense.date.slice(0, 7);
     if (key < month && (!firstKey || key < firstKey)) firstKey = key;
     if (key < windowStart || key > month) continue;
-    const amount = userAmount(expense);
+    const amount = ledgerEffect(expense);
     monthTotals.set(key, (monthTotals.get(key) ?? 0) + amount);
     if (key === month) {
       categoryTotals.set(

@@ -10,10 +10,7 @@ import {
   snapshotFormSchema,
 } from '@/features/assets/schemas';
 import type { ScenarioRecord, SnapshotData } from '@/features/assets/types';
-import {
-  buildExportEnvelope,
-  serializeExport,
-} from '@/features/profile/lib/export-data';
+import { buildExportEnvelope } from '@/features/profile/lib/export-data';
 import {
   deleteSalaryRecord,
   getSalaryRecord,
@@ -188,8 +185,8 @@ it('preserves legacy schemas and version3 export keys including scenario source 
     recurringTemplates: [],
   };
   const envelope = buildExportEnvelope(data, '2026-10-10T00:00:00Z');
-  expect(envelope.version).toBe(5);
-  expect(JSON.parse(serializeExport(envelope))).toMatchObject({
+  expect(envelope.version).toBe(6);
+  expect(JSON.parse(JSON.stringify(envelope))).toMatchObject({
     data: {
       snapshots: [{ id: '0000-01' }, { id: '2026-02' }],
       salary: [{ id: '0000-01' }, { id: '2026-02' }],

@@ -55,10 +55,11 @@ export async function insertImportedExpense(
   let sent = false;
   try {
     const { userId, dek, supabase } = await requireActionContext();
-    const [item, info, amount] = await Promise.all([
+    const [item, info, amount, kind] = await Promise.all([
       encryptPayload(value.item, dek),
       encryptPayload(value.info, dek),
       encryptPayload(String(value.amount), dek),
+      value.kind ? encryptPayload(value.kind, dek) : null,
     ]);
     sent = true;
     const { error } = await supabase.from('expense_records').insert({
@@ -70,6 +71,7 @@ export async function insertImportedExpense(
       info,
       amount,
       split_type: 'self',
+      ...(kind ? { kind } : {}),
     });
     if (!error) return { id: value.id, status: 'confirmed' };
     if (error.code === '23505') {
@@ -128,10 +130,11 @@ export async function insertImportedExpenses(
       }));
     const records = await Promise.all(
       values.map(async (value) => {
-        const [item, info, amount] = await Promise.all([
+        const [item, info, amount, kind] = await Promise.all([
           encryptPayload(value.item, dek),
           encryptPayload(value.info, dek),
           encryptPayload(String(value.amount), dek),
+          value.kind ? encryptPayload(value.kind, dek) : null,
         ]);
         return {
           id: value.id,
@@ -142,6 +145,7 @@ export async function insertImportedExpenses(
           info,
           amount,
           split_type: value.splitType,
+          ...(kind ? { kind } : {}),
         };
       })
     );

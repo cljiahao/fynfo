@@ -6,6 +6,36 @@ export function isCountedInExpenseTotals(type: ExpenseType): boolean {
   return !EXPENSE_TOTAL_EXCLUDED_TYPES.includes(type);
 }
 
+/**
+ * Signed effect of a record on personal spending: an expense is the user's
+ * own share (gross minus others' splits), a refund subtracts, and transfers
+ * and card repayments do not count. Every spending total reads through this
+ * so a new kind cannot be summed as an expense by one consumer.
+ */
+export function ledgerEffect(
+  expense: Pick<ExpenseData, 'amount' | 'splitType' | 'splits' | 'kind'>
+): number {
+  switch (expense.kind) {
+    case 'refund':
+      return -expense.amount;
+    case 'transfer':
+    case 'card_repayment':
+      return 0;
+    default:
+      if (expense.splitType === 'shared' && expense.splits.length > 0) {
+        return (
+          expense.amount - expense.splits.reduce((sum, s) => sum + s.amount, 0)
+        );
+      }
+      return expense.amount;
+  }
+}
+
+/** Transfers and card repayments are not spending, so they must not even shape month spans or "last expense" dates. */
+export function isSpendingRecord(expense: Pick<ExpenseData, 'kind'>): boolean {
+  return expense.kind !== 'transfer' && expense.kind !== 'card_repayment';
+}
+
 export function generateId(): string {
   return `exp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }

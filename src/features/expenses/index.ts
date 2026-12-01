@@ -6,6 +6,7 @@ export {
 export * from './components';
 export {
   EXPENSE_KEY,
+  EXPENSE_KINDS,
   EXPENSE_TYPE_LABELS,
   IMPORT_REQUEST_TIMEOUT_MS,
   IMPORT_SAVE_GROUP_SIZE,
@@ -24,5 +25,14 @@ export type {
   ImportedExpenseInput,
 } from './lib/import-expense';
 export { getSplitAllocationError } from './lib/split-amounts';
-export { isCountedInExpenseTotals } from './lib/utils';
-export type { ExpenseData, ExpenseSplitData, ExpenseType } from './types';
+export {
+  isCountedInExpenseTotals,
+  isSpendingRecord,
+  ledgerEffect,
+} from './lib/utils';
+export type {
+  ExpenseData,
+  ExpenseKind,
+  ExpenseSplitData,
+  ExpenseType,
+} from './types';

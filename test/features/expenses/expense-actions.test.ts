@@ -400,3 +400,91 @@ describe('expense-actions — getDistinctPeople', () => {
     await expect(getDistinctPeople()).rejects.toThrow('people read failed');
   });
 });
+
+describe('expense-actions — kind', () => {
+  it('stores a non-expense kind as ciphertext in the RPC record', async () => {
+    const fake = setSupabase();
+    const { upsertExpense } =
+      await import('@/features/expenses/actions/expense-actions');
+    await upsertExpense({
+      ...validExpense,
+      splitType: 'self',
+      splits: [],
+      kind: 'card_repayment',
+    });
+    const record = (fake.calls.rpc[0].args as Record<string, unknown>)
+      .p_record as Record<string, string>;
+    expect(record.kind).not.toBe('card_repayment');
+    expect(await decryptPayload(record.kind, DEK)).toBe('card_repayment');
+  });
+
+  it('sends a null kind for plain expenses', async () => {
+    const fake = setSupabase();
+    const { upsertExpense } =
+      await import('@/features/expenses/actions/expense-actions');
+    await upsertExpense(validExpense);
+    const record = (fake.calls.rpc[0].args as Record<string, unknown>)
+      .p_record as Record<string, unknown>;
+    expect(record.kind).toBeNull();
+  });
+
+  it('rejects a refund with a shared split before any database call', async () => {
+    const fake = setSupabase();
+    const { upsertExpense } =
+      await import('@/features/expenses/actions/expense-actions');
+    await expect(
+      upsertExpense({ ...validExpense, kind: 'refund' })
+    ).rejects.toThrow();
+    expect(fake.calls.rpc).toEqual([]);
+  });
+
+  it('decrypts kind on read and leaves it absent for null rows', async () => {
+    const base = {
+      date: '2026-06-01',
+      type: 'groceries',
+      item: await encryptPayload('x', DEK),
+      info: await encryptPayload('', DEK),
+      amount: await encryptPayload('9', DEK),
+      split_type: 'self',
+    };
+    setSupabase({
+      selectDataByTable: {
+        expense_records: [
+          { ...base, id: 'r', kind: await encryptPayload('refund', DEK) },
+          { ...base, id: 'n', kind: null },
+        ],
+        expense_splits: [],
+      },
+    });
+    const { getExpenses } =
+      await import('@/features/expenses/actions/expense-actions');
+    const result = await getExpenses();
+    expect(result.find((e) => e.id === 'r')?.kind).toBe('refund');
+    expect(result.find((e) => e.id === 'n')).not.toHaveProperty('kind');
+  });
+
+  it('treats an unknown or corrupt kind as a plain expense', async () => {
+    const base = {
+      date: '2026-06-01',
+      type: 'groceries',
+      item: await encryptPayload('x', DEK),
+      info: await encryptPayload('', DEK),
+      amount: await encryptPayload('9', DEK),
+      split_type: 'self',
+    };
+    setSupabase({
+      selectDataByTable: {
+        expense_records: [
+          { ...base, id: 'u', kind: await encryptPayload('bogus', DEK) },
+          { ...base, id: 'o', kind: await encryptPayload('Refund', DEK) },
+        ],
+        expense_splits: [],
+      },
+    });
+    const { getExpenses } =
+      await import('@/features/expenses/actions/expense-actions');
+    const result = await getExpenses();
+    expect(result).toHaveLength(2);
+    for (const expense of result) expect(expense).not.toHaveProperty('kind');
+  });
+});

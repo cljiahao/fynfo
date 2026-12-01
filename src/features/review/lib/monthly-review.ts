@@ -1,7 +1,20 @@
 import { calculateTotal, type SnapshotData } from '@/features/assets';
-import type { ExpenseData } from '@/features/expenses';
+import { ledgerEffect, type ExpenseData } from '@/features/expenses';
 import type { SalaryData } from '@/features/salary';
 import { YYYY_MM } from '@/lib/zod-utils';
+
+/** Plain expenses stay in integer cents so large amounts do not lose a cent; other kinds take their signed effect from the ledger. */
+function personalCents(
+  record: ExpenseData,
+  grossCents: number,
+  otherCents: number
+): number | null {
+  if ((record.kind ?? 'expense') !== 'expense')
+    return Math.round(ledgerEffect(record) * 100);
+  return record.splitType === 'shared' && otherCents > grossCents
+    ? null
+    : grossCents - otherCents;
+}
 
 export function buildMonthlyReview(
   month: string,
@@ -40,10 +53,7 @@ export function buildMonthlyReview(
         item: record.item,
         grossCents,
         otherCents,
-        personalCents:
-          record.splitType === 'shared' && otherCents > grossCents
-            ? null
-            : grossCents - otherCents,
+        personalCents: personalCents(record, grossCents, otherCents),
       };
     });
   const snapshot = snapshots.find((record) => record.id === period);

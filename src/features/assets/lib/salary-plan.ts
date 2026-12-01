@@ -1,5 +1,9 @@
 import type { ExpenseData } from '@/features/expenses';
-import { isCountedInExpenseTotals } from '@/features/expenses';
+import {
+  isCountedInExpenseTotals,
+  isSpendingRecord,
+  ledgerEffect,
+} from '@/features/expenses';
 import { formatSGD } from '@/lib/utils/currency';
 import { DEFAULT_INSURANCE_PCT, SHORTFALL_IMPACT_MONTHS } from '../constants';
 import type { AssetCategory, SnapshotData } from '../types';
@@ -15,13 +19,6 @@ export function sumByCategory(
   return entries
     .filter((e) => e.category === category)
     .reduce((sum, e) => sum + e.amount, 0);
-}
-
-function userExpenseAmount(e: ExpenseData): number {
-  if (e.splitType === 'shared' && e.splits.length > 0) {
-    return e.amount - e.splits.reduce((sum, s) => sum + s.amount, 0);
-  }
-  return e.amount;
 }
 
 export interface RecentAvgExpense {
@@ -55,9 +52,14 @@ function recentMonthlyAverage(
   for (const e of expenses) {
     const key = e.date.slice(0, 7);
     if (key < start || key >= end) continue;
-    if (historyInclude(e) && (first === null || key < first)) first = key;
-    if (!include(e)) continue;
-    monthTotals.set(key, (monthTotals.get(key) ?? 0) + userExpenseAmount(e));
+    if (
+      isSpendingRecord(e) &&
+      historyInclude(e) &&
+      (first === null || key < first)
+    )
+      first = key;
+    if (!isSpendingRecord(e) || !include(e)) continue;
+    monthTotals.set(key, (monthTotals.get(key) ?? 0) + ledgerEffect(e));
   }
   if (monthTotals.size === 0 || first === null) {
     return { average: 0, monthsUsed: 0 };

@@ -32,6 +32,7 @@ export function sameExpenseValues(a: ExpenseData, b: ExpenseData): boolean {
     a.info === b.info &&
     a.amount === b.amount &&
     a.splitType === b.splitType &&
+    (a.kind ?? 'expense') === (b.kind ?? 'expense') &&
     a.splits.length === b.splits.length &&
     a.splits.every((split, index) => {
       const other = b.splits[index];

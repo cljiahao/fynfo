@@ -74,7 +74,18 @@ const expense = z
     splits: rowList(
       z.strictObject({ person: identity, amount, settled: z.boolean() })
     ),
+    // Files written before ledger kinds have no field; absent means expense.
+    kind: z
+      .enum(['expense', 'refund', 'transfer', 'card_repayment'])
+      .optional(),
   })
+  .refine(
+    (row) =>
+      row.kind === undefined ||
+      row.kind === 'expense' ||
+      row.splitType === 'self',
+    'Only expenses can be split.'
+  )
   .refine((row) => {
     if (row.splitType === 'self') return row.splits.length === 0;
     const cents = Math.round(row.amount * 100);
@@ -114,6 +125,8 @@ const trade = z.strictObject({
   date,
   broker: text.min(1).max(64),
   ticker,
+  // Absent on trades saved before markets were recorded.
+  market: z.enum(['SG', 'US']).optional(),
   action: z.enum(['buy', 'sell']),
   shares: positive,
   price: positive,
@@ -192,7 +205,14 @@ const common = {
   trades: rowList(trade),
   plannerSettings: planner.nullable(),
 };
-const envelope = z.discriminatedUnion('version', [
+const currentData = z.strictObject({
+  ...common,
+  dividends: rowList(dividend),
+  scenarios: z.array(scenario).max(10),
+  merchantRules: merchantRulesSchema,
+  recurringTemplates: recurringTemplatesSchema,
+});
+export const exportEnvelopeSchema = z.discriminatedUnion('version', [
   z.strictObject({
     version: z.literal(1),
     app: z.literal('fynfo'),
@@ -230,24 +250,29 @@ const envelope = z.discriminatedUnion('version', [
     version: z.literal(5),
     app: z.literal('fynfo'),
     exportedAt: timestamp,
-    data: z.strictObject({
-      ...common,
-      dividends: rowList(dividend),
-      scenarios: z.array(scenario).max(10),
-      merchantRules: merchantRulesSchema,
-      recurringTemplates: recurringTemplatesSchema,
-    }),
+    data: currentData,
+  }),
+  z.strictObject({
+    version: z.literal(6),
+    app: z.literal('fynfo'),
+    exportedAt: timestamp,
+    data: currentData,
   }),
 ]);
 
 export interface ExportReviewSummary {
-  version: 1 | 2 | 3 | 4 | 5;
+  version: 1 | 2 | 3 | 4 | 5 | 6;
   exportedAt: string;
   counts: Record<ExportReviewDomain, number | null>;
   warnings: string[];
 }
 export type ExportReviewResult =
   | { ok: true; summary: ExportReviewSummary }
+  | { ok: false; error: string };
+
+export type ExportEnvelopeParsed = z.output<typeof exportEnvelopeSchema>;
+export type ExportParseResult =
+  | { ok: true; summary: ExportReviewSummary; envelope: ExportEnvelopeParsed }
   | { ok: false; error: string };
 
 function hasDuplicates(values: (string | undefined)[]): boolean {
@@ -258,6 +283,13 @@ function hasDuplicates(values: (string | undefined)[]): boolean {
 /** Inspect transient plaintext locally. Return only counts and fixed diagnostics;
  * never the file, financial rows, values, or arbitrary untrusted field names. */
 export function reviewExportJson(content: string): ExportReviewResult {
+  const result = parseExportJson(content);
+  return result.ok ? { ok: true, summary: result.summary } : result;
+}
+
+/** Same checks as `reviewExportJson`, also returning the validated envelope so
+ * a restore can write exactly what the dry run summarized. */
+export function parseExportJson(content: string): ExportParseResult {
   if (new TextEncoder().encode(content).length > EXPORT_REVIEW_MAX_BYTES)
     return {
       ok: false,
@@ -275,7 +307,7 @@ export function reviewExportJson(content: string): ExportReviewResult {
         'The file is not unambiguous JSON within the 32-level nesting limit. Choose an original Fynfo JSON export.',
     };
   }
-  const result = envelope.safeParse(parsed);
+  const result = exportEnvelopeSchema.safeParse(parsed);
   if (!result.success) {
     const issueDomain = result.error.issues.find(
       (issue) =>
@@ -289,7 +321,7 @@ export function reviewExportJson(content: string): ExportReviewResult {
       ok: false,
       error: label
         ? `${label} contains unsupported or invalid fields. Check that domain in the original export; no records were changed.`
-        : 'This file does not match a supported Fynfo export (versions 1–5). Check its version and required fields; no records were changed.',
+        : 'This file does not match a supported Fynfo export (versions 1–6). Check its version and required fields; no records were changed.',
     };
   }
   const { data, version, exportedAt } = result.data;
@@ -350,5 +382,9 @@ export function reviewExportJson(content: string): ExportReviewResult {
   if (version < 3) warnings.push(EXPORT_REVIEW_WARNINGS.scenarios);
   if (version < 4) warnings.push(EXPORT_REVIEW_WARNINGS.merchantRules);
   if (version < 5) warnings.push(EXPORT_REVIEW_WARNINGS.recurringTemplates);
-  return { ok: true, summary: { version, exportedAt, counts, warnings } };
+  return {
+    ok: true,
+    summary: { version, exportedAt, counts, warnings },
+    envelope: result.data,
+  };
 }

@@ -368,7 +368,7 @@ it('split selector option Enter stages a new split without dispatching a row sav
   addDraft('Portal generated draft', 11);
   const row = screen.getByDisplayValue('Portal generated draft').closest('tr');
   if (!row) throw new Error('Missing new row');
-  await userEvent.click(within(row).getByRole('combobox'));
+  await userEvent.click(within(row).getByRole('combobox', { name: 'Split' }));
   const option = screen.getByRole('option', { name: 'Shared' });
   option.focus();
   await userEvent.keyboard('{Enter}');
@@ -387,7 +387,7 @@ it('does not let Enter in an open split selector save the new row', async () => 
     .getByDisplayValue('Open portal generated draft')
     .closest('tr');
   if (!row) throw new Error('Missing new row');
-  await userEvent.click(within(row).getByRole('combobox'));
+  await userEvent.click(within(row).getByRole('combobox', { name: 'Split' }));
   expect(screen.getByRole('option', { name: 'Shared' })).toBeInTheDocument();
   fireEvent.keyDown(row, { key: 'Enter' });
   expect(boundary.save).not.toHaveBeenCalled();
@@ -395,7 +395,7 @@ it('does not let Enter in an open split selector save the new row', async () => 
   fireEvent.keyDown(within(row).getByRole('spinbutton'), { key: 'Enter' });
   expect(boundary.save).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('option')).not.toBeInTheDocument();
-  expect(within(row).getByRole('combobox')).toBeDisabled();
+  expect(within(row).getByRole('combobox', { name: 'Split' })).toBeDisabled();
 });
 
 it.each(['resolve', 'reject'] as const)(

@@ -12,7 +12,7 @@ import type { ProfileData } from '../types';
 
 /** Envelope schema version. Bump when `ExportData` shape changes; a future
  *  import branches on this to migrate older backups. */
-export const EXPORT_VERSION = 5;
+export const EXPORT_VERSION = 6;
 
 /** A tax-relief row carrying its year (reliefs are stored per year). */
 export type TaxReliefExport = TaxReliefData & { year: number };
@@ -45,14 +45,4 @@ export function buildExportEnvelope(
   exportedAt: string
 ): ExportEnvelope {
   return { version: EXPORT_VERSION, app: 'fynfo', exportedAt, data };
-}
-
-/** Pretty-printed JSON for the downloaded file. */
-export function serializeExport(envelope: ExportEnvelope): string {
-  return JSON.stringify(envelope, null, 2);
-}
-
-/** `fynfo-backup-YYYY-MM-DD.json` for the given date. */
-export function exportFileName(date: Date): string {
-  return `fynfo-backup-${date.toISOString().slice(0, 10)}.json`;
 }

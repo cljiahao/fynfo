@@ -1,4 +1,6 @@
 export const EXPORT_REVIEW_MAX_BYTES = 1024 * 1024;
+// Sealed files carry base64 ciphertext, so they exceed the 1 MiB plaintext cap.
+export const EXPORT_REVIEW_FILE_MAX_BYTES = 2 * 1024 * 1024;
 export const EXPORT_REVIEW_MAX_ROWS = 10_000;
 export const EXPORT_REVIEW_MAX_STRING = 4096;
 export const EXPORT_REVIEW_MAX_DEPTH = 32;

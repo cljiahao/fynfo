@@ -8,6 +8,7 @@ import { ExportDataCard } from '@/features/profile/components/export-data-card';
 import { useExportData } from '@/features/profile/hooks/use-export-data';
 import { openBackup } from '@/features/profile/lib/backup-envelope';
 import type { ExportData } from '@/features/profile/lib/export-data';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import {
   act,
@@ -19,6 +20,18 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { salaryRow } from '../../helpers/salary-fixture';
+
+vi.mock('@/features/profile/actions/restore-actions', () => ({
+  restorePersonalData: vi.fn(),
+}));
+
+function renderCard() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ExportDataCard />
+    </QueryClientProvider>
+  );
+}
 
 const state = vi.hoisted(() => ({
   profile: vi.fn(),
@@ -278,7 +291,7 @@ it.each([
       PASS
     );
     expect(parsed).toEqual({
-      version: 5,
+      version: 6,
       app: 'fynfo',
       exportedAt: expect.any(String),
       data,
@@ -310,7 +323,7 @@ it('omits internal snapshot identity and lossless revision from the export', asy
     PASS
   );
   expect(parsed).toEqual({
-    version: 5,
+    version: 6,
     app: 'fynfo',
     exportedAt: expect.any(String),
     data: NONEMPTY,
@@ -413,7 +426,7 @@ it('releases temporary download resources after click failure and permits retry'
 });
 
 it('explains material export limitations beside the existing action', () => {
-  render(<ExportDataCard />);
+  renderCard();
   expect(screen.getByText(/saved planning scenarios/)).not.toBeVisible();
   fireEvent.click(screen.getByText(/What.s included/));
   expect(screen.getByText(/saved planning scenarios/)).toBeVisible();
@@ -469,7 +482,7 @@ it.each([false, true])(
 );
 
 it('rejects short and mismatched passphrases before exporting', async () => {
-  render(<ExportDataCard />);
+  renderCard();
   fireEvent.click(screen.getByRole('button', { name: 'Export my data' }));
   const submit = screen.getByRole('button', { name: 'Encrypt and export' });
   const [pass, confirm] = screen.getAllByLabelText(/passphrase/i);

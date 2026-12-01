@@ -1,6 +1,6 @@
 import { RECORD_ID } from '@/lib/zod-utils';
 import { z } from 'zod';
-import { EXPENSE_TYPES } from './constants';
+import { EXPENSE_KINDS, EXPENSE_TYPES } from './constants';
 import { getSplitAllocationError } from './lib/split-amounts';
 
 const CALENDAR_DATE = z.iso.date();
@@ -43,7 +43,15 @@ export const expenseDataSchema = z
     amount: z.number().positive().finite(),
     splitType: z.enum(['self', 'shared']),
     splits: z.array(expenseSplitSchema),
+    kind: z.enum(EXPENSE_KINDS).optional(),
   })
+  .refine(
+    (expense) =>
+      expense.kind === undefined ||
+      expense.kind === 'expense' ||
+      expense.splitType === 'self',
+    { message: 'Only expenses can be split', path: ['kind'] }
+  )
   .refine(
     (expense) =>
       expense.splitType !== 'shared' ||

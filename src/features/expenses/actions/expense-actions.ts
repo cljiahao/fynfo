@@ -1,7 +1,7 @@
 'use server';
 
 import { requireActionContext } from '@/lib/action-guard';
-import { encryptPayload } from '@/lib/crypto';
+import { decryptPayload, encryptPayload } from '@/lib/crypto';
 import { decryptNumber, decryptOptionalString } from '@/lib/crypto-fields';
 import { throwIfSupabaseError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
@@ -10,8 +10,8 @@ import { parseOrThrow } from '@/lib/validation/parse-or-throw';
 import { withDeadline } from '@/lib/with-deadline';
 import { RECORD_ID } from '@/lib/zod-utils';
 import { randomUUID } from 'crypto';
-import type { z } from 'zod';
-import { EXPENSE_READ_TIMEOUT_MS } from '../constants';
+import { z } from 'zod';
+import { EXPENSE_KINDS, EXPENSE_READ_TIMEOUT_MS } from '../constants';
 import {
   expenseDataSchema,
   expenseRangeSchema,
@@ -33,6 +33,7 @@ type ExpenseRow = {
   info: string | null;
   amount: string;
   split_type: string;
+  kind: string | null;
 };
 
 type DateRange = z.infer<typeof expenseRangeSchema>;
@@ -101,7 +102,7 @@ async function readExpensesTimed(
       (from, to) => {
         let query = supabase
           .from('expense_records')
-          .select('id, date, type, item, info, amount, split_type', {
+          .select('id, date, type, item, info, amount, split_type, kind', {
             count: 'exact',
           })
           .eq('user_id', userId);
@@ -182,6 +183,10 @@ async function readExpensesTimed(
         }))
       );
 
+      const parsedKind = r.kind
+        ? z.enum(EXPENSE_KINDS).safeParse(decryptPayload(r.kind, dek))
+        : null;
+      const kind = parsedKind?.success ? parsedKind.data : undefined;
       return {
         id: r.id,
         date: r.date,
@@ -191,6 +196,7 @@ async function readExpensesTimed(
         amount: await decryptNumber(r.amount, dek),
         splitType: r.split_type as 'self' | 'shared',
         splits: decryptedSplits,
+        ...(kind && kind !== 'expense' ? { kind } : {}),
       };
     })
   );
@@ -240,6 +246,11 @@ export async function upsertExpense(data: ExpenseData): Promise<void> {
     encryptPayload(data.amount.toString(), dek),
   ]);
 
+  const encKind =
+    data.kind && data.kind !== 'expense'
+      ? await encryptPayload(data.kind, dek)
+      : null;
+
   const encSplits = await Promise.all(
     (data.splitType === 'shared' ? data.splits : []).map(async (s) => ({
       id: randomUUID(),
@@ -258,6 +269,7 @@ export async function upsertExpense(data: ExpenseData): Promise<void> {
       info: encInfo,
       amount: encAmount,
       split_type: data.splitType,
+      kind: encKind,
     },
     p_splits: encSplits,
   });
