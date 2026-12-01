@@ -38,7 +38,7 @@ describe('DBS PayLah layout', () => {
   it('reads only transaction rows across both pages', () => {
     expect(rows.map((row) => [row.date, row.description, row.amount])).toEqual([
       ['2026-10-02', 'EXAMPLE CAFE SINGAPORE', '5.50'],
-      ['2026-10-03', 'TOP UP FROM TEST ACCOUNT', ''],
+      ['2026-10-03', 'TOP UP FROM TEST ACCOUNT', '50.00'],
       ['2026-10-10', 'SAMPLE MARKET SINGAPORE', '12.30'],
     ]);
   });

@@ -238,6 +238,23 @@ function suggestClassification(
       };
 }
 
+const SAVEABLE_KINDS: readonly StatementClassification[] = [
+  'expense',
+  'refund',
+  'transfer',
+  'card_repayment',
+];
+// Blockers that only protect a positive expense; a reviewer who picked a
+// non-expense kind has already read the source direction.
+const EXPENSE_ONLY_BLOCKERS = [
+  'A source refund',
+  'A source credit',
+  'Conflicting source signals',
+  'An unresolved reversal',
+];
+const REFUND_EVIDENCE = /\b(?:REFUND|CR|CREDIT|REVERSAL|REVERSED)\b|[-()]/i;
+const REFUND_NEEDS_CREDIT = 'A refund needs a credit in the source.';
+
 /** Source issues survive edits; a classification choice is not new amount or
  * currency evidence. This is local review status, never permission to save. */
 export function getStatementReview(
@@ -247,9 +264,20 @@ export function getStatementReview(
   if (row.isSummary) return { status: 'excluded', issues: row.issues };
   if (row.classification === 'unknown')
     return { status: 'unresolved', issues: row.issues };
-  if (row.classification !== 'expense')
+  if (!SAVEABLE_KINDS.includes(row.classification))
     return { status: 'excluded', issues: row.issues };
-  const issues = [...row.issues];
+  const issues =
+    row.classification === 'expense'
+      ? [...row.issues]
+      : row.issues.filter(
+          (issue) =>
+            !EXPENSE_ONLY_BLOCKERS.some((blocker) => issue.startsWith(blocker))
+        );
+  if (
+    row.classification === 'refund' &&
+    !REFUND_EVIDENCE.test(row.source.map((line) => line.text).join(' '))
+  )
+    issues.push(REFUND_NEEDS_CREDIT);
   if (
     !calendar.safeParse(row.date).success ||
     row.date < period.from ||
@@ -294,7 +322,13 @@ function qualifyRow(
         ? values[0]
         : undefined;
   const amountText = chosen?.[0] ?? '';
-  const normalized = amountText.replace(/^(SGD|S\$|\$)\s*/i, '').trim();
+  const normalized = amountText
+    .trim()
+    .replace(/^(SGD|S\$|\$)\s*/i, '')
+    .replace(/\s*CR$/i, '')
+    .replace(/^[+-]\s*|^\(\s*|\s*\)$/g, '')
+    .trim();
+  const sourceCredit = Boolean(chosen && /\bCR\b|[-()]/i.test(chosen[0]));
   const amount = positiveStatementAmount(normalized)
     ? normalized.replaceAll(',', '')
     : '';
@@ -330,13 +364,21 @@ function qualifyRow(
     status: 'candidate',
     issues: [],
   };
+  if (sourceCredit) row.sourceCredit = true;
   if (isSummary) {
     row.amount = '';
     row.issues.push('Statement summary: not a transaction.');
   } else {
     if (suggestion.blocker) {
-      row.amount = '';
       row.issues.push(suggestion.blocker);
+      // A credit marker on a different column means the chosen amount is not
+      // the credited one, so it cannot be offered as the saved value.
+      if (
+        values.some(
+          (value) => value !== chosen && /\bCR\b|[-()]/i.test(value[0])
+        )
+      )
+        row.amount = '';
     }
     if (
       values.length > 1 &&

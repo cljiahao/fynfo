@@ -338,7 +338,7 @@ describe('HSBC OCR layout', () => {
       {
         date: '2026-09-11',
         description: 'PAYMENT VIA TESTBANK',
-        amount: '',
+        amount: '1000.00',
         status: 'excluded',
       },
       {

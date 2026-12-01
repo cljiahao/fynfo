@@ -88,8 +88,8 @@ describe('conservative local statement parsing', () => {
     });
     expect(rows[2]).toMatchObject({
       classification: 'card_repayment',
-      amount: '',
-      status: 'excluded',
+      amount: '24.10',
+      status: 'candidate',
     });
   });
   it('does not guess UOB billed amounts for missing dates, multiple amounts or another page without a header', () => {
@@ -112,16 +112,16 @@ describe('conservative local statement parsing', () => {
   });
   it.each([
     ['MARKET SGD 12.30', 'expense', 'candidate'],
-    ['REFUND SGD 5.00 CR', 'refund', 'excluded'],
-    ['REFUND SGD 5.00', 'refund', 'excluded'],
-    ['SHOP SGD 5.00 REFUND', 'refund', 'excluded'],
-    ['TRANSFER TO SAVINGS SGD 200.00', 'transfer', 'excluded'],
-    ['TRANSFER FROM SAVINGS SGD 200.00 CR', 'transfer', 'excluded'],
-    ['CARD PAYMENT SGD 100.00 CR', 'card_repayment', 'excluded'],
-    ['BANK SGD 100.00 CARD PAYMENT', 'card_repayment', 'excluded'],
-    ['BANK SGD 100.00 TRANSFER', 'transfer', 'excluded'],
-    ['CREDIT CARD REPAYMENT SGD 100.00', 'card_repayment', 'excluded'],
-    ['PAYMENT THANK YOU SGD 100.00 CR', 'card_repayment', 'excluded'],
+    ['REFUND SGD 5.00 CR', 'refund', 'candidate'],
+    ['REFUND SGD 5.00', 'refund', 'candidate'],
+    ['SHOP SGD 5.00 REFUND', 'refund', 'candidate'],
+    ['TRANSFER TO SAVINGS SGD 200.00', 'transfer', 'candidate'],
+    ['TRANSFER FROM SAVINGS SGD 200.00 CR', 'transfer', 'candidate'],
+    ['CARD PAYMENT SGD 100.00 CR', 'card_repayment', 'candidate'],
+    ['BANK SGD 100.00 CARD PAYMENT', 'card_repayment', 'candidate'],
+    ['BANK SGD 100.00 TRANSFER', 'transfer', 'candidate'],
+    ['CREDIT CARD REPAYMENT SGD 100.00', 'card_repayment', 'candidate'],
+    ['PAYMENT THANK YOU SGD 100.00 CR', 'card_repayment', 'candidate'],
     ['MARKET SGD -3.00', 'other_credit', 'excluded'],
     ['MARKET SGD (3.00)', 'other_credit', 'excluded'],
     ['MARKET SGD 3.00 CR', 'other_credit', 'excluded'],
@@ -161,7 +161,7 @@ describe('conservative local statement parsing', () => {
       'uob',
       period
     );
-    expect(row.amount).toBe('');
+    expect(row.amount).toBe('3.00');
     const edited = {
       ...row,
       classification: 'expense' as const,
@@ -187,7 +187,7 @@ describe('conservative local statement parsing', () => {
     ).toBe('candidate');
     expect(
       getStatementReview({ ...row, classification: 'transfer' }, period).status
-    ).toBe('excluded');
+    ).toBe('candidate');
     expect(row.classification).toBe('unknown');
   });
   it('revalidates draft fields and never clears original extraction issues', () => {
@@ -265,9 +265,7 @@ describe('conservative local statement parsing', () => {
           getStatementReview({ ...row, classification: 'expense' }, period)
             .status
         ).toBe('unresolved');
-        expect(getStatementReview(row, period).status).toBe(
-          description === 'PAYMENT' ? 'unresolved' : 'excluded'
-        );
+        expect(getStatementReview(row, period).status).toBe('unresolved');
       }
     }
   );
@@ -305,9 +303,10 @@ describe('conservative local statement parsing', () => {
     expect(rows[0].description).toBe('LONG MERCHANT MERCHANT DESCRIPTION');
     expect(rows[1].amount).toBe('13.80');
     expect(rows.slice(2).map((row) => row.status)).toEqual([
-      'excluded',
-      'excluded',
+      'candidate',
+      'candidate',
     ]);
+    expect(rows.slice(2).map((row) => row.amount)).toEqual(['5.00', '100.00']);
   });
   it('does not invent an SGD conversion or normalize invalid money', () => {
     const rows = parseStatementLines(
@@ -325,9 +324,9 @@ describe('conservative local statement parsing', () => {
       'unresolved',
       'excluded',
     ]);
-    expect(rows.every((row) => row.amount === '')).toBe(true);
+    expect(rows.map((row) => row.amount)).toEqual(['', '', '3.00']);
   });
-  it('excludes dated summaries and transfers while retaining their source', () => {
+  it('keeps summaries excluded and reviews transfers while retaining their source', () => {
     const rows = parseStatementLines(
       lines(
         'HSBC',
@@ -337,7 +336,7 @@ describe('conservative local statement parsing', () => {
       'hsbc',
       period
     );
-    expect(rows.every((row) => row.status === 'excluded')).toBe(true);
+    expect(rows.map((row) => row.status)).toEqual(['excluded', 'candidate']);
     expect(rows[0].source[0].line).toBe(2);
   });
   it('does not truncate extra decimals, debit suffixes or unsafe amounts into suggestions', () => {
@@ -545,5 +544,54 @@ describe('deposit-account statements with bank DBS', () => {
 
   it('still falls back for DBS text with no header of either kind', () => {
     expect(parse('DBS', '20 Dec MARKET SGD 5.00')).toHaveLength(1);
+  });
+  it('lets a reviewer reclassify a blocked credit to a saveable kind', () => {
+    const [credit] = parseStatementLines(
+      lines('UOB', '20 DEC MARKET SGD 3.00 CR'),
+      'uob',
+      period
+    );
+    expect(credit.classification).toBe('other_credit');
+    expect(getStatementReview(credit, period).status).toBe('excluded');
+    for (const classification of [
+      'refund',
+      'transfer',
+      'card_repayment',
+    ] as const)
+      expect(
+        getStatementReview({ ...credit, classification }, period)
+      ).toMatchObject({ status: 'candidate', issues: [] });
+    expect(
+      getStatementReview({ ...credit, classification: 'expense' }, period)
+        .status
+    ).toBe('unresolved');
+  });
+  it('requires a source credit for a refund but not for a transfer', () => {
+    const [debit] = parseStatementLines(
+      lines('UOB', '20 DEC PAYMENT SGD 12.30'),
+      'uob',
+      period
+    );
+    expect(
+      getStatementReview({ ...debit, classification: 'refund' }, period)
+    ).toMatchObject({
+      status: 'unresolved',
+      issues: ['A refund needs a credit in the source.'],
+    });
+    expect(
+      getStatementReview({ ...debit, classification: 'transfer' }, period)
+        .status
+    ).toBe('candidate');
+  });
+  it('marks credit amounts and saves them as absolute values', () => {
+    const rows = parseStatementLines(
+      lines('UOB', '20 DEC SHOP SGD (3.00)', '21 DEC SHOP SGD 4.00'),
+      'uob',
+      period
+    );
+    expect(rows.map((row) => [row.amount, row.sourceCredit])).toEqual([
+      ['3.00', true],
+      ['4.00', undefined],
+    ]);
   });
 });

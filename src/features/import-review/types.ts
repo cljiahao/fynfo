@@ -38,6 +38,9 @@ export interface StatementCandidate {
   splits?: ExpenseSplitData[];
   manualMerchant: { description: boolean; category: boolean };
   amount: string;
+  /** Source marks the amount as a credit (CR, minus or parentheses); the
+   * amount itself stays absolute. */
+  sourceCredit?: boolean;
   category: string;
   classification: StatementClassification;
   suggestedClassification: StatementClassification;

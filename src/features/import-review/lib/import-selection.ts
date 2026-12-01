@@ -30,7 +30,10 @@ export function createImportInput(
     description: row.description,
     cents: Math.round(Number(row.amount.replaceAll(',', '')) * 100),
     note: row.note?.trim() || undefined,
-    splits: row.splits?.length ? row.splits : undefined,
+    splits:
+      row.classification === 'expense' && row.splits?.length
+        ? row.splits
+        : undefined,
     bank,
     period,
     // Confidence is review-only metadata; the save schema accepts no extra keys.
@@ -89,11 +92,57 @@ export function statementImportMatches(
     const other = entries.find(
       (candidate) =>
         candidate.key !== entry.key &&
+        candidate.input.classification === entry.input.classification &&
         samePurchase(entry.input, candidate.input)
     );
     if (other) partners.set(entry.key, other.key);
   }
   return partners;
+}
+
+const PAIR_WINDOW_DAYS = 3;
+const DAY_MS = 86_400_000;
+
+function pairCents(row: StatementCandidate): number | null {
+  const value = Number(row.amount.replaceAll(',', ''));
+  return row.amount && Number.isFinite(value) ? Math.round(value * 100) : null;
+}
+
+/** Flags a debit and a credit of equal amount within a few days of each other
+ * as a probable own-account transfer. It is a hint only: nothing is
+ * reclassified, and rows never pair across statements. A refund-kind row is
+ * skipped because a refund of a recent purchase has the same shape. */
+export function transferPairHints(
+  rows: StatementCandidate[]
+): Map<string, string> {
+  const hints = new Map<string, string>();
+  const eligible = rows.filter(
+    (row) =>
+      !row.isSummary &&
+      row.classification !== 'refund' &&
+      pairCents(row) !== null &&
+      calendarDay(row.date) !== null
+  );
+  for (const row of eligible) {
+    const partner = eligible.find(
+      (other) =>
+        other.id !== row.id &&
+        Boolean(other.sourceCredit) !== Boolean(row.sourceCredit) &&
+        pairCents(other) === pairCents(row) &&
+        Math.abs(
+          (calendarDay(other.date) as number) -
+            (calendarDay(row.date) as number)
+        ) <=
+          PAIR_WINDOW_DAYS * DAY_MS
+    );
+    if (partner) hints.set(row.id, partner.id);
+  }
+  return hints;
+}
+
+function calendarDay(date: string): number | null {
+  const time = Date.parse(date.slice(0, 10));
+  return Number.isNaN(time) ? null : time;
 }
 
 export function withoutRemoved<T extends { id: string }>(

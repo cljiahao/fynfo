@@ -272,7 +272,7 @@ it('updates classification counts, preserves the suggestion and restores it with
   });
   screen.getByText('Description and details').closest('details')!.open = true;
   fireEvent.change(screen.getByLabelText('Classification'), {
-    target: { value: 'transfer' },
+    target: { value: 'other_credit' },
   });
   expect(
     screen.getByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
@@ -317,13 +317,13 @@ it('keeps source credit blockers after expense overrides and prevents summary cl
   ]);
   setup();
   expect(
-    await screen.findByText(/0 expense suggestions, 0 unresolved, 2 excluded/)
+    await screen.findByText(/1 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
   fireEvent.change(screen.getByLabelText('Show transactions'), {
     target: { value: 'all' },
   });
   const repayment = within(
-    screen.getByRole('group', { name: 'Row 1: Excluded from expenses' })
+    screen.getByRole('group', { name: 'Row 1: Expense suggestion' })
   );
   expect(repayment.getByLabelText('Classification')).toHaveValue(
     'card_repayment'
@@ -392,7 +392,7 @@ it('preserves classification through Hide/Show, rejects hidden changes and clear
     target: { value: 'all' },
   });
   const classification = screen.getByLabelText('Classification');
-  fireEvent.change(classification, { target: { value: 'transfer' } });
+  fireEvent.change(classification, { target: { value: 'other_credit' } });
   fireEvent.click(
     screen.getByRole('button', { name: 'Hide amounts', hidden: true })
   );
@@ -402,14 +402,14 @@ it('preserves classification through Hide/Show, rejects hidden changes and clear
   ).toBeDisabled();
   expect(screen.getByText(/source rows:/).textContent).not.toMatch(/\d/);
   fireEvent.change(classification, { target: { value: 'expense' } });
-  expect(classification).toHaveValue('transfer');
+  expect(classification).toHaveValue('other_credit');
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', {
       name: 'Show amounts',
     })
   );
   expect(classification).toBeEnabled();
-  expect(classification).toHaveValue('transfer');
+  expect(classification).toHaveValue('other_credit');
   expect(
     screen.getByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
@@ -573,12 +573,68 @@ it('hides repayments, filters refunds and bulk-selects all eligible expenses acr
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('REFUND SHOP');
   fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
   expect(screen.getByText('0 selected · SGD 0.00')).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Select all 1 expense' })
+  );
+  expect(screen.getByText('1 selected · SGD 10.00')).toBeVisible();
+  expect(screen.getByText(/Refund: subtracts from Other/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Show transactions'), {
+    target: { value: 'transfers' },
+  });
+  expect(screen.getByLabelText('Item / Brand')).toHaveValue('CARD PAYMENT');
+  expect(screen.getByText('Does not count as spending')).toBeVisible();
   expect(
-    screen.getByRole('button', { name: 'Select all 0 expenses' })
-  ).toBeDisabled();
+    screen.getByRole('checkbox', { name: /Select expense from page 1/ })
+  ).toBeEnabled();
+});
+it('keeps other credits blocked until the reviewer picks a saveable kind', async () => {
+  mocks.extract.mockResolvedValue(
+    ['UOB SGD billed', '31 DEC MARKET SGD 3.00 CR'].map((text, index) => ({
+      page: 1,
+      line: index + 1,
+      text,
+    }))
+  );
+  setup();
   expect(
-    screen.getByText('No expenses left to select in this view.')
+    await screen.findByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Show transactions'), {
+    target: { value: 'all' },
+  });
+  expect(
+    screen.getByRole('checkbox', { name: /Select expense from page 1/ })
+  ).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Classification'), {
+    target: { value: 'refund' },
+  });
+  expect(
+    screen.getByRole('checkbox', { name: /Select expense from page 1/ })
+  ).toBeEnabled();
+  expect(screen.getByText(/1 expense suggestions/)).toBeVisible();
+});
+it('hints at a probable own-account transfer for an equal opposite amount within three days', async () => {
+  mocks.extract.mockResolvedValue(
+    [
+      'UOB SGD billed',
+      '20 DEC SHOP A SGD 40.00',
+      '23 DEC SHOP B SGD 40.00 CR',
+      '30 DEC SHOP C SGD 55.00',
+      '26 DEC SHOP D SGD 55.00 CR',
+      '31 DEC SHOP E SGD 60.00',
+      '31 DEC SHOP F SGD 61.00 CR',
+    ].map((text, index) => ({ page: 1, line: index + 1, text }))
+  );
+  setup();
+  await screen.findByText(/source rows:/);
+  fireEvent.change(screen.getByLabelText('Show transactions'), {
+    target: { value: 'all' },
+  });
+  expect(
+    screen.getAllByText(/Possible transfer between your own accounts/)
+  ).toHaveLength(2);
+  expect(screen.getByText(/matches row #2/)).toBeVisible();
+  expect(screen.getByText(/matches row #1/)).toBeVisible();
 });
 it('previews both original values before restoring and opens row rules in a dialog', async () => {
   setup();

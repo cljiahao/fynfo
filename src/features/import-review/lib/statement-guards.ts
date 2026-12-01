@@ -36,7 +36,10 @@ const SOURCE_CREDIT = /(\d[\d,]*\.\d{2})\s*CR\b/gi;
  * any total. */
 function rowCents(row: StatementCandidate): number {
   if (row.isSummary) return 0;
-  if (row.amount) return amountCents(row.amount);
+  if (row.amount)
+    return row.sourceCredit
+      ? -amountCents(row.amount)
+      : amountCents(row.amount);
   const credit = [
     ...row.source
       .map((line) => line.text)
