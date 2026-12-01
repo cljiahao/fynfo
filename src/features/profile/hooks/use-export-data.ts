@@ -15,16 +15,13 @@ import { getAllTaxReliefs, getSalaryRecords } from '@/features/salary';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { getProfile } from '../actions/profile-actions';
-import {
-  buildExportEnvelope,
-  exportFileName,
-  serializeExport,
-} from '../lib/export-data';
+import { backupFileName, sealBackup } from '../lib/backup-envelope';
+import { buildExportEnvelope } from '../lib/export-data';
 
-function downloadJson(content: string, filename: string): void {
+function downloadFile(content: string, filename: string): void {
   const a = document.createElement('a');
   const url = URL.createObjectURL(
-    new Blob([content], { type: 'application/json' })
+    new Blob([content], { type: 'application/octet-stream' })
   );
   try {
     a.href = url;
@@ -38,8 +35,9 @@ function downloadJson(content: string, filename: string): void {
 }
 
 /**
- * Downloads a decrypted personal-vault export, not a proven recovery backup.
- * A failed domain read prevents download; cross-domain reads are not atomic.
+ * Downloads the personal vault as a backup sealed under a user passphrase.
+ * The passphrase stays on this device. A failed domain read prevents download;
+ * cross-domain reads are not atomic.
  */
 export function useExportData() {
   const { canReveal, getHideEpoch } = useAmountVisibility();
@@ -53,7 +51,7 @@ export function useExportData() {
     };
   }, []);
 
-  const exportData = async () => {
+  const exportData = async (passphrase: string) => {
     if (!canReveal()) return;
     if (pending.current) return;
     const exportEpoch = getHideEpoch();
@@ -105,7 +103,9 @@ export function useExportData() {
         new Date().toISOString()
       );
 
-      downloadJson(serializeExport(envelope), exportFileName(new Date()));
+      const sealed = await sealBackup(envelope, passphrase);
+      if (!mounted.current) return;
+      downloadFile(sealed, backupFileName(new Date()));
       toast.success('Data exported');
     } catch {
       if (mounted.current)

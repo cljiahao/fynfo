@@ -6,6 +6,7 @@ import {
 } from '@/features/privacy';
 import { ExportDataCard } from '@/features/profile/components/export-data-card';
 import { useExportData } from '@/features/profile/hooks/use-export-data';
+import { openBackup } from '@/features/profile/lib/backup-envelope';
 import type { ExportData } from '@/features/profile/lib/export-data';
 import '@testing-library/jest-dom/vitest';
 import {
@@ -204,6 +205,7 @@ const NONEMPTY: ExportData = {
     allowancePct: 5,
   },
 };
+const PASS = 'synthetic passphrase 1';
 const DOMAINS = Object.keys(EMPTY) as Array<keyof ExportData>;
 const download = vi.fn((_blob: Blob) => 'blob:fixture-export');
 const revoke = vi.fn();
@@ -269,10 +271,11 @@ it.each([
     seed(data);
     const view = renderHook(() => useExportData());
     await act(async () => {
-      await view.result.current.exportData();
+      await view.result.current.exportData(PASS);
     });
-    const parsed: unknown = JSON.parse(
-      await readBlob(download.mock.calls[0][0])
+    const parsed: unknown = await openBackup(
+      await readBlob(download.mock.calls[0][0]),
+      PASS
     );
     expect(parsed).toEqual({
       version: 5,
@@ -300,9 +303,12 @@ it('omits internal snapshot identity and lossless revision from the export', asy
   state.snapshots.mockResolvedValue([versioned]);
   const view = renderHook(() => useExportData());
   await act(async () => {
-    await view.result.current.exportData();
+    await view.result.current.exportData(PASS);
   });
-  const parsed: unknown = JSON.parse(await readBlob(download.mock.calls[0][0]));
+  const parsed: unknown = await openBackup(
+    await readBlob(download.mock.calls[0][0]),
+    PASS
+  );
   expect(parsed).toEqual({
     version: 5,
     app: 'fynfo',
@@ -318,7 +324,7 @@ it.each(DOMAINS)(
     state[domain].mockRejectedValueOnce(new Error('private upstream detail'));
     const view = renderHook(() => useExportData());
     await act(async () => {
-      await view.result.current.exportData();
+      await view.result.current.exportData(PASS);
     });
     expect(download).not.toHaveBeenCalled();
     expect(state.success).not.toHaveBeenCalled();
@@ -327,7 +333,7 @@ it.each(DOMAINS)(
     );
     expect(view.result.current.isExporting).toBe(false);
     await act(async () => {
-      await view.result.current.exportData();
+      await view.result.current.exportData(PASS);
     });
     expect(download).toHaveBeenCalledOnce();
   }
@@ -349,7 +355,7 @@ it.each(['resolved', 'rejected'])(
     const view = renderHook(() => useExportData());
     let pending: Promise<void> = Promise.resolve();
     act(() => {
-      pending = view.result.current.exportData();
+      pending = view.result.current.exportData(PASS);
     });
     view.unmount();
     await act(async () => {
@@ -373,8 +379,8 @@ it('prevents same-tick overlapping exports while reads are pending', async () =>
   const view = renderHook(() => useExportData());
   let pending: Promise<void> = Promise.resolve();
   act(() => {
-    pending = view.result.current.exportData();
-    void view.result.current.exportData();
+    pending = view.result.current.exportData(PASS);
+    void view.result.current.exportData(PASS);
   });
   expect(state.profile).toHaveBeenCalledOnce();
   await act(async () => {
@@ -391,7 +397,7 @@ it('releases temporary download resources after click failure and permits retry'
   });
   const view = renderHook(() => useExportData());
   await act(async () => {
-    await view.result.current.exportData();
+    await view.result.current.exportData(PASS);
   });
   expect(revoke).toHaveBeenCalledWith('blob:fixture-export');
   expect(document.querySelector('a[download]')).toBeNull();
@@ -401,7 +407,7 @@ it('releases temporary download resources after click failure and permits retry'
   );
   expect(view.result.current.isExporting).toBe(false);
   await act(async () => {
-    await view.result.current.exportData();
+    await view.result.current.exportData(PASS);
   });
   expect(state.success).toHaveBeenCalledOnce();
 });
@@ -412,9 +418,8 @@ it('explains material export limitations beside the existing action', () => {
   fireEvent.click(screen.getByText(/What.s included/));
   expect(screen.getByText(/saved planning scenarios/)).toBeVisible();
   expect(screen.getByText(/Household data is not included/)).toBeVisible();
-  expect(screen.getByText(/file contains decrypted/)).toBeVisible();
-  expect(screen.getByText(/cannot be restored in Fynfo/)).toBeVisible();
-  expect(screen.getByText(/Edits made during export/)).toBeVisible();
+  expect(screen.getByText(/cannot be read/)).toBeVisible();
+  expect(screen.getByText(/Do not edit records while exporting/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Export my data' })).toBeEnabled();
 });
 
@@ -424,7 +429,7 @@ it('blocks a hidden export before reading any domain', async () => {
     { wrapper: AmountVisibilityProvider }
   );
   act(() => view.result.current.visibility.hideAmounts());
-  await act(async () => view.result.current.exporter.exportData());
+  await act(async () => view.result.current.exporter.exportData(PASS));
   for (const domain of DOMAINS) expect(state[domain]).not.toHaveBeenCalled();
   expect(download).not.toHaveBeenCalled();
 });
@@ -445,7 +450,7 @@ it.each([false, true])(
     );
     let pending: Promise<void> = Promise.resolve();
     act(() => {
-      pending = view.result.current.exporter.exportData();
+      pending = view.result.current.exporter.exportData(PASS);
     });
     act(() => {
       view.result.current.visibility.hideAmounts();
@@ -458,7 +463,26 @@ it.each([false, true])(
     expect(download).not.toHaveBeenCalled();
     expect(state.success).not.toHaveBeenCalled();
     act(() => view.result.current.visibility.showAmounts());
-    await act(async () => view.result.current.exporter.exportData());
+    await act(async () => view.result.current.exporter.exportData(PASS));
     expect(download).toHaveBeenCalledOnce();
   }
 );
+
+it('rejects short and mismatched passphrases before exporting', async () => {
+  render(<ExportDataCard />);
+  fireEvent.click(screen.getByRole('button', { name: 'Export my data' }));
+  const submit = screen.getByRole('button', { name: 'Encrypt and export' });
+  const [pass, confirm] = screen.getAllByLabelText(/passphrase/i);
+  fireEvent.change(pass, { target: { value: 'too short' } });
+  fireEvent.change(confirm, { target: { value: 'too short' } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(pass, { target: { value: 'long enough passphrase' } });
+  expect(submit).toBeDisabled();
+  expect(screen.getByText('Passphrases do not match.')).toBeVisible();
+  fireEvent.change(confirm, { target: { value: 'long enough passphrase' } });
+  expect(submit).toBeEnabled();
+  await act(async () => {
+    fireEvent.click(submit);
+  });
+  await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
+});
