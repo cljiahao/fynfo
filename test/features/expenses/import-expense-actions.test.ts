@@ -153,6 +153,15 @@ describe('insert-only import boundary', () => {
     expect(fake.calls.insert).toHaveLength(1);
     expect(fake.calls.update).toEqual([]);
   });
+  it('reports conflict when a same-ID retry differs only by kind', async () => {
+    setup({
+      insertError: { code: '23505', message: 'conflict' },
+      selectDataByTable: await savedRows({
+        kind: await encryptPayload('transfer', key),
+      }),
+    });
+    expect((await insertImportedExpense(input)).status).toBe('conflict');
+  });
   it('freezes a changed same-ID record without overwrite', async () => {
     const fake = setup({
       insertError: { code: '23505', message: 'conflict' },

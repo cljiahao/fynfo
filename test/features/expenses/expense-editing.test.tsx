@@ -449,3 +449,61 @@ describe('kind selector', () => {
     );
   });
 });
+
+describe('kind selector round trips', () => {
+  const renderRow = (
+    props: Partial<React.ComponentProps<typeof EditableRow>> = {}
+  ) => {
+    const save = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <EditableRow
+            row={row}
+            isNew={false}
+            peopleSuggestions={[]}
+            onSave={save}
+            onDelete={vi.fn()}
+            {...props}
+          />
+        </tbody>
+      </table>
+    );
+    return save;
+  };
+  const pick = async (name: string) => {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Kind' }));
+    await user.click(screen.getByRole('option', { name }));
+  };
+  const commit = () =>
+    fireEvent.keyDown(
+      screen.getByRole('spinbutton', { name: 'Amount (SGD)' }),
+      { key: 'Enter' }
+    );
+
+  it('clears kind when a transfer is switched back to expense', async () => {
+    const save = renderRow({ row: { ...row, kind: 'transfer' } });
+    await pick('Expense');
+    commit();
+    expect(save).toHaveBeenCalled();
+    expect(save.mock.calls.at(-1)?.[0].kind).toBeUndefined();
+    expect(screen.queryByText('Not counted as spending')).toBeNull();
+  });
+
+  it('states the refund effect on the category', async () => {
+    renderRow();
+    await pick('Refund');
+    expect(
+      screen.getByText('Refund: subtracts from Food & Drink')
+    ).toBeInTheDocument();
+  });
+
+  it('disables Reuse once only the kind has been edited', async () => {
+    renderRow({ onReuse: vi.fn() });
+    const reuse = screen.getByRole('button', { name: 'Reuse' });
+    expect(reuse).toBeEnabled();
+    await pick('Transfer');
+    expect(reuse).toBeDisabled();
+  });
+});
