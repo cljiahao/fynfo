@@ -107,7 +107,7 @@ export function qualifyBudgetSpending(
     if (
       source.personalCents === null ||
       !Number.isSafeInteger(source.personalCents) ||
-      source.personalCents < 0
+      Math.abs(source.personalCents) > source.grossCents
     )
       return { status: 'invalid', issue: 'review' };
     personalCents += source.personalCents;
@@ -115,7 +115,7 @@ export function qualifyBudgetSpending(
       return { status: 'invalid', issue: 'overflow' };
   }
   if (
-    personalCents > grossCents ||
+    Math.abs(personalCents) > grossCents ||
     review.personalSpending !== personalCents / 100
   )
     return { status: 'invalid', issue: 'review' };
@@ -130,7 +130,7 @@ export function compareBudget(limitCents: number, spending: BudgetSpending) {
   if (!Number.isSafeInteger(limitCents) || limitCents < 0)
     return { status: 'invalid-limit' as const };
   if (spending.status !== 'recorded') return { status: 'unavailable' as const };
-  if (!Number.isSafeInteger(spending.cents) || spending.cents < 0)
+  if (!Number.isSafeInteger(spending.cents))
     return { status: 'unavailable' as const };
   const remainingCents = limitCents - spending.cents;
   return {

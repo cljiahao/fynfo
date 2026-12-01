@@ -74,7 +74,18 @@ const expense = z
     splits: rowList(
       z.strictObject({ person: identity, amount, settled: z.boolean() })
     ),
+    // Files written before ledger kinds have no field; absent means expense.
+    kind: z
+      .enum(['expense', 'refund', 'transfer', 'card_repayment'])
+      .optional(),
   })
+  .refine(
+    (row) =>
+      row.kind === undefined ||
+      row.kind === 'expense' ||
+      row.splitType === 'self',
+    'Only expenses can be split.'
+  )
   .refine((row) => {
     if (row.splitType === 'self') return row.splits.length === 0;
     const cents = Math.round(row.amount * 100);
@@ -192,6 +203,13 @@ const common = {
   trades: rowList(trade),
   plannerSettings: planner.nullable(),
 };
+const currentData = z.strictObject({
+  ...common,
+  dividends: rowList(dividend),
+  scenarios: z.array(scenario).max(10),
+  merchantRules: merchantRulesSchema,
+  recurringTemplates: recurringTemplatesSchema,
+});
 const envelope = z.discriminatedUnion('version', [
   z.strictObject({
     version: z.literal(1),
@@ -230,18 +248,18 @@ const envelope = z.discriminatedUnion('version', [
     version: z.literal(5),
     app: z.literal('fynfo'),
     exportedAt: timestamp,
-    data: z.strictObject({
-      ...common,
-      dividends: rowList(dividend),
-      scenarios: z.array(scenario).max(10),
-      merchantRules: merchantRulesSchema,
-      recurringTemplates: recurringTemplatesSchema,
-    }),
+    data: currentData,
+  }),
+  z.strictObject({
+    version: z.literal(6),
+    app: z.literal('fynfo'),
+    exportedAt: timestamp,
+    data: currentData,
   }),
 ]);
 
 export interface ExportReviewSummary {
-  version: 1 | 2 | 3 | 4 | 5;
+  version: 1 | 2 | 3 | 4 | 5 | 6;
   exportedAt: string;
   counts: Record<ExportReviewDomain, number | null>;
   warnings: string[];
@@ -289,7 +307,7 @@ export function reviewExportJson(content: string): ExportReviewResult {
       ok: false,
       error: label
         ? `${label} contains unsupported or invalid fields. Check that domain in the original export; no records were changed.`
-        : 'This file does not match a supported Fynfo export (versions 1–5). Check its version and required fields; no records were changed.',
+        : 'This file does not match a supported Fynfo export (versions 1–6). Check its version and required fields; no records were changed.',
     };
   }
   const { data, version, exportedAt } = result.data;

@@ -196,7 +196,10 @@ export function buildExpenseAnomalyReview(
   )
     return { status: 'unavailable', selectedMonth, reason: 'invalid-date' };
   const relevantRecords = expenses.filter(function insideWindow(record) {
-    return windowMonths.includes(record.date.slice(0, 7));
+    return (
+      windowMonths.includes(record.date.slice(0, 7)) &&
+      (record.kind ?? 'expense') === 'expense'
+    );
   });
   if (
     relevantRecords.some(function invalidMetadata(record) {

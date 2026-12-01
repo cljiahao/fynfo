@@ -278,7 +278,7 @@ it.each([
       PASS
     );
     expect(parsed).toEqual({
-      version: 5,
+      version: 6,
       app: 'fynfo',
       exportedAt: expect.any(String),
       data,
@@ -310,7 +310,7 @@ it('omits internal snapshot identity and lossless revision from the export', asy
     PASS
   );
   expect(parsed).toEqual({
-    version: 5,
+    version: 6,
     app: 'fynfo',
     exportedAt: expect.any(String),
     data: NONEMPTY,

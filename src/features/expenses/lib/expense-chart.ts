@@ -1,6 +1,7 @@
 import { EXPENSE_TYPES } from '../constants';
 import { expenseDataSchema } from '../schemas';
 import type { ExpenseData } from '../types';
+import { isSpendingRecord, ledgerEffect } from './utils';
 
 interface ChartDataPoint {
   month: string;
@@ -34,16 +35,9 @@ export function buildExpenseChart(expenses: ExpenseData[], now = new Date()) {
   const allTimeMonthCents = new Map<string, number>();
   for (const expense of expenses) {
     if (!expenseDataSchema.safeParse(expense).success) return null;
-    const grossCents = Math.round(expense.amount * 100);
-    const otherCents =
-      expense.splitType === 'shared'
-        ? expense.splits.reduce(
-            (sum, split) => sum + Math.round(split.amount * 100),
-            0
-          )
-        : 0;
-    if (!Number.isSafeInteger(grossCents)) return null;
-    const personalCents = grossCents - otherCents;
+    if (!Number.isSafeInteger(Math.round(expense.amount * 100))) return null;
+    if (!isSpendingRecord(expense)) continue;
+    const personalCents = Math.round(ledgerEffect(expense) * 100);
     const key = expense.date.slice(0, 7);
     const monthCents = (allTimeMonthCents.get(key) ?? 0) + personalCents;
     if (!Number.isSafeInteger(monthCents)) return null;
@@ -63,8 +57,10 @@ export function buildExpenseChart(expenses: ExpenseData[], now = new Date()) {
   const monthsWithSpend = chartData.filter((point) => point.total > 0).length;
   for (const point of chartData) {
     point.total /= 100;
+    // Refunds can push a category below zero; bars cannot draw that, but the
+    // signed total above keeps the true figure.
     for (const type of EXPENSE_TYPES)
-      point[type] = (point[type] as number) / 100;
+      point[type] = Math.max(0, (point[type] as number) / 100);
   }
   return {
     chartData,

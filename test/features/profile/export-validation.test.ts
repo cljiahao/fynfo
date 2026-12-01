@@ -600,3 +600,32 @@ it('reviews version 4 merchant rules, rejects missing/duplicate/invalid rules an
     summary: { counts: { merchantRules: null } },
   });
 });
+
+it('accepts a kind on exported expenses and still reads files without one', () => {
+  const base = sample();
+  const withKind = {
+    ...base,
+    version: 6,
+    data: {
+      ...base.data,
+      merchantRules: [],
+      recurringTemplates: [],
+      expenses: base.data.expenses.map((e) => ({
+        ...e,
+        splitType: 'self',
+        splits: [],
+        kind: 'refund',
+      })),
+    },
+  };
+  expect(reviewExportJson(JSON.stringify(withKind)).ok).toBe(true);
+  expect(reviewExportJson(JSON.stringify(base)).ok).toBe(true);
+  const bad = {
+    ...withKind,
+    data: {
+      ...withKind.data,
+      expenses: withKind.data.expenses.map((e) => ({ ...e, kind: 'bogus' })),
+    },
+  };
+  expect(reviewExportJson(JSON.stringify(bad)).ok).toBe(false);
+});
