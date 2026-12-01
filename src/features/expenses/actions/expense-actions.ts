@@ -10,14 +10,14 @@ import { parseOrThrow } from '@/lib/validation/parse-or-throw';
 import { withDeadline } from '@/lib/with-deadline';
 import { RECORD_ID } from '@/lib/zod-utils';
 import { randomUUID } from 'crypto';
-import type { z } from 'zod';
-import { EXPENSE_READ_TIMEOUT_MS } from '../constants';
+import { z } from 'zod';
+import { EXPENSE_KINDS, EXPENSE_READ_TIMEOUT_MS } from '../constants';
 import {
   expenseDataSchema,
   expenseRangeSchema,
   settleSplitSchema,
 } from '../schemas';
-import type { ExpenseData, ExpenseKind } from '../types';
+import type { ExpenseData } from '../types';
 
 type ExpenseSplitRow = {
   expense_id: string;
@@ -183,9 +183,10 @@ async function readExpensesTimed(
         }))
       );
 
-      const kind = r.kind
-        ? (decryptPayload(r.kind, dek) as ExpenseKind)
-        : undefined;
+      const parsedKind = r.kind
+        ? z.enum(EXPENSE_KINDS).safeParse(decryptPayload(r.kind, dek))
+        : null;
+      const kind = parsedKind?.success ? parsedKind.data : undefined;
       return {
         id: r.id,
         date: r.date,

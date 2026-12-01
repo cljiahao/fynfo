@@ -462,4 +462,29 @@ describe('expense-actions — kind', () => {
     expect(result.find((e) => e.id === 'r')?.kind).toBe('refund');
     expect(result.find((e) => e.id === 'n')).not.toHaveProperty('kind');
   });
+
+  it('treats an unknown or corrupt kind as a plain expense', async () => {
+    const base = {
+      date: '2026-06-01',
+      type: 'groceries',
+      item: await encryptPayload('x', DEK),
+      info: await encryptPayload('', DEK),
+      amount: await encryptPayload('9', DEK),
+      split_type: 'self',
+    };
+    setSupabase({
+      selectDataByTable: {
+        expense_records: [
+          { ...base, id: 'u', kind: await encryptPayload('bogus', DEK) },
+          { ...base, id: 'o', kind: await encryptPayload('Refund', DEK) },
+        ],
+        expense_splits: [],
+      },
+    });
+    const { getExpenses } =
+      await import('@/features/expenses/actions/expense-actions');
+    const result = await getExpenses();
+    expect(result).toHaveLength(2);
+    for (const expense of result) expect(expense).not.toHaveProperty('kind');
+  });
 });

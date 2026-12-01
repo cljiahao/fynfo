@@ -161,6 +161,12 @@ describe('anomaly review', () => {
       '2026-10'
     );
     expect(withTransfer).toEqual(clean);
+    const withRefund = buildExpenseAnomalyReview(
+      [...base, selected, { ...noisy, id: 'rf', kind: 'refund' }],
+      '2026-09',
+      '2026-10'
+    );
+    expect(withRefund).toEqual(clean);
   });
 });
 
