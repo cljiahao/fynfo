@@ -573,9 +573,7 @@ it('hides repayments, filters refunds and bulk-selects all eligible expenses acr
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('REFUND SHOP');
   fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
   expect(screen.getByText('0 selected · SGD 0.00')).toBeVisible();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Select all 1 expense' })
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Select all 1 expense' }));
   expect(screen.getByText('1 selected · SGD 10.00')).toBeVisible();
   expect(screen.getByText(/Refund: subtracts from Other/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('Show transactions'), {
