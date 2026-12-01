@@ -12,6 +12,14 @@ import type {
 import { getStatementReview } from './statement-parser';
 
 const DUPLICATE_ISSUE = 'Possible duplicate: compare the source rows.';
+const CREDIT_NOTE = 'Source: credit';
+
+function importNote(row: StatementCandidate): string | undefined {
+  const note = row.note?.trim() ?? '';
+  if (!row.sourceCredit || note.includes(CREDIT_NOTE)) return note || undefined;
+  return note ? `${note} (${CREDIT_NOTE})` : CREDIT_NOTE;
+}
+
 export function createImportInput(
   row: StatementCandidate,
   bank: StatementBank,
@@ -29,7 +37,7 @@ export function createImportInput(
     type: row.category,
     description: row.description,
     cents: Math.round(Number(row.amount.replaceAll(',', '')) * 100),
-    note: row.note?.trim() || undefined,
+    note: importNote(row),
     splits:
       row.classification === 'expense' && row.splits?.length
         ? row.splits
@@ -123,19 +131,27 @@ export function transferPairHints(
       pairCents(row) !== null &&
       calendarDay(row.date) !== null
   );
-  for (const row of eligible) {
-    const partner = eligible.find(
-      (other) =>
-        other.id !== row.id &&
-        Boolean(other.sourceCredit) !== Boolean(row.sourceCredit) &&
-        pairCents(other) === pairCents(row) &&
-        Math.abs(
-          (calendarDay(other.date) as number) -
-            (calendarDay(row.date) as number)
-        ) <=
-          PAIR_WINDOW_DAYS * DAY_MS
-    );
-    if (partner) hints.set(row.id, partner.id);
+  const pairs: { a: StatementCandidate; b: StatementCandidate; gap: number }[] =
+    [];
+  eligible.forEach((a, index) => {
+    for (const b of eligible.slice(index + 1)) {
+      const gap = Math.abs(
+        (calendarDay(a.date) as number) - (calendarDay(b.date) as number)
+      );
+      if (
+        Boolean(a.sourceCredit) !== Boolean(b.sourceCredit) &&
+        pairCents(a) === pairCents(b) &&
+        gap <= PAIR_WINDOW_DAYS * DAY_MS
+      )
+        pairs.push({ a, b, gap });
+    }
+  });
+  // Stable sort keeps list order as the tie-break between equal gaps.
+  pairs.sort((x, y) => x.gap - y.gap);
+  for (const { a, b } of pairs) {
+    if (hints.has(a.id) || hints.has(b.id)) continue;
+    hints.set(a.id, b.id);
+    hints.set(b.id, a.id);
   }
   return hints;
 }

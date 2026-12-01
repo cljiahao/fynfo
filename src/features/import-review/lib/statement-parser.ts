@@ -157,6 +157,16 @@ function positiveStatementAmount(value: string): boolean {
   );
 }
 
+function hasCreditSignal(
+  sourceText: string,
+  values: RegExpMatchArray[]
+): boolean {
+  return (
+    /\b(?:CR|CREDIT|DIVIDEND)\b/i.test(sourceText) ||
+    values.some((value) => /\bCR\b|[-()]/i.test(value[0]))
+  );
+}
+
 function suggestClassification(
   sourceText: string,
   values: RegExpMatchArray[],
@@ -168,9 +178,7 @@ function suggestClassification(
     /\b(?:CARD (?:PAYMENT|REPAYMENT)|PAYMENT THANK YOU|PAYMT THRU)\b/i.test(
       sourceText
     );
-  const credit =
-    /\b(?:CR|CREDIT|DIVIDEND)\b/i.test(sourceText) ||
-    values.some((value) => /\bCR\b|[-()]/i.test(value[0]));
+  const credit = hasCreditSignal(sourceText, values);
   const debit = values.some((value) => /\bDR\b/i.test(value[0]));
   if (
     Number(refund) + Number(transfer) + Number(repayment) > 1 ||
@@ -252,7 +260,6 @@ const EXPENSE_ONLY_BLOCKERS = [
   'Conflicting source signals',
   'An unresolved reversal',
 ];
-const REFUND_EVIDENCE = /\b(?:REFUND|CR|CREDIT|REVERSAL|REVERSED)\b|[-()]/i;
 const REFUND_NEEDS_CREDIT = 'A refund needs a credit in the source.';
 
 /** Source issues survive edits; a classification choice is not new amount or
@@ -273,10 +280,7 @@ export function getStatementReview(
           (issue) =>
             !EXPENSE_ONLY_BLOCKERS.some((blocker) => issue.startsWith(blocker))
         );
-  if (
-    row.classification === 'refund' &&
-    !REFUND_EVIDENCE.test(row.source.map((line) => line.text).join(' '))
-  )
+  if (row.classification === 'refund' && !row.sourceCredit)
     issues.push(REFUND_NEEDS_CREDIT);
   if (
     !calendar.safeParse(row.date).success ||
@@ -328,7 +332,7 @@ function qualifyRow(
     .replace(/\s*CR$/i, '')
     .replace(/^[+-]\s*|^\(\s*|\s*\)$/g, '')
     .trim();
-  const sourceCredit = Boolean(chosen && /\bCR\b|[-()]/i.test(chosen[0]));
+  const sourceCredit = hasCreditSignal(uobColumns ? raw : body, values);
   const amount = positiveStatementAmount(normalized)
     ? normalized.replaceAll(',', '')
     : '';

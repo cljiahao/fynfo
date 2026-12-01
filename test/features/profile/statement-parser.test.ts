@@ -113,8 +113,8 @@ describe('conservative local statement parsing', () => {
   it.each([
     ['MARKET SGD 12.30', 'expense', 'candidate'],
     ['REFUND SGD 5.00 CR', 'refund', 'candidate'],
-    ['REFUND SGD 5.00', 'refund', 'candidate'],
-    ['SHOP SGD 5.00 REFUND', 'refund', 'candidate'],
+    ['REFUND SGD 5.00', 'refund', 'unresolved'],
+    ['SHOP SGD 5.00 REFUND', 'refund', 'unresolved'],
     ['TRANSFER TO SAVINGS SGD 200.00', 'transfer', 'candidate'],
     ['TRANSFER FROM SAVINGS SGD 200.00 CR', 'transfer', 'candidate'],
     ['CARD PAYMENT SGD 100.00 CR', 'card_repayment', 'candidate'],

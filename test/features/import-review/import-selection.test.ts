@@ -79,6 +79,56 @@ describe('createImportInput kinds', () => {
     ).toMatchObject({ classification: 'transfer', cents: 1230 });
   });
 
+  it('keeps hyphenated and REFUND-only debits blocked as refunds', () => {
+    const rows = parse(
+      '20 DEC 7-ELEVEN FAST-PAYMENT SGD 5.00',
+      '20 DEC REFUND SHOP SGD 5.00'
+    );
+    for (const row of rows) {
+      expect(row.sourceCredit).toBeUndefined();
+      expect(
+        createImportInput(
+          { ...row, classification: 'refund' },
+          'uob',
+          period,
+          ID
+        )
+      ).toBeNull();
+    }
+  });
+
+  it('saves CR, minus, parentheses and CREDIT-wording rows as refunds', () => {
+    const rows = parse(
+      '20 DEC SHOP A SGD 5.00 CR',
+      '20 DEC SHOP B SGD -6.00',
+      '20 DEC SHOP C SGD (7.00)',
+      '20 DEC SHOP D CREDIT SGD 8.00'
+    );
+    expect(rows.map((row) => row.sourceCredit)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    const inputs = rows.map((row) =>
+      createImportInput({ ...row, classification: 'refund' }, 'uob', period, ID)
+    );
+    expect(inputs.map((input) => input?.cents)).toEqual([500, 600, 700, 800]);
+  });
+
+  it('records a credit source in the note without losing the user note', () => {
+    const [row] = parse('20 DEC SHOP A SGD 5.00 CR');
+    const refund = { ...row, classification: 'refund' } as const;
+    expect(createImportInput(refund, 'uob', period, ID)?.note).toBe(
+      'Source: credit'
+    );
+    expect(
+      createImportInput({ ...refund, note: 'gift' }, 'uob', period, ID)?.note
+    ).toBe('gift (Source: credit)');
+    const [debit] = parse('20 DEC SHOP A SGD 5.00');
+    expect(createImportInput(debit, 'uob', period, ID)?.note).toBeUndefined();
+  });
+
   it('drops splits from a non-expense row', () => {
     const [row] = parse('20 DEC TRANSFER TO SAVINGS SGD 200.00');
     const input = createImportInput(
@@ -146,6 +196,20 @@ describe('transferPairHints', () => {
         parse('20 DEC SHOP A SGD 40.00', '21 DEC SHOP B SGD 40.00')
       ).size
     ).toBe(0);
+  });
+
+  it('pairs the closest counterpart one-to-one', () => {
+    const rows = parse(
+      '20 DEC SHOP A SGD 40.00',
+      '22 DEC SHOP B SGD 40.00 CR',
+      '20 DEC SHOP C SGD 40.00 CR',
+      '21 DEC SHOP D SGD 40.00'
+    );
+    const hints = transferPairHints(rows);
+    expect(hints.get(rows[0].id)).toBe(rows[2].id);
+    expect(hints.get(rows[2].id)).toBe(rows[0].id);
+    expect(hints.get(rows[1].id)).toBe(rows[3].id);
+    expect(hints.get(rows[3].id)).toBe(rows[1].id);
   });
 
   it('skips refund rows and summaries', () => {
