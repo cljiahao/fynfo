@@ -3,6 +3,7 @@
 import { useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -21,6 +22,8 @@ interface ExpenseTableToolbarProps {
   onTypeChange: (v: string) => void;
   splitFilter: string;
   onSplitChange: (v: string) => void;
+  showNonSpending: boolean;
+  onShowNonSpendingChange: (v: boolean) => void;
   onAddRow: () => void;
 }
 
@@ -33,6 +36,8 @@ export function ExpenseTableToolbar({
   onTypeChange,
   splitFilter,
   onSplitChange,
+  showNonSpending,
+  onShowNonSpendingChange,
   onAddRow,
 }: ExpenseTableToolbarProps) {
   const { hidden, canReveal } = useAmountVisibility();
@@ -75,6 +80,13 @@ export function ExpenseTableToolbar({
           <SelectItem value="shared">Shared</SelectItem>
         </SelectContent>
       </Select>
+      <label className="flex items-center gap-2 text-xs">
+        <Checkbox
+          checked={showNonSpending}
+          onCheckedChange={(v) => onShowNonSpendingChange(v === true)}
+        />
+        Show transfers and repayments
+      </label>
       <Button
         size="sm"
         disabled={hidden}

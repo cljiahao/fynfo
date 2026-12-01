@@ -25,6 +25,21 @@ describe('filterExpenses', () => {
     row({ id: 'b', type: 'transport', item: 'Grab', info: 'airport' }),
   ];
 
+  it('hides transfers and repayments only when asked, keeping refunds', () => {
+    const mixed = [
+      row({ id: 'e' }),
+      row({ id: 'r', kind: 'refund' }),
+      row({ id: 't', kind: 'transfer' }),
+      row({ id: 'c', kind: 'card_repayment' }),
+    ];
+    expect(filterExpenses(mixed, noFilter)).toHaveLength(4);
+    expect(
+      filterExpenses(mixed, { ...noFilter, showNonSpending: false }).map(
+        (e) => e.id
+      )
+    ).toEqual(['e', 'r']);
+  });
+
   it('returns all rows with no active filters', () => {
     expect(filterExpenses(list, noFilter)).toHaveLength(2);
   });

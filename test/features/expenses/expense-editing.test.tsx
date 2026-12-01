@@ -194,7 +194,7 @@ describe('expense inline row behavioral commits', () => {
       splitType: 'shared',
       splits: [{ person: 'Alex', amount: 45, settled: false }],
     });
-    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Split' }));
     await userEvent.click(screen.getByRole('option', { name: 'Self' }));
     fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' });
     expect(save).toHaveBeenCalledWith({
@@ -205,7 +205,7 @@ describe('expense inline row behavioral commits', () => {
   });
   it('creates shared new rows with generated identity and confirms new split without premature persistence', async () => {
     const { save } = editable(true, { ...row, id: '' });
-    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Split' }));
     await userEvent.click(screen.getByRole('option', { name: 'Shared' }));
     await userEvent.type(
       screen.getByPlaceholderText("Add person's name..."),
@@ -406,4 +406,104 @@ it('chart totals exclude old months and use personal shares while all-time avera
     screen.getByText(/Spending totals are unavailable/)
   ).toBeInTheDocument();
   expect(screen.queryByText('$150')).not.toBeInTheDocument();
+});
+
+describe('kind selector', () => {
+  it('forces self split and disables shared for non-expense kinds', async () => {
+    const save = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <EditableRow
+            row={{
+              ...row,
+              splitType: 'shared',
+              splits: [{ person: 'Sam', amount: 45, settled: false }],
+            }}
+            isNew={false}
+            peopleSuggestions={[]}
+            onSave={save}
+            onDelete={vi.fn()}
+          />
+        </tbody>
+      </table>
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Kind' }));
+    await user.click(screen.getByRole('option', { name: 'Transfer' }));
+    expect(screen.getByText('Not counted as spending')).toBeInTheDocument();
+    fireEvent.keyDown(
+      screen.getByRole('spinbutton', { name: 'Amount (SGD)' }),
+      { key: 'Enter' }
+    );
+    expect(save).toHaveBeenCalledWith({
+      ...row,
+      kind: 'transfer',
+      splitType: 'self',
+      splits: [],
+    });
+    await user.click(screen.getByRole('combobox', { name: 'Split' }));
+    expect(screen.getByRole('option', { name: 'Shared' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+  });
+});
+
+describe('kind selector round trips', () => {
+  const renderRow = (
+    props: Partial<React.ComponentProps<typeof EditableRow>> = {}
+  ) => {
+    const save = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <EditableRow
+            row={row}
+            isNew={false}
+            peopleSuggestions={[]}
+            onSave={save}
+            onDelete={vi.fn()}
+            {...props}
+          />
+        </tbody>
+      </table>
+    );
+    return save;
+  };
+  const pick = async (name: string) => {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Kind' }));
+    await user.click(screen.getByRole('option', { name }));
+  };
+  const commit = () =>
+    fireEvent.keyDown(
+      screen.getByRole('spinbutton', { name: 'Amount (SGD)' }),
+      { key: 'Enter' }
+    );
+
+  it('clears kind when a transfer is switched back to expense', async () => {
+    const save = renderRow({ row: { ...row, kind: 'transfer' } });
+    await pick('Expense');
+    commit();
+    expect(save).toHaveBeenCalled();
+    expect(save.mock.calls.at(-1)?.[0].kind).toBeUndefined();
+    expect(screen.queryByText('Not counted as spending')).toBeNull();
+  });
+
+  it('states the refund effect on the category', async () => {
+    renderRow();
+    await pick('Refund');
+    expect(
+      screen.getByText('Refund: subtracts from Food & Drink')
+    ).toBeInTheDocument();
+  });
+
+  it('disables Reuse once only the kind has been edited', async () => {
+    renderRow({ onReuse: vi.fn() });
+    const reuse = screen.getByRole('button', { name: 'Reuse' });
+    expect(reuse).toBeEnabled();
+    await pick('Transfer');
+    expect(reuse).toBeDisabled();
+  });
 });

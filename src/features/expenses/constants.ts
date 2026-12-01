@@ -25,6 +25,20 @@ export const EXPENSE_KINDS: [ExpenseKind, ...ExpenseKind[]] = [
   'card_repayment',
 ];
 
+export const EXPENSE_KIND_LABELS: Record<ExpenseKind, string> = {
+  expense: 'Expense',
+  refund: 'Refund',
+  transfer: 'Transfer',
+  card_repayment: 'Card repayment',
+};
+
+export const EXPENSE_KIND_EFFECT_COPY: Record<ExpenseKind, string> = {
+  expense: 'Counts as spending',
+  refund: 'Subtracts from its category',
+  transfer: 'Not counted as spending',
+  card_repayment: 'Not counted as spending',
+};
+
 export const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
   bills: 'Bills',
   charity: 'Charity',

@@ -38,7 +38,7 @@ const importedExpenseBaseSchema = z.strictObject({
   bank: z.enum(['uob', 'dbs', 'hsbc', 'citibank', 'paylah']),
   period: z.strictObject({ from: z.iso.date(), to: z.iso.date() }),
   suggestedClassification: kindSchema,
-  classification: z.literal('expense'),
+  classification: z.enum(['expense', 'refund', 'transfer', 'card_repayment']),
   source: z
     .array(
       z.strictObject({
@@ -75,20 +75,27 @@ export const importedExpenseSchema = importedExpenseBaseSchema
       new TextEncoder().encode(buildImportNote(value)).length <= 16 * 1024,
     'Source note exceeds supported size'
   )
+  .refine(
+    (value) => value.classification === 'expense' || !value.splits?.length,
+    'Only expenses can be split'
+  )
   .refine((value) => {
     const source = value.source.map((line) => line.text).join(' ');
     const amounts =
       source.match(
         /(?:SGD|S\$|USD|US\$|\$)?\s*[+-]?\(?\d[\d,.]*\.\d+\)?(?:\s*(?:CR|DR))?/gi
       ) ?? [];
+    if (amounts.length === 0) return false;
+    if (value.classification === 'refund')
+      return /\b(?:REFUND|CR|CREDIT|REVERSAL|REVERSED)\b|[-()]/i.test(source);
+    // Transfers and repayments are excluded from spending, so either direction saves.
+    if (value.classification !== 'expense') return true;
     return (
       !/\b(?:REFUND|CR|CREDIT|DIVIDEND|REVERSAL|REVERSED|TOTAL|BALANCE|SUMMARY)\b/i.test(
         source
-      ) &&
-      amounts.length > 0 &&
-      !amounts.some((amount) => /[-()]/.test(amount))
+      ) && !amounts.some((amount) => /[-()]/.test(amount))
     );
-  }, 'The source cannot be recorded as positive spending');
+  }, 'The source does not match the chosen classification');
 
 export type ImportExpenseOutcome = {
   id: string;
@@ -121,6 +128,9 @@ export function importedExpenseValues(
       ...split,
       person: split.person.trim(),
     })),
+    ...(value.classification === 'expense'
+      ? {}
+      : { kind: value.classification }),
   };
 }
 
@@ -133,6 +143,7 @@ export function sameImportedValues(saved: ExpenseData, expected: ExpenseData) {
     saved.info === expected.info &&
     saved.amount === expected.amount &&
     saved.splitType === expected.splitType &&
+    (saved.kind ?? 'expense') === (expected.kind ?? 'expense') &&
     sameSplits(saved.splits, expected.splits)
   );
 }

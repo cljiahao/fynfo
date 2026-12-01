@@ -22,11 +22,21 @@ import { format } from 'date-fns/format';
 import { CalendarIcon, Trash2, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import {
+  EXPENSE_KIND_EFFECT_COPY,
+  EXPENSE_KIND_LABELS,
+  EXPENSE_KINDS,
+  EXPENSE_TYPE_LABELS,
+} from '../constants';
 import { sameExpenseValues } from '../lib/reuse-draft';
 import { getSplitAllocationError } from '../lib/split-amounts';
-import { generateId, resolveSplitConfirm } from '../lib/utils';
+import {
+  generateId,
+  isSpendingRecord,
+  resolveSplitConfirm,
+} from '../lib/utils';
 import { expenseDataSchema } from '../schemas';
-import type { ExpenseData, ExpenseSplitData } from '../types';
+import type { ExpenseData, ExpenseKind, ExpenseSplitData } from '../types';
 import { ExpenseTypeSelect } from './expense-type-select';
 import { SplitDialog } from './split-dialog';
 
@@ -109,6 +119,16 @@ export function EditableRow({
       e.preventDefault();
       onCancel();
     }
+  };
+
+  const handleKindChange = (kind: ExpenseKind) => {
+    if (!canReveal() || savingRef.current) return;
+    // Household split maths never sees non-expense kinds, so they stay self.
+    update(
+      kind === 'expense'
+        ? { kind: undefined }
+        : { kind, splitType: 'self', splits: [] }
+    );
   };
 
   const handleSplitTypeChange = (splitType: 'self' | 'shared') => {
@@ -215,7 +235,8 @@ export function EditableRow({
       <tr
         className={cn(
           'hover:bg-muted/40 border-b transition-colors max-md:grid max-md:grid-cols-2 max-md:gap-2 max-md:rounded-lg max-md:border max-md:p-3',
-          isNew && 'bg-accent/30'
+          isNew && 'bg-accent/30',
+          !isSpendingRecord(data) && 'opacity-80'
         )}
         aria-busy={saving || undefined}
         onKeyDown={handleRowKeyDown}
@@ -286,6 +307,38 @@ export function EditableRow({
             inputClassName="text-xs"
           />
         </td>
+        <td className="px-2 py-2 max-md:p-0">
+          <Select
+            value={data.kind ?? 'expense'}
+            onValueChange={(v) => handleKindChange(v as ExpenseKind)}
+            onOpenChange={(open) => {
+              typeOpenRef.current = open;
+            }}
+          >
+            <SelectTrigger
+              aria-label="Kind"
+              title={EXPENSE_KIND_EFFECT_COPY[data.kind ?? 'expense']}
+              disabled={hidden || saving}
+              className="h-9 w-full px-2 text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent onKeyDown={(event) => event.stopPropagation()}>
+              {EXPENSE_KINDS.map((kind) => (
+                <SelectItem key={kind} value={kind}>
+                  {EXPENSE_KIND_LABELS[kind]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {data.kind && (
+            <p className="text-muted-foreground mt-1 text-[11px] leading-tight">
+              {data.kind === 'refund'
+                ? `Refund: subtracts from ${EXPENSE_TYPE_LABELS[data.type] ?? data.type}`
+                : 'Not counted as spending'}
+            </p>
+          )}
+        </td>
         <td className="px-2 py-2 max-md:col-span-2 max-md:p-0">
           <Input
             value={hidden ? '' : data.item}
@@ -329,6 +382,7 @@ export function EditableRow({
             }}
           >
             <SelectTrigger
+              aria-label="Split"
               disabled={hidden || saving}
               className="h-9 w-full px-2 text-xs"
             >
@@ -336,7 +390,9 @@ export function EditableRow({
             </SelectTrigger>
             <SelectContent onKeyDown={(event) => event.stopPropagation()}>
               <SelectItem value="self">Self</SelectItem>
-              <SelectItem value="shared">Shared</SelectItem>
+              <SelectItem value="shared" disabled={Boolean(data.kind)}>
+                Shared
+              </SelectItem>
             </SelectContent>
           </Select>
         </td>
