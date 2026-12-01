@@ -2,10 +2,10 @@
 id: '211'
 slug: recovery-key-amendment
 area: governance
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-01
-approved:
+approved: 2026-12-02
 shipped:
 impl_pr: # none expected (governance-only diff)
 supersedes:
@@ -105,8 +105,8 @@ recovery keep today's behavior.
 
 ## Owner sign-off checklist
 
-- [ ] §5.1b wording approved as written (or edited)
-- [ ] MAJOR bump to 7.0.0 and effective date accepted
-- [ ] Constitution and this spec committed together after approval
-- [ ] `approved:` and status updated in this file
+- [x] §5.1b wording approved as written (or edited) (Clarence, 2026-12-02, chat: approved #102 as written)
+- [x] MAJOR bump to 7.0.0 and effective date accepted
+- [x] Constitution and this spec committed together after approval
+- [x] `approved:` and status updated in this file
 - [ ] Follow-up for 209 Part B migration approval scheduled separately
