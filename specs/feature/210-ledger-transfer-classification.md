@@ -2,10 +2,10 @@
 id: '210'
 slug: ledger-transfer-classification
 area: feature
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-01
-approved: # owner approval pending; includes approval of the migration in Solution shape
+approved: 2026-12-01 # owner (Clarence) approved in chat with all recommended answers, including the expense_records.kind migration
 shipped:
 impl_pr:
 supersedes:
@@ -121,10 +121,10 @@ Chart and averages, overview glance, salary planner `expensesPct` and investable
 
 ## Open questions for owner
 
-- [ ] Q1: Encrypted `kind` column or plaintext column with CHECK? — Owner: Clarence — Recommended: encrypted (zero-knowledge; costs a few lines).
-- [ ] Q2: Should refunds net against their category and month, or only be tagged and excluded like transfers? — Owner: Clarence — Recommended: net (a refund of groceries lowers groceries); excluding it would leave the original purchase overstated.
-- [ ] Q3: Allow monthly and category totals to go negative? — Owner: Clarence — Recommended: yes for the numbers, clamp only the chart bars.
-- [ ] Q4: Include the in-batch transfer pair hint in v1? — Owner: Clarence — Recommended: yes, it is a few lines on top of the existing duplicate comparison; defer persisted cross-statement pairing.
-- [ ] Q5: Restrict non-expense kinds to self-only (no household split) in v1? — Owner: Clarence — Recommended: yes; household shared refunds need a settled-split design of their own.
-- [ ] Q6: Add a kind control to quick-add or leave reclassification to the table and import review? — Owner: Clarence — Recommended: leave it out of quick-add for v1.
-- [ ] Q7: Sequencing with spec 209? — Owner: Clarence — Recommended: independent, but if 209 Part A ships first, this spec only adds the optional `kind` to the backup schema; if 210 ships first, 209 includes it from the start.
+- [x] Q1: Encrypted `kind` column or plaintext column with CHECK? — Owner: Clarence — Recommended: encrypted (zero-knowledge; costs a few lines). — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q2: Should refunds net against their category and month, or only be tagged and excluded like transfers? — Owner: Clarence — Recommended: net (a refund of groceries lowers groceries); excluding it would leave the original purchase overstated. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q3: Allow monthly and category totals to go negative? — Owner: Clarence — Recommended: yes for the numbers, clamp only the chart bars. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q4: Include the in-batch transfer pair hint in v1? — Owner: Clarence — Recommended: yes, it is a few lines on top of the existing duplicate comparison; defer persisted cross-statement pairing. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q5: Restrict non-expense kinds to self-only (no household split) in v1? — Owner: Clarence — Recommended: yes; household shared refunds need a settled-split design of their own. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q6: Add a kind control to quick-add or leave reclassification to the table and import review? — Owner: Clarence — Recommended: leave it out of quick-add for v1. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q7: Sequencing with spec 209? — Owner: Clarence — Recommended: independent, but if 209 Part A ships first, this spec only adds the optional `kind` to the backup schema; if 210 ships first, 209 includes it from the start. — Answer: as recommended (Clarence, 2026-12-01)

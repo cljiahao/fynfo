@@ -2,13 +2,14 @@
 id: '091'
 slug: export-recovery-contract
 area: audit
-status: draft # open: roadmap DS1 builds on it
+status: superseded # superseded by 209
 author: Codex
 created: 2026-10-10
 approved:
 shipped:
 impl_pr:
 supersedes:
+superseded_by: '209'
 constitution_satisfies:
   [
     '§2.1',
