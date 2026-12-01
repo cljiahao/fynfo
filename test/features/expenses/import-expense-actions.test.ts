@@ -559,3 +559,61 @@ describe('statement import rate limit', () => {
     expect(mocks.limit).not.toHaveBeenCalled();
   });
 });
+
+describe('import kind save contract', () => {
+  const transfer = {
+    ...input,
+    suggestedClassification: 'transfer' as const,
+    classification: 'transfer' as const,
+    source: [{ page: 1, line: 3, text: '01 OCT FAST PAYMENT SGD 12.30 CR' }],
+  };
+  it('encrypts a non-expense kind and omits kind for plain expenses', async () => {
+    const fake = setup();
+    await insertImportedExpense(transfer);
+    const row = fake.calls.insert[0] as Record<string, string>;
+    expect(row.kind).not.toBe('transfer');
+    expect(await decryptPayload(row.kind, key)).toBe('transfer');
+    expect(row.split_type).toBe('self');
+    const plain = setup();
+    await insertImportedExpense(input);
+    expect(plain.calls.insert[0]).not.toHaveProperty('kind');
+  });
+  it('saves a refund only with credit evidence', () => {
+    const refund = { ...input, classification: 'refund' as const };
+    expect(importedExpenseSchema.safeParse(refund).success).toBe(false);
+    expect(
+      importedExpenseSchema.safeParse({
+        ...refund,
+        source: [{ page: 1, line: 3, text: '01 OCT MARKET REFUND SGD 12.30' }],
+      }).success
+    ).toBe(true);
+  });
+  it('accepts either direction for transfers and repayments but never splits', () => {
+    expect(importedExpenseSchema.safeParse(transfer).success).toBe(true);
+    expect(
+      importedExpenseSchema.safeParse({
+        ...transfer,
+        classification: 'card_repayment',
+        source: [{ page: 1, line: 3, text: '01 OCT PAYMENT SGD -12.30' }],
+      }).success
+    ).toBe(true);
+    expect(
+      importedExpenseSchema.safeParse({
+        ...transfer,
+        splits: [{ person: 'Sam', amount: 5, settled: false }],
+      }).success
+    ).toBe(false);
+  });
+  it('rejects other credits and unknown rows', () => {
+    for (const classification of ['other_credit', 'unknown'])
+      expect(
+        importedExpenseSchema.safeParse({ ...input, classification }).success
+      ).toBe(false);
+  });
+  it('writes kind through the grouped insert too', async () => {
+    const fake = setup();
+    await insertImportedExpenses([transfer]);
+    const rows = fake.calls.insert[0] as Array<Record<string, string>>;
+    expect(await decryptPayload(rows[0].kind, key)).toBe('transfer');
+  });
+});

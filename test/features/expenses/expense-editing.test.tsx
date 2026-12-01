@@ -194,7 +194,7 @@ describe('expense inline row behavioral commits', () => {
       splitType: 'shared',
       splits: [{ person: 'Alex', amount: 45, settled: false }],
     });
-    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Split' }));
     await userEvent.click(screen.getByRole('option', { name: 'Self' }));
     fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' });
     expect(save).toHaveBeenCalledWith({
@@ -205,7 +205,7 @@ describe('expense inline row behavioral commits', () => {
   });
   it('creates shared new rows with generated identity and confirms new split without premature persistence', async () => {
     const { save } = editable(true, { ...row, id: '' });
-    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Split' }));
     await userEvent.click(screen.getByRole('option', { name: 'Shared' }));
     await userEvent.type(
       screen.getByPlaceholderText("Add person's name..."),
@@ -406,4 +406,46 @@ it('chart totals exclude old months and use personal shares while all-time avera
     screen.getByText(/Spending totals are unavailable/)
   ).toBeInTheDocument();
   expect(screen.queryByText('$150')).not.toBeInTheDocument();
+});
+
+describe('kind selector', () => {
+  it('forces self split and disables shared for non-expense kinds', async () => {
+    const save = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <EditableRow
+            row={{
+              ...row,
+              splitType: 'shared',
+              splits: [{ person: 'Sam', amount: 45, settled: false }],
+            }}
+            isNew={false}
+            peopleSuggestions={[]}
+            onSave={save}
+            onDelete={vi.fn()}
+          />
+        </tbody>
+      </table>
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Kind' }));
+    await user.click(screen.getByRole('option', { name: 'Transfer' }));
+    expect(screen.getByText('Not counted as spending')).toBeInTheDocument();
+    fireEvent.keyDown(
+      screen.getByRole('spinbutton', { name: 'Amount (SGD)' }),
+      { key: 'Enter' }
+    );
+    expect(save).toHaveBeenCalledWith({
+      ...row,
+      kind: 'transfer',
+      splitType: 'self',
+      splits: [],
+    });
+    await user.click(screen.getByRole('combobox', { name: 'Split' }));
+    expect(screen.getByRole('option', { name: 'Shared' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+  });
 });

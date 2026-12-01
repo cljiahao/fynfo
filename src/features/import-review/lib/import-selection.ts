@@ -60,12 +60,14 @@ export function savedImportMatches(
 ): Map<string, Extract<DuplicateMatch, { kind: 'saved' }>> {
   const matches = new Map<string, Extract<DuplicateMatch, { kind: 'saved' }>>();
   for (const input of inputs) {
-    const other = saved.find((record) =>
-      samePurchase(input, {
-        date: record.date,
-        cents: Math.round(record.amount * 100),
-        description: record.item,
-      })
+    const other = saved.find(
+      (record) =>
+        (record.kind ?? 'expense') === input.classification &&
+        samePurchase(input, {
+          date: record.date,
+          cents: Math.round(record.amount * 100),
+          description: record.item,
+        })
     );
     if (other)
       matches.set(input.id, {

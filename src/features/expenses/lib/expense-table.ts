@@ -1,5 +1,6 @@
 import { EXPENSE_TYPE_LABELS } from '../constants';
 import type { ExpenseData } from '../types';
+import { isSpendingRecord } from './utils';
 
 export type SortKey = 'date' | 'type' | 'item' | 'amount' | 'splitType';
 export type SortDir = 'asc' | 'desc';
@@ -8,14 +9,22 @@ export interface ExpenseFilters {
   searchQuery: string;
   typeFilter: string;
   splitFilter: string;
+  /** Transfers and card repayments; defaults to shown. */
+  showNonSpending?: boolean;
 }
 
 /** Apply the type / split / free-text filters. Search matches item, info, and type label. */
 export function filterExpenses(
   expenses: ExpenseData[],
-  { searchQuery, typeFilter, splitFilter }: ExpenseFilters
+  {
+    searchQuery,
+    typeFilter,
+    splitFilter,
+    showNonSpending = true,
+  }: ExpenseFilters
 ): ExpenseData[] {
   return expenses.filter((e) => {
+    if (!showNonSpending && !isSpendingRecord(e)) return false;
     if (typeFilter !== 'all' && e.type !== typeFilter) return false;
     if (splitFilter !== 'all' && e.splitType !== splitFilter) return false;
     if (searchQuery) {

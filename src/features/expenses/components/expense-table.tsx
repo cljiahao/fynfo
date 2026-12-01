@@ -59,6 +59,7 @@ export function ExpenseTable({
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [splitFilter, setSplitFilter] = useState<string>('all');
+  const [showNonSpending, setShowNonSpending] = useState(true);
 
   const [sortKey, setSortKey] = useState<SortKey>('date');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -90,6 +91,11 @@ export function ExpenseTable({
     setPage(0);
   };
 
+  const onShowNonSpendingChange = (v: boolean) => {
+    setShowNonSpending(v);
+    setPage(0);
+  };
+
   const draftIds = new Set(newRows.map((row) => row.id));
   const filtered = filterExpenses(
     (expenses ?? []).filter((row) => !draftIds.has(row.id)),
@@ -97,6 +103,7 @@ export function ExpenseTable({
       searchQuery,
       typeFilter,
       splitFilter,
+      showNonSpending,
     }
   );
   const sorted = sortExpenses(filtered, sortKey, sortDir);
@@ -153,13 +160,16 @@ export function ExpenseTable({
         onTypeChange={onTypeChange}
         splitFilter={splitFilter}
         onSplitChange={onSplitChange}
+        showNonSpending={showNonSpending}
+        onShowNonSpendingChange={onShowNonSpendingChange}
         onAddRow={addRow}
       />
 
       <div className="md:overflow-x-auto md:rounded-lg md:border">
-        <table className="w-full table-fixed max-md:block md:min-w-[1040px]">
+        <table className="w-full table-fixed max-md:block md:min-w-[1180px]">
           <colgroup className="max-md:hidden">
             <col className="w-[155px]" />
+            <col className="w-[140px]" />
             <col className="w-[140px]" />
             <col className="w-[165px]" />
             <col />
@@ -184,6 +194,7 @@ export function ExpenseTable({
                 currentDir={sortDir}
                 onSort={toggleSort}
               />
+              <th className="px-2 py-3 text-center">Kind</th>
               <SortableHeader
                 label="Item"
                 sortKey="item"
@@ -238,7 +249,7 @@ export function ExpenseTable({
             ))}
             {filtered.length === 0 && newRows.length === 0 && (
               <tr className="max-md:block">
-                <td colSpan={8} className="px-3 py-10 max-md:block">
+                <td colSpan={9} className="px-3 py-10 max-md:block">
                   {(expenses ?? []).length === 0 ? (
                     <EmptyState
                       icon={Receipt}
