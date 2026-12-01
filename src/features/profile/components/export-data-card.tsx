@@ -11,29 +11,33 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Download, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 import { useExportData } from '../hooks/use-export-data';
+import { BackupPassphraseDialog } from './backup-passphrase-dialog';
 import { ExportReview } from './export-review';
 
 export function ExportDataCard() {
   const { hidden } = useAmountVisibility();
   const { exportData, isExporting } = useExportData();
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Export your data</CardTitle>
         <CardDescription>
-          Download your personal records as JSON. The file contains decrypted
-          information; keep it private. Household data is not included.
+          Download your personal records as an encrypted backup file. You choose
+          the passphrase; if you lose it, the backup cannot be read and Fynfo
+          cannot recover it. Household data is not included.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-muted-foreground text-sm">
-          This export cannot be restored in Fynfo. Edits made during export may
-          appear inconsistently; avoid changing records until it finishes.
+          Do not edit records while exporting; changes made mid-export may
+          appear inconsistently in the file.
         </p>
         <Button
-          onClick={exportData}
+          onClick={() => setDialogOpen(true)}
           disabled={hidden || isExporting}
           variant="outline"
         >
@@ -44,6 +48,14 @@ export function ExportDataCard() {
           )}
           {isExporting ? 'Exporting...' : 'Export my data'}
         </Button>
+        <BackupPassphraseDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          onConfirm={(passphrase) => {
+            setDialogOpen(false);
+            void exportData(passphrase);
+          }}
+        />
         <details className="text-muted-foreground text-sm">
           <summary className="text-foreground focus-visible:outline-ring cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4">
             What’s included
@@ -52,7 +64,8 @@ export function ExportDataCard() {
             Profile, snapshots, expenses, salary, tax reliefs, trades,
             dividends, planner settings, saved planning scenarios, merchant
             rules, and recurring templates with occurrence history. Records are
-            decrypted during your unlocked session.
+            decrypted during your unlocked session, then encrypted with your
+            passphrase before the file is created.
           </p>
         </details>
         <details className="text-sm">
