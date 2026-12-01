@@ -2,10 +2,10 @@
 id: '209'
 slug: encrypted-backup-and-pin-recovery
 area: security
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-01
-approved: # owner approval pending; nothing here is implementable until the §5.1 amendment and migration are approved
+approved: 2026-12-01 # owner (Clarence) approved in chat with all recommended answers; Part A only is implementable; Part B waits for the §5.1b governance spec and its migration approval
 shipped:
 impl_pr:
 supersedes: '091' # the export/restore contract in 091 is folded into Part A; 091 stays as the evidence record until this is approved
@@ -133,13 +133,13 @@ Recommend the passphrase. A backup that dies with the PIN fails the exact scenar
 
 ## Open questions for owner
 
-- [ ] Q1: Keep a plaintext export option next to the encrypted one? — Owner: Clarence — Recommended: no. Encrypted only, with the passphrase prompt. If you want a readable copy, add an explicit "unencrypted, for spreadsheets" button with a warning later.
-- [ ] Q2: Backup under a passphrase or under the DEK? — Owner: Clarence — Recommended: passphrase (see table); it survives PIN loss.
-- [ ] Q3: Is the recovery key mandatory at vault creation or skippable? — Owner: Clarence — Recommended: strongly prompted but skippable, with a persistent reminder until done. Mandatory would block first use for people who cannot print.
-- [ ] Q4: Add the single-transaction export RPC from 091 (coherent snapshot)? — Owner: Clarence — Recommended: not in A1; revisit if you ever see a torn backup. Solo use makes concurrent edits during export unlikely.
-- [ ] Q5: Authorize investigating whether `rekey_user_data` covers all current tables (household, journal key, planner) and extending it? — Owner: Clarence — Recommended: yes, as a blocking first task; recovery without a safe new-PIN step is not shippable.
-- [ ] Q6: Email notification on recovery attempts or key rotation (needs a mail path)? — Owner: Clarence — Recommended: no for v1; show the event in the Security settings page instead.
-- [ ] Q7: Open a separate governance spec to replace PIN-derived DEK with a random DEK wrapped under a PIN KEK (fixes the 20-bit PIN weakness and makes PIN change cheap)? — Owner: Clarence — Recommended: yes, after this spec; it also makes step 4 trivial, but it is a MAJOR §5.1 change.
-- [ ] Q8: Approve drafting the `§5.1b` amendment and the migration as separate owner-approved steps? — Owner: Clarence — Recommended: yes. Part A can proceed on approval of this spec alone, so ship A first.
-- [ ] Q9: Argon2id (WASM dependency) for backup passphrase KDF instead of PBKDF2-600k? — Owner: Clarence — Recommended: PBKDF2 now (no dependency); revisit with the envelope's `kdf` field.
-- [ ] Q10: Supersede draft 091 on approval? — Owner: Clarence — Recommended: yes, mark 091 `superseded`.
+- [x] Q1: Keep a plaintext export option next to the encrypted one? — Owner: Clarence — Recommended: no. Encrypted only, with the passphrase prompt. If you want a readable copy, add an explicit "unencrypted, for spreadsheets" button with a warning later. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q2: Backup under a passphrase or under the DEK? — Owner: Clarence — Recommended: passphrase (see table); it survives PIN loss. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q3: Is the recovery key mandatory at vault creation or skippable? — Owner: Clarence — Recommended: strongly prompted but skippable, with a persistent reminder until done. Mandatory would block first use for people who cannot print. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q4: Add the single-transaction export RPC from 091 (coherent snapshot)? — Owner: Clarence — Recommended: not in A1; revisit if you ever see a torn backup. Solo use makes concurrent edits during export unlikely. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q5: Authorize investigating whether `rekey_user_data` covers all current tables (household, journal key, planner) and extending it? — Owner: Clarence — Recommended: yes, as a blocking first task; recovery without a safe new-PIN step is not shippable. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q6: Email notification on recovery attempts or key rotation (needs a mail path)? — Owner: Clarence — Recommended: no for v1; show the event in the Security settings page instead. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q7: Open a separate governance spec to replace PIN-derived DEK with a random DEK wrapped under a PIN KEK (fixes the 20-bit PIN weakness and makes PIN change cheap)? — Owner: Clarence — Recommended: yes, after this spec; it also makes step 4 trivial, but it is a MAJOR §5.1 change. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q8: Approve drafting the `§5.1b` amendment and the migration as separate owner-approved steps? — Owner: Clarence — Recommended: yes. Part A can proceed on approval of this spec alone, so ship A first. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q9: Argon2id (WASM dependency) for backup passphrase KDF instead of PBKDF2-600k? — Owner: Clarence — Recommended: PBKDF2 now (no dependency); revisit with the envelope's `kdf` field. — Answer: as recommended (Clarence, 2026-12-01)
+- [x] Q10: Supersede draft 091 on approval? — Owner: Clarence — Recommended: yes, mark 091 `superseded`. — Answer: as recommended (Clarence, 2026-12-01)
