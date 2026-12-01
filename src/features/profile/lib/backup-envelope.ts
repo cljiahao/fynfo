@@ -1,6 +1,7 @@
 import {
   BACKUP_ITERATIONS,
   BACKUP_IV_BYTES,
+  BACKUP_MAX_ITERATIONS,
   BACKUP_SALT_BYTES,
   KEY_LEN_BYTES,
 } from '@/lib/crypto-constants';
@@ -39,9 +40,17 @@ export class BackupError extends Error {
 }
 
 function toBase64(bytes: Uint8Array): string {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
+  // Chunked so large payloads do not overflow the call stack or go quadratic.
+  const CHUNK = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += CHUNK)
+    parts.push(
+      String.fromCharCode.apply(
+        null,
+        bytes.subarray(i, i + CHUNK) as unknown as number[]
+      )
+    );
+  return btoa(parts.join(''));
 }
 
 function fromBase64(text: string): Uint8Array<ArrayBuffer> {
@@ -58,7 +67,8 @@ async function deriveKey(
 ): Promise<CryptoKey> {
   const material = await crypto.subtle.importKey(
     'raw',
-    new TextEncoder().encode(passphrase.normalize('NFKC')),
+    // NFC so composed and decomposed forms of the same typed text derive one key.
+    new TextEncoder().encode(passphrase.normalize('NFC')),
     'PBKDF2',
     false,
     ['deriveKey']
@@ -124,10 +134,12 @@ function parseFile(fileText: string): BackupFile {
     !cipher ||
     kdf.alg !== 'PBKDF2-SHA256' ||
     cipher.alg !== 'AES-256-GCM' ||
-    typeof kdf.iter !== 'number' ||
+    !Number.isInteger(kdf.iter) ||
+    (kdf.iter as number) < BACKUP_ITERATIONS ||
+    (kdf.iter as number) > BACKUP_MAX_ITERATIONS ||
     typeof kdf.salt !== 'string' ||
     typeof cipher.iv !== 'string' ||
-    typeof f.aad !== 'string' ||
+    f.aad !== BACKUP_AAD ||
     typeof f.ct !== 'string'
   )
     throw new BackupError('invalid-file');
@@ -141,8 +153,6 @@ export async function openBackup(
 ): Promise<ExportEnvelope> {
   const file = parseFile(fileText);
   try {
-    // A file must not be able to dictate a weaker KDF than this build writes.
-    if (file.kdf.iter < BACKUP_ITERATIONS) throw new Error('weak-kdf');
     const key = await deriveKey(
       passphrase,
       fromBase64(file.kdf.salt),
@@ -152,12 +162,20 @@ export async function openBackup(
       {
         name: 'AES-GCM',
         iv: fromBase64(file.cipher.iv),
-        additionalData: new TextEncoder().encode(file.aad),
+        additionalData: new TextEncoder().encode(BACKUP_AAD),
       },
       key,
       fromBase64(file.ct)
     );
-    return JSON.parse(new TextDecoder().decode(plain)) as ExportEnvelope;
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(plain));
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      (parsed as Record<string, unknown>).app !== 'fynfo' ||
+      typeof (parsed as Record<string, unknown>).version !== 'number'
+    )
+      throw new Error('bad-payload');
+    return parsed as ExportEnvelope;
   } catch {
     throw new BackupError('decrypt');
   }

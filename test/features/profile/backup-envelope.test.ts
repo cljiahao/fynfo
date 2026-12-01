@@ -23,9 +23,13 @@ function tamper(text: string, edit: (f: Record<string, unknown>) => void) {
 }
 
 function flip(b64: string): string {
-  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   bytes[0] ^= 1;
-  return btoa(String.fromCharCode(...bytes));
+  let out = '';
+  for (const b of bytes) out += String.fromCharCode(b);
+  return btoa(out);
 }
 
 describe('backup envelope', () => {
@@ -51,7 +55,6 @@ describe('backup envelope', () => {
         c.iv = flip(c.iv);
       },
     ],
-    ['aad', (f: Record<string, unknown>) => (f.aad = 'fynfo-backup-v2')],
   ])('rejects tampered %s', async (_n, edit) => {
     const text = tamper(await sealBackup(data, pass), edit);
     await expect(openBackup(text, pass)).rejects.toBeInstanceOf(BackupError);
@@ -76,12 +79,47 @@ describe('backup envelope', () => {
     });
   });
 
+  it('rejects a tampered aad as an invalid file', async () => {
+    const text = tamper(await sealBackup(data, pass), (f) => {
+      f.aad = 'fynfo-backup-v2';
+    });
+    await expect(openBackup(text, pass)).rejects.toMatchObject({
+      code: 'invalid-file',
+    });
+  });
+
+  it('rejects out-of-range iteration counts', async () => {
+    const sealed = await sealBackup(data, pass);
+    for (const iter of [10_000_001, 600000.5, '600000']) {
+      const text = tamper(sealed, (f) => {
+        (f.kdf as { iter: unknown }).iter = iter;
+      });
+      await expect(openBackup(text, pass)).rejects.toMatchObject({
+        code: 'invalid-file',
+      });
+    }
+  });
+
+  it('treats composed and decomposed passphrases as equal', async () => {
+    const text = await sealBackup(data, 'café au lait 123');
+    expect(await openBackup(text, 'café au lait 123')).toEqual(data);
+  });
+
+  it('round trips a payload of at least 5 MB', async () => {
+    const big = {
+      ...data,
+      data: { blob: 'x'.repeat(5 * 1024 * 1024) },
+    } as unknown as ExportEnvelope;
+    const text = await sealBackup(big, pass);
+    expect(await openBackup(text, pass)).toEqual(big);
+  }, 60000);
+
   it('refuses a downgraded KDF iteration count', async () => {
     const text = tamper(await sealBackup(data, pass), (f) => {
       (f.kdf as { iter: number }).iter = 1;
     });
     await expect(openBackup(text, pass)).rejects.toMatchObject({
-      code: 'decrypt',
+      code: 'invalid-file',
     });
   });
 
