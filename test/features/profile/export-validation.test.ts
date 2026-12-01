@@ -610,7 +610,12 @@ it('accepts a kind on exported expenses and still reads files without one', () =
       ...base.data,
       merchantRules: [],
       recurringTemplates: [],
-      expenses: base.data.expenses.map((e) => ({ ...e, kind: 'refund' })),
+      expenses: base.data.expenses.map((e) => ({
+        ...e,
+        splitType: 'self',
+        splits: [],
+        kind: 'refund',
+      })),
     },
   };
   expect(reviewExportJson(JSON.stringify(withKind)).ok).toBe(true);
@@ -619,7 +624,7 @@ it('accepts a kind on exported expenses and still reads files without one', () =
     ...withKind,
     data: {
       ...withKind.data,
-      expenses: base.data.expenses.map((e) => ({ ...e, kind: 'bogus' })),
+      expenses: withKind.data.expenses.map((e) => ({ ...e, kind: 'bogus' })),
     },
   };
   expect(reviewExportJson(JSON.stringify(bad)).ok).toBe(false);
