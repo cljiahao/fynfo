@@ -7,7 +7,7 @@ author: Claude Code
 created: 2026-11-10
 approved: 2026-11-11 # owner-authorized in chat 2026-11-11 ("Approve and land"), after review of commit 0290193
 shipped: 2026-11-12 # YYYY-MM-DD, set on impl merge
-impl_pr: 39d2486 # no PR (direct to main), set on shipped
+impl_pr: 39d2486 # no PR (direct to main); f1d916d spec, 916c5dd+63bd40e S1, 09a4bd0 S2, 573e6cc S3a, 5f5b277+39d2486 S3b
 supersedes:
 constitution_satisfies:
   - '§1.1'
@@ -458,3 +458,9 @@ S3: component renders each state in the States table, including the household un
 - [x] Q10: Range spread. Default: base return plus and minus 2 percentage points, lower bound 0. Owner: Clarence. A: Default accepted (Clarence, 2026-11-11).
 - [x] Q11: Projection cap. Default: 60 years (720 months), then "not reached". Owner: Clarence. A: Default accepted (Clarence, 2026-11-11).
 - [x] Q12: Safety savings release (savings joining investing once emergency fund and war chest are funded). Default: included in `monthlyInvesting` from the funded month, labelled in the detail. Owner: Clarence. A: Default accepted (Clarence, 2026-11-11).
+
+## Shipped notes
+
+- Real return, withdrawal rate and target year can all be cleared from the card: schema `.nullable().optional()`, null is written as NULL. Owner authorized this 2026-11-12 ("Yes, clearable"); it goes beyond the original spec text.
+- Deviations: the equity barrel `src/features/equity/index.ts` also exports `expenseCoverage`, `averageMonthlyTTM` and `dividendSummary` (deep imports are lint-banned); tests live under `test/features/` (repo pattern), not `src/**/__tests__`; a `visibleFreedomLevers` helper was added.
+- Prod browser check 2026-12-01 verified the populated card (range, detail, freedom number, CPF locked line, year-by-year table) and the empty state in dark and light. Not yet verified: hide-amounts masking, clearing a value, 375px, populated light mode. One React #418 hydration error was seen on /dashboard, source not traced.
