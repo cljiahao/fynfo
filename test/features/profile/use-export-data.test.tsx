@@ -275,7 +275,7 @@ it.each([
       await readBlob(download.mock.calls[0][0])
     );
     expect(parsed).toEqual({
-      version: 5,
+      version: 6,
       app: 'fynfo',
       exportedAt: expect.any(String),
       data,
@@ -304,7 +304,7 @@ it('omits internal snapshot identity and lossless revision from the export', asy
   });
   const parsed: unknown = JSON.parse(await readBlob(download.mock.calls[0][0]));
   expect(parsed).toEqual({
-    version: 5,
+    version: 6,
     app: 'fynfo',
     exportedAt: expect.any(String),
     data: NONEMPTY,

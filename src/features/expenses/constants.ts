@@ -1,5 +1,5 @@
 import { chartColors } from '@/lib/chart-palette';
-import type { ExpenseType } from './types';
+import type { ExpenseKind, ExpenseType } from './types';
 
 export const EXPENSE_TYPES: ExpenseType[] = [
   'bills',
@@ -16,6 +16,13 @@ export const EXPENSE_TYPES: ExpenseType[] = [
   'subscriptions',
   'transport',
   'travel',
+];
+
+export const EXPENSE_KINDS: [ExpenseKind, ...ExpenseKind[]] = [
+  'expense',
+  'refund',
+  'transfer',
+  'card_repayment',
 ];
 
 export const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
