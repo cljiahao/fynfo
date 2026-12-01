@@ -1,7 +1,7 @@
 # Fynfo Constitution
 
-**Version:** 6.0.0
-**Effective:** 2026-11-28
+**Version:** 7.0.0
+**Effective:** 2026-12-02
 **Owner:** Clarence (cljiahao27@gmail.com)
 **Status:** Living document. Amendments tracked in git history.
 
@@ -174,6 +174,8 @@ Initial page load under 200KB JS gzipped per route. New dependency >50KB require
 - DEK derivation: PBKDF2 with Supabase user ID as salt. Iteration count is constitutional — changing it = migration spec + re-derivation flow.
 
 **§5.1a `HARD` Household key (`K_h`) invariant.** A per-household random AES-256 key `K_h` encrypts all household data. It is stored only **wrapped** (AES-256-GCM under each member's DEK) at rest, lives unwrapped only in the HttpOnly cookie `fynfo_household_kh` + process memory, and is never persisted raw nor sent to Supabase. No new PIN: `K_h` is unwrapped with the member's existing DEK. The one-time invite secret that bootstraps a new member's wrapped copy is high-entropy, hashed at rest, expiring, and consumed on accept. **Membership change:** adding a member wraps the current `K_h` under that member's DEK. Removing a member, or a member leaving, MUST be accompanied by `K_h` rotation (new `K_h`, all household ciphertext re-encrypted, remaining members re-wrapped) under its own spec; until that spec ships, no leave or remove action exists.
+
+**§5.1b `HARD` Recovery key invariant.** A client-generated recovery key may wrap the DEK. Only the wrapped blob is stored; the recovery key is shown once, never stored or logged server-side, and the server MUST NEVER hold an unwrapping key. The wrap is AEAD and binds the Supabase user id as associated data, so a blob cannot be replayed onto another account. The blob is readable and writable only through `auth.uid()`-scoped RPCs, never by direct table access, and every fetch is rate limited. The recovery key is never accepted via URL or query string. Losing both the PIN and the recovery key still loses the data; no server-side escrow or override exists.
 
 ### §5.2 `HARD` RLS is mandatory on every table
 

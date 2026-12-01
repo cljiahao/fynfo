@@ -34,7 +34,7 @@ Roadmap Phase 4 (`docs/audit/2026-10-24-roadmap.md`): DS1 encrypted backup and D
 ## Constitution check
 
 - Satisfies: `§2.1` (backup and recovery blob are ciphertext only; server never holds an unwrap key), `§2.2`/`§2.3` (all writes are server actions after `requireUserId()` then `getVaultDekSession()`), `§5.1a` (same wrap-at-rest pattern as `K_h`), `§5.2` (RLS on every new table or column), `§5.4` (new columns are opaque blobs, never filtered or sorted by Supabase), `§6.3` (forward-only migration).
-- **HARD rule touched: `§5.1` PIN/DEK invariants (Part B only).** The bullets "DEK lives only in HttpOnly cookie and process memory" and "DEK derivation: PBKDF2 with Supabase user ID as salt" are not changed, but a DEK-wrapped-by-recovery-key blob persisted server-side is a new at-rest form of the DEK. Per `§7.1` that needs a constitution amendment, a `specs/governance/` spec and explicit owner approval before this spec can be approved. Proposed amendment text: "**§5.1b `HARD` Recovery key invariant.** A client-generated recovery key may wrap the DEK. Only the wrapped blob is stored; the recovery key is shown once, never stored or logged server-side, and the server MUST NEVER hold an unwrapping key." Mirrors `§5.1a`. This spec does not draft or apply the amendment; it is owner-only (`AGENTS.md` §0.3, §8).
+- **HARD rule touched: `§5.1` PIN/DEK invariants (Part B only).** The bullets "DEK lives only in HttpOnly cookie and process memory" and "DEK derivation: PBKDF2 with Supabase user ID as salt" are not changed, but a DEK-wrapped-by-recovery-key blob persisted server-side is a new at-rest form of the DEK. Per `§7.1` that needs a constitution amendment, a `specs/governance/` spec and explicit owner approval before this spec can be approved. That amendment is now adopted as CONSTITUTION §5.1b `HARD` Recovery key invariant (constitution 7.0.0, `specs/governance/211-recovery-key-amendment.md`); Part B must satisfy it.
 - Part B also needs a Supabase migration (new column or table), owner-approved (`AGENTS.md` §0.3).
 - Part A needs neither; it is ordinary feature work once this spec is approved.
 
@@ -114,7 +114,7 @@ Recommend the passphrase. A backup that dies with the PIN fails the exact scenar
 
 ## Acceptance
 
-- [ ] Governance amendment spec for `§5.1b` approved and merged first (Part B only); migration approved by owner.
+- [ ] Governance amendment for `§5.1b` adopted (CONSTITUTION 7.0.0, spec 211) (Part B only); migration approved by owner.
 - [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
 - [ ] Unit: envelope seal/open round trip, wrong passphrase fails, tampered `ct`/`iv`/`aad` fails, unknown version refused, salt and IV differ per file.
 - [ ] Unit: recovery key encode/decode round trip, check-char catches single-character typos, wrap/unwrap round trip, wrap with a different `userId` fails (AAD binding), blob under a different key fails.
