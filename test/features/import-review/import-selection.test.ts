@@ -3,6 +3,7 @@ import {
   statementImportMatches,
   transferPairHints,
 } from '@/features/import-review/lib/import-selection';
+import { rowCents } from '@/features/import-review/lib/statement-guards';
 import { parseStatementLines } from '@/features/import-review/lib/statement-parser';
 import type { StatementCandidate } from '@/features/import-review/types';
 import { describe, expect, it } from 'vitest';
@@ -97,12 +98,12 @@ describe('createImportInput kinds', () => {
     }
   });
 
-  it('saves CR, minus, parentheses and CREDIT-wording rows as refunds', () => {
+  it('saves CR, minus, parentheses and trailing CR rows as refunds', () => {
     const rows = parse(
       '20 DEC SHOP A SGD 5.00 CR',
       '20 DEC SHOP B SGD -6.00',
       '20 DEC SHOP C SGD (7.00)',
-      '20 DEC SHOP D CREDIT SGD 8.00'
+      '20 DEC AMAZON REFUND 8.00 CR'
     );
     expect(rows.map((row) => row.sourceCredit)).toEqual([
       true,
@@ -114,6 +115,15 @@ describe('createImportInput kinds', () => {
       createImportInput({ ...row, classification: 'refund' }, 'uob', period, ID)
     );
     expect(inputs.map((input) => input?.cents)).toEqual([500, 600, 700, 800]);
+  });
+
+  it('does not read credit words in the description as a credit', () => {
+    const rows = parse(
+      '20 DEC VISA CREDIT CARD ANNUAL FEE SGD 120.00',
+      '20 DEC CREDIT KARMA SGD 9.99'
+    );
+    expect(rows.map((row) => row.sourceCredit)).toEqual([undefined, undefined]);
+    expect(rows.map((row) => rowCents(row))).toEqual([12000, 999]);
   });
 
   it('records a credit source in the note without losing the user note', () => {

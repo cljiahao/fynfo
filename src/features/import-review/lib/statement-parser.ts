@@ -332,7 +332,12 @@ function qualifyRow(
     .replace(/\s*CR$/i, '')
     .replace(/^[+-]\s*|^\(\s*|\s*\)$/g, '')
     .trim();
-  const sourceCredit = hasCreditSignal(uobColumns ? raw : body, values);
+  // Only markers tied to the amount count; words in the merchant description
+  // (CREDIT CARD FEE) must not flip a debit into a credit.
+  const sourceCredit = Boolean(
+    (chosen && /\bCR\b|[-()]/i.test(chosen[0])) ||
+    (values[0] && /\bCR\b/i.test(body.slice(values[0].index)))
+  );
   const amount = positiveStatementAmount(normalized)
     ? normalized.replaceAll(',', '')
     : '';

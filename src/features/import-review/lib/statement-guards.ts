@@ -34,7 +34,7 @@ const SOURCE_CREDIT = /(\d[\d,]*\.\d{2})\s*CR\b/gi;
  * for review, so its sign and size come from the source text; an unreadable
  * debit stays zero and surfaces as a mismatch. Summary rows are not part of
  * any total. */
-function rowCents(row: StatementCandidate): number {
+export function rowCents(row: StatementCandidate): number {
   if (row.isSummary) return 0;
   if (row.amount)
     return row.sourceCredit
