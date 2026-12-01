@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { useQueryClient } from '@tanstack/react-query';
 import { Download, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useExportData } from '../hooks/use-export-data';
@@ -19,6 +20,7 @@ import { ExportReview } from './export-review';
 export function ExportDataCard() {
   const { hidden } = useAmountVisibility();
   const { exportData, isExporting } = useExportData();
+  const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
 
   return (
@@ -70,10 +72,13 @@ export function ExportDataCard() {
         </details>
         <details className="text-sm">
           <summary className="focus-visible:outline-ring cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4">
-            Review an existing export
+            Restore from a backup
           </summary>
           <div className="mt-4">
-            <ExportReview />
+            <ExportReview
+              restore
+              onRestored={() => void queryClient.invalidateQueries()}
+            />
           </div>
         </details>
       </CardContent>

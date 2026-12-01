@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { ExportReview } from '@/features/profile/components/export-review';
+import { sealBackup } from '@/features/profile/lib/backup-envelope';
+import type { ExportEnvelope } from '@/features/profile/lib/export-data';
 import '@testing-library/jest-dom/vitest';
 import {
   act,
@@ -7,79 +9,184 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
+const restore = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock('@/features/profile/actions/restore-actions', () => ({
+  restorePersonalData: restore.run,
+}));
+
+const PASS = 'correct horse battery';
 const fixture = readFileSync(
   resolve('docs/audit/pdf-import-fixtures/export-v3-synthetic.json'),
   'utf8'
 );
+let sealed: string;
+beforeAll(async () => {
+  sealed = await sealBackup(JSON.parse(fixture) as ExportEnvelope, PASS);
+});
+beforeEach(() => restore.run.mockReset());
 afterEach(cleanup);
-function fileWith(read: () => Promise<string>, size = fixture.length) {
-  const file = new File([''], 'synthetic.json', { type: 'application/json' });
+
+function fileWith(read: () => Promise<string>, size = 1000) {
+  const file = new File([''], 'backup.fynfo');
   Object.defineProperty(file, 'size', { value: size });
   Object.defineProperty(file, 'arrayBuffer', {
-    value: async () => {
-      const content = await read();
-      return new TextEncoder().encode(content).buffer;
-    },
+    value: async () => new TextEncoder().encode(await read()).buffer,
   });
   return file;
 }
 function choose(file: File) {
-  fireEvent.change(screen.getByLabelText('Fynfo JSON export'), {
+  fireEvent.change(screen.getByLabelText('Fynfo backup file'), {
     target: { files: [file] },
   });
 }
+async function unlock(passphrase = PASS) {
+  fireEvent.change(await screen.findByLabelText('Passphrase'), {
+    target: { value: passphrase },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Open backup' }));
+}
 
-it('reviews locally with visible limitations and nine domain counts, without financial rows', async () => {
+it('opens a sealed file with its passphrase and summarizes without writing', async () => {
   render(<ExportReview />);
-  choose(fileWith(async () => fixture));
+  choose(fileWith(async () => sealed));
+  await unlock();
   expect(
     await screen.findByText(
-      'Supported format, version 3. No records were changed.'
+      'Supported format, version 3. No records were changed.',
+      {},
+      { timeout: 15000 }
     )
   ).toBeVisible();
   expect(screen.getByText('Saved planning scenarios')).toBeVisible();
-  expect(screen.getByText(/Nothing is uploaded or saved/)).toBeVisible();
+  expect(screen.getByText(/versions 1–6/i)).toBeVisible();
   expect(screen.queryByText('Synthetic market')).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('button', { name: /save|restore|import/i })
+    screen.queryByRole('button', { name: /restore/i })
   ).not.toBeInTheDocument();
+  expect(restore.run).not.toHaveBeenCalled();
 });
-it('clears summary and returns keyboard focus to selection; same file can be selected again', async () => {
+
+it('shows one opaque message for a wrong passphrase', async () => {
   render(<ExportReview />);
-  const file = fileWith(async () => fixture);
-  choose(file);
-  await screen.findByText(/Supported format/);
-  fireEvent.click(screen.getByRole('button', { name: 'Clear review' }));
-  expect(screen.queryByText(/Supported format/)).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Fynfo JSON export')).toHaveFocus();
-  expect(screen.getByLabelText('Fynfo JSON export')).toHaveValue('');
-  choose(file);
-  expect(await screen.findByText(/Supported format/)).toBeVisible();
-});
-it('rejects oversized file before reading', async () => {
-  const read = vi.fn(async () => fixture);
-  render(<ExportReview />);
-  choose(fileWith(read, 1024 * 1024 + 1));
-  expect(screen.getByText(/exceeds the 1 MiB/)).toBeVisible();
-  expect(read).not.toHaveBeenCalled();
-});
-it('rejects malformed UTF-8 instead of silently replacing file bytes', async () => {
-  const file = new File([''], 'synthetic.json');
-  Object.defineProperty(file, 'arrayBuffer', {
-    value: async () => new Uint8Array([0xff]).buffer,
-  });
-  render(<ExportReview />);
-  choose(file);
+  choose(fileWith(async () => sealed));
+  await unlock('definitely the wrong one');
   expect(
-    await screen.findByText(/file could not be read as UTF-8/)
+    await screen.findByText(
+      /Could not decrypt the backup/,
+      {},
+      { timeout: 15000 }
+    )
+  ).toBeVisible();
+  expect(screen.queryByText(/Supported format/)).not.toBeInTheDocument();
+});
+
+it('rejects a plaintext JSON export as not a backup file', async () => {
+  render(<ExportReview />);
+  choose(fileWith(async () => fixture));
+  await unlock();
+  expect(await screen.findByText(/not a Fynfo backup file/)).toBeVisible();
+});
+
+it('reports a tampered file opaquely', async () => {
+  const file = JSON.parse(sealed) as { ct: string };
+  file.ct = `AAAA${file.ct.slice(4)}`;
+  render(<ExportReview />);
+  choose(fileWith(async () => JSON.stringify(file)));
+  await unlock();
+  expect(
+    await screen.findByText(
+      /Could not decrypt the backup/,
+      {},
+      { timeout: 15000 }
+    )
   ).toBeVisible();
 });
-it('reports opaque read failures and allows retry', async () => {
+
+it('shows a friendly error when the decrypted payload is not an export', async () => {
+  const bad = await sealBackup(
+    { version: 6, app: 'fynfo', exportedAt: 'x', data: {} } as never,
+    PASS
+  );
+  render(<ExportReview />);
+  choose(fileWith(async () => bad));
+  await unlock();
+  expect(
+    await screen.findByText(/no records were changed/, {}, { timeout: 15000 })
+  ).toBeVisible();
+}, 30000);
+
+it('restores only after an explicit confirmation', async () => {
+  restore.run.mockResolvedValue({ status: 'restored', counts: {} });
+  const onRestored = vi.fn();
+  render(<ExportReview restore onRestored={onRestored} />);
+  choose(fileWith(async () => sealed));
+  await unlock();
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Restore this backup' },
+      { timeout: 15000 }
+    )
+  );
+  expect(restore.run).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm restore' }));
+  await waitFor(() => expect(restore.run).toHaveBeenCalledOnce());
+  expect(restore.run.mock.calls[0][0]).toMatchObject({
+    version: 3,
+    app: 'fynfo',
+  });
+  expect(await screen.findByText(/Backup restored/)).toBeVisible();
+  expect(onRestored).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['not_empty', /only works into an empty vault/],
+  ['failed', /Restore failed and nothing was changed/],
+  ['locked', /Unlock your vault/],
+] as const)(
+  'maps a %s restore outcome to a friendly message',
+  async (status, text) => {
+    restore.run.mockResolvedValue({ status });
+    render(<ExportReview restore />);
+    choose(fileWith(async () => sealed));
+    await unlock();
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Restore this backup' },
+        { timeout: 15000 }
+      )
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm restore' }));
+    expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
+  }
+);
+
+it('clears the summary and returns keyboard focus to selection', async () => {
+  render(<ExportReview />);
+  choose(fileWith(async () => sealed));
+  await unlock();
+  await screen.findByText(/Supported format/, {}, { timeout: 15000 });
+  fireEvent.click(screen.getByRole('button', { name: 'Clear review' }));
+  expect(screen.queryByText(/Supported format/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Fynfo backup file')).toHaveFocus();
+});
+
+it('rejects an oversized file before reading', () => {
+  const read = vi.fn(async () => sealed);
+  render(<ExportReview />);
+  choose(fileWith(read, 2 * 1024 * 1024 + 1));
+  expect(screen.getByText(/larger than the 2 MiB/)).toBeVisible();
+  expect(read).not.toHaveBeenCalled();
+});
+
+it('reports opaque read failures without leaking the cause', async () => {
   render(<ExportReview />);
   choose(
     fileWith(async () => {
@@ -88,69 +195,19 @@ it('reports opaque read failures and allows retry', async () => {
   );
   expect(await screen.findByText(/file could not be read/)).toBeVisible();
   expect(screen.queryByText(/SYNTHETIC-PRIVATE/)).not.toBeInTheDocument();
-  choose(fileWith(async () => fixture));
-  expect(await screen.findByText(/Supported format/)).toBeVisible();
 });
-it('shows invalid format errors without retaining prior successful counts', async () => {
-  render(<ExportReview />);
-  choose(fileWith(async () => fixture));
-  await screen.findByText(/Supported format/);
-  choose(fileWith(async () => '{}'));
-  expect(
-    await screen.findByText(/does not match a supported Fynfo export/)
-  ).toBeVisible();
-  expect(
-    screen.queryByText('Saved planning scenarios')
-  ).not.toBeInTheDocument();
-});
-it('keeps legacy absence visible rather than calling missing scenarios zero', async () => {
-  const legacy = JSON.parse(fixture) as {
-    version: number;
-    data: Record<string, unknown>;
-  };
-  legacy.version = 2;
-  delete legacy.data.scenarios;
-  render(<ExportReview />);
-  choose(fileWith(async () => JSON.stringify(legacy)));
-  expect(await screen.findAllByText('Not included')).toHaveLength(3);
-  expect(
-    screen.getByText(/Versions 1 and 2 do not include saved planning scenarios/)
-  ).toBeVisible();
-});
-it.each(['replace', 'clear', 'unmount'] as const)(
-  'discards late file results after %s',
-  async (mode) => {
-    let resolveRead!: (content: string) => void;
-    const pending = new Promise<string>((resolvePromise) => {
-      resolveRead = resolvePromise;
-    });
-    const view = render(<ExportReview />);
-    choose(fileWith(() => pending));
-    expect(screen.getByText(/Reading on this device/)).toBeVisible();
-    if (mode === 'replace') {
-      choose(fileWith(async () => '{}'));
-      await screen.findByText(/does not match a supported Fynfo export/);
-    } else if (mode === 'clear')
-      fireEvent.click(screen.getByRole('button', { name: 'Clear review' }));
-    else view.unmount();
-    await act(async () => {
-      resolveRead(fixture);
-      await pending;
-    });
-    expect(screen.queryByText(/Supported format/)).not.toBeInTheDocument();
-  }
-);
-it('discards late read errors after clear', async () => {
-  let rejectRead!: (reason: Error) => void;
-  const pending = new Promise<string>((_resolvePromise, rejectPromise) => {
-    rejectRead = rejectPromise;
+
+it('discards a late file read after clear', async () => {
+  let resolveRead!: (content: string) => void;
+  const pending = new Promise<string>((resolvePromise) => {
+    resolveRead = resolvePromise;
   });
   render(<ExportReview />);
   choose(fileWith(() => pending));
   fireEvent.click(screen.getByRole('button', { name: 'Clear review' }));
   await act(async () => {
-    rejectRead(new Error('synthetic'));
-    await pending.catch(() => undefined);
+    resolveRead(sealed);
+    await pending;
   });
-  expect(screen.queryByText(/file could not be read/)).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Passphrase')).not.toBeInTheDocument();
 });

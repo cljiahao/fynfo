@@ -125,6 +125,8 @@ const trade = z.strictObject({
   date,
   broker: text.min(1).max(64),
   ticker,
+  // Absent on trades saved before markets were recorded.
+  market: z.enum(['SG', 'US']).optional(),
   action: z.enum(['buy', 'sell']),
   shares: positive,
   price: positive,
@@ -210,7 +212,7 @@ const currentData = z.strictObject({
   merchantRules: merchantRulesSchema,
   recurringTemplates: recurringTemplatesSchema,
 });
-const envelope = z.discriminatedUnion('version', [
+export const exportEnvelopeSchema = z.discriminatedUnion('version', [
   z.strictObject({
     version: z.literal(1),
     app: z.literal('fynfo'),
@@ -268,6 +270,11 @@ export type ExportReviewResult =
   | { ok: true; summary: ExportReviewSummary }
   | { ok: false; error: string };
 
+export type ExportEnvelopeParsed = z.output<typeof exportEnvelopeSchema>;
+export type ExportParseResult =
+  | { ok: true; summary: ExportReviewSummary; envelope: ExportEnvelopeParsed }
+  | { ok: false; error: string };
+
 function hasDuplicates(values: (string | undefined)[]): boolean {
   const present = values.filter((value) => value !== undefined);
   return new Set(present).size !== present.length;
@@ -276,6 +283,13 @@ function hasDuplicates(values: (string | undefined)[]): boolean {
 /** Inspect transient plaintext locally. Return only counts and fixed diagnostics;
  * never the file, financial rows, values, or arbitrary untrusted field names. */
 export function reviewExportJson(content: string): ExportReviewResult {
+  const result = parseExportJson(content);
+  return result.ok ? { ok: true, summary: result.summary } : result;
+}
+
+/** Same checks as `reviewExportJson`, also returning the validated envelope so
+ * a restore can write exactly what the dry run summarized. */
+export function parseExportJson(content: string): ExportParseResult {
   if (new TextEncoder().encode(content).length > EXPORT_REVIEW_MAX_BYTES)
     return {
       ok: false,
@@ -293,7 +307,7 @@ export function reviewExportJson(content: string): ExportReviewResult {
         'The file is not unambiguous JSON within the 32-level nesting limit. Choose an original Fynfo JSON export.',
     };
   }
-  const result = envelope.safeParse(parsed);
+  const result = exportEnvelopeSchema.safeParse(parsed);
   if (!result.success) {
     const issueDomain = result.error.issues.find(
       (issue) =>
@@ -368,5 +382,9 @@ export function reviewExportJson(content: string): ExportReviewResult {
   if (version < 3) warnings.push(EXPORT_REVIEW_WARNINGS.scenarios);
   if (version < 4) warnings.push(EXPORT_REVIEW_WARNINGS.merchantRules);
   if (version < 5) warnings.push(EXPORT_REVIEW_WARNINGS.recurringTemplates);
-  return { ok: true, summary: { version, exportedAt, counts, warnings } };
+  return {
+    ok: true,
+    summary: { version, exportedAt, counts, warnings },
+    envelope: result.data,
+  };
 }
