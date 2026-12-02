@@ -2,12 +2,12 @@
 id: '212'
 slug: expense-table-actions-column
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-02
 approved: 2026-12-02 # owner (Clarence) requested this conversationally: "fix it please ... maybe the split and who should be under actions so that the columns are not so colluded"
-shipped:
-impl_pr:
+shipped: 2026-12-02
+impl_pr: none
 supersedes:
 constitution_satisfies:
   - '§2.5'
