@@ -404,7 +404,7 @@ export function EditableRow({
                 className="border-input hover:bg-accent flex h-9 min-w-0 items-center gap-1 rounded-md border px-2 text-xs transition-colors max-md:order-last max-md:w-full md:shrink-0"
                 disabled={hidden || saving}
                 title={mask(splitSummary || 'Add people')}
-                aria-label={`Split with ${mask(splitSummary || 'nobody yet')}`}
+                aria-label={mask(splitSummary || 'Add...')}
                 onClick={() => {
                   if (canReveal() && !savingRef.current)
                     setSplitDialogOpen(true);
