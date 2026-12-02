@@ -166,17 +166,15 @@ export function ExpenseTable({
       />
 
       <div className="md:overflow-x-auto md:rounded-lg md:border">
-        <table className="w-full table-fixed max-md:block md:min-w-[1180px]">
+        <table className="w-full table-fixed max-md:block md:min-w-[1100px]">
           <colgroup className="max-md:hidden">
-            <col className="w-[155px]" />
-            <col className="w-[140px]" />
-            <col className="w-[140px]" />
-            <col className="w-[165px]" />
+            <col className="w-[150px]" />
+            <col className="w-[130px]" />
+            <col className="w-[130px]" />
+            <col className="w-[160px]" />
             <col />
-            <col className="w-[115px]" />
-            <col className="w-[100px]" />
-            <col className="w-[100px]" />
-            <col className="w-[145px]" />
+            <col className="w-[110px]" />
+            <col className="w-[230px]" />
           </colgroup>
           <thead className="max-md:hidden">
             <tr className="bg-muted/50 border-b text-xs font-semibold tracking-wide">
@@ -211,14 +209,12 @@ export function ExpenseTable({
                 onSort={toggleSort}
               />
               <SortableHeader
-                label="Split"
+                label="Split & actions"
                 sortKey="splitType"
                 currentKey={sortKey}
                 currentDir={sortDir}
                 onSort={toggleSort}
               />
-              <th className="px-2 py-3 text-center">Who?</th>
-              <th className="px-2 py-3 text-center">Actions</th>
             </tr>
           </thead>
           <tbody className="max-md:block max-md:space-y-3">
@@ -249,7 +245,7 @@ export function ExpenseTable({
             ))}
             {filtered.length === 0 && newRows.length === 0 && (
               <tr className="max-md:block">
-                <td colSpan={9} className="px-3 py-10 max-md:block">
+                <td colSpan={7} className="px-3 py-10 max-md:block">
                   {(expenses ?? []).length === 0 ? (
                     <EmptyState
                       icon={Receipt}

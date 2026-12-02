@@ -12,6 +12,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -496,6 +497,17 @@ describe('kind selector round trips', () => {
     await pick('Refund');
     expect(
       screen.getByText('Refund: subtracts from Food & Drink')
+    ).toBeInTheDocument();
+  });
+
+  it('keeps split, Reuse and Delete together in one actions cell with accessible names', () => {
+    renderRow({ onReuse: vi.fn() });
+    const cell = screen.getByRole('combobox', { name: 'Split' }).closest('td');
+    expect(cell).not.toBeNull();
+    const scoped = within(cell as HTMLElement);
+    expect(scoped.getByRole('button', { name: 'Reuse' })).toBeInTheDocument();
+    expect(
+      scoped.getByRole('button', { name: 'Delete expense' })
     ).toBeInTheDocument();
   });
 

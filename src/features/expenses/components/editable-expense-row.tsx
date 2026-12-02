@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns/format';
-import { CalendarIcon, Trash2, Users, X } from 'lucide-react';
+import { CalendarIcon, Copy, Trash2, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -372,61 +372,60 @@ export function EditableRow({
             className="h-9 w-full text-right text-xs tabular-nums"
           />
         </td>
-        <td className="px-2 py-2 max-md:p-0">
-          <Select
-            open={splitSelectOpen && !saving && !hidden}
-            value={data.splitType}
-            onValueChange={(v) => handleSplitTypeChange(v as 'self' | 'shared')}
-            onOpenChange={(open) => {
-              if (canReveal() && !savingRef.current) setSplitSelectOpen(open);
-            }}
-          >
-            <SelectTrigger
-              aria-label="Split"
-              disabled={hidden || saving}
-              className="h-9 w-full px-2 text-xs"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent onKeyDown={(event) => event.stopPropagation()}>
-              <SelectItem value="self">Self</SelectItem>
-              <SelectItem value="shared" disabled={Boolean(data.kind)}>
-                Shared
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </td>
-        <td
-          className={cn(
-            'px-2 py-2 max-md:col-span-2 max-md:p-0',
-            data.splitType !== 'shared' && 'max-md:hidden'
-          )}
-        >
-          {data.splitType === 'shared' ? (
-            <button
-              type="button"
-              className="border-input hover:bg-accent flex h-9 w-full items-center gap-1.5 rounded-md border px-2 text-left text-xs transition-colors"
-              disabled={hidden || saving}
-              onClick={() => {
-                if (canReveal() && !savingRef.current) setSplitDialogOpen(true);
+        <td className="px-2 py-2 max-md:col-span-2 max-md:p-0">
+          <div className="flex items-center gap-1.5 max-md:flex-wrap max-md:justify-end">
+            <Select
+              open={splitSelectOpen && !saving && !hidden}
+              value={data.splitType}
+              onValueChange={(v) =>
+                handleSplitTypeChange(v as 'self' | 'shared')
+              }
+              onOpenChange={(open) => {
+                if (canReveal() && !savingRef.current) setSplitSelectOpen(open);
               }}
             >
-              <Users className="text-muted-foreground size-3.5 shrink-0" />
-              <span className="truncate">{mask(splitSummary || 'Add...')}</span>
-            </button>
-          ) : (
-            <span className="text-muted-foreground block text-center text-xs">
-              —
-            </span>
-          )}
-        </td>
-        <td className="px-2 py-2 max-md:col-span-2 max-md:p-0">
-          <div className="flex items-center justify-center max-md:justify-end">
+              <SelectTrigger
+                aria-label="Split"
+                disabled={hidden || saving}
+                className="h-9 w-[86px] shrink-0 px-2 text-xs max-md:mr-auto"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent onKeyDown={(event) => event.stopPropagation()}>
+                <SelectItem value="self">Self</SelectItem>
+                <SelectItem value="shared" disabled={Boolean(data.kind)}>
+                  Shared
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            {data.splitType === 'shared' && (
+              <button
+                type="button"
+                className="border-input hover:bg-accent flex h-9 min-w-0 items-center gap-1 rounded-md border px-2 text-xs transition-colors max-md:order-last max-md:w-full md:shrink-0"
+                disabled={hidden || saving}
+                title={mask(splitSummary || 'Add people')}
+                aria-label={`Split with ${mask(splitSummary || 'nobody yet')}`}
+                onClick={() => {
+                  if (canReveal() && !savingRef.current)
+                    setSplitDialogOpen(true);
+                }}
+              >
+                <Users className="text-muted-foreground size-3.5 shrink-0" />
+                <span className="max-md:hidden">
+                  {data.splits.length || '+'}
+                </span>
+                <span className="truncate md:hidden">
+                  {mask(splitSummary || 'Add...')}
+                </span>
+              </button>
+            )}
             {!isNew && onReuse && data.splitType === 'self' && (
               <Button
                 variant="outline"
-                size="sm"
-                className="mr-1 h-8 px-2 text-xs"
+                size="icon"
+                className="size-8 shrink-0"
+                title="Reuse"
+                aria-label="Reuse"
                 disabled={
                   hidden ||
                   saving ||
@@ -449,14 +448,14 @@ export function EditableRow({
                   onReuse(row, event.currentTarget);
                 }}
               >
-                Reuse
+                <Copy className="size-3.5" />
               </Button>
             )}
             {isNew && onCancel ? (
               <Button
                 variant="outline"
                 size="icon"
-                className={saving ? 'h-8 px-2' : 'size-8'}
+                className={saving ? 'h-8 px-2' : 'size-8 shrink-0'}
                 disabled={hidden || saving}
                 onClick={onCancel}
                 title={saving ? 'Saving expense' : 'Cancel'}
@@ -472,7 +471,7 @@ export function EditableRow({
               <Button
                 variant="outline"
                 size="icon"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive size-8"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive size-8 shrink-0"
                 onMouseDown={() => {
                   skipNextBlurRef.current = true;
                   if (saveTimerRef.current) {
