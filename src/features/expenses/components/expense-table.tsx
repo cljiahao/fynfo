@@ -166,7 +166,7 @@ export function ExpenseTable({
       />
 
       <div className="md:overflow-x-auto md:rounded-lg md:border">
-        <table className="w-full table-fixed max-md:block md:min-w-[1100px]">
+        <table className="w-full table-fixed max-md:block md:min-w-[1060px]">
           <colgroup className="max-md:hidden">
             <col className="w-[150px]" />
             <col className="w-[130px]" />
@@ -174,7 +174,7 @@ export function ExpenseTable({
             <col className="w-[160px]" />
             <col />
             <col className="w-[110px]" />
-            <col className="w-[230px]" />
+            <col className="w-[190px]" />
           </colgroup>
           <thead className="max-md:hidden">
             <tr className="bg-muted/50 border-b text-xs font-semibold tracking-wide">

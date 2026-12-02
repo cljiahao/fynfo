@@ -511,6 +511,67 @@ describe('kind selector round trips', () => {
     ).toBeInTheDocument();
   });
 
+  it('fills the middle actions slot with Reuse, Who? or a spacer', () => {
+    const slotOf = (cell: HTMLElement) =>
+      within(cell).getByRole('button', { name: 'Delete expense' })
+        .previousElementSibling as HTMLElement;
+    const cellOf = () =>
+      screen
+        .getByRole('combobox', { name: 'Split' })
+        .closest('td') as HTMLElement;
+
+    const saved = render(
+      <table>
+        <tbody>
+          <EditableRow
+            row={row}
+            isNew={false}
+            peopleSuggestions={[]}
+            onSave={vi.fn()}
+            onDelete={vi.fn()}
+            onReuse={vi.fn()}
+          />
+        </tbody>
+      </table>
+    );
+    expect(
+      within(slotOf(cellOf())).getByRole('button', { name: 'Reuse' })
+    ).toBeInTheDocument();
+    saved.unmount();
+
+    const shared = render(
+      <table>
+        <tbody>
+          <EditableRow
+            row={{
+              ...row,
+              splitType: 'shared',
+              splits: [{ person: 'Alex', amount: 5, settled: false }],
+            }}
+            isNew={false}
+            peopleSuggestions={[]}
+            onSave={vi.fn()}
+            onDelete={vi.fn()}
+            onReuse={vi.fn()}
+          />
+        </tbody>
+      </table>
+    );
+    const sharedSlot = slotOf(cellOf());
+    expect(
+      within(sharedSlot).queryByRole('button', { name: 'Reuse' })
+    ).toBeNull();
+    expect(within(sharedSlot).getAllByRole('button')).toHaveLength(1);
+    expect(sharedSlot.querySelector('span[aria-hidden]')).toBeNull();
+    shared.unmount();
+
+    editable(true);
+    const spacerSlot = screen.getByRole('button', { name: 'Cancel edit' })
+      .previousElementSibling as HTMLElement;
+    expect(spacerSlot.querySelector('span[aria-hidden]')).not.toBeNull();
+    expect(within(spacerSlot).queryAllByRole('button')).toHaveLength(0);
+  });
+
   it('disables Reuse once only the kind has been edited', async () => {
     renderRow({ onReuse: vi.fn() });
     const reuse = screen.getByRole('button', { name: 'Reuse' });

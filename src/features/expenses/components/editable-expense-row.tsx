@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns/format';
-import { CalendarIcon, Copy, Trash2, Users, X } from 'lucide-react';
+import { CalendarIcon, Copy, Loader2, Trash2, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -373,7 +373,7 @@ export function EditableRow({
           />
         </td>
         <td className="px-2 py-2 max-md:col-span-2 max-md:p-0">
-          <div className="flex items-center gap-1.5 max-md:flex-wrap max-md:justify-end">
+          <div className="flex items-center gap-2 max-md:flex-wrap max-md:justify-end md:justify-center">
             <Select
               open={splitSelectOpen && !saving && !hidden}
               value={data.splitType}
@@ -398,71 +398,81 @@ export function EditableRow({
                 </SelectItem>
               </SelectContent>
             </Select>
-            {data.splitType === 'shared' && (
-              <button
-                type="button"
-                className="border-input hover:bg-accent flex h-9 min-w-0 items-center gap-1 rounded-md border px-2 text-xs transition-colors max-md:order-last max-md:w-full md:shrink-0"
-                disabled={hidden || saving}
-                title={mask(splitSummary || 'Add people')}
-                aria-label={mask(splitSummary || 'Add...')}
-                onClick={() => {
-                  if (canReveal() && !savingRef.current)
-                    setSplitDialogOpen(true);
-                }}
-              >
-                <Users className="text-muted-foreground size-3.5 shrink-0" />
-                <span className="max-md:hidden">
-                  {data.splits.length || '+'}
-                </span>
-                <span className="truncate md:hidden">
-                  {mask(splitSummary || 'Add...')}
-                </span>
-              </button>
-            )}
-            {!isNew && onReuse && data.splitType === 'self' && (
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8 shrink-0"
-                title="Reuse"
-                aria-label="Reuse"
-                disabled={
-                  hidden ||
-                  saving ||
-                  !sameExpenseValues(data, row) ||
-                  !expenseDataSchema.safeParse(row).success
-                }
-                onKeyDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  if (
-                    !canReveal() ||
-                    savingRef.current ||
-                    !sameExpenseValues(data, row)
-                  )
-                    return;
-                  if (saveTimerRef.current) {
-                    clearTimeout(saveTimerRef.current);
-                    saveTimerRef.current = null;
+            <div className="flex items-center justify-center max-md:contents md:w-9 md:shrink-0">
+              {data.splitType === 'shared' && (
+                <button
+                  type="button"
+                  className="border-input hover:bg-accent flex h-9 min-w-0 items-center gap-1 rounded-md border px-2 text-xs transition-colors max-md:order-last max-md:w-full md:w-full md:justify-center md:px-1"
+                  disabled={hidden || saving}
+                  title={mask(splitSummary || 'Add people')}
+                  aria-label={mask(splitSummary || 'Add...')}
+                  onClick={() => {
+                    if (canReveal() && !savingRef.current)
+                      setSplitDialogOpen(true);
+                  }}
+                >
+                  <Users className="text-muted-foreground size-3.5 shrink-0" />
+                  <span className="max-md:hidden">
+                    {data.splits.length || '+'}
+                  </span>
+                  <span className="truncate md:hidden">
+                    {mask(splitSummary || 'Add...')}
+                  </span>
+                </button>
+              )}
+              {!isNew && onReuse && data.splitType === 'self' && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-9 shrink-0 md:w-full"
+                  title="Reuse"
+                  aria-label="Reuse"
+                  disabled={
+                    hidden ||
+                    saving ||
+                    !sameExpenseValues(data, row) ||
+                    !expenseDataSchema.safeParse(row).success
                   }
-                  skipNextBlurRef.current = true;
-                  onReuse(row, event.currentTarget);
-                }}
-              >
-                <Copy className="size-3.5" />
-              </Button>
-            )}
+                  onKeyDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    if (
+                      !canReveal() ||
+                      savingRef.current ||
+                      !sameExpenseValues(data, row)
+                    )
+                      return;
+                    if (saveTimerRef.current) {
+                      clearTimeout(saveTimerRef.current);
+                      saveTimerRef.current = null;
+                    }
+                    skipNextBlurRef.current = true;
+                    onReuse(row, event.currentTarget);
+                  }}
+                >
+                  <Copy className="size-3.5" />
+                </Button>
+              )}
+              {(isNew ||
+                data.kind ||
+                (!onReuse && data.splitType === 'self')) && (
+                <span aria-hidden className="max-md:hidden" />
+              )}
+            </div>
             {isNew && onCancel ? (
               <Button
                 variant="outline"
                 size="icon"
-                className={saving ? 'h-8 px-2' : 'size-8 shrink-0'}
+                className="size-9 shrink-0"
                 disabled={hidden || saving}
                 onClick={onCancel}
                 title={saving ? 'Saving expense' : 'Cancel'}
                 aria-label={saving ? 'Saving expense' : 'Cancel edit'}
               >
                 {saving ? (
-                  <span className="text-xs">Saving…</span>
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    <span className="sr-only">Saving…</span>
+                  </>
                 ) : (
                   <X className="size-3.5" />
                 )}
@@ -471,7 +481,7 @@ export function EditableRow({
               <Button
                 variant="outline"
                 size="icon"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive size-8 shrink-0"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive size-9 shrink-0"
                 onMouseDown={() => {
                   skipNextBlurRef.current = true;
                   if (saveTimerRef.current) {
