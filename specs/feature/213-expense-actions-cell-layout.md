@@ -2,11 +2,11 @@
 id: '213'
 slug: expense-actions-cell-layout
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-03
 approved: 2026-12-03 # owner (Clarence) requested conversationally: "the whole section for split & action is not properly formatted. what is that gap on the right side? can you use impeccable to improve it?"
-shipped:
+shipped: 2026-12-03
 impl_pr: none
 supersedes:
 constitution_satisfies:
