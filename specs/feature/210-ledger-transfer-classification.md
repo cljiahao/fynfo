@@ -2,12 +2,15 @@
 id: '210'
 slug: ledger-transfer-classification
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-01
 approved: 2026-12-01 # owner (Clarence) approved in chat with all recommended answers, including the expense_records.kind migration
-shipped:
+shipped: 2026-12-02
 impl_pr:
+  - https://github.com/cljiahao/fynfo/pull/101
+  - https://github.com/cljiahao/fynfo/pull/103
+  - https://github.com/cljiahao/fynfo/pull/105
 supersedes:
 constitution_satisfies:
   - '§2.1'

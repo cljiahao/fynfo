@@ -2,12 +2,14 @@
 id: '209'
 slug: encrypted-backup-and-pin-recovery
 area: security
-status: approved # draft | approved | shipped | superseded
+status: shipped # Part A only; Part B (PIN recovery key) is unbuilt and waits on its own approval and migration under CONSTITUTION §5.1b
 author: Claude Code
 created: 2026-12-01
 approved: 2026-12-01 # owner (Clarence) approved in chat with all recommended answers; Part A only is implementable; Part B waits for the §5.1b governance spec and its migration approval
-shipped:
+shipped: 2026-12-02
 impl_pr:
+  - https://github.com/cljiahao/fynfo/pull/100
+  - https://github.com/cljiahao/fynfo/pull/104
 supersedes: '091' # the export/restore contract in 091 is folded into Part A; 091 stays as the evidence record until this is approved
 constitution_satisfies:
   - '§2.1'
