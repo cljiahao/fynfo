@@ -13,6 +13,7 @@ import {
   getSplitAllocationError,
   SplitDialog,
   type ExpenseSplitData,
+  type ExpenseType,
 } from '@/features/expenses';
 import {
   MerchantSuggestionReview,
@@ -39,6 +40,8 @@ export type ReviewedRow = StatementCandidate & {
 interface StatementRowCardProps {
   row: ReviewedRow;
   number: number;
+  /** Row number of a probable own-account transfer counterpart. */
+  pairNumber?: number;
   isSelected: boolean;
   controlId: string;
   bank: StatementBank;
@@ -77,6 +80,7 @@ interface StatementRowCardProps {
 export function StatementRowCard({
   row,
   number,
+  pairNumber,
   isSelected,
   controlId,
   bank,
@@ -252,6 +256,12 @@ export function StatementRowCard({
           )}
         </div>
       )}
+      {!hidden && pairNumber !== undefined && (
+        <p className="text-muted-foreground text-sm">
+          Possible transfer between your own accounts: matches row #{pairNumber}{' '}
+          (same amount, opposite direction, within 3 days).
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="order-1 flex flex-wrap items-center gap-2 text-xs">
           <span className="text-muted-foreground font-medium tabular-nums">
@@ -269,6 +279,18 @@ export function StatementRowCard({
             Compare source · Page {row.source[0].page} · line{' '}
             {row.source[0].line}
           </Button>
+          {(row.classification === 'transfer' ||
+            row.classification === 'card_repayment') && (
+            <span className="bg-muted rounded px-1.5 py-0.5 font-medium">
+              Does not count as spending
+            </span>
+          )}
+          {row.classification === 'refund' && (
+            <span className="bg-muted rounded px-1.5 py-0.5 font-medium">
+              Refund: subtracts from{' '}
+              {EXPENSE_TYPE_LABELS[row.category as ExpenseType] ?? row.category}
+            </span>
+          )}
           {!hidden && save.isStale(row.id) && (
             <span className="text-warning-strong">Changed · recheck</span>
           )}

@@ -50,13 +50,13 @@ describe('DBS credit card layout', () => {
     expect(rows.map((row) => [row.date, row.description, row.amount])).toEqual([
       ['2025-12-20', 'EXAMPLE MARKET', '12.50'],
       ['2025-12-31', 'SAMPLE CAFE', '1234.56'],
-      ['2026-01-02', 'PAYMENT RECEIVED', ''],
+      ['2026-01-02', 'PAYMENT RECEIVED', '100.00'],
       ['2026-01-05', 'DEMO STORE', '7.30'],
-      ['2026-01-10', 'SAMPLE REFUND', ''],
+      ['2026-01-10', 'SAMPLE REFUND', '3.00'],
     ]);
     expect(
       rows.filter((row) => row.status === 'candidate').map((row) => row.date)
-    ).toEqual(['2025-12-20', '2025-12-31', '2026-01-05']);
+    ).toEqual(['2025-12-20', '2025-12-31', '2026-01-05', '2026-01-10']);
   });
 
   it('treats CR rows as credits that are never expense suggestions', () => {
@@ -65,11 +65,11 @@ describe('DBS credit card layout', () => {
     expect(payment).toMatchObject({
       classification: 'other_credit',
       status: 'excluded',
-      amount: '',
+      amount: '100.00',
     });
     expect(refund).toMatchObject({
       classification: 'refund',
-      status: 'excluded',
+      status: 'candidate',
     });
   });
 

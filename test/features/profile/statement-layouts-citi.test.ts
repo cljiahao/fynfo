@@ -53,7 +53,7 @@ describe('Citibank credit card layout', () => {
       ['2025-12-20', '12.50'],
       ['2025-12-31', '20.60'],
       ['2026-01-01', '45.00'],
-      ['2026-01-02', ''],
+      ['2026-01-02', '100.00'],
       ['2026-01-05', '7.30'],
     ]);
   });
@@ -61,8 +61,8 @@ describe('Citibank credit card layout', () => {
   it('treats a parenthesised amount as a credit', () => {
     expect(rows.find((row) => /PAYMENT/.test(row.description))).toMatchObject({
       classification: 'card_repayment',
-      status: 'excluded',
-      amount: '',
+      status: 'candidate',
+      amount: '100.00',
     });
   });
 
@@ -138,7 +138,7 @@ describe('Citibank mid-line SGD figure before the billed amount', () => {
 
   it('keeps a parenthesised trailing amount a credit', () => {
     const [row] = parse('20 DEC EXAMPLE SGD 99.99 (9.99)');
-    expect(row.amount).toBe('');
+    expect(row.amount).toBe('9.99');
     expect(row.classification).not.toBe('expense');
     expect(row.status).not.toBe('candidate');
   });

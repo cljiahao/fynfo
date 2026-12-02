@@ -50,6 +50,7 @@ import {
   STATEMENT_ROWS_PER_PAGE,
 } from '../constants';
 import { useStatementSave } from '../hooks/use-statement-save';
+import { transferPairHints } from '../lib/import-selection';
 import type { LocalStatementPdf } from '../lib/local-pdf';
 import { applyRulesToStatement } from '../lib/merchant-rules';
 import { detectStatementBank } from '../lib/statement-bank-detect';
@@ -127,6 +128,7 @@ type RowFilter =
   | 'expenses'
   | 'expenses-refunds'
   | 'refunds'
+  | 'transfers'
   | 'all'
   | 'duplicates';
 
@@ -637,6 +639,7 @@ function StatementReviewBody({
     review: getStatementReview(row, { from, to }),
   }));
   const rowNumbers = new Map(rows.map((row, index) => [row.id, index + 1]));
+  const pairHints = transferPairHints(rows);
   function describeRow(rowId: string) {
     const row = rows.find((entry) => entry.id === rowId);
     return {
@@ -655,6 +658,11 @@ function StatementReviewBody({
       if (view === 'duplicates') return save.matchFor(row.id) !== null;
       if (row.isSummary) return false;
       if (view === 'refunds') return row.classification === 'refund';
+      if (view === 'transfers')
+        return (
+          row.classification === 'transfer' ||
+          row.classification === 'card_repayment'
+        );
       if (view === 'expenses-refunds' && row.classification === 'refund')
         return true;
       return (
@@ -1032,6 +1040,7 @@ function StatementReviewBody({
                       Expenses and refunds
                     </option>
                     <option value="refunds">Refunds</option>
+                    <option value="transfers">Transfers and repayments</option>
                     <option value="all">All statement rows</option>
                     {save.duplicateCount > 0 && (
                       <option value="duplicates">
@@ -1056,6 +1065,7 @@ function StatementReviewBody({
                       key={row.id}
                       row={row}
                       number={rowNumbers.get(row.id) ?? 0}
+                      pairNumber={rowNumbers.get(pairHints.get(row.id) ?? '')}
                       isSelected={selected === row.id}
                       controlId={id}
                       bank={bank}
