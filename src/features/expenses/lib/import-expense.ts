@@ -3,6 +3,11 @@ import { EXPENSE_TYPES } from '../constants';
 import type { ExpenseData, ExpenseSplitData } from '../types';
 import { getSplitAllocationError } from './split-amounts';
 
+const BANK_NOTE_LABELS: Partial<Record<string, string>> = {
+  paylah: 'DBS PayLah',
+  'dbs-app': 'DBS/POSB app history',
+};
+
 const kindSchema = z.enum([
   'expense',
   'refund',
@@ -35,7 +40,7 @@ const importedExpenseBaseSchema = z.strictObject({
     )
     .max(50)
     .optional(),
-  bank: z.enum(['uob', 'dbs', 'hsbc', 'citibank', 'paylah']),
+  bank: z.enum(['uob', 'dbs', 'hsbc', 'citibank', 'paylah', 'dbs-app']),
   period: z.strictObject({ from: z.iso.date(), to: z.iso.date() }),
   suggestedClassification: kindSchema,
   classification: z.enum(['expense', 'refund', 'transfer', 'card_repayment']),
@@ -105,7 +110,7 @@ export type ImportExpenseOutcome = {
 
 export function buildImportNote(value: ImportedExpenseInput): string {
   return [
-    `Statement source: ${value.bank === 'paylah' ? 'DBS PayLah' : value.bank.toUpperCase()} · ${value.period.from} to ${value.period.to}`,
+    `Statement source: ${BANK_NOTE_LABELS[value.bank] ?? value.bank.toUpperCase()} · ${value.period.from} to ${value.period.to}`,
     `Suggested classification: ${value.suggestedClassification}; reviewed: ${value.classification}`,
     ...value.source.map(
       (line) => `Page ${line.page}, line ${line.line}: ${line.text}`

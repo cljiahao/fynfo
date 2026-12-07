@@ -11,6 +11,7 @@ export const MERCHANT_BANKS = [
   'hsbc',
   'citibank',
   'paylah',
+  'dbs-app',
 ] as const;
 export const MERCHANT_MATCH_MODES = ['exact', 'phrase', 'starts'] as const;
 

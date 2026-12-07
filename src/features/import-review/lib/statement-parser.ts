@@ -456,6 +456,14 @@ export function parseStatementLines(
   if (
     bank === 'dbs' &&
     claimedPages.size === 0 &&
+    (getStatementLayout('dbs-app')?.detect(lines).size ?? 0) > 0
+  )
+    throw new UnsupportedStatementError(
+      'This is a DBS/POSB app transaction history. Choose "DBS/POSB app history" as the bank.'
+    );
+  if (
+    bank === 'dbs' &&
+    claimedPages.size === 0 &&
     lines.some((line) => isDepositAccountHeader(line.text))
   )
     throw new UnsupportedStatementError(

@@ -8,6 +8,14 @@ export const STATEMENT_BANKS = [
     // DBS card statements can mention PayLah! in a merchant line.
     exclude: /AMOUNT\s*\(S\$\)/i,
   },
+  // The app export's logos are images, so OCR may never read "DBS" from them;
+  // "DBS Points" is body text, and the title is what separates it from a card
+  // e-statement.
+  {
+    value: 'dbs-app',
+    label: 'DBS/POSB app history',
+    identity: /^(?=[\s\S]*Transaction history)(?=[\s\S]*(?:\bDBS\b|\bPOSB\b))/i,
+  },
   {
     value: 'dbs',
     label: 'DBS',
