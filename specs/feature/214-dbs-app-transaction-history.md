@@ -86,7 +86,7 @@ two layouts match one document, the specific one wins. The implementer confirms
 where precedence is consumed; if only ambiguity detection reads it, the entry
 is still correct and harmless.
 
-### 2. Bank id (recommendation: new `'dbs-app'`)
+### 2. Bank id (decided: new `'dbs-app'`)
 
 Add `'dbs-app'` to `StatementBank` (`types.ts`) and `STATEMENT_BANKS`
 (`constants.ts`), labelled "DBS/POSB app history", shown in the picker in
@@ -105,7 +105,7 @@ Trade-off against auto-detect under `'dbs'`:
   a composite of two layouts, a different parser path, and any detect overlap
   silently changes DBS behaviour. Higher regression risk on a shipped layout.
 
-Recommended: separate id. To soften the cost, when bank is `'dbs'`, no page is
+Decided: separate id. To soften the cost, when bank is `'dbs'`, no page is
 claimed, and `dbsAppLayout.detect` would claim, the parser throws an
 `UnsupportedStatementError` naming "DBS/POSB app history" (same mechanism as
 the savings-statement message).
@@ -133,16 +133,20 @@ candidate), `+` rows as `SGD <abs> CR`. Credits then reach the existing
 `suggestClassification` path exactly like other CR rows: wording `REFUND`
 gives `refund`, a transfer or repayment keyword gives that kind, otherwise
 `other_credit`, each with the existing blocker so a credit can never be saved
-as positive spending by editing the draft. `BILL PAYMENT` rows are expected to
-land as repayment or other credit; the implementer confirms against the keyword
-lists and adds a fixture.
+as positive spending by editing the draft. Checked against
+`suggestClassification` in `statement-parser.ts`: the repayment list is
+`CARD PAYMENT|CARD REPAYMENT|PAYMENT THANK YOU|PAYMT THRU`, so `BILL PAYMENT -
+DBS INTERNET/WIRELESS` does not match it. A CR row falls through to the credit
+branch and lands as `other_credit` (with the blocker); the generic
+`PAYMENT|REPAYMENT` branch is only reached for non-credit rows. No new keyword
+rule is added. A fixture asserts this outcome.
 
 `blockTotals` is implemented: each day band is a total covering the rows under
 it, so a day whose signed row sum disagrees with the band raises the existing
 total-mismatch signal, a free OCR-misread detector. The implementer confirms
 the sign convention `totalCents` expects and tests both signs.
 
-### 4. Period (recommendation: day-band dates win)
+### 4. Period (decided: day-band dates win)
 
 `period(lines)` returns min/max of the day-band dates. The header range
 ("August 2026-September 2026") is month-granular and OCR-fragile, and
@@ -150,7 +154,11 @@ the sign convention `totalCents` expects and tests both signs.
 exact evidence for the rows, so they bound the period. If no band parses,
 `period` returns null and the generic detector runs (the import then fails
 visibly for lack of rows anyway). The result stays subject to the caller's
-existing bounds check (`validStatementPeriod`, 400 days). The export is a
+existing bounds check (`validStatementPeriod`, 400 days). It reports
+`basis: 'printed-period'`: the dates are read from the PDF, not inferred, and
+that value drives the form note "Period read from your PDF." in
+`statement-source-form.tsx`, whereas `statement-date` and `statement-month`
+show "inferred ... correct it here", which would be untrue for exact dates. The export is a
 rolling window, not a billing cycle, so a later overlapping import relies on
 the existing duplicate detection.
 
@@ -214,15 +222,24 @@ appears in no candidate field.
 
 ## Open questions
 
-- [ ] Q: Separate picker entry `'dbs-app'` (recommended) or auto-detect under
-      `'dbs'`? — Owner: Clarence — A:
-- [ ] Q: Should the period come from day-band min/max (recommended) or the
-      header month range, and which `basis` value should it report? — Owner:
-      Clarence — A:
-- [ ] Q: Are "BILL PAYMENT" and similar `+` rows wanted as card repayment
+- [x] Q: Separate picker entry `'dbs-app'` or auto-detect under `'dbs'`? —
+      Owner: Clarence — A: 2026-12-07, owner chose recommended: separate
+      `'dbs-app'` picker entry.
+- [x] Q: Should the period come from day-band min/max or the header month
+      range, and which `basis` value should it report? — Owner: Clarence — A:
+      2026-12-07, owner chose recommended: day-band min/max, `basis:
+'printed-period'` (dates are read from the PDF, and the form then says
+      "Period read from your PDF.").
+- [x] Q: Are "BILL PAYMENT" and similar `+` rows wanted as card repayment
       exclusions, or left as `other_credit` for manual choice? — Owner:
-      Clarence — A:
-- [ ] Q: Is a savings-account "Transaction history" export wanted later (a
-      separate spec)? — Owner: Clarence — A:
-- [ ] Q: On a day-band total mismatch, flag only, or block the whole day until
-      the user confirms? — Owner: Clarence — A:
+      Clarence — A: 2026-12-07, owner chose recommended: keep the existing
+      keyword classification in `suggestClassification` (repayment list `CARD
+(RE)PAYMENT|PAYMENT THANK YOU|PAYMT THRU`). "BILL PAYMENT" does not match
+      it, so it lands as `other_credit` for manual choice; no new rule.
+- [x] Q: Is a savings-account "Transaction history" export wanted later (a
+      separate spec)? — Owner: Clarence — A: 2026-12-07, owner chose
+      recommended: not in this spec; stays a non-goal and a possible later
+      spec.
+- [x] Q: On a day-band total mismatch, flag only, or block the whole day until
+      the user confirms? — Owner: Clarence — A: 2026-12-07, owner chose
+      recommended: flag only, no blocking.
