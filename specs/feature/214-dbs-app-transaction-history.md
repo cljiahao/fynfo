@@ -2,10 +2,10 @@
 id: '214'
 slug: dbs-app-transaction-history
 area: feature
-status: draft
+status: approved
 author: Claude Code
 created: 2026-12-07
-approved:
+approved: 2026-12-07
 shipped:
 impl_pr:
 supersedes:
