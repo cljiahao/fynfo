@@ -67,6 +67,19 @@ export const OCR_MIN_TEXT_ITEMS = 5;
 export const OCR_CONFIDENCE_THRESHOLD = 80;
 /** Render scale for OCR: about 300 dpi, before the pixel cap is applied. */
 export const OCR_RENDER_SCALE = 300 / 72;
+
+export type OcrPreprocess = 'none' | 'binarize' | 'grayscale-contrast';
+export type OcrPageMode = 'auto' | 'single-column' | 'uniform-block' | 'sparse';
+export interface OcrSettings {
+  preprocess: OcrPreprocess;
+  pageMode: OcrPageMode;
+}
+/** The import pipeline reads statements with these; the admin OCR dump can
+ * override them to compare settings on a real statement. */
+export const DEFAULT_OCR_SETTINGS: OcrSettings = {
+  preprocess: 'none',
+  pageMode: 'auto',
+};
 export const STATEMENT_MONTHS = [
   'jan',
   'feb',

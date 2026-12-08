@@ -4,13 +4,24 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import type { PDFDocumentLoadingTask } from 'pdfjs-dist';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_OCR_SETTINGS,
   OCR_DEADLINE_MS,
   OCR_RENDER_SCALE,
   STATEMENT_LIMITS,
+  type OcrPageMode,
+  type OcrPreprocess,
+  type OcrSettings,
 } from '../constants';
 import { renderScale } from '../lib/local-pdf';
 import {
@@ -23,11 +34,39 @@ import { ocrLinesToItems } from '../lib/statement-ocr-items';
 
 const RESOURCE_ROOT = '/pdfjs/6.4.299/';
 
+const PREPROCESS_OPTIONS: ReadonlyArray<{
+  value: OcrPreprocess;
+  label: string;
+}> = [
+  { value: 'none', label: 'None' },
+  { value: 'binarize', label: 'Black and white' },
+  { value: 'grayscale-contrast', label: 'Contrast' },
+];
+const PAGE_MODE_OPTIONS: ReadonlyArray<{ value: OcrPageMode; label: string }> =
+  [
+    { value: 'auto', label: 'Auto' },
+    { value: 'single-column', label: 'Single column' },
+    { value: 'uniform-block', label: 'Uniform block' },
+    { value: 'sparse', label: 'Sparse' },
+  ];
+
+function labelFor<T extends string>(
+  options: ReadonlyArray<{ value: T; label: string }>,
+  value: T
+): string {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
+function settingsHeader(settings: OcrSettings): string {
+  return `# settings: image clean-up=${labelFor(PREPROCESS_OPTIONS, settings.preprocess)}, page mode=${labelFor(PAGE_MODE_OPTIONS, settings.pageMode)}`;
+}
+
 /** Every page is OCRed, even ones with a text layer, so the layout notes show
  * exactly what the recogniser sees. All work stays inside this tab. */
 async function dumpPdf(
   bytes: ArrayBuffer,
   signal: AbortSignal,
+  settings: OcrSettings,
   onStatus: (status: string) => void,
   onPage: (page: OcrDumpPage) => void
 ) {
@@ -70,7 +109,7 @@ async function dumpPdf(
     if (pdf.numPages > STATEMENT_LIMITS.pages)
       throw new Error('Unsupported or oversized PDF');
     onStatus('loading OCR engine');
-    const engine = loadTesseractRecognizer();
+    const engine = loadTesseractRecognizer(settings);
     const recognizer = await Promise.race([engine, cancelled]).catch(
       (error: unknown) => {
         // The engine may finish loading after a cancel; never leak it.
@@ -136,11 +175,20 @@ export function OcrDump() {
   const [busy, setBusy] = useState(false);
   const [mask, setMask] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [settings, setSettings] = useState<OcrSettings>(DEFAULT_OCR_SETTINGS);
+  const [usedSettings, setUsedSettings] = useState<OcrSettings | null>(null);
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const lines = useMemo(() => formatOcrDumpLines(pages, mask), [pages, mask]);
+  const lines = useMemo(
+    () =>
+      usedSettings
+        ? `${settingsHeader(usedSettings)}
+${formatOcrDumpLines(pages, mask)}`
+        : '',
+    [pages, mask, usedSettings]
+  );
   const words = useMemo(() => formatOcrDumpWords(pages, mask), [pages, mask]);
 
   async function onFile(file: File | undefined) {
@@ -150,6 +198,8 @@ export function OcrDump() {
     setCopied(false);
     if (!file) return;
     const run = new AbortController();
+    const runSettings = settings;
+    setUsedSettings(runSettings);
     controller.current = run;
     const current = () => controller.current === run && !run.signal.aborted;
     let timedOut = false;
@@ -165,6 +215,7 @@ export function OcrDump() {
       await dumpPdf(
         await file.arrayBuffer(),
         run.signal,
+        runSettings,
         (next) => {
           if (current()) setStatus(next);
         },
@@ -221,6 +272,56 @@ export function OcrDump() {
           disabled={busy}
           onChange={(event) => void onFile(event.target.files?.[0])}
         />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="ocr-dump-preprocess">Image clean-up</Label>
+          <Select
+            disabled={busy}
+            value={settings.preprocess}
+            onValueChange={(value) =>
+              setSettings((current) => ({
+                ...current,
+                preprocess: value as OcrPreprocess,
+              }))
+            }
+          >
+            <SelectTrigger id="ocr-dump-preprocess">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PREPROCESS_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="ocr-dump-page-mode">Page mode</Label>
+          <Select
+            disabled={busy}
+            value={settings.pageMode}
+            onValueChange={(value) =>
+              setSettings((current) => ({
+                ...current,
+                pageMode: value as OcrPageMode,
+              }))
+            }
+          >
+            <SelectTrigger id="ocr-dump-page-mode">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PAGE_MODE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       <div className="flex items-center gap-2">
         <Checkbox

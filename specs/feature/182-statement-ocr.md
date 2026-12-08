@@ -400,3 +400,7 @@ Owner Clarence approved two changes to low-confidence OCR rows on the statement 
 
 1. Select all includes a flagged row once it has been confirmed; unconfirmed flagged rows stay excluded. A reconciliation mismatch still blocks Select all.
 2. A confirmed flagged row no longer shows the warning box. The row card gets a `border-warning` border instead, with a visually hidden "Confirmed against statement" cue so the state is not conveyed by colour alone. Unconfirmed rows are unchanged.
+
+## Amendment 2026-12-08c (owner-approved): OCR image clean-up and page-segmentation mode
+
+Owner Clarence approved adding two OCR options so settings can be compared on real statements. The recogniser accepts an image clean-up mode (`none`, `binarize` with a global Otsu threshold, or `grayscale-contrast`) applied to the rendered canvas in place before recognition, and a page-segmentation mode (auto, single column, uniform block, sparse text). Dimensions never change, so word box to PDF-point mapping is unaffected. `OcrSettings` and `DEFAULT_OCR_SETTINGS` live in `constants.ts`; the import pipeline keeps today's behaviour (`none`, auto). The admin OCR dump gains two selects and prints the settings used at the top of its output. No new dependencies.

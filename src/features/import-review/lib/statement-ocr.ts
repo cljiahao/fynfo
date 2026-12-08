@@ -1,4 +1,6 @@
+import { DEFAULT_OCR_SETTINGS, type OcrSettings } from '../constants';
 import type { PositionedStatementText } from '../types';
+import { preprocessCanvas } from './ocr-image';
 import { ocrLinesToItems, type OcrLine } from './statement-ocr-items';
 
 /** Same-origin copy made by `scripts/copy-ocr-assets.mjs`; nothing is fetched
@@ -63,8 +65,16 @@ export async function ocrStatementPages({
 }
 
 /** The engine is imported only here, so text-PDF imports never download it. */
-export async function loadTesseractRecognizer(): Promise<OcrRecognizer> {
-  const { createWorker, OEM } = await import('tesseract.js');
+export async function loadTesseractRecognizer(
+  settings: OcrSettings = DEFAULT_OCR_SETTINGS
+): Promise<OcrRecognizer> {
+  const { createWorker, OEM, PSM } = await import('tesseract.js');
+  const pageModes = {
+    auto: PSM.AUTO,
+    'single-column': PSM.SINGLE_COLUMN,
+    'uniform-block': PSM.SINGLE_BLOCK,
+    sparse: PSM.SPARSE_TEXT,
+  } as const;
   // Explicit same-origin paths keep the engine's default CDN URLs unreachable.
   // `workerBlobURL: false` starts the worker straight from `/ocr/` so worker-src
   // 'self' applies instead of a blob wrapper.
@@ -76,8 +86,12 @@ export async function loadTesseractRecognizer(): Promise<OcrRecognizer> {
     workerBlobURL: false,
     gzip: true,
   });
+  await worker.setParameters({
+    tessedit_pageseg_mode: pageModes[settings.pageMode],
+  });
   return {
     async recognize(image) {
+      preprocessCanvas(image, settings.preprocess);
       const { data } = await worker.recognize(image, {}, { blocks: true });
       return (data.blocks ?? []).flatMap((block) =>
         block.paragraphs.flatMap((paragraph) =>
