@@ -251,3 +251,111 @@ describe('DBS/POSB app history day totals', () => {
     expect(statementTotalBlocks(lost, 'dbs-app')).toEqual([]);
   });
 });
+
+describe('DBS/POSB app history with OCR misreads', () => {
+  const noisyPage1 = [
+    '9gDBsS rose Transaction history',
+    '* August 2026-September 2026',
+    'Transactions as of:',
+    'DBS Points',
+    'Sat, 29 Aug 2026 sap -4.25',
+    'EXAMPLE CAFE SINGAPORE SG sGb -4.25',
+    'Fri, 28 Aug 2026 seb 199.31',
+    'BILL PAYMENT - DBS INTERNET/WIRELESS seb +203.56',
+    'BUS/MRT 123456789 SINGAPORE SG sch -1.99',
+    'BUS/MRT 123456789 SINGAPORE SG seh 1.99',
+    'Page 1 of 2',
+  ];
+  const noisyPage2 = [
+    'Fri, 28 Aug 2026 seb 199.31',
+    'ACME SAP 12.00 SHOP SG sep -2.00',
+    'Thu, 27 Aug 2026 SGD -2.10',
+    'COLD STORAGE -NOVENA SINGAPORE SG SGD -2.10',
+    'Page 2 of 2',
+  ];
+  const noisy = pages(noisyPage1, noisyPage2);
+  const rows = parseStatementLines(noisy, 'dbs-app', period);
+
+  it('claims both pages and auto-detects the app bank', () => {
+    expect([...dbsAppLayout.detect(noisy)]).toEqual([1, 2]);
+    expect(detectStatementBank(noisy)).toEqual({
+      status: 'match',
+      bank: 'dbs-app',
+    });
+  });
+
+  it('reads the period from the earliest and latest band', () => {
+    expect(detectStatementPeriod(noisy, 'dbs-app')).toEqual({
+      period: { from: '2026-08-27', to: '2026-08-29' },
+      basis: 'printed-period',
+    });
+  });
+
+  it('keeps bands out of the rows and reads each amount', () => {
+    expect(rows.map((row) => [row.date, row.description, row.amount])).toEqual([
+      ['2026-08-29', 'EXAMPLE CAFE SINGAPORE SG', '4.25'],
+      ['2026-08-28', 'BILL PAYMENT - DBS INTERNET/WIRELESS', '203.56'],
+      ['2026-08-28', 'BUS/MRT 123456789 SINGAPORE SG', '1.99'],
+      ['2026-08-28', 'BUS/MRT 123456789 SINGAPORE SG', ''],
+      ['2026-08-28', 'ACME SAP', '2.00'],
+      ['2026-08-27', 'COLD STORAGE -NOVENA SINGAPORE SG', '2.10'],
+    ]);
+  });
+
+  it('sends a row that lost its sign to review instead of saving it', () => {
+    const lost = rows[3];
+    expect(lost.amount).toBe('');
+    expect(lost.status).toBe('unresolved');
+    expect(rows[2].classification).toBe('expense');
+    expect(rows[1].sourceCredit).toBe(true);
+  });
+
+  it('does not split a description that mentions SAP mid-text', () => {
+    const grouped = dbsAppLayout.groupRows(noisy, dbsAppLayout.detect(noisy));
+    expect(grouped.map(([row]) => row.text)).toContainEqual(
+      expect.stringContaining('ACME SAP 12.00 SHOP SG SGD 2.00')
+    );
+    expect(grouped).toHaveLength(6);
+  });
+
+  it('skips the unsigned credit-net band total and keeps signed ones', () => {
+    expect(
+      statementTotalBlocks(noisy, 'dbs-app').map((block) => block.totalCents)
+    ).toEqual([425, 210]);
+  });
+
+  it('ignores a misread currency token outside the amount column', () => {
+    const word = (text: string, x: number) => ({ text, x, confidence: 90 });
+    const withWords = [
+      {
+        page: 1,
+        line: 1,
+        text: 'Transaction history',
+        words: [word('Transaction', 40), word('history', 120)],
+      },
+      {
+        page: 1,
+        line: 2,
+        text: 'Sat, 29 Aug 2026 sap -4.25',
+        words: [
+          word('Sat,', 40),
+          word('29', 80),
+          word('Aug', 100),
+          word('2026', 130),
+          word('sap', 515),
+          word('-4.25', 540),
+        ],
+      },
+      {
+        page: 1,
+        line: 3,
+        text: 'SAP 12.00',
+        words: [word('SAP', 40), word('12.00', 90)],
+      },
+    ];
+    expect(dbsAppLayout.detect(withWords).size).toBe(1);
+    expect(
+      dbsAppLayout.groupRows(withWords, dbsAppLayout.detect(withWords))
+    ).toHaveLength(0);
+  });
+});

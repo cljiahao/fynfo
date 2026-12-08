@@ -243,3 +243,7 @@ appears in no candidate field.
 - [x] Q: On a day-band total mismatch, flag only, or block the whole day until
       the user confirms? — Owner: Clarence — A: 2026-12-07, owner chose
       recommended: flag only, no blocking.
+
+## Post-ship fix 2026-12-08
+
+The first real PDF OCR differed from the synthetic fixtures: the title line carried logo noise (`9gDBsS rose Transaction history`) and the `SGD` column token was misread (`seb`, `sGb`, `sap`, ...). The layout now matches the title anywhere on a line and accepts a 3-character `[S5$][A-Za-z]{2}` token before the trailing amount, only inside the right-hand amount column (x >= 450) when word positions exist. A row that lost its sign keeps no amount and goes to manual review, as before; an unsigned band total is skipped. Regression fixture added in `test/features/profile/statement-layouts-dbs-app.test.ts`.
