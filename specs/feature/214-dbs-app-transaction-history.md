@@ -2,12 +2,12 @@
 id: '214'
 slug: dbs-app-transaction-history
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-07
 approved: 2026-12-07
-shipped:
-impl_pr:
+shipped: 2026-12-08
+impl_pr: none (direct to main, c5b69a4)
 supersedes:
 constitution_satisfies:
   - '§2.1'
