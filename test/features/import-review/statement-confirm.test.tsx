@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -146,6 +147,8 @@ describe('reconciliation notice', () => {
       withPrivacy(
         <StatementReconciliationNotice
           reconciliation={{ status: 'unchecked' }}
+          rowNumber={() => 1}
+          onGoToRow={() => {}}
         />
       )
     );
@@ -154,22 +157,32 @@ describe('reconciliation notice', () => {
     );
   });
 
-  it('shows the difference on a mismatch', () => {
+  it('shows the difference on a mismatch and jumps to the target row', () => {
+    const onGoToRow = vi.fn();
     render(
       withPrivacy(
         <StatementReconciliationNotice
           reconciliation={{
             status: 'mismatch',
             mismatches: [
-              { totalCents: 3000, parsedCents: 2950, differenceCents: -50 },
+              {
+                totalCents: 3000,
+                parsedCents: 2950,
+                differenceCents: -50,
+                targetRowId: 'r16',
+              },
             ],
           }}
+          rowNumber={() => 16}
+          onGoToRow={onGoToRow}
         />
       )
     );
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toMatch(/do not add up/i);
     expect(alert.textContent).toContain('difference -SGD 0.50');
+    fireEvent.click(screen.getByRole('button', { name: 'Go to row 16' }));
+    expect(onGoToRow).toHaveBeenCalledWith('r16');
   });
 
   it.each([{ status: 'matched' as const }, { status: 'not_ocr' as const }])(
@@ -177,7 +190,11 @@ describe('reconciliation notice', () => {
     (reconciliation) => {
       const { container } = render(
         withPrivacy(
-          <StatementReconciliationNotice reconciliation={reconciliation} />
+          <StatementReconciliationNotice
+            reconciliation={reconciliation}
+            rowNumber={() => 1}
+            onGoToRow={() => {}}
+          />
         )
       );
       expect(container.textContent).toBe('');

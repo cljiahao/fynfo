@@ -438,7 +438,12 @@ describe('HSBC OCR layout', () => {
       expect(reconcileStatement(altered, blocks)).toEqual({
         status: 'mismatch',
         mismatches: [
-          { totalCents: 37136, parsedCents: 37186, differenceCents: 50 },
+          {
+            totalCents: 37136,
+            parsedCents: 37186,
+            differenceCents: 50,
+            targetRowId: blocks[0].rowIds[0],
+          },
         ],
       });
     });

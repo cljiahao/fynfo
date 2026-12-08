@@ -1118,7 +1118,11 @@ function StatementReviewBody({
                 )}
               </section>
             </div>
-            <StatementReconciliationNotice reconciliation={reconciliation} />
+            <StatementReconciliationNotice
+              reconciliation={reconciliation}
+              rowNumber={(key) => rowNumbers.get(key) ?? 0}
+              onGoToRow={(rowId) => goToRow(rowId, false, activeFilter)}
+            />
             <ImportOutcome
               save={save}
               rowNumber={(key) => rowNumbers.get(key) ?? 0}

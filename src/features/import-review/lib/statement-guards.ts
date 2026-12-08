@@ -21,6 +21,7 @@ export type StatementReconciliation =
         totalCents: number;
         parsedCents: number;
         differenceCents: number;
+        targetRowId: string;
       }[];
     };
 
@@ -67,6 +68,11 @@ export function reconcileStatement(
       const row = byId.get(id);
       return sum + (row ? rowCents(row) : 0);
     }, 0);
+    const targetRowId =
+      block.rowIds.find((id) => {
+        const row = byId.get(id);
+        return row && !row.isSummary && !row.amount && rowCents(row) === 0;
+      }) ?? block.rowIds[0];
     return parsedCents === block.totalCents
       ? []
       : [
@@ -74,6 +80,7 @@ export function reconcileStatement(
             totalCents: block.totalCents,
             parsedCents,
             differenceCents: parsedCents - block.totalCents,
+            targetRowId,
           },
         ];
   });

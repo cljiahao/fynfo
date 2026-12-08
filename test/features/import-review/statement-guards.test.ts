@@ -75,8 +75,25 @@ describe('reconcileStatement', () => {
     ).toEqual({
       status: 'mismatch',
       mismatches: [
-        { totalCents: 1625, parsedCents: 1525, differenceCents: -100 },
+        {
+          totalCents: 1625,
+          parsedCents: 1525,
+          differenceCents: -100,
+          targetRowId: 'a',
+        },
       ],
+    });
+  });
+
+  it('targets the row with no readable amount', () => {
+    const blank = { ...base, id: 'c', amount: '' };
+    const result = reconcileStatement(
+      [...rows, blank],
+      [{ totalCents: 1625, rowIds: ['a', 'c', 'b'] }]
+    );
+    expect(result).toMatchObject({
+      status: 'mismatch',
+      mismatches: [{ targetRowId: 'c' }],
     });
   });
 
