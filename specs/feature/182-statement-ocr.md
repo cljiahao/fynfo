@@ -393,3 +393,10 @@ exactly. Alternatives considered:
       after an explicit per-row confirm? — Owner: Clarence — A: Threshold 80. Flagged rows start unticked and may be imported after an explicit per-row confirm.
 - [x] Q: Does the HSBC statement print a total or sub-total usable for
       reconciliation? — Owner: Clarence — A: Determined from the redacted notes in slice 2.
+
+## Amendment 2026-12-08 (owner-approved)
+
+Owner Clarence approved two changes to low-confidence OCR rows on the statement review screen:
+
+1. Select all includes a flagged row once it has been confirmed; unconfirmed flagged rows stay excluded. A reconciliation mismatch still blocks Select all.
+2. A confirmed flagged row no longer shows the warning box. The row card gets a `border-warning` border instead, with a visually hidden "Confirmed against statement" cue so the state is not conveyed by colour alone. Unconfirmed rows are unchanged.

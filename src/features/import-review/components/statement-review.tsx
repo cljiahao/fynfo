@@ -54,10 +54,7 @@ import { transferPairHints } from '../lib/import-selection';
 import type { LocalStatementPdf } from '../lib/local-pdf';
 import { applyRulesToStatement } from '../lib/merchant-rules';
 import { detectStatementBank } from '../lib/statement-bank-detect';
-import {
-  isLowConfidenceRow,
-  reconcileStatement,
-} from '../lib/statement-guards';
+import { reconcileStatement } from '../lib/statement-guards';
 import {
   getStatementReview,
   parseStatementLines,
@@ -687,7 +684,7 @@ function StatementReviewBody({
   const selectAllBlocked = reconciliation.status === 'mismatch';
   const eligibleRows = filteredRows.filter(
     (row) =>
-      !isLowConfidenceRow(row) &&
+      !save.needsConfirmation(row) &&
       !save.isRemoved(row.id) &&
       !save.locked(row.id) &&
       save.resolutionFor(row.id) !== 'skip' &&

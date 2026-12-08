@@ -107,6 +107,8 @@ export function StatementRowCard({
   const splitError = splits.length
     ? getSplitAllocationError(total, splits)
     : null;
+  const confirmedLowConfidence =
+    isLowConfidenceRow(row) && save.isConfirmed(row.id);
   const editLocked = hidden || save.locked(row.id) || save.busy;
   const match = save.matchFor(row.id);
   const resolution = save.resolutionFor(row.id);
@@ -142,7 +144,11 @@ export function StatementRowCard({
       id={`${controlId}-${row.id}-card`}
       tabIndex={-1}
       disabled={hidden || save.locked(row.id) || save.busy}
-      className={`min-w-0 scroll-mt-14 space-y-2 border-b px-3 py-3 outline-none ${isSelected ? 'bg-muted/50' : ''}`}
+      className={`min-w-0 scroll-mt-14 space-y-2 px-3 py-3 outline-none ${
+        confirmedLowConfidence
+          ? 'border-warning rounded-md border-2'
+          : 'border-b'
+      } ${isSelected ? 'bg-muted/50' : ''}`}
       onFocusCapture={() => {
         if (canReveal()) onFocus(row);
       }}
@@ -227,33 +233,28 @@ export function StatementRowCard({
           )}
         </div>
       )}
-      {!hidden && isLowConfidenceRow(row) && (
+      {!hidden && confirmedLowConfidence && (
+        <p className="sr-only">Confirmed against statement</p>
+      )}
+      {!hidden && isLowConfidenceRow(row) && !confirmedLowConfidence && (
         <div className="border-warning bg-warning-subtle space-y-2 rounded-md border p-3 text-sm">
           <p className="text-warning-strong font-medium">
             Check against statement: this row was read with low confidence (
             {Math.round(row.confidence ?? 0)}%).
           </p>
-          {save.isConfirmed(row.id) ? (
-            <p className="text-muted-foreground">
-              Confirmed against the statement. You can now select this row.
-            </p>
-          ) : (
-            <>
-              <p className="text-muted-foreground">
-                Use Compare source to check the date, description and amount,
-                correct any misread digit, then confirm.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={save.busy || save.locked(row.id)}
-                onClick={() => save.confirmRow(row)}
-              >
-                Confirm row matches statement
-              </Button>
-            </>
-          )}
+          <p className="text-muted-foreground">
+            Use Compare source to check the date, description and amount,
+            correct any misread digit, then confirm.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={save.busy || save.locked(row.id)}
+            onClick={() => save.confirmRow(row)}
+          >
+            Confirm row matches statement
+          </Button>
         </div>
       )}
       {!hidden && pairNumber !== undefined && (

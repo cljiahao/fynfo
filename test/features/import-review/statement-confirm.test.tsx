@@ -2,6 +2,7 @@
 import type { ImportedExpenseInput } from '@/features/expenses/lib/import-expense';
 import { ImportActionBar } from '@/features/import-review/components/import-action-bar';
 import { StatementReconciliationNotice } from '@/features/import-review/components/statement-reconciliation-notice';
+import { StatementRowCard } from '@/features/import-review/components/statement-row-card';
 import { useStatementSave } from '@/features/import-review/hooks/use-statement-save';
 import {
   parseStatementLines,
@@ -90,6 +91,17 @@ describe('flagged OCR rows', () => {
     act(() => result.current.confirmRow(blurry));
     expect(result.current.isConfirmed(blurry.id)).toBe(true);
     act(() => result.current.toggle(blurry));
+    expect(result.current.selection).toEqual([clear.id, blurry.id]);
+  });
+
+  it('join select all once confirmed, and stay out until then', () => {
+    const { rows, result } = review(true);
+    const [clear, blurry] = rows;
+    act(() => result.current.selectExpenses(rows));
+    expect(result.current.selection).toEqual([clear.id]);
+
+    act(() => result.current.confirmRow(blurry));
+    act(() => result.current.selectExpenses(rows));
     expect(result.current.selection).toEqual([clear.id, blurry.id]);
   });
 
@@ -203,5 +215,68 @@ describe('action bar with a blocked select all', () => {
       (screen.getByRole('button', { name: /select all/i }) as HTMLButtonElement)
         .disabled
     ).toBe(false);
+  });
+});
+
+describe('flagged row card', () => {
+  function card(confirmed: boolean) {
+    const { rows } = review(true);
+    const row = {
+      ...rows[1],
+      review: { issues: [], suggestions: [] },
+    } as unknown as Parameters<typeof StatementRowCard>[0]['row'];
+    const save = new Proxy(
+      {
+        isConfirmed: () => confirmed,
+        isRemoved: () => false,
+        locked: () => false,
+        busy: false,
+        matchFor: () => undefined,
+        resolutionFor: () => undefined,
+        inputFor: () => null,
+        selection: [],
+      },
+      { get: (target, key) => (target as never)[key] ?? (() => undefined) }
+    ) as unknown as Parameters<typeof StatementRowCard>[0]['save'];
+    const noop = vi.fn();
+    render(
+      <AmountVisibilityProvider>
+        <StatementRowCard
+          row={row}
+          number={2}
+          isSelected={false}
+          controlId="t"
+          bank="uob"
+          hasRuleDraft={false}
+          save={save}
+          merchant={{ rules: [], canEdit: false } as never}
+          onFocus={noop}
+          onCompare={noop}
+          onRestore={noop}
+          onRemove={noop}
+          onCreateRule={noop}
+          onEdit={noop}
+          onClassify={noop}
+          onSplit={noop}
+          peopleSuggestions={[]}
+          onApplySuggestion={noop}
+          describeRow={() => ({}) as never}
+          onJumpToRow={noop}
+        />
+      </AmountVisibilityProvider>
+    );
+    return document.getElementById(`t-${row.id}-card`);
+  }
+
+  it('shows the warning box until confirmed', () => {
+    card(false);
+    expect(screen.getByText(/Check against statement/)).toBeTruthy();
+  });
+
+  it('swaps the box for a border and an accessible cue once confirmed', () => {
+    const fieldset = card(true);
+    expect(screen.queryByText(/Check against statement/)).toBeNull();
+    expect(fieldset?.className).toContain('border-warning');
+    expect(screen.getByText('Confirmed against statement')).toBeTruthy();
   });
 });

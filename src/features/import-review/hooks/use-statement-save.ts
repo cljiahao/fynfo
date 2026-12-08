@@ -249,7 +249,7 @@ export function useStatementSave(
         !removed.has(row.id) &&
         !attemptsRef.current[row.id] &&
         resolutions[row.id] !== 'skip' &&
-        !isLowConfidenceRow(row) &&
+        !needsConfirmation(row) &&
         inputFor(row) !== null
     );
     setSelection(eligible.slice(0, IMPORT_SAVE_LIMIT).map((row) => row.id));
