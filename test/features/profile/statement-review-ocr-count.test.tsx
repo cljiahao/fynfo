@@ -103,8 +103,10 @@ function recognisedLines(texts: readonly string[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   // The statement has two pages and only the first carries rows.
-  mocks.recognize.mockImplementation(async () =>
-    mocks.recognize.mock.calls.length % 2 === 1
+  // The small seam image re-read between the two pages finds nothing.
+  let pageReads = 0;
+  mocks.recognize.mockImplementation(async (image: HTMLCanvasElement) =>
+    image.height > 1000 && pageReads++ % 2 === 0
       ? recognisedLines(SYNTHETIC_PAGE)
       : []
   );
@@ -136,7 +138,7 @@ function chooseFile(name: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
 }
 
-it('runs recognition once per image-only page and not again on a bank change', async () => {
+it('runs recognition once per image-only page plus one seam read and not again on a bank change', async () => {
   render(
     <AmountVisibilityProvider>
       <StatementReview />
@@ -155,7 +157,7 @@ it('runs recognition once per image-only page and not again on a bank change', a
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue(
     'EXAMPLE MARKET'
   );
-  expect(mocks.recognize).toHaveBeenCalledTimes(2);
+  expect(mocks.recognize).toHaveBeenCalledTimes(3);
 
   fireEvent.change(screen.getByLabelText('Change statement bank'), {
     target: { value: 'uob' },
@@ -170,11 +172,11 @@ it('runs recognition once per image-only page and not again on a bank change', a
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue(
     'EXAMPLE MARKET'
   );
-  expect(mocks.recognize).toHaveBeenCalledTimes(2);
+  expect(mocks.recognize).toHaveBeenCalledTimes(3);
 
   fireEvent.click(screen.getByRole('button', { name: 'Change statement' }));
   chooseFile('second.pdf');
-  await waitFor(() => expect(mocks.recognize).toHaveBeenCalledTimes(4));
+  await waitFor(() => expect(mocks.recognize).toHaveBeenCalledTimes(6));
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue(
     'EXAMPLE MARKET'
   );

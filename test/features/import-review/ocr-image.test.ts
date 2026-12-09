@@ -57,13 +57,13 @@ it('stretches contrast without thresholding', () => {
   expect([0, 1, 2].map((i) => grayAt(result.data, i))).toEqual([0, 128, 255]);
 });
 
-it('leaves pixels untouched for none, and import defaults are none and auto', () => {
+it('leaves pixels untouched for none, and import defaults are black and white, single column', () => {
   const source = image(2, 1, [10, 240]);
   expect(Array.from(preprocessPixels(source, 'none').data)).toEqual([
     10, 10, 10, 255, 240, 240, 240, 255,
   ]);
   expect(DEFAULT_OCR_SETTINGS).toEqual({
-    preprocess: 'none',
-    pageMode: 'auto',
+    preprocess: 'binarize',
+    pageMode: 'single-column',
   });
 });

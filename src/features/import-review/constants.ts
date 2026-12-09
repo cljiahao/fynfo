@@ -75,10 +75,11 @@ export interface OcrSettings {
   pageMode: OcrPageMode;
 }
 /** The import pipeline reads statements with these; the admin OCR dump can
- * override them to compare settings on a real statement. */
+ * override them to compare settings on a real statement. Black and white with a
+ * single column read "SGD" labels and decimal points best on app statements. */
 export const DEFAULT_OCR_SETTINGS: OcrSettings = {
-  preprocess: 'none',
-  pageMode: 'auto',
+  preprocess: 'binarize',
+  pageMode: 'single-column',
 };
 export const STATEMENT_MONTHS = [
   'jan',

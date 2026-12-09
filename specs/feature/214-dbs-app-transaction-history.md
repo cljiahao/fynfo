@@ -247,3 +247,7 @@ appears in no candidate field.
 ## Post-ship fix 2026-12-08
 
 The first real PDF OCR differed from the synthetic fixtures: the title line carried logo noise (`9gDBsS rose Transaction history`) and the `SGD` column token was misread (`seb`, `sGb`, `sap`, ...). The layout now matches the title anywhere on a line and accepts a 3-character `[S5$][A-Za-z]{2}` token before the trailing amount, only inside the right-hand amount column (x >= 450) when word positions exist. A row that lost its sign keeps no amount and goes to manual review, as before; an unsigned band total is skipped. Regression fixture added in `test/features/profile/statement-layouts-dbs-app.test.ts`.
+
+## Amendment 2026-12-09 (owner-approved): unsigned day totals
+
+Owner Clarence approved reading a day-band total whose sign OCR dropped as a spend when every row under that band carries a debit sign. A band with any credit or unsigned row, and every signed total, behave as before; an unsigned total with no rows is still skipped. This replaces the earlier rule that skipped every unsigned band total.

@@ -1,6 +1,7 @@
 import { DEFAULT_OCR_SETTINGS, type OcrSettings } from '../constants';
 import type { PositionedStatementText } from '../types';
 import { preprocessCanvas } from './ocr-image';
+import { captureSeamStrips, createSeamStitcher } from './ocr-seam';
 import { ocrLinesToItems, type OcrLine } from './statement-ocr-items';
 
 /** Same-origin copy made by `scripts/copy-ocr-assets.mjs`; nothing is fetched
@@ -42,24 +43,48 @@ export async function ocrStatementPages({
   budget,
 }: OcrStatementPagesOptions): Promise<PositionedStatementText[][]> {
   const pages: PositionedStatementText[][] = [];
-  let items = 0;
-  let characters = 0;
-  for (const [index, page] of pageNumbers.entries()) {
-    if (!isActive()) throw new Error('Cancelled');
-    onProgress?.(index + 1, pageNumbers.length);
-    const image = await renderPage(page);
-    try {
-      const lines = await recognizer.recognize(image.canvas);
+  const stitcher = createSeamStitcher((image) => recognizer.recognize(image));
+  const checkBudget = () => {
+    if (!budget) return;
+    const all = pages.flat();
+    const characters = all.reduce((sum, item) => sum + item.text.length, 0);
+    if (all.length > budget.items || characters > budget.characters)
+      throw new Error('Statement text limit');
+  };
+  try {
+    for (const [index, page] of pageNumbers.entries()) {
       if (!isActive()) throw new Error('Cancelled');
-      const pageItems = ocrLinesToItems(lines, image.scale, image.heightPoints);
-      items += pageItems.length;
-      characters += pageItems.reduce((sum, item) => sum + item.text.length, 0);
-      if (budget && (items > budget.items || characters > budget.characters))
-        throw new Error('Statement text limit');
-      pages.push(pageItems);
-    } finally {
-      image.canvas.width = 0;
+      onProgress?.(index + 1, pageNumbers.length);
+      const image = await renderPage(page);
+      try {
+        // Strips come off the raw render: recognize preprocesses in place.
+        const touchesNeighbour =
+          pageNumbers[index - 1] === page - 1 ||
+          pageNumbers[index + 1] === page + 1;
+        const strips = touchesNeighbour
+          ? captureSeamStrips(image.canvas, image.scale)
+          : undefined;
+        const lines = await recognizer.recognize(image.canvas);
+        if (!isActive()) throw new Error('Cancelled');
+        const current = {
+          page,
+          items: ocrLinesToItems(lines, image.scale, image.heightPoints),
+          scale: image.scale,
+          heightPoints: image.heightPoints,
+          strips,
+        };
+        pages.push(current.items);
+        const settled = await stitcher.push(current);
+        if (!isActive()) throw new Error('Cancelled');
+        if (settled.previous) pages[index - 1] = settled.previous;
+        pages[index] = current.items;
+        checkBudget();
+      } finally {
+        image.canvas.width = 0;
+      }
     }
+  } finally {
+    stitcher.finish();
   }
   return pages;
 }

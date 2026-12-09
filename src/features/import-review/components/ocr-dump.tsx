@@ -29,6 +29,7 @@ import {
   formatOcrDumpWords,
   type OcrDumpPage,
 } from '../lib/ocr-dump-format';
+import { captureSeamStrips, createSeamStitcher } from '../lib/ocr-seam';
 import { loadTesseractRecognizer } from '../lib/statement-ocr';
 import { ocrLinesToItems } from '../lib/statement-ocr-items';
 
@@ -118,6 +119,11 @@ async function dumpPdf(
       }
     );
     terminate = () => recognizer.terminate();
+    const stitcher = createSeamStitcher((image) =>
+      Promise.race([recognizer.recognize(image), cancelled])
+    );
+    // A page is shown once the seam to the next page has been re-read.
+    let held: OcrDumpPage | undefined;
     for (let number = 1; number <= pdf.numPages; number++) {
       if (signal.aborted) throw new Error('Cancelled');
       const started = Date.now();
@@ -140,18 +146,30 @@ async function dumpPdf(
           cancelled,
         ]);
         onStatus(`${label}: recognising`);
+        const strips =
+          pdf.numPages > 1 ? captureSeamStrips(canvas, scale) : undefined;
         const lines = await Promise.race([
           recognizer.recognize(canvas),
           cancelled,
         ]);
-        onPage({
+        const current = {
+          page: number,
+          items: ocrLinesToItems(lines, scale, base.height),
+          scale,
+          heightPoints: base.height,
+          strips,
+        };
+        const settled = await stitcher.push(current);
+        if (held && settled.previous)
+          onPage({ ...held, items: settled.previous });
+        held = {
           page: number,
           pxWidth: canvas.width,
           pxHeight: canvas.height,
           widthPoints: base.width,
           heightPoints: base.height,
-          items: ocrLinesToItems(lines, scale, base.height),
-        });
+          items: current.items,
+        };
         const seconds = ((Date.now() - started) / 1000).toFixed(1);
         onStatus(`${label}: done in ${seconds} s`);
       } finally {
@@ -159,6 +177,8 @@ async function dumpPdf(
         page.cleanup();
       }
     }
+    const last = stitcher.finish();
+    if (held && last) onPage({ ...held, items: last });
   } finally {
     // Not awaited: a terminate that hangs must not keep the tab busy.
     void terminate?.().catch(() => undefined);

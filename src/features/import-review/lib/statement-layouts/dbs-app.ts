@@ -32,6 +32,11 @@ interface Block {
   /** Day total in the card-statement convention (spending positive); undefined
    * when OCR dropped the band's sign. */
   totalCents: number | undefined;
+  /** Magnitude of a day total whose sign OCR dropped. It is only trusted as a
+   * spend when every row under the band is a debit (see `scan`). */
+  unsignedCents?: number;
+  /** Rows under the band that carry a debit sign. */
+  debitRows: number;
   rows: StatementLine[];
 }
 
@@ -79,7 +84,7 @@ function scan(lines: StatementLine[], claimedPages: ReadonlySet<number>) {
   let date: string | undefined;
   let block: Block | undefined;
   let open:
-    | { line: StatementLine; description: string; tail: string }
+    | { line: StatementLine; description: string; tail: string; debit: boolean }
     | undefined;
   const flush = () => {
     if (!open) return;
@@ -87,6 +92,7 @@ function scan(lines: StatementLine[], claimedPages: ReadonlySet<number>) {
     const row = { ...open.line, text };
     rows.push(row);
     block?.rows.push(row);
+    if (block && open.debit) block.debitRows++;
     open = undefined;
   };
   for (const line of lines) {
@@ -101,8 +107,17 @@ function scan(lines: StatementLine[], claimedPages: ReadonlySet<number>) {
         : undefined;
       // A band repeats at the top of a continuation page with the day's full
       // total, so it extends the open block instead of starting a new one.
-      if (!(block?.date === date && block.totalCents === totalCents))
-        blocks.push((block = { date, totalCents, rows: [] }));
+      const unsignedCents = parsed.sign ? undefined : cents(parsed.amount);
+      if (
+        !(
+          block?.date === date &&
+          block.totalCents === totalCents &&
+          block.unsignedCents === unsignedCents
+        )
+      )
+        blocks.push(
+          (block = { date, totalCents, unsignedCents, debitRows: 0, rows: [] })
+        );
       continue;
     }
     if (!date || !text || PAGE_FOOTER.test(text)) continue;
@@ -121,12 +136,22 @@ function scan(lines: StatementLine[], claimedPages: ReadonlySet<number>) {
         : tail[1] === '+'
           ? ` SGD ${amount} CR`
           : '';
-      open = { line, description, tail: suffix };
+      open = { line, description, tail: suffix, debit: isDebit(tail[1]) };
     } else if (open && open.line.page === line.page) {
       open.description = `${open.description} ${text}`;
     }
   }
   flush();
+  // A lost minus on a day total is recoverable only when no row could have
+  // offset it: with a credit or an unreadable row the sign stays unknown.
+  for (const each of blocks)
+    if (
+      each.totalCents === undefined &&
+      each.unsignedCents !== undefined &&
+      each.rows.length > 0 &&
+      each.debitRows === each.rows.length
+    )
+      each.totalCents = each.unsignedCents;
   return { rows, blocks };
 }
 

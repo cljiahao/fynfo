@@ -408,3 +408,7 @@ Owner Clarence approved adding two OCR options so settings can be compared on re
 ## Amendment 2026-12-08b (owner-approved)
 
 When the OCR statement total check finds a mismatch, each mismatch line has a "Go to row" button. It targets the first row in the mismatching block with no readable amount, otherwise the block's first row. It switches to the page (and filter, if the row is hidden) holding that row, scrolls the card into view and focuses it.
+
+## Amendment 2026-12-09 (owner-approved): OCR defaults and page-seam re-read
+
+Owner Clarence approved two OCR engine changes on 2026-12-09. First, `DEFAULT_OCR_SETTINGS` becomes `binarize` with `single-column`, which read the `SGD` labels and decimal points best on a real app statement; the admin dump selects start on the same defaults. Second, a line cut by a page break was lost by OCR on every setting, so for each pair of consecutive OCR'd pages a seam image (the bottom 40 pt of page N above a 30 pt footer clearance, stacked on the top 40 pt of page N+1, at the same render scale and settings) is recognised once. Its lines replace the original lines fully inside those strips; a line crossing the join is placed at the top of page N+1; lines cut by the seam's outer edges are discarded and the footer is kept. The shared `ocrStatementPages` path and the admin dump both do this; text pages are unaffected. Cost is one small recognize call per page break. No new dependencies.

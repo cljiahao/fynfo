@@ -242,13 +242,38 @@ describe('DBS/POSB app history day totals', () => {
     expect(rows).toHaveLength(5);
   });
 
-  it('skips a band whose sign was lost instead of guessing', () => {
+  it('reads an unsigned band total as spending when every row is a debit', () => {
     const lost = pages([
-      'Transaction history',
+      ...HEADER,
       'Sat, 29 Aug 2026 SGD 4.25',
       'CAFE SG SGD -4.25',
     ]);
+    const blocks = statementTotalBlocks(lost, 'dbs-app');
+    expect(blocks.map((block) => block.totalCents)).toEqual([425]);
+    expect(
+      reconcileStatement(parseStatementLines(lost, 'dbs-app', period), blocks)
+    ).toEqual({ status: 'matched' });
+  });
+
+  it('skips an unsigned band that has a credit row', () => {
+    const lost = pages([
+      'Transaction history',
+      'Sat, 29 Aug 2026 SGD 4.25',
+      'CAFE SG SGD -9.25',
+      'REFUND SG SGD +5.00',
+    ]);
     expect(statementTotalBlocks(lost, 'dbs-app')).toEqual([]);
+  });
+
+  it('keeps a signed band total as printed', () => {
+    const signed = pages([
+      'Transaction history',
+      'Sat, 29 Aug 2026 SGD +4.25',
+      'REFUND SG SGD +4.25',
+    ]);
+    expect(
+      statementTotalBlocks(signed, 'dbs-app').map((block) => block.totalCents)
+    ).toEqual([-425]);
   });
 });
 

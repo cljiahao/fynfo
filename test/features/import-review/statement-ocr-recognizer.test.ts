@@ -1,3 +1,4 @@
+import { DEFAULT_OCR_SETTINGS } from '@/features/import-review/constants';
 import { loadTesseractRecognizer } from '@/features/import-review/lib/statement-ocr';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -23,15 +24,19 @@ vi.mock('tesseract.js', () => ({
 
 beforeEach(() => vi.clearAllMocks());
 
-it('defaults to auto page segmentation', async () => {
+it('defaults to single-column page segmentation', async () => {
   await loadTesseractRecognizer();
+  expect(DEFAULT_OCR_SETTINGS).toEqual({
+    preprocess: 'binarize',
+    pageMode: 'single-column',
+  });
   expect(mocks.setParameters).toHaveBeenCalledWith({
-    tessedit_pageseg_mode: '3',
+    tessedit_pageseg_mode: '4',
   });
 });
 
 it.each([
-  ['single-column', '4'],
+  ['auto', '3'],
   ['uniform-block', '6'],
   ['sparse', '11'],
 ] as const)('applies the %s page mode', async (pageMode, expected) => {
