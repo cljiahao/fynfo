@@ -2,12 +2,12 @@
 id: '215'
 slug: sealed-views-planning
 area: security
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-12
 approved: 2026-12-12 # Clarence, in conversation: "approved, go with your suggestions"
-shipped:
-impl_pr:
+shipped: 2026-12-12
+impl_pr: https://github.com/cljiahao/fynfo/pull/107
 supersedes:
 constitution_satisfies:
   - '§1.1'
