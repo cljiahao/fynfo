@@ -2,10 +2,10 @@
 id: '218'
 slug: view-tax
 area: security
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-12
-approved:
+approved: 2026-12-12 # Clarence, in conversation: "approved 216-218, go with your suggestions"
 shipped:
 impl_pr:
 supersedes:
@@ -168,15 +168,16 @@ Every key is optional and absent means "unknown", never zero (215's rule).
 
 ## Open questions
 
-- [ ] Q1: Publish income to date, CPF, reliefs and the tax estimate to callers granted
-      `view:tax:read`? — Owner: Clarence — Proposed: yes.
-- [ ] Q2: Base `relief_value` on the annualised projection (`estSummary`) rather than income
-      recorded so far? — Owner: Clarence — Proposed: projection.
-- [ ] Q3: The relief catalog has not been checked against IRAS for YA2027 (for example, Course
+Resolved 2026-12-12 by Clarence ("approved 216-218, go with your suggestions"):
+
+- [x] Q1: Publish income to date, CPF, reliefs and the tax estimate to callers granted
+      `view:tax:read`? — A: yes.
+- [x] Q2: Base `relief_value` on the annualised projection (`estSummary`) rather than income
+      recorded so far? — A: the annualised projection.
+- [x] Q3: The relief catalog has not been checked against IRAS for YA2027 (for example, Course
       Fees Relief was announced to lapse from YA2026, and the CPF top-up entry covers own top-ups
-      only). Fix the catalog under its own spec before this ships, or ship with the caveat? —
-      Owner: Clarence.
-- [ ] Q4: The relief "claimed" amount is owner-entered; should SRS room instead come from the SRS
-      snapshot balance change? (Proposed: no; balances include investment gains.) — Owner:
-      Clarence.
-- [ ] Q5: Approve the migration under AGENTS.md §5? — Owner: Clarence.
+      only). Fix the catalog under its own spec before this ships, or ship with the caveat? — A: ship with the caveat (the payload carries estimate: true); review the relief catalog against IRAS for YA2027 under its own spec.
+- [x] Q4: The relief "claimed" amount is owner-entered; should SRS room instead come from the SRS
+      snapshot balance change? — Owner:
+      Clarence. — A: no; SRS room comes from the owner-entered relief amount.
+- [x] Q5: Approve the migration under AGENTS.md §5? — A: yes.
