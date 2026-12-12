@@ -405,3 +405,24 @@ it('invalidates linked-expense read on Hide and allows a new check without waiti
   });
   expect(mocks.expenses).toHaveBeenCalledTimes(2);
 });
+
+it('marks the read-only rulebook query stale after a confirmed save', async () => {
+  const client = new QueryClient();
+  const invalidation = vi.spyOn(client, 'invalidateQueries');
+  const v = renderHook(() => useRecurringRulebook(), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>
+        <AmountVisibilityProvider>{children}</AmountVisibilityProvider>
+      </QueryClientProvider>
+    ),
+  });
+  await waitFor(() => expect(v.result.current.canEdit).toBe(true));
+  await act(async () => {
+    expect(await v.result.current.execute(command)).toBe(true);
+  });
+  expect(invalidation).toHaveBeenCalledWith({
+    queryKey: ['recurring-rulebook'],
+  });
+  v.unmount();
+  client.clear();
+});
