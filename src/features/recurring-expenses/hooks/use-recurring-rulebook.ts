@@ -11,6 +11,7 @@ import {
   getRecurringRulebook,
   mutateRecurringRulebook,
 } from '../actions/recurring-actions';
+import { RECURRING_RULEBOOK_KEY } from '../constants';
 import { recurringRequestRecorded } from '../lib/commands';
 import { recurringMutationSchema } from '../schemas';
 import type { RecurringBook, RecurringMutation } from '../types';
@@ -226,6 +227,7 @@ export function useRecurringRulebook() {
       if (!valid(op, epoch)) return false;
       if (result.status === 'saved') {
         refreshExpenses(input);
+        void client?.invalidateQueries({ queryKey: RECURRING_RULEBOOK_KEY });
         try {
           const latest = await getRecurringRulebook();
           if (!valid(op, epoch)) return false;
@@ -296,6 +298,7 @@ export function useRecurringRulebook() {
         setStage('ready');
         setMessage('Saved occurrence or template confirmed.');
         refreshExpenses(input);
+        void client?.invalidateQueries({ queryKey: RECURRING_RULEBOOK_KEY });
         return true;
       }
       const changed =
