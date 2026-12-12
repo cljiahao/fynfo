@@ -2,10 +2,10 @@
 id: '216'
 slug: view-cashflow
 area: security
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-12
-approved:
+approved: 2026-12-12 # Clarence, in conversation: "approved 216-218, go with your suggestions"
 shipped:
 impl_pr:
 supersedes:
@@ -185,13 +185,12 @@ Every key is optional and absent means "unknown", never zero (215's rule). Withi
 
 ## Open questions
 
-- [ ] Q1: Publish monthly income, CPF and spending by category to callers granted
-      `view:cashflow:read`? — Owner: Clarence — Proposed: yes.
-- [ ] Q2: Publish recurring commitment names (like goal names in 215), or category only? —
-      Owner: Clarence — Proposed: names.
-- [ ] Q3: Leave the household shared ledger out (owner's share of budgets/goals only)? If the
-      owner also logs household bills in the personal ledger, including both would double count.
-      — Owner: Clarence — Proposed: leave out.
-- [ ] Q4: Savings rate subtracts insurance as an outflow (unlike the planner's `total`)? —
-      Owner: Clarence — Proposed: yes.
-- [ ] Q5: Approve the migration under AGENTS.md §5? — Owner: Clarence.
+Resolved 2026-12-12 by Clarence ("approved 216-218, go with your suggestions"):
+
+- [x] Q1: Publish monthly income, CPF and spending by category to callers granted
+      `view:cashflow:read`? — A: yes.
+- [x] Q2: Publish recurring commitment names (like goal names in 215), or category only? — A: yes, names are published.
+- [x] Q3: Leave the household shared ledger out (owner's share of budgets/goals only)? If the
+      owner also logs household bills in the personal ledger, including both would double count. — A: yes, the household ledger is left out.
+- [x] Q4: Savings rate subtracts insurance as an outflow (unlike the planner's `total`)? — A: yes, insurance counts as an outflow.
+- [x] Q5: Approve the migration under AGENTS.md §5? — A: yes.
