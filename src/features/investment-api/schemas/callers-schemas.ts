@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
 export const CALLER_PRESETS = {
-  atlas: ['summary:read', 'journal:meta', 'journal:append:decision'],
+  atlas: [
+    'summary:read',
+    'journal:meta',
+    'journal:append:decision',
+    'view:planning:read',
+  ],
   ballast: ['summary:read', 'journal:append:plan', 'journal:append:sell_flag'],
   acciaux: ['journal:append:verdict'],
 } as const;
@@ -34,6 +39,8 @@ export const addKeyInputSchema = z.object({
   signingPublicKey: publicKeySchema,
 });
 
+export const addPresetScopesInputSchema = z.object({ callerId: z.uuid() });
+
 export const revokeKeyInputSchema = z.object({ keyId: z.uuid() });
 export const revokeCallerInputSchema = z.object({ callerId: z.uuid() });
 
@@ -57,6 +64,8 @@ export type CallerSummary = {
   id: string;
   name: string;
   preset: CallerPreset | null;
+  /** Set when a preset has grown since this caller was created. */
+  upgrade: PresetUpgrade | null;
   scopes: string[];
   sealingFingerprint: string;
   createdAt: string;
@@ -67,6 +76,23 @@ export type CallerSummary = {
 export type CallerActionResult<T = Record<never, never>> =
   | ({ ok: true } & T)
   | { ok: false; message: string; partial?: true; callerId?: string };
+
+export type PresetUpgrade = { preset: CallerPreset; missing: string[] };
+
+/**
+ * The one preset whose scopes are a strict superset of the caller's, with the scopes it lacks.
+ * Null when the caller already matches a preset, matches none, or more than one could apply.
+ */
+export function presetUpgrade(scopes: readonly string[]): PresetUpgrade | null {
+  const held = new Set(scopes);
+  const candidates = CALLER_PRESET_NAMES.flatMap((preset) => {
+    const presetScopes: readonly string[] = CALLER_PRESETS[preset];
+    if (![...held].every((scope) => presetScopes.includes(scope))) return [];
+    const missing = presetScopes.filter((scope) => !held.has(scope));
+    return missing.length > 0 ? [{ preset, missing }] : [];
+  });
+  return candidates.length === 1 ? candidates[0] : null;
+}
 
 export function isKeyActive(key: CallerKey, now: number): boolean {
   return key.revokedAt === null && new Date(key.expiresAt).getTime() > now;

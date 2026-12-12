@@ -2,6 +2,7 @@ import { GET as getMeta } from '@/app/api/v1/journal/meta/route';
 import { GET as getPublicKey } from '@/app/api/v1/journal/public-key/route';
 import { POST as postJournal } from '@/app/api/v1/journal/route';
 import { GET as getSummary } from '@/app/api/v1/summary/route';
+import { GET as getView } from '@/app/api/v1/views/[view]/route';
 import { buildCanonicalString } from '@/lib/api-v1/request-signature';
 import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ const rpc = vi.hoisted(() => ({
   authenticateKey: vi.fn(),
   consumeNonce: vi.fn(),
   getSealedSummary: vi.fn(),
+  getSealedView: vi.fn(),
   getJournalPublicKey: vi.fn(),
   appendJournal: vi.fn(),
   listJournalMeta: vi.fn(),
@@ -21,6 +23,7 @@ vi.mock('@/integrations/services/invest-api-rpc', () => ({
   authenticateKey: rpc.authenticateKey,
   consumeNonce: rpc.consumeNonce,
   getSealedSummary: rpc.getSealedSummary,
+  getSealedView: rpc.getSealedView,
   getJournalPublicKey: rpc.getJournalPublicKey,
   appendJournal: rpc.appendJournal,
   listJournalMeta: rpc.listJournalMeta,
@@ -58,7 +61,8 @@ type Scope =
   | 'journal:append:plan'
   | 'journal:append:sell_flag'
   | 'journal:append:verdict'
-  | 'journal:append:decision';
+  | 'journal:append:decision'
+  | 'view:planning:read';
 
 function authed(scopes: Scope[]) {
   return {
@@ -170,6 +174,68 @@ describe('GET /api/v1/summary', () => {
     const request = signed('GET', '/api/v1/summary', '');
     expect(request.headers.get('cookie')).toBeNull();
     expect((await getSummary(request)).status).toBe(200);
+  });
+});
+
+describe('GET /api/v1/views/[view] (spec 215)', () => {
+  const viewRequest = (view: string) =>
+    getView(signed('GET', `/api/v1/views/${view}`, ''), {
+      params: Promise.resolve({ view }),
+    });
+
+  it('returns the sealed view for a key holding its scope', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:planning:read']));
+    rpc.getSealedView.mockResolvedValue({
+      sealed: 'v1',
+      publishedAt: '2026-12-12T00:00:00Z',
+    });
+    const response = await viewRequest('planning');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      view: 'planning',
+      sealed: 'v1',
+      published_at: '2026-12-12T00:00:00Z',
+    });
+    expect(rpc.getSealedView).toHaveBeenCalledWith(CALLER_ID, 'planning');
+    expect(rpc.writeAudit).toHaveBeenCalledWith(
+      CALLER_ID,
+      KEY_ID,
+      'GET /api/v1/views/planning',
+      200
+    );
+  });
+
+  it('is 403 for a key without the view scope, even with summary:read', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['summary:read']));
+    const response = await viewRequest('planning');
+    expect(response.status).toBe(403);
+    expect(rpc.getSealedView).not.toHaveBeenCalled();
+  });
+
+  it('is 404 when nothing is published', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:planning:read']));
+    rpc.getSealedView.mockResolvedValue(null);
+    expect((await viewRequest('planning')).status).toBe(404);
+  });
+
+  it('is 404 for an unknown view before any authentication or audit', async () => {
+    const response = await viewRequest('secrets');
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'not_found' });
+    expect(rpc.authenticateKey).not.toHaveBeenCalled();
+    expect(rpc.writeAudit).not.toHaveBeenCalled();
+    expect(rpc.getSealedView).not.toHaveBeenCalled();
+  });
+
+  it('is 401 for a bad signature', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:planning:read']));
+    const response = await getView(
+      signed('GET', '/api/v1/views/planning', '', { tamperSignature: true }),
+      { params: Promise.resolve({ view: 'planning' }) }
+    );
+    expect(response.status).toBe(401);
+    expect(rpc.getSealedView).not.toHaveBeenCalled();
   });
 });
 

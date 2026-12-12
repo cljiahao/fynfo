@@ -1,6 +1,7 @@
 import { YYYY_MM } from '@/lib/zod-utils';
 import { z } from 'zod';
 import { CATEGORIES } from './constants';
+import { PENSION_ACCOUNTS } from './lib/pension-account';
 import type { AssetCategory } from './types';
 
 export const assetEntrySchema = z.object({
@@ -9,10 +10,30 @@ export const assetEntrySchema = z.object({
   amount: z.number().min(0, 'Amount must be positive'),
 });
 
-export const snapshotFormSchema = z.object({
-  id: YYYY_MM,
-  entries: z.array(assetEntrySchema),
-});
+export const PENSION_ACCOUNT_MESSAGE = 'Choose OA, SA, MA, RA or SRS';
+
+/**
+ * A pension row with an amount must name one of PENSION_ACCOUNTS, so CPF figures
+ * are never dropped or guessed. Blank rows the form adds per category stay valid.
+ */
+export const snapshotFormSchema = z
+  .object({
+    id: YYYY_MM,
+    entries: z.array(assetEntrySchema),
+  })
+  .superRefine((value, ctx) => {
+    value.entries.forEach((entry, index) => {
+      if (entry.category !== 'pension') return;
+      const account = entry.account.trim();
+      if ((PENSION_ACCOUNTS as readonly string[]).includes(account)) return;
+      if (account === '' && !(entry.amount > 0)) return;
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entries', index, 'account'],
+        message: PENSION_ACCOUNT_MESSAGE,
+      });
+    });
+  });
 
 export type SnapshotFormValues = z.infer<typeof snapshotFormSchema>;
 

@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+    },
+    "cpf": {
+      "type": "object",
+      "properties": {
+        "oa": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "sa": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "ma": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "ra": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "srs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "as_of": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        }
+      },
+      "required": ["oa", "sa", "ma", "ra", "srs", "as_of"],
+      "additionalProperties": false
+    },
+    "reserves": {
+      "type": "object",
+      "properties": {
+        "emergency_target": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "emergency_months": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "war_chest_target": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "war_chest_months": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "savings": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "bonds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": [
+        "emergency_target",
+        "emergency_months",
+        "war_chest_target",
+        "war_chest_months",
+        "savings",
+        "bonds"
+      ],
+      "additionalProperties": false
+    },
+    "goals": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "target": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "contributed": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "remaining": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "own_share": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "target",
+          "contributed",
+          "remaining",
+          "own_share",
+          "target_date"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "birth_year": {
+      "type": "integer",
+      "minimum": 1900,
+      "maximum": 2100
+    }
+  },
+  "required": ["v", "as_of"],
+  "additionalProperties": false
+}

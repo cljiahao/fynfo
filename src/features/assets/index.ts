@@ -33,7 +33,20 @@ export type {
   LeverContext,
   LeverOptions,
 } from './lib/freedom-projection';
-export { derivePersonalSurplus } from './lib/personal-surplus';
+export {
+  PENSION_ACCOUNTS,
+  normalizePensionAccount,
+  pensionBalances,
+  type PensionAccount,
+} from './lib/pension-account';
+export {
+  derivePersonalReserves,
+  derivePersonalSurplus,
+} from './lib/personal-surplus';
+export type {
+  PersonalReserves,
+  PersonalSurplusInput,
+} from './lib/personal-surplus';
 export {
   calcRecentAvgExpense,
   computeSalaryPlan,

@@ -16,6 +16,7 @@ vi.mock('@/features/investment-api/actions/callers-actions', () => ({
   revokeKeyAction: vi.fn(),
   revokeCallerAction: vi.fn(),
   setSealingKeyAction: vi.fn(),
+  addPresetScopesAction: vi.fn(),
 }));
 
 const NOW = new Date('2026-06-01T00:00:00Z').getTime();
@@ -35,6 +36,7 @@ function caller(keys: CallerKey[], over: Partial<CallerSummary> = {}) {
     id: 'caller-1',
     name: 'ballast',
     preset: 'ballast',
+    upgrade: null,
     scopes: ['summary:read', 'journal:append:plan'],
     sealingFingerprint: 'abcd1234',
     createdAt: '2026-05-01T00:00:00Z',
@@ -55,6 +57,43 @@ function renderList(callers: CallerSummary[]) {
 afterEach(cleanup);
 
 describe('CallersList', () => {
+  it('offers the scopes a preset has gained and explains the new key (spec 215)', async () => {
+    const { addPresetScopesAction } =
+      await import('@/features/investment-api/actions/callers-actions');
+    vi.mocked(addPresetScopesAction).mockResolvedValue({
+      ok: true,
+      added: ['view:planning:read'],
+    });
+    renderList([
+      caller([key('key-aaa', 60)], {
+        name: 'atlas',
+        preset: null,
+        upgrade: { preset: 'atlas', missing: ['view:planning:read'] },
+      }),
+    ]);
+    expect(
+      screen.getByText(/atlas preset now also includes view:planning:read/)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add preset scopes' }));
+    await vi.waitFor(() =>
+      expect(addPresetScopesAction).toHaveBeenCalledWith({
+        callerId: 'caller-1',
+      })
+    );
+  });
+
+  it('hides the upgrade for a revoked caller', () => {
+    renderList([
+      caller([], {
+        revokedAt: '2026-05-25T00:00:00Z',
+        upgrade: { preset: 'atlas', missing: ['view:planning:read'] },
+      }),
+    ]);
+    expect(
+      screen.queryByRole('button', { name: 'Add preset scopes' })
+    ).not.toBeInTheDocument();
+  });
+
   it('renders name, preset, scopes, fingerprint and key details', () => {
     renderList([caller([key('key-aaa', 60)])]);
     expect(screen.getAllByText('ballast')).toHaveLength(2);

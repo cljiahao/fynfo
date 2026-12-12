@@ -20,7 +20,11 @@ import {
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useRevokeCaller, useRevokeCallerKey } from '../hooks/use-callers';
+import {
+  useAddPresetScopes,
+  useRevokeCaller,
+  useRevokeCallerKey,
+} from '../hooks/use-callers';
 import {
   isKeyActive,
   type CallerKey,
@@ -93,6 +97,7 @@ function KeyRow({
 function CallerCard({ caller, now }: { caller: CallerSummary; now: number }) {
   const revokeKey = useRevokeCallerKey();
   const revokeCaller = useRevokeCaller();
+  const addScopes = useAddPresetScopes();
   const [target, setTarget] = useState<RevokeTarget>(null);
   const callerRevoked = caller.revokedAt !== null;
   const activeKeys = caller.keys.filter((k) => isKeyActive(k, now)).length;
@@ -151,6 +156,37 @@ function CallerCard({ caller, now }: { caller: CallerSummary; now: number }) {
               />
             ))}
           </ul>
+        )}
+        {caller.upgrade && !callerRevoked && (
+          <div className="bg-muted/50 space-y-2 rounded-md p-3 text-sm">
+            <p>
+              The {caller.upgrade.preset} preset now also includes{' '}
+              {caller.upgrade.missing.join(', ')}. Existing keys keep their
+              scopes; add a new key after adding the scopes to use them.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={addScopes.isPending}
+              onClick={async () => {
+                try {
+                  const result = await addScopes.mutateAsync(caller.id);
+                  if (result.ok)
+                    toast.success(
+                      `Scopes added. Add a new key for ${caller.name} to use them.`
+                    );
+                  else toast.error(result.message);
+                } catch {
+                  toast.error('Something went wrong. Please try again.');
+                }
+              }}
+            >
+              {addScopes.isPending && (
+                <Loader2 className="mr-1 size-3 animate-spin" />
+              )}
+              Add preset scopes
+            </Button>
+          </div>
         )}
         {!callerRevoked && (
           <div className="flex flex-wrap gap-2">

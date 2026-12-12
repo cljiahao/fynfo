@@ -15,6 +15,7 @@ const rpc = {
   revokeKey: vi.fn(),
   revokeCaller: vi.fn(),
   setCallerPublicKey: vi.fn(),
+  addCallerScopes: vi.fn(),
 };
 const tableRows: Record<string, unknown[]> = {};
 const fromTable = vi.fn((table: string) => {
@@ -62,6 +63,7 @@ beforeEach(() => {
   rpc.revokeKey.mockResolvedValue(true);
   rpc.revokeCaller.mockResolvedValue(true);
   rpc.setCallerPublicKey.mockResolvedValue(true);
+  rpc.addCallerScopes.mockResolvedValue(true);
 });
 
 describe('investment api caller actions', () => {
@@ -91,7 +93,15 @@ describe('investment api caller actions', () => {
   });
 
   it.each([
-    ['atlas', ['summary:read', 'journal:meta', 'journal:append:decision']],
+    [
+      'atlas',
+      [
+        'summary:read',
+        'journal:meta',
+        'journal:append:decision',
+        'view:planning:read',
+      ],
+    ],
     [
       'ballast',
       ['summary:read', 'journal:append:plan', 'journal:append:sell_flag'],
@@ -307,5 +317,78 @@ describe('investment api caller actions', () => {
     expect(caller?.preset).toBe('ballast');
     expect(caller?.sealingFingerprint).toMatch(/^[0-9a-f]{8}$/);
     expect(caller?.keys.map((k) => k.id)).toEqual(['k1', 'k2']);
+    expect(caller?.upgrade).toBeNull();
+  });
+
+  describe('addPresetScopesAction (spec 215)', () => {
+    const OLD_ATLAS = [
+      'summary:read',
+      'journal:meta',
+      'journal:append:decision',
+    ];
+
+    it('lists an older atlas caller with the scopes its preset has gained', async () => {
+      tableRows.invest_api_callers = [
+        {
+          id: CALLER_ID,
+          name: 'atlas',
+          scopes: OLD_ATLAS,
+          x25519_public_key: KEY_A,
+          created_at: '2026-01-01',
+          revoked_at: null,
+          invest_api_keys: [],
+        },
+      ];
+      const { listCallers } = await actions();
+      const [caller] = await listCallers();
+      expect(caller?.preset).toBeNull();
+      expect(caller?.upgrade).toEqual({
+        preset: 'atlas',
+        missing: ['view:planning:read'],
+      });
+    });
+
+    it('checks identity and vault, then adds only the missing preset scopes', async () => {
+      tableRows.invest_api_callers = [{ scopes: OLD_ATLAS, revoked_at: null }];
+      const { addPresetScopesAction } = await actions();
+      const result = await addPresetScopesAction({ callerId: CALLER_ID });
+      expect(result).toEqual({ ok: true, added: ['view:planning:read'] });
+      expect(calls.slice(0, 2)).toEqual([
+        'requireUserId',
+        'getVaultDekSession',
+      ]);
+      expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
+        'view:planning:read',
+      ]);
+    });
+
+    it('adds nothing for a caller already on its preset, a revoked caller or bad input', async () => {
+      const { addPresetScopesAction } = await actions();
+      tableRows.invest_api_callers = [
+        { scopes: ['summary:read'], revoked_at: null },
+      ];
+      expect((await addPresetScopesAction({ callerId: CALLER_ID })).ok).toBe(
+        false
+      );
+      tableRows.invest_api_callers = [
+        { scopes: OLD_ATLAS, revoked_at: '2026-02-01' },
+      ];
+      expect((await addPresetScopesAction({ callerId: CALLER_ID })).ok).toBe(
+        false
+      );
+      expect((await addPresetScopesAction({ callerId: 'nope' })).ok).toBe(
+        false
+      );
+      expect(rpc.addCallerScopes).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the vault is locked and touches nothing', async () => {
+      getVaultDekSession.mockResolvedValueOnce(null);
+      const { addPresetScopesAction } = await actions();
+      await expect(
+        addPresetScopesAction({ callerId: CALLER_ID })
+      ).rejects.toThrow();
+      expect(fromTable).not.toHaveBeenCalled();
+    });
   });
 });

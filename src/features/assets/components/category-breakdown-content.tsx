@@ -26,6 +26,11 @@ import {
 import { formatSGDWhole } from '@/lib/utils/currency';
 import { CATEGORIES, CATEGORY_COLORS, CATEGORY_LABELS } from '../constants';
 import { calculateTotal } from '../lib/calculations';
+import {
+  PENSION_ACCOUNTS,
+  pensionBalances,
+  type PensionAccount,
+} from '../lib/pension-account';
 import type { AssetCategory, SnapshotData } from '../types';
 
 interface CategoryBreakdownProps {
@@ -41,11 +46,11 @@ function sumCategory(
     .reduce((sum, e) => sum + e.amount, 0);
 }
 
-const CPF_ACCOUNTS = ['OA', 'SA', 'MA', 'SRS'] as const;
-const CPF_COLORS: Record<string, string> = {
+const CPF_COLORS: Record<PensionAccount, string> = {
   OA: chartColor(1),
   SA: chartColor(3),
   MA: chartColor(4),
+  RA: chartColor(5),
   SRS: chartColor(7),
 };
 
@@ -64,13 +69,11 @@ export function CategoryBreakdown({ snapshot }: CategoryBreakdownProps) {
 
   const total = calculateTotal(snapshot.entries);
 
-  const pensionEntries = snapshot.entries.filter(
-    (e) => e.category === 'pension'
-  );
-  const cpfData = CPF_ACCOUNTS.map((acc) => {
-    const entry = pensionEntries.find((e) => e.account.toUpperCase() === acc);
-    return { name: acc, amount: entry?.amount ?? 0 };
-  }).filter((d) => d.amount > 0);
+  const { balances } = pensionBalances(snapshot.entries);
+  const cpfData = PENSION_ACCOUNTS.map((acc) => ({
+    name: acc,
+    amount: balances[acc],
+  })).filter((d) => d.amount > 0);
 
   return (
     <Card>
@@ -146,10 +149,7 @@ export function CategoryBreakdown({ snapshot }: CategoryBreakdownProps) {
                     />
                     <Bar dataKey="amount" radius={[0, 4, 4, 0]} barSize={16}>
                       {cpfData.map((entry) => (
-                        <Cell
-                          key={entry.name}
-                          fill={CPF_COLORS[entry.name] ?? chartColor(14)}
-                        />
+                        <Cell key={entry.name} fill={CPF_COLORS[entry.name]} />
                       ))}
                       <LabelList
                         dataKey="amount"

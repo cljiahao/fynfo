@@ -276,7 +276,9 @@ it('initializes every account row before watching loaded values', async () => {
   mount(<SnapshotForm editId="2026-01" />);
   await screen.findByRole('button', { name: 'Update Snapshot' });
   await waitFor(() =>
-    expect(screen.getAllByPlaceholderText('Account name')).toHaveLength(18)
+    // 12 loaded rows plus one blank row for each of the 5 other text-account categories;
+    // The pension row is a select.
+    expect(screen.getAllByPlaceholderText('Account name')).toHaveLength(17)
   );
   expect(screen.getByDisplayValue('Fixture 11')).toBeTruthy();
   expect(screen.getAllByRole('spinbutton')[11]).toHaveProperty('value', '12');
