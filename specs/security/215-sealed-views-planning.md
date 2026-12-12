@@ -2,10 +2,10 @@
 id: '215'
 slug: sealed-views-planning
 area: security
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-12
-approved: # owner approval pending
+approved: 2026-12-12 # Clarence, in conversation: "approved, go with your suggestions"
 shipped:
 impl_pr:
 supersedes:
@@ -192,10 +192,10 @@ changes to the summary, the planner math, `cpfFromSnapshot`, surplus, `investabl
 
 ## Open questions
 
-- [ ] Q1: Approve publishing CPF/SRS balances, reserves, goals and birth year to callers granted
-      `view:planning:read` (beyond spec 204's "no portfolio totals")? Owner: Clarence.
-- [ ] Q2: Goal names are free text and can be personal. Publish the name, or only target and
-      date? Proposed: publish the name. Owner: Clarence.
-- [ ] Q3: Include RA now? Proposed: yes. Owner: Clarence.
-- [ ] Q4: Approve the migration (new table, RPCs, scope values) under AGENTS.md §5. Owner:
-      Clarence.
+Resolved 2026-12-12 by Clarence ("approved, go with your suggestions"):
+
+- [x] Q1: Publish CPF/SRS balances, reserves, goals and birth year to callers granted
+      `view:planning:read`? — A: yes.
+- [x] Q2: Publish goal names? — A: yes, names are published.
+- [x] Q3: Include RA now? — A: yes.
+- [x] Q4: Approve the migration (new table, RPCs, scope values) under AGENTS.md §5? — A: yes.
