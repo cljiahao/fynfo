@@ -13,14 +13,23 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { formatSGD } from '@/lib/utils/currency';
 import { Copy, Loader2, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Controller } from 'react-hook-form';
 import { CATEGORIES, CATEGORY_COLORS, CATEGORY_LABELS } from '../constants';
 import { useSnapshotEditor } from '../hooks/use-snapshot-editor';
+import { PENSION_ACCOUNTS } from '../lib/pension-account';
 import type { AssetCategory } from '../types';
 
 interface SnapshotFormProps {
@@ -338,26 +347,67 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
                           key={field.id}
                           className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2"
                         >
-                          <Input
-                            placeholder="Account name"
-                            aria-label={`${CATEGORY_LABELS[cat]} account ${idx + 1}`}
-                            {...form.register(`entries.${idx}.account`)}
-                            value={
-                              hidden ? '' : (currentEntries[idx]?.account ?? '')
-                            }
-                            onChange={(event) => {
-                              if (canReveal())
-                                void form
-                                  .register(`entries.${idx}.account`)
-                                  .onChange(event);
-                            }}
-                            onBlur={(event) => {
-                              if (canReveal())
-                                void form
-                                  .register(`entries.${idx}.account`)
-                                  .onBlur(event);
-                            }}
-                          />
+                          {cat === 'pension' ? (
+                            <Controller
+                              name={`entries.${idx}.account`}
+                              control={form.control}
+                              render={({ field: accountField }) => (
+                                <Select
+                                  disabled={hidden}
+                                  value={
+                                    hidden ||
+                                    !(
+                                      PENSION_ACCOUNTS as readonly string[]
+                                    ).includes(accountField.value)
+                                      ? ''
+                                      : accountField.value
+                                  }
+                                  onValueChange={(value) => {
+                                    if (canReveal())
+                                      accountField.onChange(value);
+                                  }}
+                                >
+                                  <SelectTrigger
+                                    ref={accountField.ref}
+                                    onBlur={accountField.onBlur}
+                                    aria-label={`${CATEGORY_LABELS[cat]} account ${idx + 1}`}
+                                  >
+                                    <SelectValue placeholder="Choose account" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {PENSION_ACCOUNTS.map((account) => (
+                                      <SelectItem key={account} value={account}>
+                                        {account}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              )}
+                            />
+                          ) : (
+                            <Input
+                              placeholder="Account name"
+                              aria-label={`${CATEGORY_LABELS[cat]} account ${idx + 1}`}
+                              {...form.register(`entries.${idx}.account`)}
+                              value={
+                                hidden
+                                  ? ''
+                                  : (currentEntries[idx]?.account ?? '')
+                              }
+                              onChange={(event) => {
+                                if (canReveal())
+                                  void form
+                                    .register(`entries.${idx}.account`)
+                                    .onChange(event);
+                              }}
+                              onBlur={(event) => {
+                                if (canReveal())
+                                  void form
+                                    .register(`entries.${idx}.account`)
+                                    .onBlur(event);
+                              }}
+                            />
+                          )}
                           <Input
                             type="number"
                             step="0.01"

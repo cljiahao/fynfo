@@ -73,11 +73,46 @@ vi.mock('@/features/investment-api/hooks/use-publish-summary', () => ({
   usePublishSummary: () => ({ mutate }),
 }));
 
+// The planning view publisher.
+type Query = { isSuccess: boolean; isError: boolean; data: unknown };
+const settled = (data: unknown): Query => ({
+  isSuccess: true,
+  isError: false,
+  data,
+});
+const loading: Query = { isSuccess: false, isError: false, data: undefined };
+let household: Query;
+let profile: Query;
+let viewsResult = 1;
+const mutateViews = vi.fn((_input: unknown, options?: Callbacks) => {
+  options?.onSuccess?.({ published: viewsResult });
+  options?.onSettled?.();
+});
+const buildPlanningView = vi.fn((input: { birthYear?: number | null }) =>
+  input.birthYear === undefined
+    ? null
+    : { v: 1, as_of: '2026-12-12', birth_year: input.birthYear }
+);
+vi.mock('@/features/household', () => ({ useHouseholdPlan: () => household }));
+vi.mock('@/features/profile', () => ({ useProfile: () => profile }));
+vi.mock('@/features/investment-api/hooks/use-publish-views', () => ({
+  usePublishViews: () => ({ mutate: mutateViews }),
+}));
+vi.mock('@/features/investment-api/lib/view-planning', () => ({
+  buildPlanningView: (input: { birthYear?: number | null }) =>
+    buildPlanningView(input),
+}));
+
 const { usePublishSummaryOnUnlock } =
   await import('@/features/investment-api/hooks/use-publish-on-unlock');
 
 beforeEach(() => {
   mutate.mockClear();
+  mutateViews.mockClear();
+  buildPlanningView.mockClear();
+  viewsResult = 1;
+  household = loading;
+  profile = loading;
   publishedResult = 1;
   snapshots = { data: [{ entries: [] }] };
   settings = { isSuccess: true, data: null };
@@ -254,5 +289,71 @@ describe('usePublishSummaryOnUnlock', () => {
       vi.advanceTimersByTime(10 * 60 * 1000);
     });
     expect(mutate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('usePublishSummaryOnUnlock: planning view (spec 215)', () => {
+  function settleAll() {
+    snapshots = settled([{ entries: [] }]) as typeof snapshots;
+    settings = settled(null) as typeof settings;
+    expenses = settled([]) as typeof expenses;
+    household = settled({ state: 'none', goals: [] });
+    profile = settled({ birthYear: 1995 });
+  }
+
+  it('waits until every planning input has settled', () => {
+    settleAll();
+    profile = loading;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(buildPlanningView).not.toHaveBeenCalled();
+    expect(mutateViews).not.toHaveBeenCalled();
+    profile = settled({ birthYear: 1995 });
+    rerender();
+    expect(mutateViews).toHaveBeenCalledTimes(1);
+    expect(mutateViews.mock.calls[0]?.[0]).toEqual({
+      planning: { v: 1, as_of: '2026-12-12', birth_year: 1995 },
+    });
+  });
+
+  it('treats a failed read as settled and passes it as unknown', () => {
+    settleAll();
+    household = { isSuccess: false, isError: true, data: undefined };
+    profile = { isSuccess: false, isError: true, data: undefined };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    const input = buildPlanningView.mock.calls.at(-1)?.[0] as {
+      household?: unknown;
+      birthYear?: unknown;
+      reserves?: unknown;
+    };
+    expect(input.household).toBeUndefined();
+    expect(input.birthYear).toBeUndefined();
+    expect(input.reserves).toEqual({
+      snapshots: [{ entries: [] }],
+      settings: null,
+      averageExpense: 1000,
+      override: null,
+    });
+    // The mocked builder returns null without a birth year, so nothing is sent.
+    expect(mutateViews).not.toHaveBeenCalled();
+  });
+
+  it('publishes once per distinct view and retries a publish that sealed for nobody', () => {
+    settleAll();
+    viewsResult = 0;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutateViews).toHaveBeenCalledTimes(1);
+    viewsResult = 1;
+    profile = settled({ birthYear: 1996 });
+    rerender();
+    expect(mutateViews).toHaveBeenCalledTimes(2);
+    rerender();
+    expect(mutateViews).toHaveBeenCalledTimes(2);
+  });
+
+  it('publishes the summary independently of the view', () => {
+    settleAll();
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutateViews).toHaveBeenCalledTimes(1);
   });
 });

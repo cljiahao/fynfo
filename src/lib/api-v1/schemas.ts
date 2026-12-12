@@ -1,6 +1,8 @@
 import 'server-only';
 
 import { z } from 'zod';
+import { planningViewSchema } from './view-schemas';
+import { VIEW_NAMES } from './views';
 
 export const API_V1_BODY_MAX_BYTES = 16 * 1024;
 
@@ -17,6 +19,13 @@ export const eventTypeSchema = z.enum([
 ]);
 
 export const summaryResponseSchema = z.object({
+  sealed: z.string(),
+  published_at: z.string(),
+});
+
+// GET /api/v1/views/<name>. `sealed` opens to the view's plaintext schema.
+export const viewResponseSchema = z.object({
+  view: z.enum(VIEW_NAMES),
   sealed: z.string(),
   published_at: z.string(),
 });
@@ -67,6 +76,8 @@ export const errorResponseSchema = z.object({
 /** Source of truth for docs/api/v1/*.schema.json. */
 export const API_V1_SCHEMAS = {
   'summary-response': summaryResponseSchema,
+  'view-response': viewResponseSchema,
+  'planning-view-plaintext': planningViewSchema,
   'public-key-response': publicKeyResponseSchema,
   'journal-append-request': journalAppendRequestSchema,
   'journal-append-response': journalAppendResponseSchema,

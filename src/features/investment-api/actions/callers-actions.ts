@@ -1,6 +1,7 @@
 'use server';
 
 import {
+  addCallerScopes,
   addKey,
   createCaller,
   revokeCaller,
@@ -16,8 +17,10 @@ import type { z } from 'zod';
 import {
   CALLER_PRESETS,
   addKeyInputSchema,
+  addPresetScopesInputSchema,
   createCallerInputSchema,
   isKeyActive,
+  presetUpgrade,
   revokeCallerInputSchema,
   revokeKeyInputSchema,
   setSealingKeyInputSchema,
@@ -101,6 +104,7 @@ export async function listCallers(): Promise<CallerSummary[]> {
     id: row.id,
     name: row.name,
     preset: presetFor(row.scopes),
+    upgrade: row.revoked_at === null ? presetUpgrade(row.scopes) : null,
     scopes: row.scopes,
     sealingFingerprint: fingerprint(row.x25519_public_key),
     createdAt: row.created_at,
@@ -198,6 +202,43 @@ export async function addKeyAction(
     return { ok: true, keyId: key.keyId, expiresAt: key.expiresAt };
   } catch (error) {
     return fail('addKey', error);
+  }
+}
+
+/**
+ * Grants a caller the scopes its preset has gained since it was created. Add-only;
+ * existing keys keep their scopes, so the owner adds a new key to use the new ones.
+ */
+export async function addPresetScopesAction(
+  input: unknown
+): Promise<CallerActionResult<{ added: string[] }>> {
+  const userId = await requireOwner();
+  const data = parse(addPresetScopesInputSchema, input);
+  if (!data) return { ok: false, message: INVALID_INPUT };
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: rows, error } = await supabase
+      .from('invest_api_callers')
+      .select('scopes, revoked_at')
+      .eq('user_id', userId)
+      .eq('id', data.callerId)
+      .limit(1);
+    if (error) return fail('addPresetScopes.read', error);
+    const row = rows?.[0];
+    const upgrade =
+      row && row.revoked_at === null ? presetUpgrade(row.scopes) : null;
+    if (!upgrade) {
+      return { ok: false, message: 'That caller has no scopes to add.' };
+    }
+    const scopes = CALLER_PRESETS[upgrade.preset].filter((scope) =>
+      upgrade.missing.includes(scope)
+    );
+    const added = await addCallerScopes(userId, data.callerId, scopes);
+    return added
+      ? { ok: true, added: upgrade.missing }
+      : { ok: false, message: 'That caller is revoked or not found.' };
+  } catch (error) {
+    return fail('addPresetScopes', error);
   }
 }
 

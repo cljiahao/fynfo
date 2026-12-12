@@ -44,7 +44,7 @@ const snapshot: SnapshotRecord = {
     { category: 'savings', account: 'Bank', amount: 100 },
     { category: 'stocks', account: 'SG', amount: 200 },
     { category: 'etf', account: 'US', amount: 300 },
-    { category: 'pension', account: 'Other', amount: 400 },
+    { category: 'pension', account: 'OA', amount: 400 },
   ],
 };
 beforeEach(() => {
@@ -223,6 +223,16 @@ it('shows category sums and percentages and handles no snapshot and zero total',
   const { rerender } = mount(<CategoryBreakdown snapshot={snapshot} />);
   expect(screen.getByText('$200')).toBeTruthy();
   expect(screen.getByText('20%')).toBeTruthy();
+  // A mapped CPF account shows in the breakdown; an unmapped legacy name does not.
+  expect(screen.getByText('CPF Breakdown')).toBeTruthy();
+  rerender(
+    <CategoryBreakdown
+      snapshot={{
+        id: '2026-01',
+        entries: [{ category: 'pension', account: 'Other', amount: 400 }],
+      }}
+    />
+  );
   expect(screen.queryByText('CPF Breakdown')).toBeNull();
   rerender(<CategoryBreakdown snapshot={{ id: '2026-02', entries: [] }} />);
   expect(screen.getAllByText('0%')).toHaveLength(7);
@@ -483,5 +493,40 @@ it('does not save a native badInput amount as an empty zero value', async () => 
   });
   fireEvent.click(save);
   expect(await screen.findByText('Enter a valid amount')).toBeTruthy();
+  expect(external.upsertSnapshot).not.toHaveBeenCalled();
+});
+
+it('saves a legacy free-text CPF account under its fixed name (spec 215)', async () => {
+  const legacy: SnapshotRecord = {
+    ...snapshot,
+    entries: [
+      { category: 'savings', account: 'Bank', amount: 100 },
+      { category: 'pension', account: 'CPF OA', amount: 400 },
+    ],
+  };
+  external.getSnapshot.mockResolvedValue(legacy);
+  external.getSnapshots.mockResolvedValue([legacy]);
+  mount(<SnapshotForm editId="2026-01" />);
+  await screen.findByRole('button', { name: 'Update Snapshot' });
+  fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
+  await waitFor(() => expect(external.upsertSnapshot).toHaveBeenCalled());
+  expect(external.upsertSnapshot.mock.calls[0]?.[0].entries).toContainEqual({
+    category: 'pension',
+    account: 'OA',
+    amount: 400,
+  });
+});
+
+it('blocks saving a CPF balance whose account cannot be mapped (spec 215)', async () => {
+  const legacy: SnapshotRecord = {
+    ...snapshot,
+    entries: [{ category: 'pension', account: 'Other', amount: 400 }],
+  };
+  external.getSnapshot.mockResolvedValue(legacy);
+  external.getSnapshots.mockResolvedValue([legacy]);
+  mount(<SnapshotForm editId="2026-01" />);
+  await screen.findByRole('button', { name: 'Update Snapshot' });
+  fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
+  expect(await screen.findByText('Choose OA, SA, MA, RA or SRS')).toBeTruthy();
   expect(external.upsertSnapshot).not.toHaveBeenCalled();
 });

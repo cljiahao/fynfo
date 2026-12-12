@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addKeyAction,
+  addPresetScopesAction,
   createCallerAction,
   listCallers,
   revokeCallerAction,
@@ -39,6 +40,12 @@ export function useCreateCaller() {
 
 export function useAddCallerKey() {
   return useCallerMutation((input: AddKeyInput) => addKeyAction(input));
+}
+
+export function useAddPresetScopes() {
+  return useCallerMutation((callerId: string) =>
+    addPresetScopesAction({ callerId })
+  );
 }
 
 export function useRevokeCallerKey() {

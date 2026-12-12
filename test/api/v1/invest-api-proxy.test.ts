@@ -23,6 +23,7 @@ describe('proxy and /api/v1', () => {
     '/api/v1/journal',
     '/api/v1/journal/meta',
     '/api/v1/journal/public-key',
+    '/api/v1/views/planning',
   ])(
     'passes %s through without a session check, redirect or cookie',
     async (path) => {

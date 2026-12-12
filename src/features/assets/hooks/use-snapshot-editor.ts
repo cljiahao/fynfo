@@ -6,10 +6,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns/format';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import {
+  useFieldArray,
+  useForm,
+  useWatch,
+  type UseFormReturn,
+} from 'react-hook-form';
 import { toast } from 'sonner';
 import { getSnapshot } from '../actions/snapshot-actions';
 import { CATEGORIES } from '../constants';
+import { normalizePensionAccount } from '../lib/pension-account';
 import { snapshotFormSchema, type SnapshotFormValues } from '../schemas';
 import type {
   AssetCategory,
@@ -40,7 +46,12 @@ function initialValues(
   const entries = (snapshot?.entries ?? []).map(
     ({ category, account, amount }) => ({
       category,
-      account,
+      // A new month only borrows account names, so a legacy CPF name is mapped here (or left
+      // blank). An edited month keeps the stored name; resetForm marks the fix as a change.
+      account:
+        category === 'pension' && !editing
+          ? (normalizePensionAccount(account) ?? '')
+          : account,
       amount: editing ? amount : blank,
     })
   );
@@ -49,6 +60,28 @@ function initialValues(
       entries.push({ category, account: '', amount: blank });
   }
   return { id: month, entries };
+}
+
+/**
+ * Loads values, then rewrites any legacy CPF account name as a real edit, so the
+ * form is dirty (a reload cannot wipe a validation error) and saving stores the fixed name.
+ * A name that does not map becomes blank and must be chosen before saving.
+ */
+function resetForm(
+  form: UseFormReturn<SnapshotFormValues>,
+  values: SnapshotFormValues
+) {
+  form.reset(values);
+  values.entries.forEach((entry, index) => {
+    if (entry.category !== 'pension') return;
+    const account = entry.account.trim();
+    if (account === '' || normalizePensionAccount(account) === account) return;
+    form.setValue(
+      `entries.${index}.account`,
+      normalizePensionAccount(account) ?? '',
+      { shouldDirty: true }
+    );
+  });
 }
 
 export function useSnapshotEditor(editId?: string) {
@@ -79,8 +112,14 @@ export function useSnapshotEditor(editId?: string) {
   function previousAmount(category: AssetCategory, account: string) {
     const name = account.trim();
     if (!previous || !name) return undefined;
+    const pension =
+      category === 'pension' ? normalizePensionAccount(name) : null;
     return previous.entries.find(
-      (entry) => entry.category === category && entry.account === name
+      (entry) =>
+        entry.category === category &&
+        (entry.account === name ||
+          (pension !== null &&
+            normalizePensionAccount(entry.account) === pension))
     )?.amount;
   }
 
@@ -119,7 +158,8 @@ export function useSnapshotEditor(editId?: string) {
             revision: snapshot.data.revision,
           }
         : null;
-    form.reset(
+    resetForm(
+      form,
       initialValues(editId ?? defaultMonth, record ?? undefined, !!editId)
     );
   }, [
@@ -154,7 +194,12 @@ export function useSnapshotEditor(editId?: string) {
         data: {
           id: values.id,
           entries: values.entries
-            .filter((entry) => entry.amount > 0 || entry.account.trim() !== '')
+            // A CPF row only matters with a balance; its account is a fixed choice, not typed.
+            .filter(
+              (entry) =>
+                entry.amount > 0 ||
+                (entry.category !== 'pension' && entry.account.trim() !== '')
+            )
             .map((entry) => ({
               ...entry,
               account: entry.account.trim() || entry.category,
@@ -225,7 +270,7 @@ export function useSnapshotEditor(editId?: string) {
           snapshotId: latest.snapshotId,
           revision: latest.revision,
         };
-        form.reset(initialValues(latest.id, latest, true));
+        resetForm(form, initialValues(latest.id, latest, true));
         setIssue(null);
       } else if (editId) {
         setIssue({ ...activeIssue, kind: 'missing' });

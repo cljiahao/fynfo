@@ -21,7 +21,10 @@ type InvestApiRpc =
   | 'invest_api_revoke_key'
   | 'invest_api_revoke_caller'
   | 'invest_api_set_caller_public_key'
-  | 'invest_api_set_journal_key';
+  | 'invest_api_set_journal_key'
+  | 'invest_api_add_caller_scopes'
+  | 'invest_api_publish_view'
+  | 'invest_api_get_view';
 
 type RpcParameters = Record<string, string | number | string[] | null>;
 
@@ -32,6 +35,7 @@ const SCOPE = z.enum([
   'journal:append:sell_flag',
   'journal:append:verdict',
   'journal:append:decision',
+  'view:planning:read',
 ]);
 const AUTHENTICATED_ROWS = z.array(
   z.object({
@@ -323,6 +327,54 @@ export async function setJournalKey(
       p_user_id: userId,
       p_public_key: publicKey,
       p_wrapped_private_key: wrappedPrivateKey,
+    })
+  );
+}
+
+/** Only a view name from the registry reaches the database; the table CHECK repeats the list. */
+export async function publishView(
+  userId: string,
+  callerId: string,
+  view: string,
+  sealed: string
+): Promise<void> {
+  await callRpc('invest_api_publish_view', {
+    p_user_id: userId,
+    p_caller_id: callerId,
+    p_view: view,
+    p_sealed: sealed,
+  });
+}
+
+export async function getSealedView(
+  callerId: string,
+  view: string
+): Promise<{ sealed: string; publishedAt: string } | null> {
+  const row = parseResult(
+    SUMMARY_ROWS,
+    await callRpc('invest_api_get_view', {
+      p_caller_id: callerId,
+      p_view: view,
+    })
+  )[0];
+  return row ? { sealed: row.sealed, publishedAt: row.published_at } : null;
+}
+
+/**
+ * Adds scopes to a caller the user owns; never removes any. Existing keys keep the scopes they
+ * were issued with. False when the caller is unknown, foreign or revoked.
+ */
+export async function addCallerScopes(
+  userId: string,
+  callerId: string,
+  scopes: InvestScope[]
+): Promise<boolean> {
+  return parseResult(
+    z.boolean(),
+    await callRpc('invest_api_add_caller_scopes', {
+      p_user_id: userId,
+      p_caller_id: callerId,
+      p_scopes: scopes,
     })
   );
 }
