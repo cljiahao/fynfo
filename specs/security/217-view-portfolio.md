@@ -2,10 +2,10 @@
 id: '217'
 slug: view-portfolio
 area: security
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-12
-approved:
+approved: 2026-12-12 # Clarence, in conversation: "approved 216-218, go with your suggestions"
 shipped:
 impl_pr:
 supersedes:
@@ -178,11 +178,12 @@ up with the summary's `holdings`; a name and its code are merged into one positi
 
 ## Open questions
 
-- [ ] Q1: Lift the 204/207/215 "no cost or value" rule for callers granted
-      `view:portfolio:read` only? — Owner: Clarence — Proposed: yes, scoped to that view.
-- [ ] Q2: Publish realised P&L (needs the new `realisedPnl`), or leave it for a later spec? —
-      Owner: Clarence — Proposed: publish, lifetime per market.
-- [ ] Q3: Dividend coverage against measured spending (the summary's figure) rather than the
-      freedom card's planner living cost? — Owner: Clarence — Proposed: measured spending.
-- [ ] Q4: Republish cadence for prices: daily plus on trade/dividend change? — Owner: Clarence.
-- [ ] Q5: Approve the migration under AGENTS.md §5? — Owner: Clarence.
+Resolved 2026-12-12 by Clarence ("approved 216-218, go with your suggestions"):
+
+- [x] Q1: Lift the 204/207/215 "no cost or value" rule for callers granted
+      `view:portfolio:read` only? — A: yes, scoped to view:portfolio:read only.
+- [x] Q2: Publish realised P&L (needs the new `realisedPnl`), or leave it for a later spec? — A: yes, lifetime realised P&L per market.
+- [x] Q3: Dividend coverage against measured spending (the summary's figure) rather than the
+      freedom card's planner living cost? — A: measured spending (the summary's figure).
+- [x] Q4: Republish cadence for prices: daily plus on trade/dividend change? — A: daily, plus whenever trades or dividends change.
+- [x] Q5: Approve the migration under AGENTS.md §5? — A: yes.
