@@ -5,7 +5,30 @@ describe('presetUpgrade (spec 215)', () => {
   it('names the one preset a caller has fallen behind', () => {
     expect(
       presetUpgrade(['summary:read', 'journal:meta', 'journal:append:decision'])
-    ).toEqual({ preset: 'atlas', missing: ['view:planning:read'] });
+    ).toEqual({
+      preset: 'atlas',
+      missing: ['view:planning:read', 'view:cashflow:read'],
+    });
+  });
+
+  it('upgrades a 215 atlas caller to the cashflow scope (spec 216)', () => {
+    expect(
+      presetUpgrade([
+        'summary:read',
+        'journal:meta',
+        'journal:append:decision',
+        'view:planning:read',
+      ])
+    ).toEqual({ preset: 'atlas', missing: ['view:cashflow:read'] });
+    expect(
+      presetUpgrade([
+        'summary:read',
+        'journal:meta',
+        'journal:append:decision',
+        'view:planning:read',
+        'view:cashflow:read',
+      ])
+    ).toBeNull();
   });
 
   it('is null for a caller that matches a preset or matches none', () => {

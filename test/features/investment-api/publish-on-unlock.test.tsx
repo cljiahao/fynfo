@@ -103,6 +103,33 @@ vi.mock('@/features/investment-api/lib/view-planning', () => ({
     buildPlanningView(input),
 }));
 
+// The cashflow view publisher.
+let salary: Query;
+let rulebook: Query;
+const buildCashflowView = vi.fn(
+  (input: { now: Date; salary?: unknown; expenses?: unknown }) =>
+    input.salary === undefined && input.expenses === undefined
+      ? null
+      : {
+          v: 1,
+          as_of: input.now.toISOString().slice(0, 10),
+          owed_to_me: Array.isArray(input.salary) ? input.salary.length : 0,
+        }
+);
+vi.mock('@/features/salary', () => ({ useSalaryRecords: () => salary }));
+vi.mock('@/features/recurring-expenses', () => ({
+  useRecurringRulebookQuery: () => rulebook,
+  singaporeToday: (now = new Date()) =>
+    new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10),
+}));
+vi.mock('@/features/investment-api/lib/view-cashflow', () => ({
+  buildCashflowView: (input: {
+    now: Date;
+    salary?: unknown;
+    expenses?: unknown;
+  }) => buildCashflowView(input),
+}));
+
 const { usePublishSummaryOnUnlock } =
   await import('@/features/investment-api/hooks/use-publish-on-unlock');
 
@@ -110,6 +137,9 @@ beforeEach(() => {
   mutate.mockClear();
   mutateViews.mockClear();
   buildPlanningView.mockClear();
+  buildCashflowView.mockClear();
+  salary = loading;
+  rulebook = loading;
   viewsResult = 1;
   household = loading;
   profile = loading;
@@ -355,5 +385,107 @@ describe('usePublishSummaryOnUnlock: planning view (spec 215)', () => {
     renderHook(() => usePublishSummaryOnUnlock('u1'));
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutateViews).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('usePublishSummaryOnUnlock: cashflow view (spec 216)', () => {
+  function settleCashflow() {
+    expenses = settled([]) as typeof expenses;
+    household = settled({ state: 'none', goals: [] });
+    salary = settled([{ id: '2026-11' }]);
+    rulebook = settled(null);
+  }
+  const cashflowCalls = () =>
+    mutateViews.mock.calls.filter(
+      (call) => (call[0] as { cashflow?: unknown }).cashflow !== undefined
+    );
+
+  it('waits until salary, expenses, the rulebook and the household plan have settled', () => {
+    settleCashflow();
+    rulebook = loading;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(buildCashflowView).not.toHaveBeenCalled();
+    expect(cashflowCalls()).toHaveLength(0);
+    rulebook = settled(null);
+    rerender();
+    expect(cashflowCalls()).toHaveLength(1);
+    expect(cashflowCalls()[0]?.[0]).toEqual({
+      cashflow: expect.objectContaining({ v: 1, owed_to_me: 1 }),
+    });
+  });
+
+  it('passes a failed read as unknown, and a missing rulebook as null', () => {
+    settleCashflow();
+    salary = { isSuccess: false, isError: true, data: undefined };
+    household = { isSuccess: false, isError: true, data: undefined };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    const input = buildCashflowView.mock.calls.at(-1)?.[0] as {
+      salary?: unknown;
+      expenses?: unknown;
+      rulebook?: unknown;
+      household?: unknown;
+    };
+    expect(input.salary).toBeUndefined();
+    expect(input.household).toBeUndefined();
+    expect(input.expenses).toEqual([]);
+    expect(input.rulebook).toBeNull();
+    expect(cashflowCalls()).toHaveLength(1);
+  });
+
+  it('builds on the Singapore calendar day', () => {
+    vi.useFakeTimers();
+    // 20:00 UTC is already the next day in Singapore.
+    vi.setSystemTime(new Date('2026-11-30T20:00:00Z'));
+    settleCashflow();
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    const input = buildCashflowView.mock.calls.at(-1)?.[0] as { now: Date };
+    expect(input.now.toISOString()).toBe('2026-12-01T04:00:00.000Z');
+  });
+
+  it('publishes cashflow and planning separately, each once', () => {
+    settleCashflow();
+    snapshots = settled([{ entries: [] }]) as typeof snapshots;
+    settings = settled(null) as typeof settings;
+    profile = settled({ birthYear: 1995 });
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutateViews).toHaveBeenCalledTimes(2);
+    expect(
+      mutateViews.mock.calls.map((call) => Object.keys(call[0] as object))
+    ).toEqual(expect.arrayContaining([['planning'], ['cashflow']]));
+    // A planning change republishes planning only.
+    profile = settled({ birthYear: 1996 });
+    rerender();
+    expect(mutateViews).toHaveBeenCalledTimes(3);
+    expect(Object.keys(mutateViews.mock.calls[2]?.[0] as object)).toEqual([
+      'planning',
+    ]);
+    // A cashflow change republishes cashflow only.
+    salary = settled([{ id: '2026-10' }, { id: '2026-11' }]);
+    rerender();
+    expect(mutateViews).toHaveBeenCalledTimes(4);
+    expect(Object.keys(mutateViews.mock.calls[3]?.[0] as object)).toEqual([
+      'cashflow',
+    ]);
+    rerender();
+    expect(mutateViews).toHaveBeenCalledTimes(4);
+  });
+
+  it('retries a cashflow publish that sealed for nobody once its view changes', () => {
+    settleCashflow();
+    viewsResult = 0;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(cashflowCalls()).toHaveLength(1);
+    viewsResult = 1;
+    salary = settled([{ id: '2026-10' }, { id: '2026-11' }]);
+    rerender();
+    expect(cashflowCalls()).toHaveLength(2);
+    rerender();
+    expect(cashflowCalls()).toHaveLength(2);
+  });
+
+  it('does not build cashflow while the summary inputs alone have loaded', () => {
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(buildCashflowView).not.toHaveBeenCalled();
   });
 });

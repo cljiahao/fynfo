@@ -10,3 +10,4 @@ export const RECURRING_LIMITS = {
 } as const;
 export const RECURRING_TIME_ZONE = 'Asia/Singapore';
 export const THIRTY_DAY_MONTHS = [4, 6, 9, 11];
+export const RECURRING_RULEBOOK_KEY = ['recurring-rulebook'] as const;

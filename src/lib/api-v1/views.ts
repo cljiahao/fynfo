@@ -2,7 +2,7 @@
  * Sealed views. Each name here has a scope `view:<name>:read`, a plaintext schema
  * and a row in the invest_views CHECK; later views are added by their own specs.
  */
-export const VIEW_NAMES = ['planning'] as const;
+export const VIEW_NAMES = ['planning', 'cashflow'] as const;
 
 export type ViewName = (typeof VIEW_NAMES)[number];
 

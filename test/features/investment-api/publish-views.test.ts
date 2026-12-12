@@ -97,3 +97,74 @@ describe('publishInvestmentViews (spec 215)', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('publishInvestmentViews: cashflow (spec 216)', () => {
+  const CASHFLOW = { v: 1, as_of: '2026-12-12', owed_to_me: 120 };
+
+  it('seals cashflow only for active callers holding view:cashflow:read', async () => {
+    const atlas = caller([
+      'summary:read',
+      'view:planning:read',
+      'view:cashflow:read',
+    ]);
+    const plannerOnly = caller(['view:planning:read']);
+    const revoked = caller(['view:cashflow:read'], '2026-12-01');
+    stub = makeTableStub({
+      invest_api_callers: [atlas.row, plannerOnly.row, revoked.row],
+    });
+    const result = await publishInvestmentViews({ cashflow: CASHFLOW });
+    expect(result).toEqual({ published: 1 });
+    const [, callerId, view, sealed] = publishView.mock.calls[0] as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    expect([callerId, view]).toEqual([atlas.row.id, 'cashflow']);
+    expect(JSON.parse(open(atlas.pair.privateKey, sealed).toString())).toEqual(
+      CASHFLOW
+    );
+  });
+
+  it('publishes planning and cashflow together, each to its own scope holders', async () => {
+    const atlas = caller(['view:planning:read', 'view:cashflow:read']);
+    const plannerOnly = caller(['view:planning:read']);
+    stub = makeTableStub({
+      invest_api_callers: [atlas.row, plannerOnly.row],
+    });
+    const result = await publishInvestmentViews({
+      planning: PLANNING,
+      cashflow: CASHFLOW,
+    });
+    expect(result).toEqual({ published: 3 });
+    const pairs = publishView.mock.calls.map((call) => [call[1], call[2]]);
+    expect(pairs).toEqual(
+      expect.arrayContaining([
+        [atlas.row.id, 'planning'],
+        [plannerOnly.row.id, 'planning'],
+        [atlas.row.id, 'cashflow'],
+      ])
+    );
+    expect(pairs).not.toContainEqual([plannerOnly.row.id, 'cashflow']);
+  });
+
+  it('publishes nothing when no caller holds the cashflow scope', async () => {
+    stub = makeTableStub({
+      invest_api_callers: [caller(['view:planning:read']).row],
+    });
+    expect(await publishInvestmentViews({ cashflow: CASHFLOW })).toEqual({
+      published: 0,
+    });
+    expect(publishView).not.toHaveBeenCalled();
+  });
+
+  it('rejects a cashflow view with unknown keys', async () => {
+    stub = makeTableStub({
+      invest_api_callers: [caller(['view:cashflow:read']).row],
+    });
+    await expect(
+      publishInvestmentViews({ cashflow: { ...CASHFLOW, names: ['Bob'] } })
+    ).rejects.toThrow();
+    expect(publishView).not.toHaveBeenCalled();
+  });
+});

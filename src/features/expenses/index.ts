@@ -7,6 +7,7 @@ export * from './components';
 export {
   EXPENSE_KEY,
   EXPENSE_KINDS,
+  EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
   IMPORT_REQUEST_TIMEOUT_MS,
   IMPORT_SAVE_GROUP_SIZE,
@@ -14,6 +15,8 @@ export {
   IMPORT_SAVE_MAX_BYTES,
 } from './constants';
 export * from './hooks';
+export { buildExpenseAnomalyReview } from './lib/expense-anomalies';
+export { buildExpenseChart } from './lib/expense-chart';
 export {
   buildImportNote,
   importedExpenseSchema,
@@ -24,6 +27,7 @@ export type {
   ImportExpenseOutcome,
   ImportedExpenseInput,
 } from './lib/import-expense';
+export { buildPersonGroups } from './lib/owed';
 export { getSplitAllocationError } from './lib/split-amounts';
 export {
   isCountedInExpenseTotals,

@@ -12,10 +12,17 @@ import { computeHoldings, useTrades } from '@/features/equity';
 import { useExpenses } from '@/features/expenses';
 import { useHouseholdPlan } from '@/features/household';
 import { useProfile } from '@/features/profile';
+import {
+  singaporeToday,
+  useRecurringRulebookQuery,
+} from '@/features/recurring-expenses';
+import { useSalaryRecords } from '@/features/salary';
+import type { ViewName } from '@/lib/api-v1/views';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { MAX_HOLDINGS } from '../lib/holdings-limit';
 import { toInvestable } from '../lib/investable';
 import { toPublishedHoldings } from '../lib/publish-holdings';
+import { buildCashflowView } from '../lib/view-cashflow';
 import { buildPlanningView } from '../lib/view-planning';
 import { usePublishSummary } from './use-publish-summary';
 import { usePublishViews } from './use-publish-views';
@@ -26,14 +33,21 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Rolls over at midnight UTC so a tab left open republishes before callers' 8-day limit. */
-function useToday(): string {
-  const [day, setDay] = useState(today);
+/**
+ * Rolls over at midnight (UTC unless `read` uses another calendar) so a tab left open
+ * republishes before callers' 8-day limit.
+ */
+function useToday(read: () => string = today): string {
+  const [day, setDay] = useState(read);
   useEffect(() => {
-    const id = setInterval(() => setDay(today()), DAY_CHECK_MS);
+    const id = setInterval(() => setDay(read()), DAY_CHECK_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [read]);
   return day;
+}
+
+function sgToday(): string {
+  return singaporeToday();
 }
 
 /**
@@ -58,9 +72,12 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const inFlight = useRef<string | null>(null);
   const household = useHouseholdPlan();
   const profile = useProfile();
+  const salary = useSalaryRecords();
+  const rulebook = useRecurringRulebookQuery();
+  const sgDay = useToday(sgToday);
   const { mutate: mutateViews } = usePublishViews();
-  const viewsPublished = useRef<string | null>(null);
-  const viewsInFlight = useRef<string | null>(null);
+  const viewsPublished = useRef<Partial<Record<ViewName, string>>>({});
+  const viewsInFlight = useRef<Partial<Record<ViewName, string>>>({});
 
   const surplus =
     snapshots.data && settings.isSuccess && expenses.data
@@ -155,28 +172,75 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   );
   const planningKey = planning === null ? null : JSON.stringify(planning);
 
-  const publishViews = useEffectEvent((key: string) => {
-    if (planning === null) return;
-    viewsInFlight.current = key;
-    mutateViews(
-      { planning },
-      {
-        onSuccess: (result) => {
-          if (result.published > 0) viewsPublished.current = key;
-        },
-        onSettled: () => {
-          viewsInFlight.current = null;
-        },
-      }
-    );
+  // The cashflow view follows the same rule over its own inputs, and the Singapore calendar.
+  const cashflowSettled =
+    (salary.isSuccess || salary.isError) &&
+    (expenses.isSuccess || expenses.isError) &&
+    (rulebook.isSuccess || rulebook.isError) &&
+    (household.isSuccess || household.isError);
+  const cashflow = useMemo(
+    () =>
+      cashflowSettled
+        ? buildCashflowView({
+            now: new Date(`${sgDay}T12:00:00+08:00`),
+            salary: salary.isSuccess ? salary.data : undefined,
+            expenses: expenses.isSuccess ? expenses.data : undefined,
+            rulebook: rulebook.isSuccess ? rulebook.data : undefined,
+            household: household.isSuccess ? household.data : undefined,
+          })
+        : null,
+    [
+      cashflowSettled,
+      sgDay,
+      salary.isSuccess,
+      salary.data,
+      expenses.isSuccess,
+      expenses.data,
+      rulebook.isSuccess,
+      rulebook.data,
+      household.isSuccess,
+      household.data,
+    ]
+  );
+  const cashflowKey = cashflow === null ? null : JSON.stringify(cashflow);
+
+  // Each view is published on its own, so one view's inputs never hold back the other.
+  const publishView = useEffectEvent((view: ViewName, key: string) => {
+    const input =
+      view === 'planning' ? planning && { planning } : cashflow && { cashflow };
+    if (!input) return;
+    viewsInFlight.current[view] = key;
+    mutateViews(input, {
+      onSuccess: (result) => {
+        if (result.published > 0) viewsPublished.current[view] = key;
+      },
+      onSettled: () => {
+        viewsInFlight.current[view] = undefined;
+      },
+    });
   });
 
   useEffect(() => {
     if (planningKey === null) return;
     const key = `${userId}:${planningKey}`;
-    if (viewsPublished.current === key || viewsInFlight.current === key) return;
-    publishViews(key);
+    if (
+      viewsPublished.current.planning === key ||
+      viewsInFlight.current.planning === key
+    )
+      return;
+    publishView('planning', key);
   }, [userId, planningKey]);
+
+  useEffect(() => {
+    if (cashflowKey === null) return;
+    const key = `${userId}:${cashflowKey}`;
+    if (
+      viewsPublished.current.cashflow === key ||
+      viewsInFlight.current.cashflow === key
+    )
+      return;
+    publishView('cashflow', key);
+  }, [userId, cashflowKey]);
 
   useEffect(() => {
     if (surplus === null || !tradesSettled) return;
