@@ -178,6 +178,5 @@ Resolved 2026-12-12 by Clarence ("approved 216-218, go with your suggestions"):
       Fees Relief was announced to lapse from YA2026, and the CPF top-up entry covers own top-ups
       only). Fix the catalog under its own spec before this ships, or ship with the caveat? — A: ship with the caveat (the payload carries estimate: true); review the relief catalog against IRAS for YA2027 under its own spec.
 - [x] Q4: The relief "claimed" amount is owner-entered; should SRS room instead come from the SRS
-      snapshot balance change? — Owner:
-      Clarence. — A: no; SRS room comes from the owner-entered relief amount.
+      snapshot balance change? — A: no; SRS room comes from the owner-entered relief amount.
 - [x] Q5: Approve the migration under AGENTS.md §5? — A: yes.
