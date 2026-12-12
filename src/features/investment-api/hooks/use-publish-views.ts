@@ -1,10 +1,13 @@
 'use client';
 
-import type { PlanningView } from '@/lib/api-v1/view-schemas';
+import type { CashflowView, PlanningView } from '@/lib/api-v1/view-schemas';
 import { useMutation } from '@tanstack/react-query';
 import { publishInvestmentViews } from '../actions/publish-views';
 
-export type PublishViewsInput = { planning?: PlanningView };
+export type PublishViewsInput = {
+  planning?: PlanningView;
+  cashflow?: CashflowView;
+};
 
 export function usePublishViews() {
   return useMutation({

@@ -6,11 +6,13 @@ export {
   CATEGORY_LABELS,
   DEFAULT_EMERGENCY_MONTHS,
   DEFAULT_WAR_CHEST_MONTHS,
+  EXPENSE_TREND_WINDOW_MONTHS,
   PLANNER_KEY,
   SNAPSHOTS_KEY,
 } from './constants';
 export * from './hooks';
 export { useExpensesOverride } from './hooks/use-expenses-override';
+export { computeExpenseDriftPct } from './hooks/use-freedom-inputs';
 export {
   calculateMoMChange,
   calculateTotal,

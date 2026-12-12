@@ -1,0 +1,388 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+    },
+    "months": {
+      "minItems": 12,
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "income": {
+            "type": "object",
+            "properties": {
+              "gross": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "one_time": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "cpf_employee": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "net": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              }
+            },
+            "required": ["gross", "one_time", "cpf_employee", "net"],
+            "additionalProperties": false
+          },
+          "spending": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              },
+              "insurance": {
+                "type": "number",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              },
+              "by_category": {
+                "type": "object",
+                "properties": {
+                  "bills": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "charity": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "electronics": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "entertainment": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "food_drink": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "gift": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "groceries": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "health": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "insurance": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "other": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "shopping": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "subscriptions": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "transport": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "travel": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  }
+                },
+                "required": [
+                  "bills",
+                  "charity",
+                  "electronics",
+                  "entertainment",
+                  "food_drink",
+                  "gift",
+                  "groceries",
+                  "health",
+                  "insurance",
+                  "other",
+                  "shopping",
+                  "subscriptions",
+                  "transport",
+                  "travel"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["total", "insurance", "by_category"],
+            "additionalProperties": false
+          },
+          "savings_rate_pct": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000
+          }
+        },
+        "required": ["month"],
+        "additionalProperties": false
+      }
+    },
+    "totals_12m": {
+      "type": "object",
+      "properties": {
+        "income_net": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "spending": {
+          "type": "number",
+          "minimum": -1000000000,
+          "maximum": 1000000000
+        },
+        "insurance": {
+          "type": "number",
+          "minimum": -1000000000,
+          "maximum": 1000000000
+        },
+        "savings_rate_pct": {
+          "type": "number",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        "months_counted": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        }
+      },
+      "required": ["income_net", "spending", "insurance", "months_counted"],
+      "additionalProperties": false
+    },
+    "trend": {
+      "type": "object",
+      "properties": {
+        "avg_12m": {
+          "type": "number",
+          "minimum": -1000000000,
+          "maximum": 1000000000
+        },
+        "months_12m": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "avg_3m": {
+          "type": "number",
+          "minimum": -1000000000,
+          "maximum": 1000000000
+        },
+        "months_3m": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "drift_pct": {
+          "type": "number",
+          "minimum": -1000000,
+          "maximum": 1000000
+        }
+      },
+      "required": ["avg_12m", "months_12m", "avg_3m", "months_3m"],
+      "additionalProperties": false
+    },
+    "anomalies": {
+      "type": "object",
+      "properties": {
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "categories": {
+          "maxItems": 14,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "category": {
+                "type": "string",
+                "enum": [
+                  "bills",
+                  "charity",
+                  "electronics",
+                  "entertainment",
+                  "food_drink",
+                  "gift",
+                  "groceries",
+                  "health",
+                  "insurance",
+                  "other",
+                  "shopping",
+                  "subscriptions",
+                  "transport",
+                  "travel"
+                ]
+              },
+              "amount": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "baseline_median": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "excess": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              }
+            },
+            "required": ["category", "amount", "baseline_median", "excess"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["month", "categories"],
+      "additionalProperties": false
+    },
+    "commitments": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "bills",
+              "charity",
+              "electronics",
+              "entertainment",
+              "food_drink",
+              "gift",
+              "groceries",
+              "health",
+              "insurance",
+              "other",
+              "shopping",
+              "subscriptions",
+              "transport",
+              "travel"
+            ]
+          },
+          "monthly": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "preferred_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "start_month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "end_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "this_month": {
+            "type": "string",
+            "enum": ["confirmed", "skipped", "planned", "due"]
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "monthly",
+          "preferred_day",
+          "start_month",
+          "end_month",
+          "this_month"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "owed_to_me": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "household": {
+      "type": "object",
+      "properties": {
+        "budgets_monthly": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "goals_monthly": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": ["budgets_monthly", "goals_monthly"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["v", "as_of"],
+  "additionalProperties": false
+}

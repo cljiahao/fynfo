@@ -62,7 +62,8 @@ type Scope =
   | 'journal:append:sell_flag'
   | 'journal:append:verdict'
   | 'journal:append:decision'
-  | 'view:planning:read';
+  | 'view:planning:read'
+  | 'view:cashflow:read';
 
 function authed(scopes: Scope[]) {
   return {
@@ -236,6 +237,48 @@ describe('GET /api/v1/views/[view] (spec 215)', () => {
     );
     expect(response.status).toBe(401);
     expect(rpc.getSealedView).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/v1/views/cashflow (spec 216)', () => {
+  const cashflowRequest = () =>
+    getView(signed('GET', '/api/v1/views/cashflow', ''), {
+      params: Promise.resolve({ view: 'cashflow' }),
+    });
+
+  it('returns the sealed cashflow view for a key holding view:cashflow:read', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:cashflow:read']));
+    rpc.getSealedView.mockResolvedValue({
+      sealed: 'c1',
+      publishedAt: '2026-12-12T00:00:00Z',
+    });
+    const response = await cashflowRequest();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      view: 'cashflow',
+      sealed: 'c1',
+      published_at: '2026-12-12T00:00:00Z',
+    });
+    expect(rpc.getSealedView).toHaveBeenCalledWith(CALLER_ID, 'cashflow');
+    expect(rpc.writeAudit).toHaveBeenCalledWith(
+      CALLER_ID,
+      KEY_ID,
+      'GET /api/v1/views/cashflow',
+      200
+    );
+  });
+
+  it('is 403 for a key holding only view:planning:read', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:planning:read']));
+    const response = await cashflowRequest();
+    expect(response.status).toBe(403);
+    expect(rpc.getSealedView).not.toHaveBeenCalled();
+  });
+
+  it('is 404 when no cashflow view is published', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:cashflow:read']));
+    rpc.getSealedView.mockResolvedValue(null);
+    expect((await cashflowRequest()).status).toBe(404);
   });
 });
 

@@ -48,3 +48,120 @@ export const planningViewSchema = z.strictObject({
 });
 
 export type PlanningView = z.infer<typeof planningViewSchema>;
+
+/** The ledger's expense categories, in the order the expenses page lists them. */
+export const CASHFLOW_CATEGORIES = [
+  'bills',
+  'charity',
+  'electronics',
+  'entertainment',
+  'food_drink',
+  'gift',
+  'groceries',
+  'health',
+  'insurance',
+  'other',
+  'shopping',
+  'subscriptions',
+  'transport',
+  'travel',
+] as const;
+
+export type CashflowCategory = (typeof CASHFLOW_CATEGORIES)[number];
+
+export const CASHFLOW_MONTHS = 12;
+export const CASHFLOW_MAX_COMMITMENTS = 50;
+/** Sealing roughly doubles the size, so this keeps the sealed text under its 65,536 limit. */
+export const CASHFLOW_MAX_PLAINTEXT_BYTES = 32_000;
+export const CASHFLOW_MAX_PCT = 1_000_000;
+
+const signedMoney = z.number().min(-PLANNING_MAX_MONEY).max(PLANNING_MAX_MONEY);
+const pct = z.number().min(-CASHFLOW_MAX_PCT).max(CASHFLOW_MAX_PCT);
+const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const category = z.enum(CASHFLOW_CATEGORIES);
+
+const byCategorySchema = z.strictObject(
+  Object.fromEntries(
+    CASHFLOW_CATEGORIES.map((name) => [name, signedMoney])
+  ) as Record<CashflowCategory, typeof signedMoney>
+);
+
+const cashflowMonthSchema = z.strictObject({
+  month: yearMonth,
+  income: z
+    .strictObject({
+      gross: money,
+      one_time: money,
+      cpf_employee: money,
+      net: money,
+    })
+    .optional(),
+  spending: z
+    .strictObject({
+      total: signedMoney,
+      insurance: signedMoney,
+      by_category: byCategorySchema,
+    })
+    .optional(),
+  savings_rate_pct: pct.optional(),
+});
+
+const commitmentSchema = z.strictObject({
+  name: z.string().min(1).max(80),
+  category,
+  monthly: money,
+  preferred_day: z.number().int().min(1).max(31),
+  start_month: yearMonth,
+  end_month: yearMonth.nullable(),
+  this_month: z.enum(['confirmed', 'skipped', 'planned', 'due']),
+});
+
+/** The `cashflow` view's plaintext; every key but `v` and `as_of` is optional and absent means unknown. */
+export const cashflowViewSchema = z.strictObject({
+  v: z.literal(1),
+  as_of: z.iso.date(),
+  months: z.array(cashflowMonthSchema).length(CASHFLOW_MONTHS).optional(),
+  totals_12m: z
+    .strictObject({
+      income_net: money,
+      spending: signedMoney,
+      insurance: signedMoney,
+      savings_rate_pct: pct.optional(),
+      months_counted: z.number().int().min(1).max(CASHFLOW_MONTHS),
+    })
+    .optional(),
+  trend: z
+    .strictObject({
+      avg_12m: signedMoney,
+      months_12m: z.number().int().min(1).max(CASHFLOW_MONTHS),
+      avg_3m: signedMoney,
+      months_3m: z.number().int().min(0).max(3),
+      drift_pct: pct.optional(),
+    })
+    .optional(),
+  anomalies: z
+    .strictObject({
+      month: yearMonth,
+      categories: z
+        .array(
+          z.strictObject({
+            category,
+            amount: money,
+            baseline_median: money,
+            excess: money,
+          })
+        )
+        .max(CASHFLOW_CATEGORIES.length),
+    })
+    .optional(),
+  commitments: z
+    .array(commitmentSchema)
+    .max(CASHFLOW_MAX_COMMITMENTS)
+    .optional(),
+  owed_to_me: money.optional(),
+  household: z
+    .strictObject({ budgets_monthly: money, goals_monthly: money })
+    .optional(),
+});
+
+export type CashflowView = z.infer<typeof cashflowViewSchema>;

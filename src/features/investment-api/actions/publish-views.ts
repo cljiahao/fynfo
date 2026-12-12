@@ -2,7 +2,10 @@
 
 import { publishView } from '@/integrations/services/invest-api-rpc';
 import { requireActionContext } from '@/lib/action-guard';
-import { planningViewSchema } from '@/lib/api-v1/view-schemas';
+import {
+  cashflowViewSchema,
+  planningViewSchema,
+} from '@/lib/api-v1/view-schemas';
 import { viewScope, type ViewName } from '@/lib/api-v1/views';
 import { seal } from '@/lib/sealed-box';
 import { z } from 'zod';
@@ -10,6 +13,7 @@ import { z } from 'zod';
 // One key per view in the registry; a view left out is not published this time.
 const publishViewsInputSchema = z.strictObject({
   planning: planningViewSchema.optional(),
+  cashflow: cashflowViewSchema.optional(),
 });
 
 const CALLER_ROWS = z.array(

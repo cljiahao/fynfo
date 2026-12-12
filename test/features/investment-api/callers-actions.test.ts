@@ -100,6 +100,7 @@ describe('investment api caller actions', () => {
         'journal:meta',
         'journal:append:decision',
         'view:planning:read',
+        'view:cashflow:read',
       ],
     ],
     [
@@ -344,21 +345,37 @@ describe('investment api caller actions', () => {
       expect(caller?.preset).toBeNull();
       expect(caller?.upgrade).toEqual({
         preset: 'atlas',
-        missing: ['view:planning:read'],
+        missing: ['view:planning:read', 'view:cashflow:read'],
       });
+    });
+
+    it('upgrades a 215 atlas caller to the cashflow scope (spec 216)', async () => {
+      tableRows.invest_api_callers = [
+        { scopes: [...OLD_ATLAS, 'view:planning:read'], revoked_at: null },
+      ];
+      const { addPresetScopesAction } = await actions();
+      const result = await addPresetScopesAction({ callerId: CALLER_ID });
+      expect(result).toEqual({ ok: true, added: ['view:cashflow:read'] });
+      expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
+        'view:cashflow:read',
+      ]);
     });
 
     it('checks identity and vault, then adds only the missing preset scopes', async () => {
       tableRows.invest_api_callers = [{ scopes: OLD_ATLAS, revoked_at: null }];
       const { addPresetScopesAction } = await actions();
       const result = await addPresetScopesAction({ callerId: CALLER_ID });
-      expect(result).toEqual({ ok: true, added: ['view:planning:read'] });
+      expect(result).toEqual({
+        ok: true,
+        added: ['view:planning:read', 'view:cashflow:read'],
+      });
       expect(calls.slice(0, 2)).toEqual([
         'requireUserId',
         'getVaultDekSession',
       ]);
       expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
         'view:planning:read',
+        'view:cashflow:read',
       ]);
     });
 

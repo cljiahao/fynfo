@@ -6,6 +6,7 @@ export const CALLER_PRESETS = {
     'journal:meta',
     'journal:append:decision',
     'view:planning:read',
+    'view:cashflow:read',
   ],
   ballast: ['summary:read', 'journal:append:plan', 'journal:append:sell_flag'],
   acciaux: ['journal:append:verdict'],

@@ -153,6 +153,7 @@ const histories = [
   '20261128000204_invest_api.sql',
   '20261129000206_invest_decision_event.sql',
   '20261212000215_invest_views.sql',
+  '20261212000216_invest_view_cashflow.sql',
 ];
 let started = false;
 try {
@@ -205,6 +206,7 @@ try {
   await fixture.file('test/security/snapshot-edit-revisions.sql');
   await fixture.file('test/security/invest-api.sql');
   await fixture.file('test/security/invest-views.sql');
+  await fixture.file('test/security/invest-view-cashflow.sql');
   await runHouseholdConcurrency(fixture);
   await runVaultConcurrency(fixture);
   await runAtomicFinancialConcurrency(fixture);
