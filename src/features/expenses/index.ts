@@ -1,3 +1,4 @@
+export { captureExpense } from './actions/capture-actions';
 export { getExpenses, getExpensesInRange } from './actions/expense-actions';
 export {
   insertImportedExpense,
@@ -15,8 +16,16 @@ export {
   IMPORT_SAVE_MAX_BYTES,
 } from './constants';
 export * from './hooks';
-export { expenseCaptureMarkerSchema } from './lib/capture';
-export type { ExpenseCaptureMarker } from './lib/capture';
+export {
+  captureFragmentSchema,
+  expenseCaptureMarkerSchema,
+  parseCaptureFragment,
+} from './lib/capture';
+export type {
+  CaptureDraft,
+  CaptureOutcome,
+  ExpenseCaptureMarker,
+} from './lib/capture';
 export { buildExpenseAnomalyReview } from './lib/expense-anomalies';
 export { buildExpenseChart } from './lib/expense-chart';
 export {

@@ -1,0 +1,304 @@
+'use client';
+
+// Client component: the capture arrives in the URL fragment, which the server
+// never sees, so only the browser can read and then clear it.
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { captureExpense } from '../actions/capture-actions';
+import { EXPENSE_KEY, EXPENSE_TYPES, EXPENSE_TYPE_LABELS } from '../constants';
+import {
+  CAPTURE_SHORTCUT_PROMPT,
+  CAPTURE_SHORTCUT_URL_TEMPLATE,
+  parseCaptureFragment,
+  type CaptureDraft,
+} from '../lib/capture';
+import type { ExpenseType } from '../types';
+
+type Phase = 'empty' | 'confirm' | 'saved' | 'duplicate';
+
+const AMOUNT_INPUT = /^\d{1,12}(\.\d{1,2})?$/;
+
+function toCents(value: string): number | null {
+  const trimmed = value.trim();
+  if (!AMOUNT_INPUT.test(trimmed)) return null;
+  const cents = Math.round(Number(trimmed) * 100);
+  return cents > 0 ? cents : null;
+}
+
+function withDate(at: string, date: string): string {
+  return `${date}${at.slice(10)}`;
+}
+
+const noopSubscribe = () => () => undefined;
+
+export function CaptureConfirm() {
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  );
+  return (
+    <div className="space-y-6">
+      {hydrated ? (
+        <CaptureBody />
+      ) : (
+        <p role="status" className="text-muted-foreground text-sm">
+          Reading capture...
+        </p>
+      )}
+      <CaptureShortcutHelp />
+    </div>
+  );
+}
+
+function CaptureBody() {
+  const queryClient = useQueryClient();
+  const ids = useId();
+  const saving = useRef(false);
+  const [draft] = useState<CaptureDraft | null>(() =>
+    parseCaptureFragment(window.location.hash)
+  );
+  const [phase, setPhase] = useState<Phase>(draft ? 'confirm' : 'empty');
+  const [amount, setAmount] = useState(
+    draft?.sgd ? (draft.amountCents / 100).toFixed(2) : ''
+  );
+  const [merchant, setMerchant] = useState(draft?.merchant ?? '');
+  const [card, setCard] = useState(draft?.card ?? '');
+  const [type, setType] = useState<ExpenseType>(draft?.cat ?? 'other');
+  const [at, setAt] = useState(draft?.at ?? '');
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Merchant and amount must not linger in the address bar or history.
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+
+  async function save(saveAsNew: boolean) {
+    if (!draft || saving.current) return;
+    const amountCents = toCents(amount);
+    if (amountCents === null || !merchant.trim() || !card.trim()) {
+      setFormError('Check the amount, merchant and card.');
+      return;
+    }
+    saving.current = true;
+    setPending(true);
+    setFormError(null);
+    try {
+      const outcome = await captureExpense({
+        amountCents,
+        merchant,
+        card,
+        type,
+        at,
+        sgd: draft.sgd,
+        saveAsNew,
+      });
+      if (outcome.status === 'saved') {
+        void queryClient.invalidateQueries({ queryKey: EXPENSE_KEY });
+        setPhase('saved');
+      } else if (outcome.status === 'duplicate') {
+        setPhase('duplicate');
+      } else {
+        setFormError(
+          outcome.status === 'invalid'
+            ? 'Check the amount, merchant and card.'
+            : 'Could not save right now. Try again.'
+        );
+      }
+    } catch {
+      setFormError('Could not save right now. Try again.');
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      {phase === 'empty' && (
+        <section className="space-y-3" aria-labelledby={`${ids}-empty`}>
+          <h2 id={`${ids}-empty`} className="text-lg font-semibold">
+            Nothing to capture
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            This page saves an Apple Pay tap sent by your Shortcut. Add an
+            expense by hand instead.
+          </p>
+          <Link
+            href={PAGE_ROUTES.EXPENSES}
+            className="text-brand underline underline-offset-4"
+          >
+            Go to expenses
+          </Link>
+        </section>
+      )}
+      {(phase === 'saved' || phase === 'duplicate') && (
+        <section className="space-y-3" role="status">
+          <h2 className="text-lg font-semibold">
+            {phase === 'saved' ? 'Saved' : 'Already saved'}
+          </h2>
+          {phase === 'duplicate' && (
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => void save(true)}
+            >
+              Save as new anyway
+            </Button>
+          )}
+          <div>
+            <Link
+              href={PAGE_ROUTES.EXPENSES}
+              className="text-brand underline underline-offset-4"
+            >
+              View expenses
+            </Link>
+          </div>
+        </section>
+      )}
+      {phase === 'confirm' && draft && (
+        <form
+          className="bg-card max-w-md space-y-4 rounded-xl border p-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save(false);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor={`${ids}-amount`}>
+              {draft.sgd ? 'Amount (SGD)' : 'Amount in SGD'}
+            </Label>
+            <Input
+              id={`${ids}-amount`}
+              inputMode="decimal"
+              value={amount}
+              required
+              onChange={(event) => setAmount(event.target.value)}
+            />
+            {!draft.sgd && (
+              <p className="text-muted-foreground text-xs">
+                Foreign-currency purchase (
+                {(draft.amountCents / 100).toFixed(2)}
+                ). Enter the SGD amount charged; it is not matched against
+                statements.
+              </p>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${ids}-merchant`}>Merchant</Label>
+            <Input
+              id={`${ids}-merchant`}
+              value={merchant}
+              maxLength={256}
+              required
+              onChange={(event) => setMerchant(event.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${ids}-type`}>Category</Label>
+            <select
+              id={`${ids}-type`}
+              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+              value={type}
+              onChange={(event) => setType(event.target.value as ExpenseType)}
+            >
+              {EXPENSE_TYPES.map((value) => (
+                <option key={value} value={value}>
+                  {EXPENSE_TYPE_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${ids}-date`}>Date</Label>
+            <Input
+              id={`${ids}-date`}
+              type="date"
+              value={at.slice(0, 10)}
+              required
+              onChange={(event) =>
+                event.target.value && setAt(withDate(at, event.target.value))
+              }
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${ids}-card`}>Card</Label>
+            <Input
+              id={`${ids}-card`}
+              value={card}
+              maxLength={128}
+              required
+              onChange={(event) => setCard(event.target.value)}
+            />
+          </div>
+          {formError && (
+            <p role="alert" className="text-destructive text-sm">
+              {formError}
+            </p>
+          )}
+          <Button type="submit" disabled={pending} className="w-full">
+            Save
+          </Button>
+        </form>
+      )}
+    </>
+  );
+}
+
+function CaptureShortcutHelp() {
+  return (
+    <details className="bg-card max-w-2xl rounded-xl border p-5 text-sm">
+      <summary className="cursor-pointer font-medium">
+        Set up the Apple Pay Shortcut
+      </summary>
+      <ol className="mt-4 list-decimal space-y-3 pl-5">
+        <li>
+          In Settings, add each Apple Pay card (its Wallet name) and map it to a
+          bank and a label.
+        </li>
+        <li>
+          Shortcuts app, Automation, New Automation, Transaction (Wallet).
+          Select the cards to include and choose Run Immediately.
+        </li>
+        <li>
+          Add the Use Model action (on-device) with this prompt, inserting the
+          Transaction&apos;s Merchant variable where {'{Merchant}'} is. Output:
+          text.
+          <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
+            {CAPTURE_SHORTCUT_PROMPT}
+          </pre>
+        </li>
+        <li>
+          Add a Text action with your Fynfo address followed by the path below,
+          using the matching Transaction variables. Use URL Encode on the
+          Merchant, Card and category values.
+          <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs break-all whitespace-pre-wrap">
+            {`https://<fynfo-host>${CAPTURE_SHORTCUT_URL_TEMPLATE}`}
+          </pre>
+        </li>
+        <li>Add an Open URLs action with that text.</li>
+        <li>
+          After a tap, Safari opens Fynfo. Unlock with your PIN if asked, check
+          the category and tap Save.
+        </li>
+        <li>
+          Known limits: automations occasionally do not fire, and a tap while
+          offline opens a page that cannot load. The statement import stays the
+          source of truth, so a missed tap is just a normal review row.
+        </li>
+      </ol>
+    </details>
+  );
+}

@@ -8,6 +8,7 @@ export const PAGE_ROUTES = {
   SALARY: '/dashboard/salary',
   EQUITY: '/dashboard/equity',
   EXPENSES: '/dashboard/expenses',
+  EXPENSE_CAPTURE: '/dashboard/expenses/capture',
   HOUSEHOLD: '/dashboard/household',
   PROFILE: '/dashboard/profile',
   INVESTMENTS: '/dashboard/investments',

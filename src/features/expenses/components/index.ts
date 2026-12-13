@@ -6,4 +6,5 @@ export { ExpenseTypeSelect } from './expense-type-select';
 export { OwedSummary } from './owed-summary';
 export { SplitDialog } from './split-dialog';
 
+export { CaptureConfirm } from './capture-confirm';
 export { ExpenseAnomalyReview } from './expense-anomaly-review';
