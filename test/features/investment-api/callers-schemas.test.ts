@@ -11,11 +11,12 @@ describe('presetUpgrade (spec 215)', () => {
         'view:planning:read',
         'view:cashflow:read',
         'view:portfolio:read',
+        'view:tax:read',
       ],
     });
   });
 
-  it('upgrades a 215 atlas caller to the cashflow and portfolio scopes (spec 216, 217)', () => {
+  it('upgrades a 215 atlas caller to the cashflow, portfolio and tax scopes (spec 216, 217, 218)', () => {
     expect(
       presetUpgrade([
         'summary:read',
@@ -25,11 +26,11 @@ describe('presetUpgrade (spec 215)', () => {
       ])
     ).toEqual({
       preset: 'atlas',
-      missing: ['view:cashflow:read', 'view:portfolio:read'],
+      missing: ['view:cashflow:read', 'view:portfolio:read', 'view:tax:read'],
     });
   });
 
-  it('upgrades a 216 atlas caller to the portfolio scope (spec 217)', () => {
+  it('upgrades a 216 atlas caller to the portfolio and tax scopes (spec 217, 218)', () => {
     expect(
       presetUpgrade([
         'summary:read',
@@ -38,7 +39,13 @@ describe('presetUpgrade (spec 215)', () => {
         'view:planning:read',
         'view:cashflow:read',
       ])
-    ).toEqual({ preset: 'atlas', missing: ['view:portfolio:read'] });
+    ).toEqual({
+      preset: 'atlas',
+      missing: ['view:portfolio:read', 'view:tax:read'],
+    });
+  });
+
+  it('upgrades a 217 atlas caller to the tax scope (spec 218)', () => {
     expect(
       presetUpgrade([
         'summary:read',
@@ -47,6 +54,17 @@ describe('presetUpgrade (spec 215)', () => {
         'view:planning:read',
         'view:cashflow:read',
         'view:portfolio:read',
+      ])
+    ).toEqual({ preset: 'atlas', missing: ['view:tax:read'] });
+    expect(
+      presetUpgrade([
+        'summary:read',
+        'journal:meta',
+        'journal:append:decision',
+        'view:planning:read',
+        'view:cashflow:read',
+        'view:portfolio:read',
+        'view:tax:read',
       ])
     ).toBeNull();
   });

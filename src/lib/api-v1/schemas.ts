@@ -5,6 +5,7 @@ import {
   cashflowViewSchema,
   planningViewSchema,
   portfolioViewSchema,
+  taxViewSchema,
 } from './view-schemas';
 import { VIEW_NAMES } from './views';
 
@@ -84,6 +85,7 @@ export const API_V1_SCHEMAS = {
   'planning-view-plaintext': planningViewSchema,
   'cashflow-view-plaintext': cashflowViewSchema,
   'portfolio-view-plaintext': portfolioViewSchema,
+  'tax-view-plaintext': taxViewSchema,
   'public-key-response': publicKeyResponseSchema,
   'journal-append-request': journalAppendRequestSchema,
   'journal-append-response': journalAppendResponseSchema,

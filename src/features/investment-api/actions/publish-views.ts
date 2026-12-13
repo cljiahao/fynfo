@@ -6,6 +6,7 @@ import {
   cashflowViewSchema,
   planningViewSchema,
   portfolioViewSchema,
+  taxViewSchema,
 } from '@/lib/api-v1/view-schemas';
 import { viewScope, type ViewName } from '@/lib/api-v1/views';
 import { seal } from '@/lib/sealed-box';
@@ -16,6 +17,7 @@ const publishViewsInputSchema = z.strictObject({
   planning: planningViewSchema.optional(),
   cashflow: cashflowViewSchema.optional(),
   portfolio: portfolioViewSchema.optional(),
+  tax: taxViewSchema.optional(),
 });
 
 const CALLER_ROWS = z.array(

@@ -102,6 +102,7 @@ describe('investment api caller actions', () => {
         'view:planning:read',
         'view:cashflow:read',
         'view:portfolio:read',
+        'view:tax:read',
       ],
     ],
     [
@@ -350,11 +351,12 @@ describe('investment api caller actions', () => {
           'view:planning:read',
           'view:cashflow:read',
           'view:portfolio:read',
+          'view:tax:read',
         ],
       });
     });
 
-    it('upgrades a 215 atlas caller to the cashflow and portfolio scopes (spec 216, 217)', async () => {
+    it('upgrades a 215 atlas caller to the cashflow, portfolio and tax scopes (spec 216, 217, 218)', async () => {
       tableRows.invest_api_callers = [
         { scopes: [...OLD_ATLAS, 'view:planning:read'], revoked_at: null },
       ];
@@ -362,15 +364,16 @@ describe('investment api caller actions', () => {
       const result = await addPresetScopesAction({ callerId: CALLER_ID });
       expect(result).toEqual({
         ok: true,
-        added: ['view:cashflow:read', 'view:portfolio:read'],
+        added: ['view:cashflow:read', 'view:portfolio:read', 'view:tax:read'],
       });
       expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
         'view:cashflow:read',
         'view:portfolio:read',
+        'view:tax:read',
       ]);
     });
 
-    it('upgrades a 216 atlas caller to the portfolio scope (spec 217)', async () => {
+    it('upgrades a 216 atlas caller to the portfolio and tax scopes (spec 217, 218)', async () => {
       tableRows.invest_api_callers = [
         {
           scopes: [...OLD_ATLAS, 'view:planning:read', 'view:cashflow:read'],
@@ -379,9 +382,33 @@ describe('investment api caller actions', () => {
       ];
       const { addPresetScopesAction } = await actions();
       const result = await addPresetScopesAction({ callerId: CALLER_ID });
-      expect(result).toEqual({ ok: true, added: ['view:portfolio:read'] });
+      expect(result).toEqual({
+        ok: true,
+        added: ['view:portfolio:read', 'view:tax:read'],
+      });
       expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
         'view:portfolio:read',
+        'view:tax:read',
+      ]);
+    });
+
+    it('upgrades a 217 atlas caller to the tax scope (spec 218)', async () => {
+      tableRows.invest_api_callers = [
+        {
+          scopes: [
+            ...OLD_ATLAS,
+            'view:planning:read',
+            'view:cashflow:read',
+            'view:portfolio:read',
+          ],
+          revoked_at: null,
+        },
+      ];
+      const { addPresetScopesAction } = await actions();
+      const result = await addPresetScopesAction({ callerId: CALLER_ID });
+      expect(result).toEqual({ ok: true, added: ['view:tax:read'] });
+      expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
+        'view:tax:read',
       ]);
     });
 
@@ -395,6 +422,7 @@ describe('investment api caller actions', () => {
           'view:planning:read',
           'view:cashflow:read',
           'view:portfolio:read',
+          'view:tax:read',
         ],
       });
       expect(calls.slice(0, 2)).toEqual([
@@ -405,6 +433,7 @@ describe('investment api caller actions', () => {
         'view:planning:read',
         'view:cashflow:read',
         'view:portfolio:read',
+        'view:tax:read',
       ]);
     });
 

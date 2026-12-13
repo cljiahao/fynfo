@@ -24,7 +24,12 @@ import {
   singaporeToday,
   useRecurringRulebookQuery,
 } from '@/features/recurring-expenses';
-import { useSalaryRecords } from '@/features/salary';
+import {
+  useSalaryRecords,
+  useSalaryYtdStats,
+  useTaxReliefs,
+  type SalaryData,
+} from '@/features/salary';
 import type { ViewName } from '@/lib/api-v1/views';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { MAX_HOLDINGS } from '../lib/holdings-limit';
@@ -33,10 +38,12 @@ import { toPublishedHoldings } from '../lib/publish-holdings';
 import { buildCashflowView } from '../lib/view-cashflow';
 import { buildPlanningView } from '../lib/view-planning';
 import { buildByClass, buildPortfolioView } from '../lib/view-portfolio';
+import { buildTaxView } from '../lib/view-tax';
 import { usePublishSummary } from './use-publish-summary';
 import { usePublishViews } from './use-publish-views';
 
 const DAY_CHECK_MS = 10 * 60 * 1000;
+const NO_SALARY: SalaryData[] = [];
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -300,6 +307,26 @@ export function usePublishSummaryOnUnlock(userId: string): void {
           override,
         ]);
 
+  // The tax view reads the salary page's own estimate, with the profile passed in as the page
+  // does, so the two cannot disagree. It waits for the salary records here and for the profile
+  // and reliefs inside the builder. The key is the view itself, and `days_left` is in it, so the
+  // view republishes every Singapore day through December.
+  const salaryStats = useSalaryYtdStats(
+    salary.isSuccess ? salary.data : NO_SALARY,
+    profile
+  );
+  const savedReliefs = useTaxReliefs(salaryStats.currentYear);
+  const tax =
+    salary.isSuccess || salary.isError
+      ? buildTaxView({
+          today: sgDay,
+          stats: salaryStats,
+          salaryLoaded: salary.isSuccess,
+          reliefs: savedReliefs.isSuccess ? savedReliefs.data : undefined,
+        })
+      : null;
+  const taxKey = tax === null ? null : JSON.stringify(tax);
+
   // Each view is published on its own, so one view's inputs never hold back the other.
   const publishView = useEffectEvent((view: ViewName, key: string) => {
     const input =
@@ -307,7 +334,9 @@ export function usePublishSummaryOnUnlock(userId: string): void {
         ? planning && { planning }
         : view === 'cashflow'
           ? cashflow && { cashflow }
-          : portfolio && { portfolio };
+          : view === 'portfolio'
+            ? portfolio && { portfolio }
+            : tax && { tax };
     if (!input) return;
     viewsInFlight.current[view] = key;
     mutateViews(input, {
@@ -352,6 +381,14 @@ export function usePublishSummaryOnUnlock(userId: string): void {
       return;
     publishView('portfolio', key);
   }, [userId, portfolioKey]);
+
+  useEffect(() => {
+    if (taxKey === null) return;
+    const key = `${userId}:${taxKey}`;
+    if (viewsPublished.current.tax === key || viewsInFlight.current.tax === key)
+      return;
+    publishView('tax', key);
+  }, [userId, taxKey]);
 
   useEffect(() => {
     if (surplus === null || !tradesSettled) return;

@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+    },
+    "income_year": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 2100
+    },
+    "ya": {
+      "type": "integer",
+      "minimum": 2001,
+      "maximum": 2101
+    },
+    "estimate": {
+      "type": "boolean",
+      "const": true
+    },
+    "deadline": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "days_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365
+        }
+      },
+      "required": ["date", "days_left"],
+      "additionalProperties": false
+    },
+    "profile": {
+      "type": "object",
+      "properties": {
+        "resident": {
+          "type": "boolean"
+        },
+        "nsman": {
+          "type": "boolean"
+        },
+        "age": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 150
+        }
+      },
+      "required": ["resident", "nsman"],
+      "additionalProperties": false
+    },
+    "income_ytd": {
+      "type": "object",
+      "properties": {
+        "months_recorded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "salary": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "bonus": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "one_time": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "cpf_employee": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": ["months_recorded", "salary", "bonus", "one_time"],
+      "additionalProperties": false
+    },
+    "ytd": {
+      "type": "object",
+      "properties": {
+        "gross": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "cpf_employee": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "reliefs_auto": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "reliefs_claimed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "reliefs_allowed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "chargeable": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "tax": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "effective_rate_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "marginal_rate_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "gross",
+        "cpf_employee",
+        "reliefs_auto",
+        "reliefs_claimed",
+        "reliefs_allowed",
+        "chargeable",
+        "tax",
+        "effective_rate_pct",
+        "marginal_rate_pct"
+      ],
+      "additionalProperties": false
+    },
+    "projected": {
+      "type": "object",
+      "properties": {
+        "gross": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "cpf_employee": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "reliefs_auto": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "reliefs_claimed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "reliefs_allowed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "chargeable": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "tax": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "effective_rate_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "marginal_rate_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "gross",
+        "cpf_employee",
+        "reliefs_auto",
+        "reliefs_claimed",
+        "reliefs_allowed",
+        "chargeable",
+        "tax",
+        "effective_rate_pct",
+        "marginal_rate_pct"
+      ],
+      "additionalProperties": false
+    },
+    "reliefs": {
+      "type": "object",
+      "properties": {
+        "cap_total": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "cap_room": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "items": {
+          "maxItems": 7,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,39}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "claimed": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "cap": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "room": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              }
+            },
+            "required": ["key", "label", "claimed"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["cap_total", "items"],
+      "additionalProperties": false
+    },
+    "relief_value": {
+      "type": "object",
+      "properties": {
+        "per_dollar_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "srs": {
+          "type": "object",
+          "properties": {
+            "room": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "tax_saved_if_filled": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000
+            }
+          },
+          "required": ["room", "tax_saved_if_filled"],
+          "additionalProperties": false
+        },
+        "cpf_top_up": {
+          "type": "object",
+          "properties": {
+            "room": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "tax_saved_if_filled": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000
+            }
+          },
+          "required": ["room", "tax_saved_if_filled"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["per_dollar_pct"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["v", "as_of", "income_year", "ya", "estimate"],
+  "additionalProperties": false
+}

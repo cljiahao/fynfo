@@ -11,6 +11,9 @@ export {
 export {
   calculateMonthlyCpf,
   calculateMonthlyCpfForPlanning,
+  calculateTax,
+  calculateTaxSummary,
+  type TaxSummary,
 } from './lib/tax-cpf';
 export type {
   IncomeLine,
@@ -20,4 +23,9 @@ export type {
   TaxReliefData,
 } from './types';
 
-export { SALARY_KEY } from './constants';
+export {
+  NON_RESIDENT_RATE,
+  PERSONAL_RELIEF_CAP,
+  RELIEF_CATALOG,
+  SALARY_KEY,
+} from './constants';

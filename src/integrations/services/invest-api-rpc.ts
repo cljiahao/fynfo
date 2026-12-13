@@ -38,6 +38,7 @@ const SCOPE = z.enum([
   'view:planning:read',
   'view:cashflow:read',
   'view:portfolio:read',
+  'view:tax:read',
 ]);
 const AUTHENTICATED_ROWS = z.array(
   z.object({

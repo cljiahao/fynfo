@@ -266,3 +266,88 @@ export const portfolioViewSchema = z.strictObject({
 });
 
 export type PortfolioView = z.infer<typeof portfolioViewSchema>;
+
+/** The salary page's relief catalogue has seven entries; one item each at most. */
+export const TAX_MAX_RELIEF_ITEMS = 7;
+
+const ratePct = z.number().min(0).max(100);
+
+const taxSummarySchema = z.strictObject({
+  gross: money,
+  cpf_employee: money,
+  reliefs_auto: money,
+  reliefs_claimed: money,
+  reliefs_allowed: money,
+  chargeable: money,
+  tax: money,
+  effective_rate_pct: ratePct,
+  marginal_rate_pct: ratePct,
+});
+
+const reliefRoomSchema = z.strictObject({
+  room: money,
+  tax_saved_if_filled: money,
+});
+
+/**
+ * The `tax` view's plaintext: fynfo's estimate of the owner's Singapore resident income tax
+ * from owner-entered data, not tax advice. Every key but `v`, `as_of`, `income_year`, `ya` and
+ * `estimate` is optional and absent means unknown.
+ */
+export const taxViewSchema = z.strictObject({
+  v: z.literal(1),
+  as_of: z.iso.date(),
+  income_year: z.number().int().min(2000).max(2100),
+  ya: z.number().int().min(2001).max(2101),
+  estimate: z.literal(true),
+  deadline: z
+    .strictObject({
+      date: z.iso.date(),
+      days_left: z.number().int().min(0).max(365),
+    })
+    .optional(),
+  profile: z
+    .strictObject({
+      resident: z.boolean(),
+      nsman: z.boolean(),
+      age: z.number().int().min(0).max(150).optional(),
+    })
+    .optional(),
+  income_ytd: z
+    .strictObject({
+      months_recorded: z.number().int().min(0).max(12),
+      salary: money,
+      bonus: money,
+      one_time: money,
+      cpf_employee: money.optional(),
+    })
+    .optional(),
+  ytd: taxSummarySchema.optional(),
+  projected: taxSummarySchema.optional(),
+  reliefs: z
+    .strictObject({
+      cap_total: money,
+      cap_room: money.optional(),
+      items: z
+        .array(
+          z.strictObject({
+            key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+            label: z.string().min(1).max(80),
+            claimed: money,
+            cap: money.optional(),
+            room: money.optional(),
+          })
+        )
+        .max(TAX_MAX_RELIEF_ITEMS),
+    })
+    .optional(),
+  relief_value: z
+    .strictObject({
+      per_dollar_pct: ratePct,
+      srs: reliefRoomSchema.optional(),
+      cpf_top_up: reliefRoomSchema.optional(),
+    })
+    .optional(),
+});
+
+export type TaxView = z.infer<typeof taxViewSchema>;
