@@ -2,12 +2,12 @@
 id: '219'
 slug: collapse-key-history
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-13
 approved: 2026-12-13 # Clarence, in conversation: "approved, go with your suggestions"
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # link to impl PR, set on shipped
+shipped: 2026-12-13
+impl_pr: https://github.com/cljiahao/fynfo/pull/116
 supersedes:
 constitution_satisfies:
   - '§2.4'
