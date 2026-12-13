@@ -2,10 +2,10 @@
 id: '219'
 slug: collapse-key-history
 area: feature
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-13
-approved: # YYYY-MM-DD, set on approval
+approved: 2026-12-13 # Clarence, in conversation: "approved, go with your suggestions"
 shipped: # YYYY-MM-DD, set on impl merge
 impl_pr: # link to impl PR, set on shipped
 supersedes:
@@ -90,9 +90,9 @@ Tests (`test/features/investment-api/callers-list.test.tsx`):
 
 ## Open questions
 
-- [ ] Q1: Title the section "Key history (N)" (covers revoked and expired) or "Revoked keys
-      (N)"? — Owner: Clarence — Proposed: "Key history (N)".
-- [ ] Q2: Expired-but-not-revoked keys go into the history too, since they can no longer sign?
-      — Owner: Clarence — Proposed: yes.
-- [ ] Q3: History always starts closed, even when there is no active key? — Owner: Clarence —
-      Proposed: yes, with "No active keys." shown above it.
+- [x] Q1: Title the section "Key history (N)" (covers revoked and expired) or "Revoked keys
+      (N)"? — Owner: Clarence — A: "Key history (N)".
+- [x] Q2: Expired-but-not-revoked keys go into the history too, since they can no longer sign?
+      — Owner: Clarence — A: yes.
+- [x] Q3: History always starts closed, even when there is no active key? — Owner: Clarence —
+      A: yes, with "No active keys." shown above it.
