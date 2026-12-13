@@ -5,6 +5,7 @@ import { requireActionContext } from '@/lib/action-guard';
 import {
   cashflowViewSchema,
   planningViewSchema,
+  portfolioViewSchema,
 } from '@/lib/api-v1/view-schemas';
 import { viewScope, type ViewName } from '@/lib/api-v1/views';
 import { seal } from '@/lib/sealed-box';
@@ -14,6 +15,7 @@ import { z } from 'zod';
 const publishViewsInputSchema = z.strictObject({
   planning: planningViewSchema.optional(),
   cashflow: cashflowViewSchema.optional(),
+  portfolio: portfolioViewSchema.optional(),
 });
 
 const CALLER_ROWS = z.array(

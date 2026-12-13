@@ -63,7 +63,8 @@ type Scope =
   | 'journal:append:verdict'
   | 'journal:append:decision'
   | 'view:planning:read'
-  | 'view:cashflow:read';
+  | 'view:cashflow:read'
+  | 'view:portfolio:read';
 
 function authed(scopes: Scope[]) {
   return {
@@ -279,6 +280,50 @@ describe('GET /api/v1/views/cashflow (spec 216)', () => {
     rpc.authenticateKey.mockResolvedValue(authed(['view:cashflow:read']));
     rpc.getSealedView.mockResolvedValue(null);
     expect((await cashflowRequest()).status).toBe(404);
+  });
+});
+
+describe('GET /api/v1/views/portfolio (spec 217)', () => {
+  const portfolioRequest = () =>
+    getView(signed('GET', '/api/v1/views/portfolio', ''), {
+      params: Promise.resolve({ view: 'portfolio' }),
+    });
+
+  it('returns the sealed portfolio view for a key holding view:portfolio:read', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:portfolio:read']));
+    rpc.getSealedView.mockResolvedValue({
+      sealed: 'p1',
+      publishedAt: '2026-12-12T00:00:00Z',
+    });
+    const response = await portfolioRequest();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      view: 'portfolio',
+      sealed: 'p1',
+      published_at: '2026-12-12T00:00:00Z',
+    });
+    expect(rpc.getSealedView).toHaveBeenCalledWith(CALLER_ID, 'portfolio');
+    expect(rpc.writeAudit).toHaveBeenCalledWith(
+      CALLER_ID,
+      KEY_ID,
+      'GET /api/v1/views/portfolio',
+      200
+    );
+  });
+
+  it('is 403 for a key holding the summary and the other views but not view:portfolio:read', async () => {
+    rpc.authenticateKey.mockResolvedValue(
+      authed(['summary:read', 'view:planning:read', 'view:cashflow:read'])
+    );
+    const response = await portfolioRequest();
+    expect(response.status).toBe(403);
+    expect(rpc.getSealedView).not.toHaveBeenCalled();
+  });
+
+  it('is 404 when no portfolio view is published', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:portfolio:read']));
+    rpc.getSealedView.mockResolvedValue(null);
+    expect((await portfolioRequest()).status).toBe(404);
   });
 });
 

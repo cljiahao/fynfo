@@ -1,7 +1,11 @@
 import 'server-only';
 
 import { z } from 'zod';
-import { cashflowViewSchema, planningViewSchema } from './view-schemas';
+import {
+  cashflowViewSchema,
+  planningViewSchema,
+  portfolioViewSchema,
+} from './view-schemas';
 import { VIEW_NAMES } from './views';
 
 export const API_V1_BODY_MAX_BYTES = 16 * 1024;
@@ -79,6 +83,7 @@ export const API_V1_SCHEMAS = {
   'view-response': viewResponseSchema,
   'planning-view-plaintext': planningViewSchema,
   'cashflow-view-plaintext': cashflowViewSchema,
+  'portfolio-view-plaintext': portfolioViewSchema,
   'public-key-response': publicKeyResponseSchema,
   'journal-append-request': journalAppendRequestSchema,
   'journal-append-response': journalAppendResponseSchema,

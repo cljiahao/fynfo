@@ -168,3 +168,49 @@ describe('publishInvestmentViews: cashflow (spec 216)', () => {
     expect(publishView).not.toHaveBeenCalled();
   });
 });
+
+describe('publishInvestmentViews: portfolio (spec 217)', () => {
+  const PORTFOLIO = {
+    v: 1,
+    as_of: '2026-12-12',
+    markets: { sg: { cost: 1000, value: 1100, unrealised: 100, realised: 5 } },
+  };
+
+  it('seals portfolio only for active callers holding view:portfolio:read', async () => {
+    const atlas = caller([
+      'summary:read',
+      'view:planning:read',
+      'view:cashflow:read',
+      'view:portfolio:read',
+    ]);
+    const older = caller(['summary:read', 'view:cashflow:read']);
+    const revoked = caller(['view:portfolio:read'], '2026-12-01');
+    stub = makeTableStub({
+      invest_api_callers: [atlas.row, older.row, revoked.row],
+    });
+    const result = await publishInvestmentViews({ portfolio: PORTFOLIO });
+    expect(result).toEqual({ published: 1 });
+    const [, callerId, view, sealed] = publishView.mock.calls[0] as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    expect([callerId, view]).toEqual([atlas.row.id, 'portfolio']);
+    expect(JSON.parse(open(atlas.pair.privateKey, sealed).toString())).toEqual(
+      PORTFOLIO
+    );
+  });
+
+  it('rejects a portfolio view with unknown keys', async () => {
+    stub = makeTableStub({
+      invest_api_callers: [caller(['view:portfolio:read']).row],
+    });
+    await expect(
+      publishInvestmentViews({
+        portfolio: { ...PORTFOLIO, broker: 'Moomoo' },
+      })
+    ).rejects.toThrow();
+    expect(publishView).not.toHaveBeenCalled();
+  });
+});

@@ -7,6 +7,7 @@ export {
   DEFAULT_EMERGENCY_MONTHS,
   DEFAULT_WAR_CHEST_MONTHS,
   EXPENSE_TREND_WINDOW_MONTHS,
+  INVESTMENT_CATEGORIES,
   PLANNER_KEY,
   SNAPSHOTS_KEY,
 } from './constants';
@@ -19,6 +20,7 @@ export {
   getLatestSnapshot,
   getPreviousSnapshot,
 } from './lib/calculations';
+export { computeDividendCoverage } from './lib/dividend-coverage';
 export {
   computeFreedomLevers,
   projectFreedom,

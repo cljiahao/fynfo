@@ -165,3 +165,104 @@ export const cashflowViewSchema = z.strictObject({
 });
 
 export type CashflowView = z.infer<typeof cashflowViewSchema>;
+
+/** More positions than this omit `positions` and `concentration`; market totals stay. */
+export const PORTFOLIO_MAX_POSITIONS = 100;
+/** The same plaintext budget as the cashflow view, under the 65,536-character sealed limit. */
+export const PORTFOLIO_MAX_PLAINTEXT_BYTES = 32_000;
+export const PORTFOLIO_MIN_PCT = -100;
+export const PORTFOLIO_MAX_PCT = 10_000;
+
+const portfolioPct = z.number().min(PORTFOLIO_MIN_PCT).max(PORTFOLIO_MAX_PCT);
+const share = z.number().min(0).max(100);
+const isoInstant = z.iso.datetime({ offset: true });
+
+const portfolioPositionSchema = z.strictObject({
+  ticker: z.string().min(1).max(20),
+  market: z.enum(['SG', 'US']),
+  currency: z.enum(['SGD', 'USD']),
+  shares: z.number().positive().finite(),
+  avg_cost: money,
+  cost: money,
+  price: money.optional(),
+  quote_at: isoInstant.optional(),
+  value: money.optional(),
+  unrealised: signedMoney.optional(),
+  weight_pct: share.optional(),
+  dividends_12m_sgd: money.optional(),
+  yield_on_cost_pct: portfolioPct.optional(),
+});
+
+/** One market's figures in its own currency (SGD for SG, USD for US). */
+const portfolioMarketSchema = z.strictObject({
+  cost: money,
+  value: money.optional(),
+  unrealised: signedMoney.optional(),
+  realised: signedMoney,
+  mwr_pct: portfolioPct.optional(),
+});
+
+/** The `portfolio` view's plaintext; every key but `v` and `as_of` is optional and absent means unknown. */
+export const portfolioViewSchema = z.strictObject({
+  v: z.literal(1),
+  as_of: z.iso.date(),
+  fx: z
+    .strictObject({
+      usd_sgd: z.number().positive().max(1_000),
+      fetched_at: isoInstant,
+    })
+    .optional(),
+  prices: z
+    .strictObject({
+      oldest_quote_at: isoInstant.optional(),
+      complete: z.boolean(),
+    })
+    .optional(),
+  positions: z
+    .array(portfolioPositionSchema)
+    .max(PORTFOLIO_MAX_POSITIONS)
+    .optional(),
+  markets: z
+    .strictObject({
+      sg: portfolioMarketSchema.optional(),
+      us: portfolioMarketSchema.optional(),
+    })
+    .optional(),
+  totals_sgd: z
+    .strictObject({ cost: money, value: money, unrealised: signedMoney })
+    .optional(),
+  allocation: z
+    .strictObject({
+      by_market_pct: z.strictObject({ sg: share, us: share }).optional(),
+      by_class: z
+        .strictObject({
+          as_of: yearMonth,
+          stocks: signedMoney,
+          etf: signedMoney,
+          non_equity: signedMoney,
+          crypto: signedMoney,
+        })
+        .optional(),
+    })
+    .optional(),
+  concentration: z
+    .strictObject({
+      largest_ticker: z.string().min(1).max(20),
+      largest_pct: share,
+      top5_pct: share,
+    })
+    .optional(),
+  dividends: z
+    .strictObject({
+      ttm_sgd: money,
+      prior_ttm_sgd: money,
+      change_pct: portfolioPct.optional(),
+      avg_monthly_sgd: money,
+      forward_sgd: money,
+      coverage_pct: portfolioPct.optional(),
+      monthly_expenses_sgd: money.optional(),
+    })
+    .optional(),
+});
+
+export type PortfolioView = z.infer<typeof portfolioViewSchema>;
