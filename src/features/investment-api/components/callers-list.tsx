@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -100,7 +106,11 @@ function CallerCard({ caller, now }: { caller: CallerSummary; now: number }) {
   const addScopes = useAddPresetScopes();
   const [target, setTarget] = useState<RevokeTarget>(null);
   const callerRevoked = caller.revokedAt !== null;
-  const activeKeys = caller.keys.filter((k) => isKeyActive(k, now)).length;
+  const current = caller.keys.filter((k) => isKeyActive(k, now));
+  const history = caller.keys
+    .filter((k) => !isKeyActive(k, now))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const activeKeys = current.length;
   const pending = revokeKey.isPending || revokeCaller.isPending;
 
   async function confirm() {
@@ -144,9 +154,13 @@ function CallerCard({ caller, now }: { caller: CallerSummary; now: number }) {
       <CardContent className="space-y-4">
         {caller.keys.length === 0 ? (
           <p className="text-muted-foreground text-sm">No keys registered.</p>
+        ) : current.length === 0 ? (
+          !callerRevoked && (
+            <p className="text-muted-foreground text-sm">No active keys.</p>
+          )
         ) : (
           <ul className="space-y-3">
-            {caller.keys.map((k) => (
+            {current.map((k) => (
               <KeyRow
                 key={k.id}
                 keyRow={k}
@@ -156,6 +170,28 @@ function CallerCard({ caller, now }: { caller: CallerSummary; now: number }) {
               />
             ))}
           </ul>
+        )}
+        {history.length > 0 && (
+          <Accordion type="single" collapsible>
+            <AccordionItem value="history">
+              <AccordionTrigger className="px-3 py-2 text-sm font-medium">
+                Key history ({history.length})
+              </AccordionTrigger>
+              <AccordionContent className="px-3 pb-3">
+                <ul className="space-y-3">
+                  {history.map((k) => (
+                    <KeyRow
+                      key={k.id}
+                      keyRow={k}
+                      now={now}
+                      callerRevoked={callerRevoked}
+                      onRevoke={(id) => setTarget({ kind: 'key', id })}
+                    />
+                  ))}
+                </ul>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         )}
         {caller.upgrade && !callerRevoked && (
           <div className="bg-muted/50 space-y-2 rounded-md p-3 text-sm">
