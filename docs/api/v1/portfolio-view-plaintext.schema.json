@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+    },
+    "fx": {
+      "type": "object",
+      "properties": {
+        "usd_sgd": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "fetched_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        }
+      },
+      "required": ["usd_sgd", "fetched_at"],
+      "additionalProperties": false
+    },
+    "prices": {
+      "type": "object",
+      "properties": {
+        "oldest_quote_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": ["complete"],
+      "additionalProperties": false
+    },
+    "positions": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "market": {
+            "type": "string",
+            "enum": ["SG", "US"]
+          },
+          "currency": {
+            "type": "string",
+            "enum": ["SGD", "USD"]
+          },
+          "shares": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "avg_cost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "quote_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "unrealised": {
+            "type": "number",
+            "minimum": -1000000000,
+            "maximum": 1000000000
+          },
+          "weight_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "dividends_12m_sgd": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "yield_on_cost_pct": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "ticker",
+          "market",
+          "currency",
+          "shares",
+          "avg_cost",
+          "cost"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "markets": {
+      "type": "object",
+      "properties": {
+        "sg": {
+          "type": "object",
+          "properties": {
+            "cost": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "unrealised": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000
+            },
+            "realised": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000
+            },
+            "mwr_pct": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 10000
+            }
+          },
+          "required": ["cost", "realised"],
+          "additionalProperties": false
+        },
+        "us": {
+          "type": "object",
+          "properties": {
+            "cost": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "unrealised": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000
+            },
+            "realised": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000
+            },
+            "mwr_pct": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 10000
+            }
+          },
+          "required": ["cost", "realised"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "totals_sgd": {
+      "type": "object",
+      "properties": {
+        "cost": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "unrealised": {
+          "type": "number",
+          "minimum": -1000000000,
+          "maximum": 1000000000
+        }
+      },
+      "required": ["cost", "value", "unrealised"],
+      "additionalProperties": false
+    },
+    "allocation": {
+      "type": "object",
+      "properties": {
+        "by_market_pct": {
+          "type": "object",
+          "properties": {
+            "sg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "us": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": ["sg", "us"],
+          "additionalProperties": false
+        },
+        "by_class": {
+          "type": "object",
+          "properties": {
+            "as_of": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "stocks": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000
+            },
+            "etf": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000
+            },
+            "non_equity": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000
+            },
+            "crypto": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000
+            }
+          },
+          "required": ["as_of", "stocks", "etf", "non_equity", "crypto"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "concentration": {
+      "type": "object",
+      "properties": {
+        "largest_ticker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "largest_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "top5_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": ["largest_ticker", "largest_pct", "top5_pct"],
+      "additionalProperties": false
+    },
+    "dividends": {
+      "type": "object",
+      "properties": {
+        "ttm_sgd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "prior_ttm_sgd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "change_pct": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 10000
+        },
+        "avg_monthly_sgd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "forward_sgd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "coverage_pct": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 10000
+        },
+        "monthly_expenses_sgd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": [
+        "ttm_sgd",
+        "prior_ttm_sgd",
+        "avg_monthly_sgd",
+        "forward_sgd"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": ["v", "as_of"],
+  "additionalProperties": false
+}

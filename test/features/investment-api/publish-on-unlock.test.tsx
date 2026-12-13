@@ -57,8 +57,22 @@ vi.mock('@/features/assets', () => ({
   usePlannerSettings: () => settings,
   useSnapshots: () => snapshots,
 }));
+// The portfolio view's reads.
+type Timed = Query & { dataUpdatedAt: number };
+let dividends: Query;
+let prices: Query;
+let fxQuery: Timed;
+const useStockPrices = vi.fn((_tickers: string[], _markets: unknown) => prices);
 vi.mock('@/features/equity', () => ({
   useTrades: () => trades,
+  useDividends: () => dividends,
+  useStockPrices: (tickers: string[], markets: unknown) =>
+    useStockPrices(tickers, markets),
+  useExchangeRate: () => fxQuery,
+  holdingMarkets: (rows: { ticker: string; market: string }[]) =>
+    Object.fromEntries(rows.map((r) => [r.ticker, r.market])),
+  validExchangeRate: (rate: unknown) =>
+    typeof rate === 'number' && Number.isFinite(rate) && rate > 0,
   computeHoldings: (rows: { ticker: string; shares: number }[]) =>
     rows.map((r) => ({
       ticker: r.ticker,
@@ -130,6 +144,30 @@ vi.mock('@/features/investment-api/lib/view-cashflow', () => ({
   }) => buildCashflowView(input),
 }));
 
+const buildPortfolioView = vi.fn(
+  (input: { now: Date; trades?: unknown[]; dividends?: unknown[] }) =>
+    input.trades === undefined
+      ? null
+      : {
+          v: 1,
+          as_of: input.now.toISOString().slice(0, 10),
+          markets: {
+            sg: {
+              cost: input.trades.length,
+              realised: input.dividends?.length ?? -1,
+            },
+          },
+        }
+);
+vi.mock('@/features/investment-api/lib/view-portfolio', () => ({
+  buildPortfolioView: (input: {
+    now: Date;
+    trades?: unknown[];
+    dividends?: unknown[];
+  }) => buildPortfolioView(input),
+  buildByClass: (snapshots: { id?: string }[]) => snapshots.at(-1)?.id ?? null,
+}));
+
 const { usePublishSummaryOnUnlock } =
   await import('@/features/investment-api/hooks/use-publish-on-unlock');
 
@@ -138,6 +176,11 @@ beforeEach(() => {
   mutateViews.mockClear();
   buildPlanningView.mockClear();
   buildCashflowView.mockClear();
+  buildPortfolioView.mockClear();
+  useStockPrices.mockClear();
+  dividends = loading;
+  prices = loading;
+  fxQuery = { ...loading, dataUpdatedAt: 0 };
   salary = loading;
   rulebook = loading;
   viewsResult = 1;
@@ -487,5 +530,159 @@ describe('usePublishSummaryOnUnlock: cashflow view (spec 216)', () => {
     renderHook(() => usePublishSummaryOnUnlock('u1'));
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(buildCashflowView).not.toHaveBeenCalled();
+  });
+});
+
+describe('usePublishSummaryOnUnlock: portfolio view (spec 217)', () => {
+  const FX_AT = Date.parse('2026-12-12T01:00:00Z');
+  function settlePortfolio() {
+    trades = {
+      isSuccess: true,
+      isError: false,
+      data: [{ ticker: 'VOO', shares: 2 }],
+    };
+    dividends = settled([]);
+    prices = settled({ VOO: { price: 500, currency: 'USD' } });
+    fxQuery = { ...settled(1.35), dataUpdatedAt: FX_AT };
+    snapshots = settled([{ id: '2026-11', entries: [] }]) as typeof snapshots;
+    expenses = settled([]) as typeof expenses;
+  }
+  const portfolioCalls = () =>
+    mutateViews.mock.calls.filter(
+      (call) => (call[0] as { portfolio?: unknown }).portfolio !== undefined
+    );
+  const lastInput = () =>
+    buildPortfolioView.mock.calls.at(-1)?.[0] as {
+      now: Date;
+      trades?: unknown;
+      prices?: unknown;
+      fx?: unknown;
+      dividends?: unknown;
+      snapshots?: unknown;
+      averageExpense?: number;
+      override: number | null;
+    };
+
+  it('waits for trades, dividends, quotes, the rate, snapshots and expenses', () => {
+    settlePortfolio();
+    prices = loading;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(buildPortfolioView).not.toHaveBeenCalled();
+    expect(portfolioCalls()).toHaveLength(0);
+    // Quotes are fetched for the held tickers with their markets.
+    expect(useStockPrices).toHaveBeenLastCalledWith(['VOO'], { VOO: 'US' });
+    prices = settled({ VOO: { price: 500, currency: 'USD' } });
+    rerender();
+    expect(portfolioCalls()).toHaveLength(1);
+    expect(lastInput()).toMatchObject({
+      prices: { VOO: { price: 500, currency: 'USD' } },
+      fx: { usdSgd: 1.35, fetchedAt: '2026-12-12T01:00:00.000Z' },
+      dividends: [],
+      snapshots: [{ id: '2026-11', entries: [] }],
+      averageExpense: 1000,
+      override: null,
+    });
+  });
+
+  it('publishes with quotes and the rate left out when their reads fail', () => {
+    settlePortfolio();
+    prices = { isSuccess: false, isError: true, data: undefined };
+    fxQuery = {
+      isSuccess: false,
+      isError: true,
+      data: undefined,
+      dataUpdatedAt: 0,
+    };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(lastInput().prices).toBeUndefined();
+    expect(lastInput().fx).toBeUndefined();
+    expect(portfolioCalls()).toHaveLength(1);
+  });
+
+  it('does not wait for quotes when nothing is held', () => {
+    settlePortfolio();
+    trades = { isSuccess: true, isError: false, data: [] };
+    prices = loading;
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(portfolioCalls()).toHaveLength(1);
+  });
+
+  it('does not republish on a quote or rate refresh, only when trades or dividends change', () => {
+    settlePortfolio();
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(portfolioCalls()).toHaveLength(1);
+    prices = settled({ VOO: { price: 501, currency: 'USD' } });
+    fxQuery = { ...settled(1.36), dataUpdatedAt: FX_AT + 300_000 };
+    rerender();
+    expect(portfolioCalls()).toHaveLength(1);
+    dividends = settled([{ ticker: 'VOO', amount: 3 }]);
+    rerender();
+    expect(portfolioCalls()).toHaveLength(2);
+    // The view sent is built from the latest quotes.
+    expect(lastInput().prices).toEqual({
+      VOO: { price: 501, currency: 'USD' },
+    });
+    trades = {
+      isSuccess: true,
+      isError: false,
+      data: [{ ticker: 'VOO', shares: 3 }],
+    };
+    rerender();
+    expect(portfolioCalls()).toHaveLength(3);
+    rerender();
+    expect(portfolioCalls()).toHaveLength(3);
+  });
+
+  it('republishes when a failed quote or rate read recovers', () => {
+    settlePortfolio();
+    fxQuery = {
+      isSuccess: false,
+      isError: true,
+      data: undefined,
+      dataUpdatedAt: 0,
+    };
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(portfolioCalls()).toHaveLength(1);
+    fxQuery = { ...settled(1.35), dataUpdatedAt: FX_AT };
+    rerender();
+    expect(portfolioCalls()).toHaveLength(2);
+  });
+
+  it('republishes once the day rolls over', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-12T23:55:00Z'));
+    settlePortfolio();
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(portfolioCalls()).toHaveLength(1);
+    act(() => {
+      vi.setSystemTime(new Date('2026-12-13T00:05:00Z'));
+      vi.advanceTimersByTime(10 * 60 * 1000);
+    });
+    expect(portfolioCalls()).toHaveLength(2);
+    expect(lastInput().now.toISOString()).toBe('2026-12-13T00:00:00.000Z');
+  });
+
+  it('publishes portfolio on its own and retries one that sealed for nobody', () => {
+    settlePortfolio();
+    viewsResult = 0;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(portfolioCalls()).toHaveLength(1);
+    expect(Object.keys(portfolioCalls()[0]?.[0] as object)).toEqual([
+      'portfolio',
+    ]);
+    viewsResult = 1;
+    dividends = settled([{ ticker: 'VOO', amount: 3 }]);
+    rerender();
+    expect(portfolioCalls()).toHaveLength(2);
+    rerender();
+    expect(portfolioCalls()).toHaveLength(2);
+  });
+
+  it('does not publish when the trades read failed', () => {
+    settlePortfolio();
+    trades = { isSuccess: false, isError: true, data: undefined };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(lastInput().trades).toBeUndefined();
+    expect(portfolioCalls()).toHaveLength(0);
   });
 });

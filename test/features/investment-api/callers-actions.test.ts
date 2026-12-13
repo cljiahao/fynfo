@@ -101,6 +101,7 @@ describe('investment api caller actions', () => {
         'journal:append:decision',
         'view:planning:read',
         'view:cashflow:read',
+        'view:portfolio:read',
       ],
     ],
     [
@@ -345,19 +346,42 @@ describe('investment api caller actions', () => {
       expect(caller?.preset).toBeNull();
       expect(caller?.upgrade).toEqual({
         preset: 'atlas',
-        missing: ['view:planning:read', 'view:cashflow:read'],
+        missing: [
+          'view:planning:read',
+          'view:cashflow:read',
+          'view:portfolio:read',
+        ],
       });
     });
 
-    it('upgrades a 215 atlas caller to the cashflow scope (spec 216)', async () => {
+    it('upgrades a 215 atlas caller to the cashflow and portfolio scopes (spec 216, 217)', async () => {
       tableRows.invest_api_callers = [
         { scopes: [...OLD_ATLAS, 'view:planning:read'], revoked_at: null },
       ];
       const { addPresetScopesAction } = await actions();
       const result = await addPresetScopesAction({ callerId: CALLER_ID });
-      expect(result).toEqual({ ok: true, added: ['view:cashflow:read'] });
+      expect(result).toEqual({
+        ok: true,
+        added: ['view:cashflow:read', 'view:portfolio:read'],
+      });
       expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
         'view:cashflow:read',
+        'view:portfolio:read',
+      ]);
+    });
+
+    it('upgrades a 216 atlas caller to the portfolio scope (spec 217)', async () => {
+      tableRows.invest_api_callers = [
+        {
+          scopes: [...OLD_ATLAS, 'view:planning:read', 'view:cashflow:read'],
+          revoked_at: null,
+        },
+      ];
+      const { addPresetScopesAction } = await actions();
+      const result = await addPresetScopesAction({ callerId: CALLER_ID });
+      expect(result).toEqual({ ok: true, added: ['view:portfolio:read'] });
+      expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
+        'view:portfolio:read',
       ]);
     });
 
@@ -367,7 +391,11 @@ describe('investment api caller actions', () => {
       const result = await addPresetScopesAction({ callerId: CALLER_ID });
       expect(result).toEqual({
         ok: true,
-        added: ['view:planning:read', 'view:cashflow:read'],
+        added: [
+          'view:planning:read',
+          'view:cashflow:read',
+          'view:portfolio:read',
+        ],
       });
       expect(calls.slice(0, 2)).toEqual([
         'requireUserId',
@@ -376,6 +404,7 @@ describe('investment api caller actions', () => {
       expect(rpc.addCallerScopes).toHaveBeenCalledWith('user-1', CALLER_ID, [
         'view:planning:read',
         'view:cashflow:read',
+        'view:portfolio:read',
       ]);
     });
 

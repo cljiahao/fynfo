@@ -37,6 +37,7 @@ const SCOPE = z.enum([
   'journal:append:decision',
   'view:planning:read',
   'view:cashflow:read',
+  'view:portfolio:read',
 ]);
 const AUTHENTICATED_ROWS = z.array(
   z.object({

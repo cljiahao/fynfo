@@ -8,7 +8,15 @@ import {
   usePlannerSettings,
   useSnapshots,
 } from '@/features/assets';
-import { computeHoldings, useTrades } from '@/features/equity';
+import {
+  computeHoldings,
+  holdingMarkets,
+  useDividends,
+  useExchangeRate,
+  useStockPrices,
+  useTrades,
+  validExchangeRate,
+} from '@/features/equity';
 import { useExpenses } from '@/features/expenses';
 import { useHouseholdPlan } from '@/features/household';
 import { useProfile } from '@/features/profile';
@@ -24,6 +32,7 @@ import { toInvestable } from '../lib/investable';
 import { toPublishedHoldings } from '../lib/publish-holdings';
 import { buildCashflowView } from '../lib/view-cashflow';
 import { buildPlanningView } from '../lib/view-planning';
+import { buildByClass, buildPortfolioView } from '../lib/view-portfolio';
 import { usePublishSummary } from './use-publish-summary';
 import { usePublishViews } from './use-publish-views';
 
@@ -75,6 +84,7 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const salary = useSalaryRecords();
   const rulebook = useRecurringRulebookQuery();
   const sgDay = useToday(sgToday);
+  const dividends = useDividends();
   const { mutate: mutateViews } = usePublishViews();
   const viewsPublished = useRef<Partial<Record<ViewName, string>>>({});
   const viewsInFlight = useRef<Partial<Record<ViewName, string>>>({});
@@ -91,12 +101,19 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   // Holdings are omitted when trades failed, so a failed read never looks like "no positions".
   // Above the cap the list would not fit the stored summary, so it is left out rather than
   // failing the surplus publish.
+  const net = useMemo(
+    () => (trades.isSuccess ? computeHoldings(trades.data) : null),
+    [trades.isSuccess, trades.data]
+  );
   const holdings = useMemo(() => {
-    if (!trades.isSuccess) return undefined;
-    const net = computeHoldings(trades.data);
-    if (net.length > MAX_HOLDINGS) return undefined;
+    if (net === null || net.length > MAX_HOLDINGS) return undefined;
     return toPublishedHoldings(net);
-  }, [trades.isSuccess, trades.data]);
+  }, [net]);
+  // Quotes and the rate for the portfolio view; the same queries the equity page uses.
+  const tickers = useMemo(() => (net ?? []).map((h) => h.ticker), [net]);
+  const markets = useMemo(() => holdingMarkets(net ?? []), [net]);
+  const prices = useStockPrices(tickers, markets);
+  const fx = useExchangeRate('USD', 'SGD');
   const tradesSettled = trades.isSuccess || trades.isError;
   // Left out until the planner inputs load, so callers never see invented zeros.
   const investable = useMemo(
@@ -204,10 +221,93 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   );
   const cashflowKey = cashflow === null ? null : JSON.stringify(cashflow);
 
+  // The portfolio view waits for trades, dividends, quotes and the rate to settle; a failed
+  // quote or rate read leaves those keys out rather than holding the view back.
+  const pricesSettled =
+    tickers.length === 0 || prices.isSuccess || prices.isError;
+  const portfolioSettled =
+    (trades.isSuccess || trades.isError) &&
+    (dividends.isSuccess || dividends.isError) &&
+    pricesSettled &&
+    (fx.isSuccess || fx.isError) &&
+    (snapshots.isSuccess || snapshots.isError) &&
+    (expenses.isSuccess || expenses.isError);
+  const rate = useMemo(
+    () =>
+      fx.isSuccess && validExchangeRate(fx.data)
+        ? {
+            usdSgd: fx.data,
+            fetchedAt: new Date(fx.dataUpdatedAt).toISOString(),
+          }
+        : undefined,
+    [fx.isSuccess, fx.data, fx.dataUpdatedAt]
+  );
+  const viewNow = useMemo(
+    () =>
+      now.toISOString().slice(0, 10) === day
+        ? now
+        : new Date(`${day}T00:00:00Z`),
+    [now, day]
+  );
+  const portfolio = useMemo(
+    () =>
+      portfolioSettled
+        ? buildPortfolioView({
+            now: viewNow,
+            trades: trades.isSuccess ? trades.data : undefined,
+            prices: prices.isSuccess ? prices.data : undefined,
+            fx: rate,
+            dividends: dividends.isSuccess ? dividends.data : undefined,
+            snapshots: snapshots.isSuccess ? snapshots.data : undefined,
+            averageExpense: averageExpense ?? undefined,
+            override,
+          })
+        : null,
+    [
+      portfolioSettled,
+      viewNow,
+      trades.isSuccess,
+      trades.data,
+      prices.isSuccess,
+      prices.data,
+      rate,
+      dividends.isSuccess,
+      dividends.data,
+      snapshots.isSuccess,
+      snapshots.data,
+      averageExpense,
+      override,
+    ]
+  );
+  // Quotes poll every five minutes, so they stay out of the key: the view republishes when
+  // the day rolls over, trades or dividends change, or a quote or the rate appears or fails.
+  const pricedTickers = prices.isSuccess
+    ? Object.keys(prices.data ?? {})
+        .sort()
+        .join(',')
+    : '-';
+  const portfolioKey =
+    portfolio === null
+      ? null
+      : JSON.stringify([
+          day,
+          trades.data,
+          dividends.isSuccess ? dividends.data : null,
+          pricedTickers,
+          rate !== undefined,
+          snapshots.isSuccess ? buildByClass(snapshots.data) : null,
+          averageExpense,
+          override,
+        ]);
+
   // Each view is published on its own, so one view's inputs never hold back the other.
   const publishView = useEffectEvent((view: ViewName, key: string) => {
     const input =
-      view === 'planning' ? planning && { planning } : cashflow && { cashflow };
+      view === 'planning'
+        ? planning && { planning }
+        : view === 'cashflow'
+          ? cashflow && { cashflow }
+          : portfolio && { portfolio };
     if (!input) return;
     viewsInFlight.current[view] = key;
     mutateViews(input, {
@@ -241,6 +341,17 @@ export function usePublishSummaryOnUnlock(userId: string): void {
       return;
     publishView('cashflow', key);
   }, [userId, cashflowKey]);
+
+  useEffect(() => {
+    if (portfolioKey === null) return;
+    const key = `${userId}:${portfolioKey}`;
+    if (
+      viewsPublished.current.portfolio === key ||
+      viewsInFlight.current.portfolio === key
+    )
+      return;
+    publishView('portfolio', key);
+  }, [userId, portfolioKey]);
 
   useEffect(() => {
     if (surplus === null || !tradesSettled) return;
