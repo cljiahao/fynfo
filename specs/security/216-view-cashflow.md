@@ -2,12 +2,12 @@
 id: '216'
 slug: view-cashflow
 area: security
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-12
 approved: 2026-12-12 # Clarence, in conversation: "approved 216-218, go with your suggestions"
-shipped:
-impl_pr:
+shipped: 2026-12-12
+impl_pr: https://github.com/cljiahao/fynfo/pull/111
 supersedes:
 depends_on: '215'
 constitution_satisfies:
