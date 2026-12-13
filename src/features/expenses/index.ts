@@ -1,4 +1,5 @@
 export { captureExpense } from './actions/capture-actions';
+export { getCardMap, saveCardMap } from './actions/card-map-actions';
 export { getExpenses, getExpensesInRange } from './actions/expense-actions';
 export {
   insertImportedExpense,
@@ -26,6 +27,15 @@ export type {
   CaptureOutcome,
   ExpenseCaptureMarker,
 } from './lib/capture';
+export {
+  CARD_MAP_BANKS,
+  cardLabelsForBank,
+  cardMapEntrySchema,
+  cardMapSchema,
+  isCardMapBank,
+  resolveCardLabel,
+} from './lib/card-map';
+export type { CardMapBank, CardMapEntry } from './lib/card-map';
 export { buildExpenseAnomalyReview } from './lib/expense-anomalies';
 export { buildExpenseChart } from './lib/expense-chart';
 export {

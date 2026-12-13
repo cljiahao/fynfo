@@ -14,6 +14,9 @@ const PERIOD_ERROR = 'Enter both period dates, or use the dates from the PDF.';
 interface StatementSourceFormProps {
   controlId: string;
   bank: StatementBankChoice;
+  cardLabels: string[];
+  cardLabel: string | null;
+  onCardLabelChange: (label: string | null) => void;
   from: string;
   to: string;
   manualPeriod: boolean;
@@ -31,6 +34,9 @@ interface StatementSourceFormProps {
 export function StatementSourceForm({
   controlId,
   bank,
+  cardLabels,
+  cardLabel,
+  onCardLabelChange,
   from,
   to,
   manualPeriod,
@@ -109,6 +115,30 @@ export function StatementSourceForm({
             ))}
           </select>
         </div>
+        {cardLabels.length > 0 && (
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor={`${controlId}-card`}>
+              Which card is this statement?
+            </Label>
+            <select
+              disabled={hidden}
+              id={`${controlId}-card`}
+              value={cardLabel ?? ''}
+              className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+              onChange={(event) => {
+                if (!canReveal()) return;
+                onCardLabelChange(event.target.value || null);
+              }}
+            >
+              <option value="">None / not mapped</option>
+              {cardLabels.map((label) => (
+                <option key={label} value={label}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="space-y-2">
           <Label htmlFor={`${controlId}-file`}>Bank statement PDF</Label>
           <div className="flex min-w-0 items-center gap-2">

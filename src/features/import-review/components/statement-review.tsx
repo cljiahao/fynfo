@@ -16,7 +16,10 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
+  cardLabelsForBank,
   IMPORT_SAVE_LIMIT,
+  resolveCardLabel,
+  useCardMap,
   useDistinctPeople,
   type ExpenseSplitData,
   type ExpenseType,
@@ -146,6 +149,8 @@ function StatementReviewBody({
   >(null);
   const [pdf, setPdf] = useState<LocalStatementPdf | null>(null);
   const [bankChoice, setBankChoice] = useState<StatementBankChoice>('auto');
+  const cardMap = useCardMap().data;
+  const [cardChoice, setCardChoice] = useState<string | null>(null);
   const [resolvedBank, setResolvedBank] = useState<StatementBank | null>(null);
   const [bankDetected, setBankDetected] = useState(false);
   const [from, setFrom] = useState('');
@@ -179,6 +184,16 @@ function StatementReviewBody({
   const [ruleDraft, setRuleDraft] = useState<MerchantRule | null>(null);
   // Rows stay empty until a bank resolves, so the fallback is never saved.
   const bank = resolvedBank ?? 'uob';
+  const cardLabels =
+    bankChoice === 'auto'
+      ? [...new Set((cardMap ?? []).map((entry) => entry.cardLabel))]
+      : cardLabelsForBank(cardMap ?? [], bankChoice);
+  const cardLabel =
+    bankChoice === 'auto'
+      ? cardChoice && cardLabels.includes(cardChoice)
+        ? cardChoice
+        : null
+      : resolveCardLabel(cardMap ?? [], bankChoice, cardChoice);
   const save = useStatementSave(rows, bank, { from, to });
   useEffect(() => {
     if (hidden || !canReveal() || save.busy || merchant.stage !== 'ready')
@@ -911,6 +926,9 @@ function StatementReviewBody({
             <StatementSourceForm
               controlId={id}
               bank={bankChoice}
+              cardLabels={cardLabels}
+              cardLabel={cardLabel}
+              onCardLabelChange={setCardChoice}
               from={from}
               to={to}
               manualPeriod={manualPeriod}

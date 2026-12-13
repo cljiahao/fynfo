@@ -3,6 +3,7 @@
 import { DashboardError } from '@/components/layout/dashboard-error';
 import { PageHeader } from '@/components/widgets';
 import {
+  CardMapSettings,
   ExpenseChart,
   ExpenseEntry,
   OwedSummary,
@@ -33,6 +34,8 @@ export default function ExpensesPage() {
         }
         recurring={<RecurringReview />}
       />
+
+      <CardMapSettings />
     </div>
   );
 }

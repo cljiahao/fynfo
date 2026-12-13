@@ -7,4 +7,5 @@ export { OwedSummary } from './owed-summary';
 export { SplitDialog } from './split-dialog';
 
 export { CaptureConfirm } from './capture-confirm';
+export { CardMapSettings } from './card-map-settings';
 export { ExpenseAnomalyReview } from './expense-anomaly-review';
