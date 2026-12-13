@@ -125,6 +125,42 @@ describe('CallersList', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps revoked and expired keys in a closed key history', () => {
+    renderList([
+      caller([
+        { ...key('old-revoked', 60, true), createdAt: '2026-04-01T00:00:00Z' },
+        key('live', 60),
+        { ...key('old-expired', -3), createdAt: '2026-04-20T00:00:00Z' },
+      ]),
+    ]);
+    expect(screen.getByText('live')).toBeVisible();
+    expect(screen.queryByText('old-revoked')).not.toBeInTheDocument();
+    expect(screen.queryByText('old-expired')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Key history (2)' }));
+    const ids = screen
+      .getAllByText(/^old-/)
+      .map((element) => element.textContent);
+    expect(ids).toEqual(['old-expired', 'old-revoked']);
+    expect(screen.getByText(/Expired/)).toBeInTheDocument();
+    expect(screen.getByText(/Revoked/)).toBeInTheDocument();
+  });
+
+  it('shows no history section when every key is active', () => {
+    renderList([caller([key('k1', 60)])]);
+    expect(
+      screen.queryByRole('button', { name: /Key history/ })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('No active keys.')).not.toBeInTheDocument();
+  });
+
+  it('says there is no active key when only history remains', () => {
+    renderList([caller([key('k1', 60, true)])]);
+    expect(screen.getByText('No active keys.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Key history (1)' })
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('keeps add key enabled with one active key', () => {
     renderList([caller([key('k1', 60), key('k2', 60, true)])]);
     expect(screen.getByRole('button', { name: 'Add key' })).toBeEnabled();
