@@ -12,6 +12,7 @@ import { RECORD_ID } from '@/lib/zod-utils';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { EXPENSE_KINDS, EXPENSE_READ_TIMEOUT_MS } from '../constants';
+import { expenseCaptureMarkerSchema } from '../lib/capture';
 import {
   expenseDataSchema,
   expenseRangeSchema,
@@ -34,6 +35,7 @@ type ExpenseRow = {
   amount: string;
   split_type: string;
   kind: string | null;
+  capture: string | null;
 };
 
 type DateRange = z.infer<typeof expenseRangeSchema>;
@@ -102,9 +104,12 @@ async function readExpensesTimed(
       (from, to) => {
         let query = supabase
           .from('expense_records')
-          .select('id, date, type, item, info, amount, split_type, kind', {
-            count: 'exact',
-          })
+          .select(
+            'id, date, type, item, info, amount, split_type, kind, capture',
+            {
+              count: 'exact',
+            }
+          )
           .eq('user_id', userId);
         if (range)
           query = query
@@ -187,6 +192,7 @@ async function readExpensesTimed(
         ? z.enum(EXPENSE_KINDS).safeParse(decryptPayload(r.kind, dek))
         : null;
       const kind = parsedKind?.success ? parsedKind.data : undefined;
+      const capture = readCaptureMarker(r.capture, dek);
       return {
         id: r.id,
         date: r.date,
@@ -197,11 +203,26 @@ async function readExpensesTimed(
         splitType: r.split_type as 'self' | 'shared',
         splits: decryptedSplits,
         ...(kind && kind !== 'expense' ? { kind } : {}),
+        ...(capture ? { capture } : {}),
       };
     })
   );
   timing.decryptMs = elapsed(stageStart);
   return result;
+}
+
+// A marker that fails to decrypt or parse reads as absent so one bad row never
+// blocks the ledger; nothing from the plaintext is logged.
+function readCaptureMarker(sealed: string | null, dek: Buffer) {
+  if (!sealed) return undefined;
+  try {
+    const parsed = expenseCaptureMarkerSchema.safeParse(
+      JSON.parse(decryptPayload(sealed, dek))
+    );
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 // Bound the id filter so request URLs stay short.
@@ -251,6 +272,12 @@ export async function upsertExpense(data: ExpenseData): Promise<void> {
       ? await encryptPayload(data.kind, dek)
       : null;
 
+  // Edits round-trip the marker through ExpenseData (the row state keeps it),
+  // so it is re-sealed here instead of costing an extra read per save.
+  const encCapture = data.capture
+    ? await encryptPayload(JSON.stringify(data.capture), dek)
+    : null;
+
   const encSplits = await Promise.all(
     (data.splitType === 'shared' ? data.splits : []).map(async (s) => ({
       id: randomUUID(),
@@ -270,6 +297,7 @@ export async function upsertExpense(data: ExpenseData): Promise<void> {
       amount: encAmount,
       split_type: data.splitType,
       kind: encKind,
+      capture: encCapture,
     },
     p_splits: encSplits,
   });

@@ -1,6 +1,7 @@
 import { RECORD_ID } from '@/lib/zod-utils';
 import { z } from 'zod';
 import { EXPENSE_KINDS, EXPENSE_TYPES } from './constants';
+import { expenseCaptureMarkerSchema } from './lib/capture';
 import { getSplitAllocationError } from './lib/split-amounts';
 
 const CALENDAR_DATE = z.iso.date();
@@ -44,6 +45,7 @@ export const expenseDataSchema = z
     splitType: z.enum(['self', 'shared']),
     splits: z.array(expenseSplitSchema),
     kind: z.enum(EXPENSE_KINDS).optional(),
+    capture: expenseCaptureMarkerSchema.optional(),
   })
   .refine(
     (expense) =>

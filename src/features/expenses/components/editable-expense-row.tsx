@@ -331,6 +331,11 @@ export function EditableRow({
               ))}
             </SelectContent>
           </Select>
+          {data.capture && (
+            <span className="bg-accent text-accent-foreground mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium">
+              Captured
+            </span>
+          )}
           {data.kind && (
             <p className="text-muted-foreground mt-1 text-[11px] leading-tight">
               {data.kind === 'refund'

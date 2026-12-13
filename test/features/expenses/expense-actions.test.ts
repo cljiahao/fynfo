@@ -488,3 +488,106 @@ describe('expense-actions — kind', () => {
     for (const expense of result) expect(expense).not.toHaveProperty('kind');
   });
 });
+
+describe('expense-actions — capture marker', () => {
+  const marker = {
+    v: 1 as const,
+    card: 'DBS Altitude',
+    at: '2026-12-10T12:30:00Z',
+    sgd: true,
+  };
+  const base = async () => ({
+    date: '2026-06-01',
+    type: 'groceries',
+    item: await encryptPayload('x', DEK),
+    info: await encryptPayload('', DEK),
+    amount: await encryptPayload('9', DEK),
+    split_type: 'self',
+    kind: null,
+  });
+
+  it('seals a marker on a new row and sends null otherwise', async () => {
+    const fake = setSupabase();
+    const { upsertExpense } =
+      await import('@/features/expenses/actions/expense-actions');
+    await upsertExpense({
+      ...validExpense,
+      splitType: 'self',
+      splits: [],
+      capture: marker,
+    });
+    await upsertExpense(validExpense);
+    const [captured, plain] = fake.calls.rpc.map(
+      (c) => (c.args as { p_record: Record<string, string | null> }).p_record
+    );
+    expect(captured.capture).not.toContain('DBS');
+    expect(JSON.parse(await decryptPayload(captured.capture!, DEK))).toEqual(
+      marker
+    );
+    expect(plain.capture).toBeNull();
+  });
+
+  it('re-seals the marker when an edit round-trips the row', async () => {
+    const fake = setSupabase();
+    const { upsertExpense } =
+      await import('@/features/expenses/actions/expense-actions');
+    await upsertExpense({
+      ...validExpense,
+      splitType: 'self',
+      splits: [],
+      info: 'edited',
+      capture: marker,
+    });
+    const record = (fake.calls.rpc[0].args as Record<string, unknown>)
+      .p_record as Record<string, string>;
+    expect(JSON.parse(await decryptPayload(record.capture, DEK))).toEqual(
+      marker
+    );
+  });
+
+  it('rejects a malformed marker before any database call', async () => {
+    const fake = setSupabase();
+    const { upsertExpense } =
+      await import('@/features/expenses/actions/expense-actions');
+    await expect(
+      upsertExpense({
+        ...validExpense,
+        capture: { ...marker, v: 2 } as never,
+      })
+    ).rejects.toThrow();
+    expect(fake.calls.rpc).toEqual([]);
+  });
+
+  it('reads a valid marker and treats corrupt ones as absent', async () => {
+    setSupabase({
+      selectDataByTable: {
+        expense_records: [
+          {
+            ...(await base()),
+            id: 'ok',
+            capture: await encryptPayload(JSON.stringify(marker), DEK),
+          },
+          {
+            ...(await base()),
+            id: 'bad-shape',
+            capture: await encryptPayload('{"v":1}', DEK),
+          },
+          {
+            ...(await base()),
+            id: 'bad-json',
+            capture: await encryptPayload('not json', DEK),
+          },
+          { ...(await base()), id: 'garbage', capture: 'not-ciphertext' },
+          { ...(await base()), id: 'none', capture: null },
+        ],
+        expense_splits: [],
+      },
+    });
+    const { getExpenses } =
+      await import('@/features/expenses/actions/expense-actions');
+    const result = await getExpenses();
+    expect(result.find((e) => e.id === 'ok')?.capture).toEqual(marker);
+    for (const id of ['bad-shape', 'bad-json', 'garbage', 'none'])
+      expect(result.find((e) => e.id === id)).not.toHaveProperty('capture');
+  });
+});

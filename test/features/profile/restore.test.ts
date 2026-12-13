@@ -58,6 +58,12 @@ const data: ExportData = {
       splitType: 'self',
       splits: [],
       kind: 'card_repayment',
+      capture: {
+        v: 1,
+        card: 'DBS Altitude',
+        at: '2026-01-06T12:00:00Z',
+        sgd: true,
+      },
     },
   ],
   salary: [salaryRow('2026-01', 5000, 1000)],
@@ -196,12 +202,17 @@ describe('buildRestorePayload', () => {
     expect(counts.expenses).toBe(2);
     const expenses = payload.expenses as {
       kind: string | null;
+      capture: string | null;
       splits: unknown[];
     }[];
     expect(expenses[0].kind).toBeNull();
     expect(expenses[0].splits).toHaveLength(1);
     expect(expenses[1].kind).toBe('enc(card_repayment)');
     expect(expenses[1].splits).toHaveLength(0);
+    expect(expenses[0].capture).toBeNull();
+    expect(expenses[1].capture).toBe(
+      `enc(${JSON.stringify({ v: 1, card: 'DBS Altitude', at: '2026-01-06T12:00:00Z', sgd: true })})`
+    );
   });
 
   it('writes the legacy salary summary from the typed lines and keeps the trade market', () => {

@@ -1,3 +1,5 @@
+import type { ExpenseCaptureMarker } from './lib/capture';
+
 export type ExpenseType =
   | 'bills'
   | 'charity'
@@ -34,4 +36,6 @@ export interface ExpenseData {
   splits: ExpenseSplitData[];
   // Absent means a plain expense.
   kind?: ExpenseKind;
+  // Set by the capture route; preserved on edit.
+  capture?: ExpenseCaptureMarker;
 }

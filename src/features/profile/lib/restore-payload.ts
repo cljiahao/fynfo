@@ -108,6 +108,9 @@ export function buildRestorePayload(
         expense.kind && expense.kind !== 'expense'
           ? encrypt(expense.kind)
           : null,
+      capture: expense.capture
+        ? encrypt(JSON.stringify(expense.capture))
+        : null,
       splits:
         expense.splitType === 'shared'
           ? expense.splits.map((split) => ({

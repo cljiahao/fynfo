@@ -629,3 +629,30 @@ it('accepts a kind on exported expenses and still reads files without one', () =
   };
   expect(reviewExportJson(JSON.stringify(bad)).ok).toBe(false);
 });
+
+it('validates the capture marker on exported expenses', () => {
+  const base = sample();
+  const marker = {
+    v: 1,
+    card: 'DBS Altitude',
+    at: '2026-10-08T12:00:00Z',
+    sgd: true,
+  };
+  const withCapture = (capture: unknown) =>
+    JSON.stringify({
+      ...base,
+      version: 6,
+      data: {
+        ...base.data,
+        merchantRules: [],
+        recurringTemplates: [],
+        expenses: base.data.expenses.map((e) => ({ ...e, capture })),
+      },
+    });
+  expect(reviewExportJson(withCapture(marker)).ok).toBe(true);
+  expect(reviewExportJson(withCapture({ ...marker, v: 2 })).ok).toBe(false);
+  expect(reviewExportJson(withCapture({ v: 1, card: 'x', sgd: true })).ok).toBe(
+    false
+  );
+  expect(reviewExportJson(JSON.stringify(base)).ok).toBe(true);
+});

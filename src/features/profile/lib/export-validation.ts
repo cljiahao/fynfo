@@ -47,6 +47,14 @@ const snapshot = z.strictObject({
     })
   ),
 });
+// Mirrors the expenses capture marker; importing the feature barrel here
+// creates a load-order cycle through the export review component.
+const captureMarker = z.strictObject({
+  v: z.literal(1),
+  card: z.string().min(1).max(200),
+  at: z.iso.datetime({ offset: true }),
+  sgd: z.boolean(),
+});
 const expense = z
   .strictObject({
     id: identity,
@@ -78,6 +86,7 @@ const expense = z
     kind: z
       .enum(['expense', 'refund', 'transfer', 'card_repayment'])
       .optional(),
+    capture: captureMarker.optional(),
   })
   .refine(
     (row) =>

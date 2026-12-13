@@ -580,3 +580,36 @@ describe('kind selector round trips', () => {
     expect(reuse).toBeDisabled();
   });
 });
+
+it('shows a Captured badge only for captured rows and keeps the marker on save', () => {
+  const save = vi.fn();
+  const capture = {
+    v: 1 as const,
+    card: 'DBS Altitude',
+    at: '2026-10-08T12:00:00Z',
+    sgd: true,
+  };
+  const renderRow = (data: ExpenseData) =>
+    render(
+      <table>
+        <tbody>
+          <EditableRow
+            row={data}
+            isNew={false}
+            peopleSuggestions={[]}
+            onSave={save}
+            onDelete={vi.fn()}
+          />
+        </tbody>
+      </table>
+    );
+  const plain = renderRow(row);
+  expect(screen.queryByText('Captured')).not.toBeInTheDocument();
+  plain.unmount();
+  renderRow({ ...row, capture });
+  expect(screen.getByText('Captured')).toBeInTheDocument();
+  const amount = screen.getByRole('spinbutton', { name: 'Amount (SGD)' });
+  fireEvent.change(amount, { target: { value: '91' } });
+  fireEvent.keyDown(amount, { key: 'Enter' });
+  expect(save).toHaveBeenCalledWith({ ...row, amount: 91, capture });
+});
