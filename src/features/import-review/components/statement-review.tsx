@@ -190,7 +190,10 @@ function StatementReviewBody({
       : cardLabelsForBank(cardMap ?? [], bankChoice);
   const cardLabel =
     bankChoice === 'auto'
-      ? cardChoice && cardLabels.includes(cardChoice)
+      ? cardChoice &&
+        cardLabels.includes(cardChoice) &&
+        (!resolvedBank ||
+          cardLabelsForBank(cardMap ?? [], resolvedBank).includes(cardChoice))
         ? cardChoice
         : null
       : resolveCardLabel(cardMap ?? [], bankChoice, cardChoice);

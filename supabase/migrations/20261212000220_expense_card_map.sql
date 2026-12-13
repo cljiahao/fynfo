@@ -1,4 +1,4 @@
--- Spec 217: encrypted per-user map from Wallet card names to statement card labels.
+-- Encrypted per-user map from Apple Wallet card names to statement card labels, used to match captured payments at import.
 BEGIN;
 
 CREATE TABLE public.expense_card_map (
