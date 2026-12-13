@@ -36,6 +36,10 @@ describe('parseCaptureFragment', () => {
     expect(parseCaptureFragment(hash({ cur: undefined }))?.sgd).toBe(true);
   });
 
+  it.each(['', '  '])('treats a blank currency %j as SGD', (cur) => {
+    expect(parseCaptureFragment(hash({ cur }))?.sgd).toBe(true);
+  });
+
   it('flags non-SGD currencies', () => {
     expect(parseCaptureFragment(hash({ cur: 'usd' }))?.sgd).toBe(false);
   });

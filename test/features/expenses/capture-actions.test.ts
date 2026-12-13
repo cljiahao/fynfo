@@ -1,7 +1,7 @@
 import { captureExpense } from '@/features/expenses/actions/capture-actions';
 import { deriveCaptureId } from '@/features/expenses/lib/capture-id';
 import { decryptPayload } from '@/lib/crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeFakeSupabase } from '../../helpers/fake-supabase';
 
 const dek = Buffer.alloc(32, 7);
@@ -27,7 +27,12 @@ function setup(options: Parameters<typeof makeFakeSupabase>[0] = {}) {
   return fake;
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-13T12:00:00+08:00'));
+});
+afterEach(() => vi.useRealTimers());
 
 describe('captureExpense', () => {
   it('encrypts the payload and marker, with plaintext limited to metadata', async () => {
@@ -79,6 +84,13 @@ describe('captureExpense', () => {
     expect(await captureExpense({ ...input, extra: 1 })).toEqual({
       status: 'invalid',
     });
+    expect(mocks.context).not.toHaveBeenCalled();
+  });
+
+  it('rejects a timestamp outside the capture window', async () => {
+    expect(
+      await captureExpense({ ...input, at: '2020-01-01T00:00:00.000Z' })
+    ).toEqual({ status: 'invalid' });
     expect(mocks.context).not.toHaveBeenCalled();
   });
 

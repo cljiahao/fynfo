@@ -18,6 +18,11 @@ const MS_PER_DAY = 86_400_000;
 const FUTURE_LIMIT_MS = MS_PER_DAY;
 const PAST_LIMIT_MS = 400 * MS_PER_DAY;
 
+function withinCaptureWindow(value: string): boolean {
+  const delta = Date.parse(value) - Date.now();
+  return delta <= FUTURE_LIMIT_MS && delta >= -PAST_LIMIT_MS;
+}
+
 /** URLSearchParams turns an unencoded `+08:00` offset into ` 08:00`. */
 function restoreOffsetPlus(value: string): string {
   return value.trim().replace(/ (\d{2}:\d{2})$/, '+$1');
@@ -41,11 +46,15 @@ export const captureFragmentSchema = z
       .refine((cents) => cents > 0),
     // A missing code means the Shortcut could not read one; treat it as SGD
     // rather than refusing the capture.
-    cur: z
-      .string()
-      .transform((value) => value.trim().toUpperCase())
-      .pipe(z.string().regex(/^[A-Z]{3}$/))
-      .optional(),
+    cur: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z
+        .string()
+        .transform((value) => value.trim().toUpperCase())
+        .pipe(z.string().regex(/^[A-Z]{3}$/))
+        .optional()
+    ),
     merchant: z.string().trim().min(1).max(256),
     card: z.string().trim().min(1).max(128),
     cat: z
@@ -59,10 +68,7 @@ export const captureFragmentSchema = z
       .string()
       .transform(restoreOffsetPlus)
       .pipe(z.iso.datetime({ offset: true }))
-      .refine((value) => {
-        const delta = Date.parse(value) - Date.now();
-        return delta <= FUTURE_LIMIT_MS && delta >= -PAST_LIMIT_MS;
-      }),
+      .refine(withinCaptureWindow),
   })
   .transform(({ amt, cur, ...rest }) => ({
     ...rest,
@@ -85,7 +91,7 @@ export const captureInputSchema = z.strictObject({
   merchant: z.string().trim().min(1).max(256),
   card: z.string().trim().min(1).max(128),
   type: z.enum(EXPENSE_TYPES as [ExpenseType, ...ExpenseType[]]),
-  at: z.iso.datetime({ offset: true }),
+  at: z.iso.datetime({ offset: true }).refine(withinCaptureWindow),
   sgd: z.boolean(),
   saveAsNew: z.boolean().default(false),
 });
