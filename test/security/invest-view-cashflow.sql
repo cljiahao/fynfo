@@ -22,7 +22,7 @@ BEGIN
   atlas := public.invest_api_create_caller(u1, 'atlas',
     ARRAY['summary:read','journal:meta','journal:append:decision','view:planning:read'], k);
   BEGIN
-    PERFORM public.invest_api_create_caller(u1, 'other', ARRAY['view:tax:read'], k);
+    PERFORM public.invest_api_create_caller(u1, 'other', ARRAY['view:unknown:read'], k);
     RAISE EXCEPTION 'REGRESSION: unknown view scope accepted';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM <> 'invalid scope' THEN RAISE; END IF;
@@ -43,7 +43,7 @@ BEGIN
   END IF;
   -- A scope that matches no view name still has no table to land in.
   BEGIN
-    PERFORM public.invest_api_publish_view(u1, full_caller, 'tax', 'sealed-x');
+    PERFORM public.invest_api_publish_view(u1, full_caller, 'unknown', 'sealed-x');
     RAISE EXCEPTION 'REGRESSION: unknown view published';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM <> 'invalid caller' THEN RAISE; END IF;
@@ -98,7 +98,7 @@ BEGIN
   -- The view CHECK accepts both names and nothing else.
   BEGIN
     INSERT INTO public.invest_views(user_id, caller_id, view, sealed)
-      VALUES (u1, planner, 'tax', 'sealed-x');
+      VALUES (u1, planner, 'unknown', 'sealed-x');
     RAISE EXCEPTION 'REGRESSION: view CHECK accepted an unknown view';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
@@ -109,12 +109,12 @@ BEGIN
   UPDATE public.invest_api_keys SET scopes = ARRAY['view:cashflow:read']
     WHERE caller_id = (SELECT id FROM public.invest_api_callers WHERE user_id = u1 AND name = 'atlas');
   BEGIN
-    UPDATE public.invest_api_callers SET scopes = ARRAY['view:tax:read'] WHERE id = planner;
+    UPDATE public.invest_api_callers SET scopes = ARRAY['view:unknown:read'] WHERE id = planner;
     RAISE EXCEPTION 'REGRESSION: callers scope CHECK accepted an unknown scope';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
   BEGIN
-    UPDATE public.invest_api_keys SET scopes = ARRAY['view:tax:read']
+    UPDATE public.invest_api_keys SET scopes = ARRAY['view:unknown:read']
       WHERE caller_id = (SELECT id FROM public.invest_api_callers WHERE user_id = u1 AND name = 'atlas');
     RAISE EXCEPTION 'REGRESSION: keys scope CHECK accepted an unknown scope';
   EXCEPTION WHEN check_violation THEN NULL;

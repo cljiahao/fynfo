@@ -214,3 +214,58 @@ describe('publishInvestmentViews: portfolio (spec 217)', () => {
     expect(publishView).not.toHaveBeenCalled();
   });
 });
+
+describe('publishInvestmentViews: tax (spec 218)', () => {
+  const TAX = {
+    v: 1,
+    as_of: '2026-12-12',
+    income_year: 2026,
+    ya: 2027,
+    estimate: true,
+    deadline: { date: '2026-12-31', days_left: 19 },
+    relief_value: {
+      per_dollar_pct: 7,
+      srs: { room: 15_300, tax_saved_if_filled: 780.5 },
+    },
+  };
+
+  it('seals tax only for active callers holding view:tax:read', async () => {
+    const atlas = caller([
+      'summary:read',
+      'view:planning:read',
+      'view:cashflow:read',
+      'view:portfolio:read',
+      'view:tax:read',
+    ]);
+    const older = caller(['summary:read', 'view:portfolio:read']);
+    const revoked = caller(['view:tax:read'], '2026-12-01');
+    stub = makeTableStub({
+      invest_api_callers: [atlas.row, older.row, revoked.row],
+    });
+    const result = await publishInvestmentViews({ tax: TAX });
+    expect(result).toEqual({ published: 1 });
+    const [, callerId, view, sealed] = publishView.mock.calls[0] as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    expect([callerId, view]).toEqual([atlas.row.id, 'tax']);
+    expect(JSON.parse(open(atlas.pair.privateKey, sealed).toString())).toEqual(
+      TAX
+    );
+  });
+
+  it('rejects a tax view that is not marked as an estimate or has unknown keys', async () => {
+    stub = makeTableStub({
+      invest_api_callers: [caller(['view:tax:read']).row],
+    });
+    await expect(
+      publishInvestmentViews({ tax: { ...TAX, estimate: false } })
+    ).rejects.toThrow();
+    await expect(
+      publishInvestmentViews({ tax: { ...TAX, advice: 'top up' } })
+    ).rejects.toThrow();
+    expect(publishView).not.toHaveBeenCalled();
+  });
+});

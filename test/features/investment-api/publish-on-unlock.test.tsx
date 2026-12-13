@@ -130,7 +130,20 @@ const buildCashflowView = vi.fn(
           owed_to_me: Array.isArray(input.salary) ? input.salary.length : 0,
         }
 );
-vi.mock('@/features/salary', () => ({ useSalaryRecords: () => salary }));
+// The tax view reads the salary page's stats hook and the saved reliefs.
+type Stats = { currentYear: number; ready: boolean };
+let ytdStats: Stats;
+let taxReliefs: Query;
+const useSalaryYtdStats = vi.fn(
+  (_records: unknown, _profile: unknown) => ytdStats
+);
+const useTaxReliefs = vi.fn((_year: number) => taxReliefs);
+vi.mock('@/features/salary', () => ({
+  useSalaryRecords: () => salary,
+  useSalaryYtdStats: (records: unknown, source: unknown) =>
+    useSalaryYtdStats(records, source),
+  useTaxReliefs: (year: number) => useTaxReliefs(year),
+}));
 vi.mock('@/features/recurring-expenses', () => ({
   useRecurringRulebookQuery: () => rulebook,
   singaporeToday: (now = new Date()) =>
@@ -168,6 +181,28 @@ vi.mock('@/features/investment-api/lib/view-portfolio', () => ({
   buildByClass: (snapshots: { id?: string }[]) => snapshots.at(-1)?.id ?? null,
 }));
 
+type TaxInput = {
+  today: string;
+  stats: Stats;
+  salaryLoaded: boolean;
+  reliefs?: unknown;
+};
+const buildTaxView = vi.fn((input: TaxInput) =>
+  input.stats.ready
+    ? {
+        v: 1,
+        as_of: input.today,
+        income_year: 2026,
+        ya: 2027,
+        estimate: true,
+        income_ytd: input.salaryLoaded ? { months_recorded: 11 } : undefined,
+      }
+    : null
+);
+vi.mock('@/features/investment-api/lib/view-tax', () => ({
+  buildTaxView: (input: TaxInput) => buildTaxView(input),
+}));
+
 const { usePublishSummaryOnUnlock } =
   await import('@/features/investment-api/hooks/use-publish-on-unlock');
 
@@ -177,6 +212,11 @@ beforeEach(() => {
   buildPlanningView.mockClear();
   buildCashflowView.mockClear();
   buildPortfolioView.mockClear();
+  buildTaxView.mockClear();
+  useSalaryYtdStats.mockClear();
+  useTaxReliefs.mockClear();
+  ytdStats = { currentYear: 2026, ready: false };
+  taxReliefs = loading;
   useStockPrices.mockClear();
   dividends = loading;
   prices = loading;
@@ -684,5 +724,95 @@ describe('usePublishSummaryOnUnlock: portfolio view (spec 217)', () => {
     renderHook(() => usePublishSummaryOnUnlock('u1'));
     expect(lastInput().trades).toBeUndefined();
     expect(portfolioCalls()).toHaveLength(0);
+  });
+});
+
+describe('usePublishSummaryOnUnlock: tax view (spec 218)', () => {
+  const RECORDS = [{ id: '2026-11' }];
+  function settleTax() {
+    salary = settled(RECORDS);
+    profile = settled({ birthYear: 1990 });
+    taxReliefs = settled([{ reliefKey: 'srs', amount: 1000 }]);
+    ytdStats = { currentYear: 2026, ready: true };
+  }
+  const taxCalls = () =>
+    mutateViews.mock.calls.filter(
+      (call) => (call[0] as { tax?: unknown }).tax !== undefined
+    );
+  const lastInput = () => buildTaxView.mock.calls.at(-1)?.[0] as TaxInput;
+
+  it('passes the salary records and the profile to the salary page hook, and reads its year', () => {
+    settleTax();
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(useSalaryYtdStats).toHaveBeenLastCalledWith(RECORDS, profile);
+    expect(useTaxReliefs).toHaveBeenLastCalledWith(2026);
+    expect(lastInput()).toEqual({
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      stats: ytdStats,
+      salaryLoaded: true,
+      reliefs: [{ reliefKey: 'srs', amount: 1000 }],
+    });
+    expect(taxCalls()).toHaveLength(1);
+  });
+
+  it('waits for the salary records to settle', () => {
+    settleTax();
+    salary = loading;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(buildTaxView).not.toHaveBeenCalled();
+    expect(taxCalls()).toHaveLength(0);
+    salary = settled(RECORDS);
+    rerender();
+    expect(taxCalls()).toHaveLength(1);
+  });
+
+  it('passes a failed salary read as no records and not loaded, and failed reliefs as unknown', () => {
+    settleTax();
+    salary = { isSuccess: false, isError: true, data: undefined };
+    taxReliefs = { isSuccess: false, isError: true, data: undefined };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(useSalaryYtdStats).toHaveBeenLastCalledWith([], profile);
+    expect(lastInput().salaryLoaded).toBe(false);
+    expect(lastInput().reliefs).toBeUndefined();
+    expect(taxCalls()).toHaveLength(1);
+  });
+
+  it('does not publish while the builder is still waiting for the profile or reliefs', () => {
+    settleTax();
+    ytdStats = { currentYear: 2026, ready: false };
+    renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(buildTaxView).toHaveBeenCalled();
+    expect(taxCalls()).toHaveLength(0);
+  });
+
+  it('builds on the Singapore day and republishes when it rolls over', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-12T15:55:00Z'));
+    settleTax();
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(lastInput().today).toBe('2026-12-12');
+    expect(taxCalls()).toHaveLength(1);
+    rerender();
+    expect(taxCalls()).toHaveLength(1);
+    act(() => {
+      vi.setSystemTime(new Date('2026-12-12T16:05:00Z'));
+      vi.advanceTimersByTime(10 * 60 * 1000);
+    });
+    expect(lastInput().today).toBe('2026-12-13');
+    expect(taxCalls()).toHaveLength(2);
+  });
+
+  it('publishes tax on its own and retries one that sealed for nobody', () => {
+    settleTax();
+    viewsResult = 0;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    expect(taxCalls()).toHaveLength(1);
+    expect(Object.keys(taxCalls()[0]?.[0] as object)).toEqual(['tax']);
+    viewsResult = 1;
+    salary = { isSuccess: false, isError: true, data: undefined };
+    rerender();
+    expect(taxCalls()).toHaveLength(2);
+    rerender();
+    expect(taxCalls()).toHaveLength(2);
   });
 });

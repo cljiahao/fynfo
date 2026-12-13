@@ -64,7 +64,8 @@ type Scope =
   | 'journal:append:decision'
   | 'view:planning:read'
   | 'view:cashflow:read'
-  | 'view:portfolio:read';
+  | 'view:portfolio:read'
+  | 'view:tax:read';
 
 function authed(scopes: Scope[]) {
   return {
@@ -324,6 +325,55 @@ describe('GET /api/v1/views/portfolio (spec 217)', () => {
     rpc.authenticateKey.mockResolvedValue(authed(['view:portfolio:read']));
     rpc.getSealedView.mockResolvedValue(null);
     expect((await portfolioRequest()).status).toBe(404);
+  });
+});
+
+describe('GET /api/v1/views/tax (spec 218)', () => {
+  const taxRequest = () =>
+    getView(signed('GET', '/api/v1/views/tax', ''), {
+      params: Promise.resolve({ view: 'tax' }),
+    });
+
+  it('returns the sealed tax view for a key holding view:tax:read', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:tax:read']));
+    rpc.getSealedView.mockResolvedValue({
+      sealed: 't1',
+      publishedAt: '2026-12-12T00:00:00Z',
+    });
+    const response = await taxRequest();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      view: 'tax',
+      sealed: 't1',
+      published_at: '2026-12-12T00:00:00Z',
+    });
+    expect(rpc.getSealedView).toHaveBeenCalledWith(CALLER_ID, 'tax');
+    expect(rpc.writeAudit).toHaveBeenCalledWith(
+      CALLER_ID,
+      KEY_ID,
+      'GET /api/v1/views/tax',
+      200
+    );
+  });
+
+  it('is 403 for a key holding the summary and the other views but not view:tax:read', async () => {
+    rpc.authenticateKey.mockResolvedValue(
+      authed([
+        'summary:read',
+        'view:planning:read',
+        'view:cashflow:read',
+        'view:portfolio:read',
+      ])
+    );
+    const response = await taxRequest();
+    expect(response.status).toBe(403);
+    expect(rpc.getSealedView).not.toHaveBeenCalled();
+  });
+
+  it('is 404 when no tax view is published', async () => {
+    rpc.authenticateKey.mockResolvedValue(authed(['view:tax:read']));
+    rpc.getSealedView.mockResolvedValue(null);
+    expect((await taxRequest()).status).toBe(404);
   });
 });
 
