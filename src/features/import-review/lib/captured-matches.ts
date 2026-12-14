@@ -12,6 +12,8 @@ export interface CapturedMatchRow {
   key: string;
   row: StatementCandidate;
   input: Pick<ImportedExpenseInput, 'bank' | 'cents' | 'date'>;
+  /** Already saved or attempted: it competes for a capture but is never matched. */
+  claimOnly?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -137,6 +139,7 @@ export function capturedImportMatches(
   for (const entry of eligibleRows) {
     const options = candidates.get(entry.key) ?? [];
     const capture = options[0];
+    if (entry.claimOnly) continue;
     if (options.length !== 1 || claims.get(capture.id)?.length !== 1) continue;
     const prior = existing.get(entry.key);
     if (prior && !sameSavedExpense(prior, capture)) continue;

@@ -127,6 +127,28 @@ export function useStatementSave(
   const [run, setRun] = useState<SaveRun | null>(null);
   const [complete, setComplete] = useState(false);
   const [message, setMessage] = useState('');
+  // Matches and the checks behind them belong to the card they were made for.
+  const [labelSeen, setLabelSeen] = useState(capture.cardLabel);
+  if (labelSeen !== capture.cardLabel) {
+    setLabelSeen(capture.cardLabel);
+    const restore = Object.keys(capturedMatches).filter(
+      (key) => !undone.has(key) && resolutions[key] === 'skip'
+    );
+    setCapturedMatches({});
+    setUndone(new Set());
+    setCaptureLog([]);
+    if (restore.length) {
+      setResolutions(
+        Object.fromEntries(
+          Object.entries(resolutions).filter(([key]) => !restore.includes(key))
+        )
+      );
+      setSelection((current) => [
+        ...current,
+        ...restore.filter((key) => !current.includes(key)),
+      ]);
+    }
+  }
 
   function updateAttempts(next: Record<string, Attempt>) {
     attemptsRef.current = next;
@@ -210,8 +232,10 @@ export function useStatementSave(
     entries.length > 0 &&
     entries.length <= IMPORT_SAVE_LIMIT &&
     entries.every((entry) => entry.input !== null);
+  const checkKey = (input: ImportedExpenseInput) =>
+    `${capture.cardLabel ?? ''}|${signatureOf(input)}`;
   const isChecked = (key: string, input: ImportedExpenseInput | null) =>
-    !!input && checks[key] === signatureOf(input);
+    !!input && checks[key] === checkKey(input);
   const partners = statementImportMatches(
     liveRows.flatMap((row) => {
       if (resolutions[row.id] === 'skip') return [];
@@ -435,8 +459,15 @@ export function useStatementSave(
       const captured = capturedImportMatches(
         liveRows.flatMap((row) => {
           const input = inputById.get(row.id);
-          return input && !attemptsRef.current[row.id]
-            ? [{ key: row.id, row, input }]
+          return input
+            ? [
+                {
+                  key: row.id,
+                  row,
+                  input,
+                  claimOnly: !!attemptsRef.current[row.id],
+                },
+              ]
             : [];
         }),
         captures,
@@ -451,7 +482,7 @@ export function useStatementSave(
       const dropped = new Set<string>();
       let count = 0;
       for (const { key, input } of targets) {
-        nextChecks[key] = signatureOf(input);
+        nextChecks[key] = checkKey(input);
         delete nextResolutions[key];
         delete nextCaptured[key];
         const match = found.get(input.id);

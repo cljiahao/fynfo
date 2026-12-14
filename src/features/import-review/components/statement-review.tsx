@@ -85,6 +85,7 @@ import { StatementReconciliationNotice } from './statement-reconciliation-notice
 import { StatementRowCard, type ReviewedRow } from './statement-row-card';
 import { StatementSourceForm } from './statement-source-form';
 import { StatementViewer } from './statement-viewer';
+import { UnmatchedCaptures } from './unmatched-captures';
 
 interface ExtractedStatement {
   lines: StatementLine[];
@@ -1073,6 +1074,9 @@ function StatementReviewBody({
                   </span>
                 </div>
                 <CapturedMatchSummary save={save} />
+                {save.selection.length === 0 && save.autoMatched.length > 0 && (
+                  <UnmatchedCaptures groups={save.unmatchedCaptures} />
+                )}
                 <div className="flex-1">
                   {!hidden && filteredRows.length === 0 && (
                     <p className="text-muted-foreground p-3 text-sm">
