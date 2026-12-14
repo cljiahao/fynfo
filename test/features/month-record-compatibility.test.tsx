@@ -183,9 +183,10 @@ it('preserves legacy schemas and version3 export keys including scenario source 
     scenarios: decryptedRecords,
     merchantRules: [],
     recurringTemplates: [],
+    cardMap: [],
   };
   const envelope = buildExportEnvelope(data, '2026-10-10T00:00:00Z');
-  expect(envelope.version).toBe(6);
+  expect(envelope.version).toBe(7);
   expect(JSON.parse(JSON.stringify(envelope))).toMatchObject({
     data: {
       snapshots: [{ id: '0000-01' }, { id: '2026-02' }],

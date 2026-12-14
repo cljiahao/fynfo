@@ -16,9 +16,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
-  cardLabelsForBank,
   IMPORT_SAVE_LIMIT,
-  resolveCardLabel,
   useCardMap,
   useDistinctPeople,
   type ExpenseSplitData,
@@ -53,6 +51,7 @@ import {
   STATEMENT_ROWS_PER_PAGE,
 } from '../constants';
 import { useStatementSave } from '../hooks/use-statement-save';
+import { selectCardLabel } from '../lib/card-label';
 import { transferPairHints } from '../lib/import-selection';
 import type { LocalStatementPdf } from '../lib/local-pdf';
 import { applyRulesToStatement } from '../lib/merchant-rules';
@@ -76,6 +75,7 @@ import type {
   StatementLine,
   StatementTotalBlock,
 } from '../types';
+import { CapturedMatchSummary } from './captured-match-summary';
 import { ImportActionBar } from './import-action-bar';
 import { ImportComplete } from './import-complete';
 import { ImportOutcome } from './import-outcome';
@@ -184,20 +184,18 @@ function StatementReviewBody({
   const [ruleDraft, setRuleDraft] = useState<MerchantRule | null>(null);
   // Rows stay empty until a bank resolves, so the fallback is never saved.
   const bank = resolvedBank ?? 'uob';
-  const cardLabels =
-    bankChoice === 'auto'
-      ? [...new Set((cardMap ?? []).map((entry) => entry.cardLabel))]
-      : cardLabelsForBank(cardMap ?? [], bankChoice);
-  const cardLabel =
-    bankChoice === 'auto'
-      ? cardChoice &&
-        cardLabels.includes(cardChoice) &&
-        (!resolvedBank ||
-          cardLabelsForBank(cardMap ?? [], resolvedBank).includes(cardChoice))
-        ? cardChoice
-        : null
-      : resolveCardLabel(cardMap ?? [], bankChoice, cardChoice);
-  const save = useStatementSave(rows, bank, { from, to });
+  const { labels: cardLabels, label: cardLabel } = selectCardLabel(
+    cardMap ?? [],
+    bankChoice,
+    resolvedBank,
+    cardChoice
+  );
+  const save = useStatementSave(
+    rows,
+    bank,
+    { from, to },
+    { cardLabel, cardMap: cardMap ?? [] }
+  );
   useEffect(() => {
     if (hidden || !canReveal() || save.busy || merchant.stage !== 'ready')
       return;
@@ -589,6 +587,9 @@ function StatementReviewBody({
   }
   function changeBank(next: StatementBankChoice) {
     if (!canReveal()) return;
+    // A card label belongs to one bank, so it cannot survive a return to
+    // Auto-detect.
+    if (next === 'auto') setCardChoice(null);
     if (extracted.current) {
       reparse(next);
       return;
@@ -1071,6 +1072,7 @@ function StatementReviewBody({
                     {liveFilteredCount === 1 ? '' : 's'}
                   </span>
                 </div>
+                <CapturedMatchSummary save={save} />
                 <div className="flex-1">
                   {!hidden && filteredRows.length === 0 && (
                     <p className="text-muted-foreground p-3 text-sm">

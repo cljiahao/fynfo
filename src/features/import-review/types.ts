@@ -76,5 +76,12 @@ export interface StatementLineBox {
 }
 export type DuplicateMatch =
   | { kind: 'saved'; date: string; item: string; amount: number }
+  | {
+      kind: 'captured';
+      expenseId: string;
+      date: string;
+      item: string;
+      amount: number;
+    }
   | { kind: 'statement'; rowId: string };
 export type DuplicateResolution = 'keep' | 'skip' | 'amend';

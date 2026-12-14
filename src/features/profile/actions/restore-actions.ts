@@ -11,7 +11,11 @@ import {
 } from '../lib/restore-payload';
 
 export type RestoreOutcome =
-  | { status: 'restored'; counts: RestorePayloadCounts }
+  | {
+      status: 'restored';
+      counts: RestorePayloadCounts;
+      cardMapFailed?: true;
+    }
   | { status: 'not_empty' }
   | { status: 'locked' }
   | { status: 'invalid' }
@@ -46,16 +50,40 @@ export async function restorePersonalData(
   }
 
   try {
-    const { payload, counts } = buildRestorePayload(parsed.envelope, {
-      encrypt: (plain) => encryptPayload(plain, context.dek),
-      newId: randomUUID,
-    });
+    const { payload, counts, cardMapPayload } = buildRestorePayload(
+      parsed.envelope,
+      {
+        encrypt: (plain) => encryptPayload(plain, context.dek),
+        newId: randomUUID,
+      }
+    );
     const { error } = await context.supabase.rpc('restore_personal_data', {
       p_payload: payload,
     });
     if (error) {
       logger.error({ context: 'restore', code: error.code }, 'restore failed');
       return { status: error.code === NOT_EMPTY_CODE ? 'not_empty' : 'failed' };
+    }
+    if (cardMapPayload) {
+      // The card map is a separate table the RPC does not cover; losing it
+      // must not report the whole restore as failed.
+      const { error: mapError } = await context.supabase
+        .from('expense_card_map')
+        .upsert(
+          {
+            user_id: context.userId,
+            payload: cardMapPayload,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
+      if (mapError) {
+        logger.error(
+          { context: 'restore', code: mapError.code },
+          'card map restore failed'
+        );
+        return { status: 'restored', counts, cardMapFailed: true };
+      }
     }
     return { status: 'restored', counts };
   } catch {

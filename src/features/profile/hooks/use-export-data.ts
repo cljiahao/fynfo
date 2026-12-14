@@ -8,7 +8,7 @@ import {
   getSnapshots,
 } from '@/features/assets';
 import { getDividends, getTrades } from '@/features/equity';
-import { getExpenses } from '@/features/expenses';
+import { getCardMap, getExpenses } from '@/features/expenses';
 import { getMerchantRulebook } from '@/features/merchant-rules';
 import { getRecurringRulebook } from '@/features/recurring-expenses';
 import { getAllTaxReliefs, getSalaryRecords } from '@/features/salary';
@@ -70,6 +70,7 @@ export function useExportData() {
         scenarios,
         merchantRulebook,
         recurringRulebook,
+        cardMap,
       ] = await Promise.all([
         getProfile(),
         getSnapshots(),
@@ -82,6 +83,7 @@ export function useExportData() {
         getScenarios(),
         getMerchantRulebook(),
         getRecurringRulebook(),
+        getCardMap(),
       ]);
 
       if (!mounted.current || !canReveal() || getHideEpoch() !== exportEpoch)
@@ -99,6 +101,7 @@ export function useExportData() {
           scenarios,
           merchantRules: merchantRulebook?.payload.rules ?? [],
           recurringTemplates: recurringRulebook?.payload.templates ?? [],
+          cardMap,
         },
         new Date().toISOString()
       );

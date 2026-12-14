@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { STATEMENT_BANKS } from '../constants';
 import type { useStatementSave } from '../hooks/use-statement-save';
 import type { StatementBank, StatementPeriod } from '../types';
+import { UnmatchedCaptures } from './unmatched-captures';
 
 interface ImportCompleteProps {
   save: ReturnType<typeof useStatementSave>;
@@ -47,12 +48,20 @@ export function ImportComplete({
           SGD {mask(save.savedTotal.toFixed(2))} from your {bankLabel}{' '}
           statement, {period.from} to {period.to}.
         </p>
+        {save.autoMatched.length > 0 && (
+          <p className="text-muted-foreground text-sm">
+            {save.autoMatched.length} row
+            {save.autoMatched.length === 1 ? '' : 's'} matched Apple Pay
+            captures and were not saved.
+          </p>
+        )}
         {(save.kept > 0 || save.skipped > 0) && (
           <p className="text-muted-foreground text-sm">
             Possible duplicates: {save.kept} kept, {save.skipped} skipped.
           </p>
         )}
       </div>
+      <UnmatchedCaptures groups={save.unmatchedCaptures} />
       <div className="flex flex-wrap justify-center gap-2">
         <DialogClose asChild>
           <Button ref={done} type="button">

@@ -45,6 +45,7 @@ const state = vi.hoisted(() => ({
   scenarios: vi.fn(),
   merchantRules: vi.fn(),
   recurringTemplates: vi.fn(),
+  cardMap: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }));
@@ -57,7 +58,11 @@ vi.mock('@/features/equity', () => ({
   getTrades: state.trades,
   getDividends: state.dividends,
 }));
-vi.mock('@/features/expenses', () => ({ getExpenses: state.expenses }));
+vi.mock('@/features/expenses', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/expenses')>()),
+  getExpenses: state.expenses,
+  getCardMap: state.cardMap,
+}));
 vi.mock('@/features/salary', () => ({
   getAllTaxReliefs: state.taxReliefs,
   getSalaryRecords: state.salary,
@@ -89,8 +94,16 @@ const EMPTY: ExportData = {
   scenarios: [],
   merchantRules: [],
   recurringTemplates: [],
+  cardMap: [],
 };
 const NONEMPTY: ExportData = {
+  cardMap: [
+    {
+      walletCard: 'Synthetic Wallet Card',
+      bank: 'dbs',
+      cardLabel: 'Synthetic Card',
+    },
+  ],
   recurringTemplates: [
     {
       definition: {
@@ -291,7 +304,7 @@ it.each([
       PASS
     );
     expect(parsed).toEqual({
-      version: 6,
+      version: 7,
       app: 'fynfo',
       exportedAt: expect.any(String),
       data,
@@ -323,7 +336,7 @@ it('omits internal snapshot identity and lossless revision from the export', asy
     PASS
   );
   expect(parsed).toEqual({
-    version: 6,
+    version: 7,
     app: 'fynfo',
     exportedAt: expect.any(String),
     data: NONEMPTY,

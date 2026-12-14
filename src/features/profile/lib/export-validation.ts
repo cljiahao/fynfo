@@ -1,3 +1,4 @@
+import { cardMapSchema } from '@/features/expenses';
 import { merchantRulesSchema } from '@/features/merchant-rules';
 import { recurringTemplatesSchema } from '@/features/recurring-expenses';
 import { z } from 'zod';
@@ -221,6 +222,11 @@ const currentData = z.strictObject({
   merchantRules: merchantRulesSchema,
   recurringTemplates: recurringTemplatesSchema,
 });
+const cardMapData = z.strictObject({
+  ...currentData.shape,
+  cardMap: cardMapSchema,
+});
+
 export const exportEnvelopeSchema = z.discriminatedUnion('version', [
   z.strictObject({
     version: z.literal(1),
@@ -267,10 +273,16 @@ export const exportEnvelopeSchema = z.discriminatedUnion('version', [
     exportedAt: timestamp,
     data: currentData,
   }),
+  z.strictObject({
+    version: z.literal(7),
+    app: z.literal('fynfo'),
+    exportedAt: timestamp,
+    data: cardMapData,
+  }),
 ]);
 
 export interface ExportReviewSummary {
-  version: 1 | 2 | 3 | 4 | 5 | 6;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   exportedAt: string;
   counts: Record<ExportReviewDomain, number | null>;
   warnings: string[];
@@ -330,7 +342,7 @@ export function parseExportJson(content: string): ExportParseResult {
       ok: false,
       error: label
         ? `${label} contains unsupported or invalid fields. Check that domain in the original export; no records were changed.`
-        : 'This file does not match a supported Fynfo export (versions 1–6). Check its version and required fields; no records were changed.',
+        : 'This file does not match a supported Fynfo export (versions 1–7). Check its version and required fields; no records were changed.',
     };
   }
   const { data, version, exportedAt } = result.data;
@@ -339,6 +351,7 @@ export function parseExportJson(content: string): ExportParseResult {
   const merchantRules = 'merchantRules' in data ? data.merchantRules : [];
   const recurringTemplates =
     'recurringTemplates' in data ? data.recurringTemplates : [];
+  const cardMap = 'cardMap' in data ? data.cardMap : [];
   const counts: ExportReviewSummary['counts'] = {
     profile: data.profile === null ? 0 : 1,
     snapshots: data.snapshots.length,
@@ -351,6 +364,7 @@ export function parseExportJson(content: string): ExportParseResult {
     scenarios: version < 3 ? null : scenarios.length,
     merchantRules: version < 4 ? null : merchantRules.length,
     recurringTemplates: version < 5 ? null : recurringTemplates.length,
+    cardMap: version < 7 ? null : cardMap.length,
   };
   const rows =
     Object.values(counts).reduce<number>(
@@ -391,6 +405,7 @@ export function parseExportJson(content: string): ExportParseResult {
   if (version < 3) warnings.push(EXPORT_REVIEW_WARNINGS.scenarios);
   if (version < 4) warnings.push(EXPORT_REVIEW_WARNINGS.merchantRules);
   if (version < 5) warnings.push(EXPORT_REVIEW_WARNINGS.recurringTemplates);
+  if (version < 7) warnings.push(EXPORT_REVIEW_WARNINGS.cardMap);
   return {
     ok: true,
     summary: { version, exportedAt, counts, warnings },

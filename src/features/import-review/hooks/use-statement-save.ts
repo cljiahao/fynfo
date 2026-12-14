@@ -7,12 +7,20 @@ import {
   IMPORT_SAVE_LIMIT,
   IMPORT_SAVE_MAX_BYTES,
   insertImportedExpenses,
+  type CardMapEntry,
+  type ExpenseData,
   type ImportedExpenseInput,
   type ImportExpenseOutcome,
 } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect, useRef, useState } from 'react';
+import {
+  capturedImportMatches,
+  unmatchedCaptures as findUnmatchedCaptures,
+  shiftDate,
+  type CapturedMatch,
+} from '../lib/captured-matches';
 import { checkImportOutcome } from '../lib/import-outcomes';
 import {
   createImportInput,
@@ -66,10 +74,24 @@ function readSavedAround(inputs: ImportedExpenseInput[]) {
   );
 }
 
+export interface CaptureContext {
+  cardLabel: string | null;
+  cardMap: readonly CardMapEntry[];
+}
+const NO_CAPTURE: CaptureContext = { cardLabel: null, cardMap: [] };
+
+/** Saved expenses that carry a capture marker, one day beyond the period. */
+function readCapturesAround(period: StatementPeriod) {
+  return withImportDeadline(
+    getExpensesInRange(shiftDate(period.from, -1), shiftDate(period.to, 1))
+  ).then((saved) => saved.filter((expense) => expense.capture));
+}
+
 export function useStatementSave(
   rows: StatementCandidate[],
   bank: StatementBank,
-  period: StatementPeriod
+  period: StatementPeriod,
+  capture: CaptureContext = NO_CAPTURE
 ) {
   const privacy = useAmountVisibility();
   const { canReveal, hidden } = privacy;
@@ -90,6 +112,12 @@ export function useStatementSave(
   const [savedMatches, setSavedMatches] = useState<Record<string, SavedMatch>>(
     {}
   );
+  const [capturedMatches, setCapturedMatches] = useState<
+    Record<string, CapturedMatch>
+  >({});
+  // Rows the user took back from an auto-match; they never auto-match again.
+  const [undone, setUndone] = useState<ReadonlySet<string>>(new Set());
+  const [captureLog, setCaptureLog] = useState<ExpenseData[]>([]);
   const [resolutions, setResolutions] = useState<
     Record<string, DuplicateResolution>
   >({});
@@ -196,10 +224,21 @@ export function useStatementSave(
     if (!isChecked(key, inputById.get(key) ?? null)) return null;
     const partner = partners.get(key);
     return (
+      capturedMatches[key] ??
       savedMatches[key] ??
       (partner ? { kind: 'statement', rowId: partner } : null)
     );
   }
+  const autoMatched = liveRows.flatMap((row) => {
+    const match = capturedMatches[row.id];
+    return match &&
+      !undone.has(row.id) &&
+      resolutions[row.id] === 'skip' &&
+      isChecked(row.id, inputById.get(row.id) ?? null)
+      ? [{ row, match }]
+      : [];
+  });
+  const autoMatchedIds = new Set(autoMatched.map(({ row }) => row.id));
   const pending = entries.filter(
     ({ row, input }) =>
       !isChecked(row.id, input) || resolutions[row.id] === 'amend'
@@ -230,11 +269,18 @@ export function useStatementSave(
   function toggle(row: StatementCandidate) {
     if (!privacy.canReveal() || running.current || attemptsRef.current[row.id])
       return;
+    if (autoMatchedIds.has(row.id)) {
+      undoCaptured(row.id);
+      return;
+    }
     if (selection.includes(row.id)) {
       setSelection(selection.filter((key) => key !== row.id));
       return;
     }
     if (needsConfirmation(row)) return;
+    // Selecting a row the user has seen auto-matched is a decision to import it.
+    if (capturedMatches[row.id])
+      setUndone((current) => new Set(current).add(row.id));
     setSelection([...selection, row.id]);
     if (resolutions[row.id] === 'skip') {
       const next = { ...resolutions };
@@ -273,6 +319,7 @@ export function useStatementSave(
     setResolutions(drop);
     setChecks(drop);
     setSavedMatches(drop);
+    setCapturedMatches(drop);
     return true;
   }
   function restore(row: StatementCandidate) {
@@ -286,6 +333,20 @@ export function useStatementSave(
   function clearSelection() {
     if (!privacy.canReveal() || running.current) return;
     setSelection([]);
+  }
+  function undoCaptured(key: string) {
+    if (
+      !privacy.canReveal() ||
+      running.current ||
+      attemptsRef.current[key] ||
+      !autoMatchedIds.has(key)
+    )
+      return;
+    setUndone((current) => new Set(current).add(key));
+    setResolutions((current) => ({ ...current, [key]: 'keep' }));
+    setSelection((current) =>
+      current.includes(key) ? current : [...current, key]
+    );
   }
   function resolve(key: string, choice: DuplicateResolution) {
     if (!privacy.canReveal() || running.current || attemptsRef.current[key])
@@ -355,31 +416,71 @@ export function useStatementSave(
     const { op, epoch } = begin('check');
     try {
       const saved = await readSavedAround(targets.map(({ input }) => input));
+      const captures = capture.cardLabel
+        ? await readCapturesAround(period)
+        : [];
       if (!valid(op, epoch)) return;
       const found = savedImportMatches(
         targets.map(({ input }) => input),
         saved
       );
+      const existing = new Map<string, DuplicateMatch>();
+      for (const { key, input } of targets) {
+        const match = found.get(input.id);
+        const partner = partners.get(key);
+        if (match) existing.set(key, match);
+        else if (partner)
+          existing.set(key, { kind: 'statement', rowId: partner });
+      }
+      const captured = capturedImportMatches(
+        liveRows.flatMap((row) => {
+          const input = inputById.get(row.id);
+          return input && !attemptsRef.current[row.id]
+            ? [{ key: row.id, row, input }]
+            : [];
+        }),
+        captures,
+        capture.cardLabel,
+        capture.cardMap,
+        existing
+      );
       const nextChecks = { ...checks };
       const nextMatches = { ...savedMatches };
+      const nextCaptured = { ...capturedMatches };
       const nextResolutions = { ...resolutions };
+      const dropped = new Set<string>();
       let count = 0;
       for (const { key, input } of targets) {
         nextChecks[key] = signatureOf(input);
         delete nextResolutions[key];
+        delete nextCaptured[key];
         const match = found.get(input.id);
+        const auto = undone.has(key) ? undefined : captured.get(key);
+        if (auto) {
+          nextCaptured[key] = auto;
+          nextResolutions[key] = 'skip';
+          delete nextMatches[key];
+          dropped.add(key);
+          continue;
+        }
         if (match) nextMatches[key] = match;
         else delete nextMatches[key];
         if (match || partners.has(key)) count++;
       }
       setChecks(nextChecks);
       setSavedMatches(nextMatches);
+      setCapturedMatches(nextCaptured);
       setResolutions(nextResolutions);
+      setCaptureLog(captures);
+      if (dropped.size)
+        setSelection((current) => current.filter((key) => !dropped.has(key)));
       // The action bar reports open duplicates live; a stored count goes stale.
       setMessage(
-        count
-          ? ''
-          : 'No possible matches found in this read. Concurrent or overlapping imports can still duplicate purchases.'
+        dropped.size
+          ? `${dropped.size} row${dropped.size === 1 ? '' : 's'} matched Apple Pay captures and will not be saved. Undo any you want imported.`
+          : count
+            ? ''
+            : 'No possible matches found in this read. Concurrent or overlapping imports can still duplicate purchases.'
       );
     } catch {
       if (valid(op, epoch))
@@ -574,6 +675,9 @@ export function useStatementSave(
     setConfirmed(new Set());
     setChecks({});
     setSavedMatches({});
+    setCapturedMatches({});
+    setUndone(new Set());
+    setCaptureLog([]);
     setResolutions({});
     setMessage('');
     setBusy(false);
@@ -610,8 +714,19 @@ export function useStatementSave(
     openDuplicates,
     duplicateCount: matched.length,
     kept: attempted.filter((key) => resolutions[key] === 'keep').length,
-    skipped: Object.values(resolutions).filter((choice) => choice === 'skip')
-      .length,
+    skipped: Object.entries(resolutions).filter(
+      ([key, choice]) => choice === 'skip' && !autoMatchedIds.has(key)
+    ).length,
+    autoMatched,
+    isAutoMatched: (key: string) => autoMatchedIds.has(key),
+    undoCaptured,
+    unmatchedCaptures: findUnmatchedCaptures(
+      captureLog,
+      new Set(autoMatched.map(({ match }) => match.expenseId)),
+      capture.cardLabel,
+      capture.cardMap,
+      period
+    ),
     progress: run && {
       done: run.keys.filter(
         (key) =>

@@ -64,7 +64,7 @@ it('opens a sealed file with its passphrase and summarizes without writing', asy
     )
   ).toBeVisible();
   expect(screen.getByText('Saved planning scenarios')).toBeVisible();
-  expect(screen.getByText(/versions 1–6/i)).toBeVisible();
+  expect(screen.getByText(/versions 1–7/i)).toBeVisible();
   expect(screen.queryByText('Synthetic market')).not.toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: /restore/i })

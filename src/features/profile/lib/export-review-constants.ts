@@ -17,6 +17,7 @@ export const EXPORT_REVIEW_DOMAINS = [
   { key: 'scenarios', label: 'Saved planning scenarios' },
   { key: 'merchantRules', label: 'Merchant rules' },
   { key: 'recurringTemplates', label: 'Recurring templates' },
+  { key: 'cardMap', label: 'Card map' },
 ] as const;
 
 export type ExportReviewDomain = (typeof EXPORT_REVIEW_DOMAINS)[number]['key'];
@@ -27,4 +28,5 @@ export const EXPORT_REVIEW_WARNINGS = {
   merchantRules: 'Versions 1–3 do not include merchant rules.',
   recurringTemplates:
     'Versions 1–4 do not include recurring templates or occurrence history.',
+  cardMap: 'Versions 1–6 do not include the Apple Pay card map.',
 } as const;

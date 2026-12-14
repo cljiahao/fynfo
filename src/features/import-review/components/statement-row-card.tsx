@@ -114,6 +114,7 @@ export function StatementRowCard({
   const resolution = save.resolutionFor(row.id);
   const partner =
     match?.kind === 'statement' ? describeRow(match.rowId) : undefined;
+  const autoMatched = save.isAutoMatched(row.id);
   if (save.isRemoved(row.id))
     return (
       <div
@@ -159,9 +160,13 @@ export function StatementRowCard({
       {!hidden && match && (
         <div className="border-warning bg-warning-subtle space-y-2 rounded-md border p-3 text-sm">
           <p className="text-warning-strong font-medium">
-            {match.kind === 'saved'
-              ? 'Possible duplicate: this purchase may already be in your expenses.'
-              : 'Possible duplicate: this purchase appears twice in this statement.'}
+            {match.kind === 'captured'
+              ? autoMatched
+                ? 'Matched to an Apple Pay capture: this row will not be saved.'
+                : 'Possible duplicate: this matches an Apple Pay capture already in your expenses.'
+              : match.kind === 'saved'
+                ? 'Possible duplicate: this purchase may already be in your expenses.'
+                : 'Possible duplicate: this purchase appears twice in this statement.'}
           </p>
           <dl className="grid gap-2 sm:grid-cols-2">
             <div className="bg-background min-w-0 rounded-md border p-2">
@@ -174,7 +179,9 @@ export function StatementRowCard({
             </div>
             <div className="bg-background min-w-0 rounded-md border p-2">
               <dt className="text-muted-foreground text-xs font-medium">
-                {match.kind === 'saved' ? (
+                {match.kind === 'captured' ? (
+                  'Captured expense'
+                ) : match.kind === 'saved' ? (
                   'Already saved'
                 ) : (
                   <Button
@@ -189,44 +196,60 @@ export function StatementRowCard({
                 )}
               </dt>
               <dd className="break-words">
-                {match.kind === 'saved'
+                {match.kind !== 'statement'
                   ? `${match.date} · ${match.item} · SGD ${match.amount.toFixed(2)}`
                   : `${partner?.date} · ${partner?.description} · SGD ${partner?.amount}`}
               </dd>
             </div>
           </dl>
-          <div
-            id={`${controlId}-${row.id}-resolution`}
-            role="group"
-            aria-label={`Duplicate decision for row ${number}`}
-            className="flex flex-wrap gap-1"
-          >
-            {DUPLICATE_RESOLUTIONS.map((choice) => (
+          {autoMatched ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-muted-foreground">
+                The captured expense stays your record.
+              </p>
               <Button
-                key={choice.value}
                 type="button"
                 size="sm"
-                variant={resolution === choice.value ? 'default' : 'outline'}
-                aria-pressed={resolution === choice.value}
-                onClick={() => {
-                  if (!canReveal()) return;
-                  save.resolve(row.id, choice.value);
-                  if (choice.value === 'amend')
-                    document
-                      .getElementById(`${controlId}-${row.id}-description`)
-                      ?.focus();
-                }}
+                variant="outline"
+                onClick={() => save.undoCaptured(row.id)}
               >
-                {choice.label}
+                Undo
               </Button>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div
+              id={`${controlId}-${row.id}-resolution`}
+              role="group"
+              aria-label={`Duplicate decision for row ${number}`}
+              className="flex flex-wrap gap-1"
+            >
+              {DUPLICATE_RESOLUTIONS.map((choice) => (
+                <Button
+                  key={choice.value}
+                  type="button"
+                  size="sm"
+                  variant={resolution === choice.value ? 'default' : 'outline'}
+                  aria-pressed={resolution === choice.value}
+                  onClick={() => {
+                    if (!canReveal()) return;
+                    save.resolve(row.id, choice.value);
+                    if (choice.value === 'amend')
+                      document
+                        .getElementById(`${controlId}-${row.id}-description`)
+                        ?.focus();
+                  }}
+                >
+                  {choice.label}
+                </Button>
+              ))}
+            </div>
+          )}
           {resolution === 'amend' && (
             <p className="text-muted-foreground">
               Correct the fields below, then recheck this row.
             </p>
           )}
-          {resolution === 'skip' && (
+          {resolution === 'skip' && !autoMatched && (
             <p className="text-muted-foreground">
               Skipped. Select the row again to bring it back.
             </p>

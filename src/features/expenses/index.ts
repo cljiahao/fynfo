@@ -1,6 +1,10 @@
 export { captureExpense } from './actions/capture-actions';
 export { getCardMap, saveCardMap } from './actions/card-map-actions';
-export { getExpenses, getExpensesInRange } from './actions/expense-actions';
+export {
+  deleteExpense,
+  getExpenses,
+  getExpensesInRange,
+} from './actions/expense-actions';
 export {
   insertImportedExpense,
   insertImportedExpenses,

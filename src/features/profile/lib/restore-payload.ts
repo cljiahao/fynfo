@@ -10,10 +10,13 @@ export interface RestorePayloadCounts {
   scenarios: number;
   merchantRules: number;
   recurringTemplates: number;
+  cardMap: number;
 }
 
 export interface RestorePayloadResult {
   payload: Record<string, unknown>;
+  /** Sealed separately: the RPC owns no card-map key. */
+  cardMapPayload: string | null;
   counts: RestorePayloadCounts;
 }
 
@@ -27,6 +30,7 @@ interface Dependencies {
 const MERCHANT_CIPHERTEXT_MAX = 262_144;
 const RECURRING_CIPHERTEXT_MAX = 1_048_576;
 const SCENARIO_CIPHERTEXT_MAX = 32_768;
+const CARD_MAP_CIPHERTEXT_MAX = 32_768;
 
 export class RestorePayloadError extends Error {}
 
@@ -53,6 +57,7 @@ export function buildRestorePayload(
   const merchantRules = 'merchantRules' in data ? data.merchantRules : [];
   const recurringTemplates =
     'recurringTemplates' in data ? data.recurringTemplates : [];
+  const cardMap = 'cardMap' in data ? data.cardMap : [];
   const num = (value: number) => encrypt(String(value));
 
   const payload = {
@@ -208,6 +213,10 @@ export function buildRestorePayload(
 
   return {
     payload,
+    cardMapPayload:
+      cardMap.length > 0
+        ? seal(encrypt, cardMap, CARD_MAP_CIPHERTEXT_MAX)
+        : null,
     counts: {
       snapshots: data.snapshots.length,
       expenses: data.expenses.length,
@@ -218,6 +227,7 @@ export function buildRestorePayload(
       scenarios: scenarios.length,
       merchantRules: merchantRules.length,
       recurringTemplates: recurringTemplates.length,
+      cardMap: cardMap.length,
     },
   };
 }
