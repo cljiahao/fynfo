@@ -2,11 +2,11 @@
 id: '217'
 slug: apple-pay-capture-dedup
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-12
 approved: 2026-12-13
-shipped:
+shipped: 2026-12-15
 impl_pr:
 supersedes:
 constitution_satisfies:
