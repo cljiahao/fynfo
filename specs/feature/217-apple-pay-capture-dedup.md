@@ -449,6 +449,8 @@ No capture is ever deleted automatically.
 
 ### 5. Shortcut setup, step by step (also shown on the capture page help)
 
+A shareable standalone version of these steps is in `docs/guides/apple-pay-shortcut.md`.
+
 1. Settings in Fynfo: add each Apple Pay card (Wallet name) and map it to a bank
    and a label (section 3).
 2. Shortcuts app > Automation > New Automation > **Transaction** (Wallet). Select
