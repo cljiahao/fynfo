@@ -37,8 +37,9 @@ afterEach(() => vi.useRealTimers());
 describe('captureExpense', () => {
   it('encrypts the payload and marker, with plaintext limited to metadata', async () => {
     const fake = setup();
-    expect(await captureExpense(input)).toEqual({ status: 'saved' });
+    const outcome = await captureExpense(input);
     const row = fake.calls.insert[0] as Record<string, string>;
+    expect(outcome).toEqual({ status: 'saved', id: row.id });
     expect(row.id).toBe(deriveCaptureId(dek, input));
     expect(row.id.startsWith('cap_')).toBe(true);
     expect(row.date).toBe('2026-12-13T00:00:00.000Z');

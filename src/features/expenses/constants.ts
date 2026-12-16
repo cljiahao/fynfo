@@ -115,6 +115,9 @@ export const EXPENSE_PASTE_MONTH_ALIASES: Readonly<Record<string, number>> = {
 
 export const EXPENSE_KEY = ['expenses'] as const;
 
+/** How long Undo stays offered after a capture is saved. */
+export const CAPTURE_UNDO_WINDOW_MS = 8000;
+
 /** Fixed household review heuristic; not a statistical significance threshold. */
 export const EXPENSE_ANOMALY_BASELINE_MONTHS = 3;
 export const EXPENSE_ANOMALY_MULTIPLIER = 2;

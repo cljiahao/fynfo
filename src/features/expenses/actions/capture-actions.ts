@@ -52,7 +52,7 @@ export async function captureExpense(input: unknown): Promise<CaptureOutcome> {
       split_type: 'self',
       capture,
     });
-    if (!error) return { status: 'saved' };
+    if (!error) return { status: 'saved', id };
     if (error.code === '23505') return { status: 'duplicate' };
     logger.error({ code: error.code }, 'expense capture insert failed');
     return { status: 'unavailable' };

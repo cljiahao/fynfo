@@ -5,18 +5,26 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useVaultLock } from '@/features/auth';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 import { captureExpense } from '../actions/capture-actions';
-import { EXPENSE_KEY, EXPENSE_TYPES, EXPENSE_TYPE_LABELS } from '../constants';
+import { deleteExpense } from '../actions/expense-actions';
+import {
+  CAPTURE_UNDO_WINDOW_MS,
+  EXPENSE_KEY,
+  EXPENSE_TYPES,
+  EXPENSE_TYPE_LABELS,
+} from '../constants';
 import {
   CAPTURE_SHORTCUT_PROMPT,
   CAPTURE_SHORTCUT_URL_TEMPLATE,
@@ -25,7 +33,13 @@ import {
 } from '../lib/capture';
 import type { ExpenseType } from '../types';
 
-type Phase = 'empty' | 'confirm' | 'saved' | 'duplicate';
+type Phase =
+  | 'empty'
+  | 'confirm'
+  | 'autosaving'
+  | 'saved'
+  | 'undone'
+  | 'duplicate';
 
 const AMOUNT_INPUT = /^\d{1,12}(\.\d{1,2})?$/;
 
@@ -66,10 +80,21 @@ function CaptureBody() {
   const queryClient = useQueryClient();
   const ids = useId();
   const saving = useRef(false);
+  const autoStarted = useRef(false);
+  const { locked } = useVaultLock();
   const [draft] = useState<CaptureDraft | null>(() =>
     parseCaptureFragment(window.location.hash)
   );
-  const [phase, setPhase] = useState<Phase>(draft ? 'confirm' : 'empty');
+  // Read once: a vault unlocked by typing the PIN on this page keeps the
+  // confirm card, so only a vault already unlocked at load auto-saves.
+  const [autoSave] = useState(() => draft !== null && draft.sgd && !locked);
+  const [phase, setPhase] = useState<Phase>(
+    draft ? (autoSave ? 'autosaving' : 'confirm') : 'empty'
+  );
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [undoOpen, setUndoOpen] = useState(false);
+  const [undoFailed, setUndoFailed] = useState(false);
+  const [undoing, setUndoing] = useState(false);
   const [amount, setAmount] = useState(
     draft?.sgd ? (draft.amountCents / 100).toFixed(2) : ''
   );
@@ -84,6 +109,36 @@ function CaptureBody() {
     // Merchant and amount must not linger in the address bar or history.
     window.history.replaceState(null, '', window.location.pathname);
   }, []);
+
+  const startAutoSave = useEffectEvent(() => {
+    if (!autoSave || autoStarted.current) return;
+    autoStarted.current = true;
+    void save(false);
+  });
+  useEffect(() => {
+    startAutoSave();
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'saved' || !undoOpen) return;
+    const timer = setTimeout(() => setUndoOpen(false), CAPTURE_UNDO_WINDOW_MS);
+    return () => clearTimeout(timer);
+  }, [phase, undoOpen]);
+
+  async function undo() {
+    if (!savedId || undoing) return;
+    setUndoing(true);
+    try {
+      await deleteExpense(savedId);
+      void queryClient.invalidateQueries({ queryKey: EXPENSE_KEY });
+      setUndoOpen(false);
+      setPhase('undone');
+    } catch {
+      setUndoFailed(true);
+    } finally {
+      setUndoing(false);
+    }
+  }
 
   async function save(saveAsNew: boolean) {
     if (!draft || saving.current) return;
@@ -107,10 +162,13 @@ function CaptureBody() {
       });
       if (outcome.status === 'saved') {
         void queryClient.invalidateQueries({ queryKey: EXPENSE_KEY });
+        setSavedId(outcome.id);
+        setUndoOpen(true);
         setPhase('saved');
       } else if (outcome.status === 'duplicate') {
         setPhase('duplicate');
       } else {
+        setPhase('confirm');
         setFormError(
           outcome.status === 'invalid'
             ? 'Check the amount, merchant and card.'
@@ -118,6 +176,7 @@ function CaptureBody() {
         );
       }
     } catch {
+      setPhase('confirm');
       setFormError('Could not save right now. Try again.');
     } finally {
       saving.current = false;
@@ -144,11 +203,41 @@ function CaptureBody() {
           </Link>
         </section>
       )}
-      {(phase === 'saved' || phase === 'duplicate') && (
+      {phase === 'autosaving' && (
+        <p role="status" className="text-muted-foreground text-sm">
+          Saving...
+        </p>
+      )}
+      {(phase === 'saved' || phase === 'undone' || phase === 'duplicate') && (
         <section className="space-y-3" role="status">
           <h2 className="text-lg font-semibold">
-            {phase === 'saved' ? 'Saved' : 'Already saved'}
+            {phase === 'saved'
+              ? 'Saved'
+              : phase === 'undone'
+                ? 'Undone'
+                : 'Already saved'}
           </h2>
+          {phase === 'saved' && undoOpen && !undoFailed && (
+            <Button
+              variant="outline"
+              disabled={undoing}
+              onClick={() => void undo()}
+            >
+              Undo
+            </Button>
+          )}
+          {phase === 'saved' && undoFailed && (
+            <p className="text-sm">
+              Could not undo. Delete it from{' '}
+              <Link
+                href={PAGE_ROUTES.EXPENSES}
+                className="text-brand underline underline-offset-4"
+              >
+                your expenses
+              </Link>
+              .
+            </p>
+          )}
           {phase === 'duplicate' && (
             <Button
               variant="outline"

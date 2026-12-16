@@ -98,7 +98,7 @@ export const captureInputSchema = z.strictObject({
 
 export type CaptureInput = z.input<typeof captureInputSchema>;
 export type CaptureOutcome =
-  | { status: 'saved' }
+  | { status: 'saved'; id: string }
   | { status: 'duplicate' }
   | { status: 'invalid' }
   | { status: 'unavailable' };
