@@ -2,10 +2,10 @@
 id: '221'
 slug: capture-improvements
 area: feature
-status: draft
+status: approved
 author: Claude Code
 created: 2026-12-17
-approved:
+approved: 2026-12-17
 shipped:
 impl_pr:
 supersedes:
@@ -407,26 +407,26 @@ strictly one after another. Slice 5 is mostly docs but shares the guide and
 
 ## Open questions
 
-- [ ] Q: Is plaintext capture data in `localStorage` (slice 3, Risk b) acceptable
+- [x] Q: Is plaintext capture data in `localStorage` (slice 3, Risk b) acceptable
       with a 7-day max age and 20-entry cap, or should slice 3 be dropped in favour
-      of "no queue, statement import covers it"? — Owner: Clarence — A:
-- [ ] Q: Should a capture abandoned at the PIN prompt (vault locked, page closed)
+      of "no queue, statement import covers it"? — Owner: Clarence — A: Default (owner approved 2026-12-17): Yes, accepted with a 20-entry cap and 7-day max age; slice 3 stays.
+- [x] Q: Should a capture abandoned at the PIN prompt (vault locked, page closed)
       also enter the retry queue, or only network and server failures? — Owner:
-      Clarence — A:
-- [ ] Q: Should auto-save have an on/off setting, and should a PIN unlock on the
+      Clarence — A: Default (owner approved 2026-12-17): Only network and server failures; PIN-prompt abandonment does not enter the queue.
+- [x] Q: Should auto-save have an on/off setting, and should a PIN unlock on the
       capture page itself also auto-save instead of showing the confirm card? —
-      Owner: Clarence — A:
-- [ ] Q: Which PayNow/PayLah! input source works on your iPhone (share-sheet text,
+      Owner: Clarence — A: Default (owner approved 2026-12-17): No auto-save setting; a PIN unlock on the capture page keeps the confirm card.
+- [x] Q: Which PayNow/PayLah! input source works on your iPhone (share-sheet text,
       screenshot OCR, email or SMS)? Needs a feasibility check before slice 4. —
-      Owner: Clarence — A:
-- [ ] Q: Should PayNow/PayLah! captures get a statement dedup tier later, and does
+      Owner: Clarence — A: Default (owner approved 2026-12-17): Pending the owner's iOS feasibility check; slice 4 stays gated until the owner reports the working input source.
+- [x] Q: Should PayNow/PayLah! captures get a statement dedup tier later, and does
       `src` need to be in the marker now for that? (Spec assumes optional and
-      informational.) — Owner: Clarence — A:
-- [ ] Q: Merchant history match: exact after normalisation only, or also a
+      informational.) — Owner: Clarence — A: Default (owner approved 2026-12-17): `src` is optional and informational; no dedup tier.
+- [x] Q: Merchant history match: exact after normalisation only, or also a
       prefix/token match for statement-style names like `GRAB*A-12345`? — Owner:
-      Clarence — A:
-- [ ] Q: iCloud link only, or also a signed `.shortcut` file under
+      Clarence — A: Default (owner approved 2026-12-17): Exact match after normalisation only; no prefix/token match.
+- [x] Q: iCloud link only, or also a signed `.shortcut` file under
       `public/shortcuts/`? Who creates and signs it, and in which sharing mode? —
-      Owner: Clarence — A:
-- [ ] Q: Undo window length (proposed 8 seconds), and sonner toast or in-page state
-      only? — Owner: Clarence — A:
+      Owner: Clarence — A: Default (owner approved 2026-12-17): iCloud link only; no signed `.shortcut` file.
+- [x] Q: Undo window length (proposed 8 seconds), and sonner toast or in-page state
+      only? — Owner: Clarence — A: Default (owner approved 2026-12-17): 8 seconds, with a sonner toast plus the in-page Saved state showing Undo.
