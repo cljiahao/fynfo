@@ -161,3 +161,7 @@ export const CAPTURE_QUEUE_KEY = 'fynfo:capture-queue:v1';
 export const CAPTURE_QUEUE_MAX = 20;
 
 export const CAPTURE_QUEUE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Owner pastes the iCloud share link here (Shortcuts > Share > Copy iCloud
+// Link); empty hides the install link. Signed .shortcut files are not used.
+export const CAPTURE_SHORTCUT_INSTALL_URL = '';

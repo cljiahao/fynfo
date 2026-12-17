@@ -18,6 +18,21 @@ Replace `<your-fynfo-domain>` everywhere below with the address you use to open 
 - A Fynfo account and your vault PIN.
 - The name of each card exactly as it appears in Apple Wallet. Spelling and capital letters must match.
 
+## Install
+
+Fynfo links to the Shortcut through an iCloud share link. Signed `.shortcut` files are not used: since iOS 15 an imported file is rejected unless it is signed, and an iCloud link needs no signing.
+
+### Create the iCloud link (owner, once)
+
+1. Build the Shortcut on your iPhone by following "Set it up" below.
+2. In the Shortcuts app, touch and hold the Shortcut (or open its menu), tap Share, then Copy iCloud Link.
+3. Paste the link into `CAPTURE_SHORTCUT_INSTALL_URL` in `src/features/expenses/constants.ts`. It must start with `https://www.icloud.com/shortcuts/`; anything else is ignored.
+4. Deploy. The capture page then shows an "Install Shortcut" link in its setup help. While the constant is empty, no link is shown.
+
+### Using the link
+
+After installing, open the Shortcut and replace the Fynfo address in its Text action with your own (`https://<your-fynfo-domain>`). An iCloud link cannot carry a per-user address. The manual steps below remain the fallback. If Apple removes or breaks the link, create a new one and update the constant.
+
 ## Set it up
 
 ### 1. Add your cards in Fynfo

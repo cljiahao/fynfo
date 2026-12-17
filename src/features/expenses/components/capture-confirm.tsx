@@ -28,16 +28,12 @@ import {
 } from '../constants';
 import { useCaptureQueue } from '../hooks/use-capture-queue';
 import { useExpenses } from '../hooks/use-expenses';
-import {
-  CAPTURE_SHORTCUT_PROMPT,
-  CAPTURE_SHORTCUT_URL_TEMPLATE,
-  parseCaptureFragment,
-  type CaptureDraft,
-} from '../lib/capture';
+import { parseCaptureFragment, type CaptureDraft } from '../lib/capture';
 import { readCaptureQueue } from '../lib/capture-queue';
 import { suggestCategoryForMerchant } from '../lib/merchant-category';
 import type { ExpenseType } from '../types';
 import { CaptureQueuePanel } from './capture-queue-panel';
+import { CaptureShortcutHelp } from './capture-shortcut-help';
 
 type Phase =
   | 'empty'
@@ -422,56 +418,5 @@ function CaptureBody() {
         onDiscardAll={queue.discardAll}
       />
     </>
-  );
-}
-
-function CaptureShortcutHelp() {
-  return (
-    <details className="bg-card max-w-2xl rounded-xl border p-5 text-sm">
-      <summary className="cursor-pointer font-medium">
-        Set up the Apple Pay Shortcut
-      </summary>
-      <ol className="mt-4 list-decimal space-y-3 pl-5">
-        <li>
-          In Settings, add each Apple Pay card (its Wallet name) and map it to a
-          bank and a label.
-        </li>
-        <li>
-          Shortcuts app, Automation, New Automation, Transaction (Wallet).
-          Select the cards to include and choose Run Immediately.
-        </li>
-        <li>
-          Optional: add the Use Model action (on-device) with this prompt,
-          inserting the Transaction&apos;s Merchant variable where{' '}
-          {'{Merchant}'} is. Output: text. Without it, Fynfo uses the category
-          of your past expenses at the same merchant. If you add it, append{' '}
-          <code>&amp;cat=</code> and the result (URL Encoded) to the address
-          below.
-          <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
-            {CAPTURE_SHORTCUT_PROMPT}
-          </pre>
-        </li>
-        <li>
-          Add a Text action with your Fynfo address followed by the path below,
-          using the matching Transaction variables. Use URL Encode on the
-          Merchant and Card values.
-          <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs break-all whitespace-pre-wrap">
-            {`https://<fynfo-host>${CAPTURE_SHORTCUT_URL_TEMPLATE}`}
-          </pre>
-        </li>
-        <li>Add an Open URLs action with that text.</li>
-        <li>
-          After a tap, Safari opens Fynfo. Unlock with your PIN if asked, check
-          the category and tap Save.
-        </li>
-        <li>
-          Known limits: automations occasionally do not fire, and a tap while
-          offline opens a page that cannot load. If the page loads but the save
-          fails, the capture waits under Pending captures on this device. The
-          statement import stays the source of truth, so a missed tap is just a
-          normal review row.
-        </li>
-      </ol>
-    </details>
   );
 }

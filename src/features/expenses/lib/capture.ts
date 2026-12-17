@@ -126,3 +126,13 @@ Allowed: ${EXPENSE_TYPES.join(', ')}.
 Merchant: {Merchant}`;
 
 export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>&at=<Current Date, ISO 8601>`;
+
+const CAPTURE_INSTALL_URL_PREFIX = 'https://www.icloud.com/shortcuts/';
+
+export function isCaptureInstallUrl(url: string): boolean {
+  return (
+    url.startsWith(CAPTURE_INSTALL_URL_PREFIX) &&
+    url.length > CAPTURE_INSTALL_URL_PREFIX.length &&
+    !/\s/.test(url)
+  );
+}
