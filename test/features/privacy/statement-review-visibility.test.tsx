@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { selectValue } from '../import-review/select-helpers';
 const pdf = vi.hoisted(() => ({
   open: vi.fn(),
   extract: vi.fn(),
@@ -49,7 +50,7 @@ const lines: StatementLine[] = [
   { page: 1, line: 2, text: 'SGD billed' },
   { page: 1, line: 3, text: '31 DEC SYNTHETIC MARKET 12.30' },
 ];
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks();
   pdf.extract.mockResolvedValue(lines);
   pdf.render.mockResolvedValue(undefined);
@@ -69,10 +70,8 @@ function mountReview() {
     </AmountVisibilityProvider>
   );
 }
-function selectPdf() {
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'uob' },
-  });
+async function selectPdf() {
+  await selectValue(screen.getByLabelText('Statement bank'), 'uob');
   fireEvent.change(screen.getByLabelText('Period start'), {
     target: { value: '2025-12-15' },
   });
@@ -116,7 +115,7 @@ it('blocks opening the PDF review while hidden', () => {
 it('keeps actual editable drafts and labels while removing hidden canvas and selected raw source', async () => {
   mountReview();
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  selectPdf();
+  await selectPdf();
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
   const amount = await screen.findByLabelText('SGD billed amount');
   const description = screen.getByLabelText('Item / Brand');
@@ -161,7 +160,7 @@ it('disposes an open PDF and rejects late extraction after Hide then Show', asyn
   );
   mountReview();
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  selectPdf();
+  await selectPdf();
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
   await waitFor(() => expect(pdf.extract).toHaveBeenCalled());
   hideAmounts();
@@ -194,7 +193,7 @@ it('cleans a late PDF opening without extracting or showing stale rows', async (
   );
   mountReview();
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  selectPdf();
+  await selectPdf();
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
   await waitFor(() => expect(pdf.open).toHaveBeenCalled());
   hideAmounts();

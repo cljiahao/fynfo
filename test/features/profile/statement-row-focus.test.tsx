@@ -17,6 +17,7 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { selectValue } from '../import-review/select-helpers';
 
 const forced = vi.hoisted(() => ({ hidden: false }));
 const paging = vi.hoisted(() => ({ rowsPerPage: 20 }));
@@ -103,7 +104,7 @@ beforeEach(() => {
     status: 'confirmed',
   }));
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
 });
@@ -116,9 +117,7 @@ async function setup() {
     </AmountVisibilityProvider>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'uob' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'uob');
   fireEvent.change(screen.getByLabelText('Period start'), {
     target: { value: '2026-10-01' },
   });
@@ -140,9 +139,7 @@ async function setup() {
 
 const removeButton = (n: number) => screen.getByLabelText(`Remove row #${n}`);
 const showAll = () =>
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'all' },
-  });
+  selectValue(screen.getByLabelText('Show transactions'), 'all');
 // Keyboard removal: the button holds focus when it is pressed.
 function pressRemove(n: number) {
   const button = removeButton(n);
@@ -159,7 +156,7 @@ describe('announced counts', () => {
     fireEvent.click(removeButton(1));
     expect(status()).toMatch(/^3 source rows: 3 expense suggestions/);
     expect(status()).toContain('1 removed');
-    showAll();
+    await showAll();
     fireEvent.click(screen.getByRole('button', { name: 'Restore row #1' }));
     expect(status()).toMatch(/^4 source rows: 4 expense suggestions/);
     expect(status()).not.toContain('removed');
@@ -169,7 +166,7 @@ describe('announced counts', () => {
     paging.rowsPerPage = 3;
     mocks.extract.mockResolvedValue(statementLines(5));
     await setup();
-    showAll();
+    await showAll();
     expect(screen.getByText(/Rows 1–3 of 5/)).toBeInTheDocument();
     fireEvent.click(removeButton(1));
     expect(screen.getByText(/Rows 1–2 of 4/)).toBeInTheDocument();
@@ -202,7 +199,7 @@ describe('focus after remove', () => {
   it('skips already removed neighbours', async () => {
     await setup();
     fireEvent.click(removeButton(3));
-    showAll();
+    await showAll();
     pressRemove(2);
     expect(removeButton(4)).toHaveFocus();
   });
@@ -210,7 +207,7 @@ describe('focus after remove', () => {
   it('lands on the Restore button of the only row in the all view', async () => {
     mocks.extract.mockResolvedValue(statementLines(1));
     await setup();
-    showAll();
+    await showAll();
     pressRemove(1);
     expect(
       screen.getByRole('button', { name: 'Restore row #1' })
@@ -235,7 +232,7 @@ describe('focus after remove', () => {
   it('falls back to the stub card when amounts hide with the remove', async () => {
     mocks.extract.mockResolvedValue(statementLines(1));
     await setup();
-    showAll();
+    await showAll();
     removeButton(1).addEventListener('click', () => {
       forced.hidden = true;
     });

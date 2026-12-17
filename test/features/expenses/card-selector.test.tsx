@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { StatementSourceForm } from '@/features/import-review/components/statement-source-form';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
+import { expectSelected, selectValue } from '../import-review/select-helpers';
 
 vi.mock('@/features/privacy', () => ({
   useAmountVisibility: () => ({ hidden: false, canReveal: () => true }),
@@ -40,15 +42,17 @@ it('hides the selector when the bank has no mapped cards', () => {
   expect(screen.queryByLabelText('Which card is this statement?')).toBeNull();
 });
 
-it('offers mapped labels plus a none option and reports the selection', () => {
+it('offers mapped labels plus a none option and reports the selection', async () => {
   const onChange = renderForm(['DBS Alpha', 'DBS Beta'], 'DBS Alpha');
   const select = screen.getByLabelText('Which card is this statement?');
-  expect(select).toHaveValue('DBS Alpha');
+  expectSelected(select, 'DBS Alpha');
+  await userEvent.click(select);
   expect(
     screen.getByRole('option', { name: 'None / not mapped' })
   ).toBeVisible();
-  fireEvent.change(select, { target: { value: 'DBS Beta' } });
+  await userEvent.keyboard('{Escape}');
+  await selectValue(select, 'DBS Beta');
   expect(onChange).toHaveBeenCalledWith('DBS Beta');
-  fireEvent.change(select, { target: { value: '' } });
+  await selectValue(select, '');
   expect(onChange).toHaveBeenLastCalledWith(null);
 });

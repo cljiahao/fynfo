@@ -18,8 +18,10 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { selectValue } from '../import-review/select-helpers';
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
 vi.mock('@/features/merchant-rules/actions/rulebook-actions', () => ({
@@ -78,9 +80,7 @@ async function fill() {
   fireEvent.change(screen.getByLabelText('Matching words'), {
     target: { value: 'INVENTED MARKET' },
   });
-  fireEvent.change(screen.getByLabelText('Suggested category'), {
-    target: { value: 'groceries' },
-  });
+  await selectValue(screen.getByLabelText('Suggested category'), 'groceries');
 }
 it('previews source matches and saves only on explicit activation', async () => {
   await fill();
@@ -100,12 +100,12 @@ it('previews source matches and saves only on explicit activation', async () => 
 });
 it('offers the starts mode, saves it and lists it with a short label', async () => {
   await fill();
+  await userEvent.click(screen.getByLabelText('Match type'));
   expect(
     screen.getByRole('option', { name: 'Starts with word' })
   ).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Match type'), {
-    target: { value: 'starts' },
-  });
+  await userEvent.keyboard('{Escape}');
+  await selectValue(screen.getByLabelText('Match type'), 'starts');
   fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
   await screen.findByText(
     'Merchant rules saved. Existing expenses are unchanged.'

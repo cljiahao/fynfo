@@ -16,6 +16,13 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   IMPORT_SAVE_LIMIT,
   useCardMap,
   useDistinctPeople,
@@ -995,27 +1002,29 @@ function StatementReviewBody({
                 <label className="sr-only" htmlFor={`${id}-review-bank`}>
                   Change statement bank
                 </label>
-                <select
-                  id={`${id}-review-bank`}
+                <Select
                   disabled={hidden || save.busy}
                   value={bankChoice}
-                  className="border-input bg-background h-8 rounded-md border px-2 text-sm"
-                  onChange={(event) => {
+                  onValueChange={(value) => {
                     if (!canReveal()) return;
-                    const value = event.target.value;
                     changeBank(
                       STATEMENT_BANKS.find((entry) => entry.value === value)
                         ?.value ?? 'auto'
                     );
                   }}
                 >
-                  <option value="auto">Auto-detect</option>
-                  {STATEMENT_BANKS.map((entry) => (
-                    <option key={entry.value} value={entry.value}>
-                      {entry.label}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id={`${id}-review-bank`} size="sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto-detect</SelectItem>
+                    {STATEMENT_BANKS.map((entry) => (
+                      <SelectItem key={entry.value} value={entry.value}>
+                        {entry.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             )}
             <div className="grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-2">
@@ -1044,30 +1053,37 @@ function StatementReviewBody({
                   <label className="sr-only" htmlFor={`${id}-filter`}>
                     Show transactions
                   </label>
-                  <select
-                    id={`${id}-filter`}
-                    className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                  <Select
                     value={activeFilter}
                     disabled={hidden || save.busy}
-                    onChange={(event) => {
+                    onValueChange={(value) => {
                       if (!canReveal()) return;
-                      setFilter(event.target.value as RowFilter);
+                      setFilter(value as RowFilter);
                       setRowPage(0);
                     }}
                   >
-                    <option value="expenses">Expenses to review</option>
-                    <option value="expenses-refunds">
-                      Expenses and refunds
-                    </option>
-                    <option value="refunds">Refunds</option>
-                    <option value="transfers">Transfers and repayments</option>
-                    <option value="all">All statement rows</option>
-                    {save.duplicateCount > 0 && (
-                      <option value="duplicates">
-                        Possible duplicates ({save.duplicateCount})
-                      </option>
-                    )}
-                  </select>
+                    <SelectTrigger id={`${id}-filter`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="expenses">
+                        Expenses to review
+                      </SelectItem>
+                      <SelectItem value="expenses-refunds">
+                        Expenses and refunds
+                      </SelectItem>
+                      <SelectItem value="refunds">Refunds</SelectItem>
+                      <SelectItem value="transfers">
+                        Transfers and repayments
+                      </SelectItem>
+                      <SelectItem value="all">All statement rows</SelectItem>
+                      {save.duplicateCount > 0 && (
+                        <SelectItem value="duplicates">
+                          Possible duplicates ({save.duplicateCount})
+                        </SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
                   <span className="text-muted-foreground text-sm tabular-nums">
                     {liveFilteredCount} row
                     {liveFilteredCount === 1 ? '' : 's'}

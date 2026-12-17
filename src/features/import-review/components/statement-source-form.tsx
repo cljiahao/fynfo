@@ -3,12 +3,21 @@
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useAmountVisibility } from '@/features/privacy';
 import { useRef, useState } from 'react';
 import { STATEMENT_BANKS } from '../constants';
 import type { DetectedStatementPeriod } from '../lib/statement-period';
 import type { StatementBankChoice } from '../types';
 
+// Radix Select rejects empty-string item values.
+const NO_CARD = '__none__';
 const PERIOD_ERROR = 'Enter both period dates, or use the dates from the PDF.';
 
 interface StatementSourceFormProps {
@@ -91,14 +100,11 @@ export function StatementSourceForm({
       >
         <div className="space-y-2">
           <Label htmlFor={`${controlId}-bank`}>Statement bank</Label>
-          <select
+          <Select
             disabled={hidden}
-            id={`${controlId}-bank`}
             value={bank}
-            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
-            onChange={(event) => {
+            onValueChange={(value) => {
               if (!canReveal()) return;
-              const value = event.target.value;
               onBankChange(
                 value === 'auto'
                   ? 'auto'
@@ -107,36 +113,44 @@ export function StatementSourceForm({
               );
             }}
           >
-            <option value="auto">Auto-detect</option>
-            {STATEMENT_BANKS.map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id={`${controlId}-bank`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto-detect</SelectItem>
+              {STATEMENT_BANKS.map((entry) => (
+                <SelectItem key={entry.value} value={entry.value}>
+                  {entry.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         {cardLabels.length > 0 && (
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor={`${controlId}-card`}>
               Which card is this statement?
             </Label>
-            <select
+            <Select
               disabled={hidden}
-              id={`${controlId}-card`}
-              value={cardLabel ?? ''}
-              className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
-              onChange={(event) => {
+              value={cardLabel ?? NO_CARD}
+              onValueChange={(value) => {
                 if (!canReveal()) return;
-                onCardLabelChange(event.target.value || null);
+                onCardLabelChange(value === NO_CARD ? null : value);
               }}
             >
-              <option value="">None / not mapped</option>
-              {cardLabels.map((label) => (
-                <option key={label} value={label}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id={`${controlId}-card`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_CARD}>None / not mapped</SelectItem>
+                {cardLabels.map((label) => (
+                  <SelectItem key={label} value={label}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
         <div className="space-y-2">

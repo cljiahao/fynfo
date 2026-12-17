@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import { useEffect, useId, useRef } from 'react';
 import type { useStatementSave } from '../hooks/use-statement-save';
 
@@ -32,10 +32,7 @@ export function ImportProgressOverlay({ save }: { save: SaveReview }) {
         className="bg-card w-full max-w-sm space-y-4 rounded-lg border p-6 shadow-lg outline-none"
       >
         <div className="flex items-center gap-3">
-          <Loader2
-            className="text-brand size-5 animate-spin motion-reduce:animate-none"
-            aria-hidden="true"
-          />
+          <Spinner className="text-brand size-5 motion-reduce:animate-none" />
           <h3 id={titleId} className="font-medium">
             {title}
           </h3>

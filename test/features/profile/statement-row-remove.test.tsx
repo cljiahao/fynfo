@@ -9,6 +9,7 @@ import {
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { selectValue } from '../import-review/select-helpers';
 
 const mocks = vi.hoisted(() => ({
   extract: vi.fn(),
@@ -78,9 +79,7 @@ async function setup() {
     </AmountVisibilityProvider>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'uob' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'uob');
   fireEvent.change(screen.getByLabelText('Period start'), {
     target: { value: '2026-10-01' },
   });
@@ -100,17 +99,15 @@ async function setup() {
   await screen.findByLabelText('Select expense from page 1, line 2');
 }
 // Removed rows stay as stubs only in the "all" view.
-const remove = (n: number) => {
+const remove = async (n: number) => {
   fireEvent.click(screen.getByRole('button', { name: `Remove row #${n}` }));
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'all' },
-  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'all');
 };
 const box = () => screen.getByLabelText('Select expense from page 1, line 2');
 
 it('collapses a removed row to a stub with an accessible Restore button', async () => {
   await setup();
-  remove(1);
+  await remove(1);
   expect(screen.getByText(/Row #1 removed/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Restore row #1' })).toBeVisible();
   expect(
@@ -120,7 +117,7 @@ it('collapses a removed row to a stub with an accessible Restore button', async 
 
 it('excludes removed rows from select-all, the duplicate check and the save', async () => {
   await setup();
-  remove(1);
+  await remove(1);
   fireEvent.click(screen.getByRole('button', { name: 'Select all 1 expense' }));
   fireEvent.click(
     screen.getByRole('button', { name: 'Check 1 for duplicates' })
@@ -140,7 +137,7 @@ it('clears selection on remove and restores the row unselected', async () => {
   await setup();
   fireEvent.click(box());
   expect(box()).toBeChecked();
-  remove(1);
+  await remove(1);
   expect(
     screen.queryByRole('button', { name: /^Check \d+ for duplicates$/ })
   ).not.toBeInTheDocument();

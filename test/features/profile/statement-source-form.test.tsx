@@ -9,7 +9,9 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
+import { expectSelected, selectValue } from '../import-review/select-helpers';
 
 vi.mock('@/features/privacy', () => ({
   useAmountVisibility: () => ({ hidden: false, canReveal: () => true }),
@@ -138,20 +140,21 @@ it('clears the error after a date change', () => {
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-it('lists Auto-detect first and selects it when it is the choice', () => {
+it('lists Auto-detect first and selects it when it is the choice', async () => {
   setup({ bank: 'auto' });
   const select = screen.getByLabelText('Statement bank');
-  expect(select).toHaveValue('auto');
-  expect(within(select).getAllByRole('option')[0]).toHaveTextContent(
-    'Auto-detect'
-  );
+  expectSelected(select, 'auto');
+  await userEvent.click(select);
+  expect(
+    within(screen.getByRole('listbox')).getAllByRole('option')[0]
+  ).toHaveTextContent('Auto-detect');
 });
-it('reports a picked bank and the auto choice through onBankChange', () => {
+it('reports a picked bank and the auto choice through onBankChange', async () => {
   const { onBankChange } = setup();
   const select = screen.getByLabelText('Statement bank');
-  fireEvent.change(select, { target: { value: 'hsbc' } });
+  await selectValue(select, 'hsbc');
   expect(onBankChange).toHaveBeenLastCalledWith('hsbc');
-  fireEvent.change(select, { target: { value: 'auto' } });
+  await selectValue(select, 'auto');
   expect(onBankChange).toHaveBeenLastCalledWith('auto');
 });
 it('shows the current hint copy', () => {

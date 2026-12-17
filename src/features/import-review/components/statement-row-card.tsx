@@ -9,6 +9,13 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   EXPENSE_TYPE_LABELS,
   getSplitAllocationError,
   SplitDialog,
@@ -414,18 +421,24 @@ export function StatementRowCard({
         </div>
         <div className="space-y-1 sm:col-span-8">
           <Label htmlFor={`${controlId}-${row.id}-category`}>Category</Label>
-          <select
-            id={`${controlId}-${row.id}-category`}
-            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+          <Select
             value={row.category}
-            onChange={(event) => onEdit(row.id, 'category', event.target.value)}
+            onValueChange={(value) => onEdit(row.id, 'category', value)}
           >
-            {Object.entries(EXPENSE_TYPE_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id={`${controlId}-${row.id}-category`}
+              className="w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(EXPENSE_TYPE_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
       {row.review.issues.map((issue) =>
@@ -517,20 +530,26 @@ export function StatementRowCard({
             <Label htmlFor={`${controlId}-${row.id}-classification`}>
               Classification
             </Label>
-            <select
-              id={`${controlId}-${row.id}-classification`}
-              className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm disabled:opacity-50"
+            <Select
               value={row.classification}
               disabled={row.isSummary}
-              aria-describedby={`${controlId}-${row.id}-classification-reason`}
-              onChange={(event) => onClassify(row.id, event.target.value)}
+              onValueChange={(value) => onClassify(row.id, value)}
             >
-              {STATEMENT_CLASSIFICATIONS.map((entry) => (
-                <option key={entry.value} value={entry.value}>
-                  {entry.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id={`${controlId}-${row.id}-classification`}
+                className="w-full"
+                aria-describedby={`${controlId}-${row.id}-classification-reason`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATEMENT_CLASSIFICATIONS.map((entry) => (
+                  <SelectItem key={entry.value} value={entry.value}>
+                    {entry.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           {!hidden && !row.isSummary && (
             <div className="flex flex-wrap gap-2">

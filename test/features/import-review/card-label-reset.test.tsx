@@ -3,7 +3,8 @@ import { StatementReview } from '@/features/import-review';
 import { AmountVisibilityProvider } from '@/features/privacy';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, it, vi } from 'vitest';
+import { expectSelected, selectValue } from './select-helpers';
 
 vi.mock('@/features/merchant-rules/actions/rulebook-actions', () => ({
   getMerchantRulebook: async () => null,
@@ -30,24 +31,18 @@ vi.mock('@/features/expenses', async () => ({
 
 afterEach(cleanup);
 
-it('clears the chosen card label when the bank returns to Auto-detect', () => {
+it('clears the chosen card label when the bank returns to Auto-detect', async () => {
   render(
     <AmountVisibilityProvider>
       <StatementReview />
     </AmountVisibilityProvider>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'dbs' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'dbs');
   const card = screen.getByLabelText('Which card is this statement?');
-  fireEvent.change(card, { target: { value: 'Altitude 1234' } });
-  expect(card).toHaveValue('Altitude 1234');
+  await selectValue(card, 'Altitude 1234');
+  expectSelected(card, 'Altitude 1234');
 
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'auto' },
-  });
-  expect(screen.getByLabelText('Which card is this statement?')).toHaveValue(
-    ''
-  );
+  await selectValue(screen.getByLabelText('Statement bank'), 'auto');
+  expectSelected(screen.getByLabelText('Which card is this statement?'), '');
 });

@@ -11,6 +11,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { selectValue } from '../import-review/select-helpers';
 
 const mocks = vi.hoisted(() => ({
   recognize: vi.fn(),
@@ -162,15 +163,11 @@ it('runs recognition once per image-only page plus one seam read and not again o
   );
   expect(mocks.recognize).toHaveBeenCalledTimes(3);
 
-  fireEvent.change(screen.getByLabelText('Change statement bank'), {
-    target: { value: 'uob' },
-  });
+  await selectValue(screen.getByLabelText('Change statement bank'), 'uob');
   expect(
     await screen.findByText(/selected bank could not be identified/)
   ).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'dbs' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'dbs');
   expect(await screen.findByText('Chosen: DBS')).toBeVisible();
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue(
     'EXAMPLE MARKET'

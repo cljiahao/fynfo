@@ -25,6 +25,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expectSelected, selectValue } from '../import-review/select-helpers';
 
 const mocks = vi.hoisted(() => ({
   extract: vi.fn(),
@@ -142,9 +143,7 @@ async function setup(client?: QueryClient) {
     )
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'uob' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'uob');
   fireEvent.change(screen.getByLabelText('Period start'), {
     target: { value: '2026-10-01' },
   });
@@ -382,7 +381,7 @@ it('links statement-internal duplicates and clears the partner warning on skip w
   expect(
     screen.queryByRole('group', { name: 'Duplicate decision for row 2' })
   ).not.toBeInTheDocument();
-  expect(filter).toHaveValue('expenses');
+  expectSelected(filter, 'expenses');
   expect(screen.getByText('2 rows')).toBeVisible();
   expect(mocks.read).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Save 1 expense' }));
@@ -410,7 +409,7 @@ it('goes to the next unresolved duplicate and focuses its decision', async () =>
   fireEvent.click(
     await screen.findByRole('button', { name: 'Go to next duplicate' })
   );
-  expect(screen.getByLabelText('Show transactions')).toHaveValue('duplicates');
+  expectSelected(screen.getByLabelText('Show transactions'), 'duplicates');
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Save both' })).toHaveFocus()
   );
@@ -778,7 +777,7 @@ it('merchant rules fill drafts automatically and preserve manual edits and expli
   });
   await selectAndCheck();
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('My merchant');
-  expect(screen.getByLabelText('Category')).toHaveValue('groceries');
+  expectSelected(screen.getByLabelText('Category'), 'groceries');
   expect(saveButton()).toBeEnabled();
   fireEvent.click(screen.getByText('Description and details'));
   fireEvent.click(
@@ -786,7 +785,7 @@ it('merchant rules fill drafts automatically and preserve manual edits and expli
   );
   fireEvent.click(screen.getByRole('button', { name: 'Restore values' }));
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('INVENTED MARKET');
-  expect(screen.getByLabelText('Category')).toHaveValue('other');
+  expectSelected(screen.getByLabelText('Category'), 'other');
   expect(saveButton()).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Recheck 1 row' })).toBeEnabled();
   expect(mocks.insert).not.toHaveBeenCalled();
@@ -821,9 +820,7 @@ it('saving a rule fills every matching row and invalidates checked duplicates wi
       target: { value: 'Weekly market' },
     }
   );
-  fireEvent.change(screen.getByLabelText('Suggested category'), {
-    target: { value: 'groceries' },
-  });
+  await selectValue(screen.getByLabelText('Suggested category'), 'groceries');
   fireEvent.click(
     screen.getByRole('button', { name: 'Save rule', exact: true })
   );
@@ -839,10 +836,8 @@ it('saving a rule fills every matching row and invalidates checked duplicates wi
     ).toEqual(['Weekly market', 'Weekly market'])
   );
   expect(
-    screen
-      .getAllByLabelText('Category')
-      .map((input) => (input as HTMLSelectElement).value)
-  ).toEqual(['groceries', 'groceries']);
+    screen.getAllByLabelText('Category').map((trigger) => trigger.textContent)
+  ).toEqual(['Groceries', 'Groceries']);
   expect(saveButton()).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Recheck 2 rows' })).toBeEnabled();
   expect(screen.queryByText('Source note to save')).not.toBeInTheDocument();
@@ -903,7 +898,7 @@ it('keeps an explicit conflict choice after the chosen rule is paused', async ()
   );
   fireEvent.click(screen.getByRole('button', { name: 'Close', exact: true }));
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('Merchant B');
-  expect(screen.getByLabelText('Category')).toHaveValue('other');
+  expectSelected(screen.getByLabelText('Category'), 'other');
   expect(
     screen.queryByRole('button', { name: 'Choose Rule A', exact: true })
   ).not.toBeInTheDocument();

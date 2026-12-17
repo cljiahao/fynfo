@@ -3,6 +3,13 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
 import { useId, useState } from 'react';
@@ -26,6 +33,9 @@ type Props = {
   onDraft: (rule: MerchantRule | null) => void;
   examples: Array<{ description: string; bank: MerchantBank }>;
 };
+
+// Radix Select rejects empty-string item values.
+const ALL = '__none__';
 
 export function MerchantRuleManager({
   rulebook,
@@ -318,26 +328,27 @@ export function MerchantRuleManager({
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`${id}-bank`}>Bank scope</Label>
-                  <select
-                    id={`${id}-bank`}
-                    className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
-                    value={draft.bank ?? ''}
-                    onChange={(e) =>
+                  <Select
+                    value={draft.bank ?? ALL}
+                    onValueChange={(value) =>
                       change({
                         bank:
-                          MERCHANT_BANKS.find(
-                            (bank) => bank === e.target.value
-                          ) ?? null,
+                          MERCHANT_BANKS.find((bank) => bank === value) ?? null,
                       })
                     }
                   >
-                    <option value="">All banks</option>
-                    {MERCHANT_BANKS.map((bank) => (
-                      <option key={bank} value={bank}>
-                        {bank.toUpperCase()}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id={`${id}-bank`} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL}>All banks</SelectItem>
+                      {MERCHANT_BANKS.map((bank) => (
+                        <SelectItem key={bank} value={bank}>
+                          {bank.toUpperCase()}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`${id}-match`}>Matching words</Label>
@@ -350,23 +361,26 @@ export function MerchantRuleManager({
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`${id}-mode`}>Match type</Label>
-                  <select
-                    id={`${id}-mode`}
-                    className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+                  <Select
                     value={draft.matchMode}
-                    onChange={(e) => {
+                    onValueChange={(value) => {
                       const mode = MERCHANT_MATCH_MODES.find(
-                        (m) => m === e.target.value
+                        (m) => m === value
                       );
                       if (mode) change({ matchMode: mode });
                     }}
                   >
-                    {MERCHANT_MATCH_MODES.map((mode) => (
-                      <option key={mode} value={mode}>
-                        {MERCHANT_MATCH_MODE_LABELS[mode]}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id={`${id}-mode`} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MERCHANT_MATCH_MODES.map((mode) => (
+                        <SelectItem key={mode} value={mode}>
+                          {MERCHANT_MATCH_MODE_LABELS[mode]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <p className="text-muted-foreground text-xs">
                     &quot;Starts with word&quot; matches &quot;mcdonald&quot; in
                     MCDONALDS and McDonald&apos;s.
@@ -385,24 +399,29 @@ export function MerchantRuleManager({
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`${id}-category`}>Suggested category</Label>
-                  <select
-                    id={`${id}-category`}
-                    className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
-                    value={draft.category ?? ''}
-                    onChange={(e) => {
+                  <Select
+                    value={draft.category ?? ALL}
+                    onValueChange={(value) => {
                       const category = Object.keys(EXPENSE_TYPE_LABELS).find(
-                        (key) => key === e.target.value
+                        (key) => key === value
                       ) as MerchantRule['category'] | undefined;
                       change({ category: category ?? null });
                     }}
                   >
-                    <option value="">Keep current category</option>
-                    {Object.entries(EXPENSE_TYPE_LABELS).map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id={`${id}-category`} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL}>Keep current category</SelectItem>
+                      {Object.entries(EXPENSE_TYPE_LABELS).map(
+                        ([key, label]) => (
+                          <SelectItem key={key} value={key}>
+                            {label}
+                          </SelectItem>
+                        )
+                      )}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               {rules.some((rule) => rule.id === draft.id) && (

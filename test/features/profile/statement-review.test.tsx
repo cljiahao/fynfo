@@ -15,6 +15,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expectSelected, selectValue } from '../import-review/select-helpers';
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn(),
@@ -109,7 +110,7 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
-function setup(
+async function setup(
   read = async () => new ArrayBuffer(4),
   size = 4,
   manual = true,
@@ -131,9 +132,7 @@ function setup(
     });
   }
   if (bank !== 'auto') {
-    fireEvent.change(screen.getByLabelText('Statement bank'), {
-      target: { value: bank },
-    });
+    await selectValue(screen.getByLabelText('Statement bank'), bank);
   }
   const file = new File(['fake'], 'constructed.pdf', {
     type: 'application/pdf',
@@ -146,7 +145,7 @@ function setup(
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
 }
 it('keeps secondary information closed until requested without hiding editable fields or blockers', async () => {
-  setup();
+  await setup();
   expect(await screen.findByText(/1 expense suggestions/)).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Change statement' })
@@ -176,15 +175,13 @@ it('keeps secondary information closed until requested without hiding editable f
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 it('reviews editable drafts, keeps provenance, navigates source pages and clears locally', async () => {
-  setup();
+  await setup();
   expect(await screen.findByText(/1 expense suggestions/)).toBeVisible();
   expect(screen.getByLabelText('SGD billed amount')).toHaveValue('12.30');
   fireEvent.change(screen.getByLabelText('Item / Brand'), {
     target: { value: 'Edited draft' },
   });
-  fireEvent.change(screen.getByLabelText('Category'), {
-    target: { value: 'groceries' },
-  });
+  await selectValue(screen.getByLabelText('Category'), 'groceries');
   fireEvent.click(screen.getByRole('button', { name: /View source page/ }));
   fireEvent.click(screen.getByText('Source text'));
   expect(
@@ -200,7 +197,7 @@ it('reviews editable drafts, keeps provenance, navigates source pages and clears
   );
   fireEvent.click(screen.getByRole('button', { name: 'Extracted' }));
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('Edited draft');
-  expect(screen.getByLabelText('Category')).toHaveValue('groceries');
+  expectSelected(screen.getByLabelText('Category'), 'groceries');
   expect(
     screen.queryByRole('button', { name: /^Save \d+ expenses?$/ })
   ).not.toBeInTheDocument();
@@ -216,7 +213,7 @@ it('follows the focused draft to its source page while keeping secondary details
     { page: 1, line: 2, text: '31 DEC FIRST MARKET SGD 12.30' },
     { page: 2, line: 1, text: '01 JAN SECOND MARKET SGD 20.00' },
   ]);
-  setup();
+  await setup();
   const descriptions = await screen.findAllByLabelText('Item / Brand');
   expect(
     screen.getAllByRole('button', { name: /View source page/ })
@@ -254,7 +251,7 @@ it('opens the first transaction page when a statement begins with a cover page',
     { page: 1, line: 1, text: 'UOB' },
     { page: 2, line: 1, text: '31 DEC FIRST MARKET SGD 12.30' },
   ]);
-  setup();
+  await setup();
   await screen.findByLabelText('Item / Brand');
   await waitFor(() =>
     expect(mocks.render).toHaveBeenLastCalledWith(
@@ -268,15 +265,11 @@ it('opens the first transaction page when a statement begins with a cover page',
   ).toBeInTheDocument();
 });
 it('updates classification counts, preserves the suggestion and restores it without changing other edits', async () => {
-  setup();
+  await setup();
   expect(await screen.findByText(/1 expense suggestions/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'all' },
-  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'all');
   screen.getByText('Description and details').closest('details')!.open = true;
-  fireEvent.change(screen.getByLabelText('Classification'), {
-    target: { value: 'other_credit' },
-  });
+  await selectValue(screen.getByLabelText('Classification'), 'other_credit');
   expect(
     screen.getByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeInTheDocument();
@@ -288,7 +281,7 @@ it('updates classification counts, preserves the suggestion and restores it with
     target: { value: 'My correction' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Restore suggestion' }));
-  expect(screen.getByLabelText('Classification')).toHaveValue('expense');
+  expectSelected(screen.getByLabelText('Classification'), 'expense');
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('My correction');
   expect(
     screen.getByText(/1 expense suggestions, 0 unresolved, 0 excluded/)
@@ -297,9 +290,7 @@ it('updates classification counts, preserves the suggestion and restores it with
     screen.queryByText('Your classification overrides the suggestion.')
   ).not.toBeInTheDocument();
   screen.getByText('Description and details').closest('details')!.open = true;
-  fireEvent.change(screen.getByLabelText('Classification'), {
-    target: { value: 'unknown' },
-  });
+  await selectValue(screen.getByLabelText('Classification'), 'unknown');
   expect(
     screen.getByText(/0 expense suggestions, 1 unresolved, 0 excluded/)
   ).toBeVisible();
@@ -307,7 +298,7 @@ it('updates classification counts, preserves the suggestion and restores it with
   fireEvent.click(screen.getByText('Source text'));
   expect(screen.getByText(/31 DEC SYNTHETIC MARKET 12.30/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Extracted' }));
-  expect(screen.getByLabelText('Classification')).toHaveValue('unknown');
+  expectSelected(screen.getByLabelText('Classification'), 'unknown');
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
   expect(screen.queryByLabelText('Classification')).not.toBeInTheDocument();
@@ -318,22 +309,16 @@ it('keeps source credit blockers after expense overrides and prevents summary cl
     { page: 1, line: 2, text: '31 DEC CARD PAYMENT SGD 100.00 CR' },
     { page: 1, line: 3, text: '31 DEC TOTAL BALANCE SGD 100.00' },
   ]);
-  setup();
+  await setup();
   expect(
     await screen.findByText(/1 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'all' },
-  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'all');
   const repayment = within(
     screen.getByRole('group', { name: 'Row 1: Expense suggestion' })
   );
-  expect(repayment.getByLabelText('Classification')).toHaveValue(
-    'card_repayment'
-  );
-  fireEvent.change(repayment.getByLabelText('Classification'), {
-    target: { value: 'expense' },
-  });
+  expectSelected(repayment.getByLabelText('Classification'), 'card_repayment');
+  await selectValue(repayment.getByLabelText('Classification'), 'expense');
   fireEvent.change(repayment.getByLabelText('SGD billed amount'), {
     target: { value: '100.00' },
   });
@@ -354,17 +339,14 @@ it('keeps source credit blockers after expense overrides and prevents summary cl
     screen.getByRole('group', { name: 'Row 2: Excluded from expenses' })
   );
   expect(summary.getByLabelText('Classification')).toBeDisabled();
-  fireEvent.change(summary.getByLabelText('Classification'), {
-    target: { value: 'expense' },
-  });
-  expect(summary.getByLabelText('Classification')).toHaveValue('unknown');
+  expectSelected(summary.getByLabelText('Classification'), 'unknown');
   expect(
     screen.queryByRole('button', { name: /^Save \d+ expenses?$/ })
   ).not.toBeInTheDocument();
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 it('shows invalid edited expense fields as needing review and recovers when corrected', async () => {
-  setup();
+  await setup();
   expect(await screen.findByText(/1 expense suggestions/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('SGD billed amount'), {
     target: { value: '-12.30' },
@@ -389,13 +371,11 @@ it('shows invalid edited expense fields as needing review and recovers when corr
   ).toBeVisible();
 });
 it('preserves classification through Hide/Show, rejects hidden changes and clears on owner teardown', async () => {
-  setup();
+  await setup();
   expect(await screen.findByText(/1 expense suggestions/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'all' },
-  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'all');
   const classification = screen.getByLabelText('Classification');
-  fireEvent.change(classification, { target: { value: 'other_credit' } });
+  await selectValue(classification, 'other_credit');
   fireEvent.click(
     screen.getByRole('button', { name: 'Hide amounts', hidden: true })
   );
@@ -404,32 +384,31 @@ it('preserves classification through Hide/Show, rejects hidden changes and clear
     screen.getByRole('button', { name: 'Restore suggestion' })
   ).toBeDisabled();
   expect(screen.getByText(/source rows:/).textContent).not.toMatch(/\d/);
-  fireEvent.change(classification, { target: { value: 'expense' } });
-  expect(classification).toHaveValue('other_credit');
+  expectSelected(classification, 'other_credit');
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', {
       name: 'Show amounts',
     })
   );
   expect(classification).toBeEnabled();
-  expect(classification).toHaveValue('other_credit');
+  expectSelected(classification, 'other_credit');
   expect(
     screen.getByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
   cleanup();
-  setup();
-  expect(await screen.findByLabelText('Classification')).toHaveValue('expense');
+  await setup();
+  expectSelected(await screen.findByLabelText('Classification'), 'expense');
 });
 it('rejects size before reading or opening a worker', async () => {
   const read = vi.fn();
-  setup(read, 10 * 1024 * 1024 + 1);
+  await setup(read, 10 * 1024 * 1024 + 1);
   expect(await screen.findByText(/Choose a PDF up to 10 MiB/)).toBeVisible();
   expect(read).not.toHaveBeenCalled();
   expect(mocks.open).not.toHaveBeenCalled();
 });
 it('invalidates an outstanding file read on clear', async () => {
   let finish!: (value: ArrayBuffer) => void;
-  setup(
+  await setup(
     () =>
       new Promise((resolve) => {
         finish = resolve;
@@ -448,7 +427,7 @@ it('destroys the session and rejects late extraction when closed', async () => {
         finish = resolve;
       })
   );
-  setup();
+  await setup();
   await waitFor(() => expect(mocks.extract).toHaveBeenCalled());
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(mocks.destroy).toHaveBeenCalled();
@@ -457,7 +436,7 @@ it('destroys the session and rejects late extraction when closed', async () => {
 });
 it('shows opaque failures and destroys failed sessions', async () => {
   mocks.extract.mockRejectedValue(new Error('SYNTHETIC-PRIVATE-TEXT'));
-  setup();
+  await setup();
   expect(
     await screen.findByText(/This PDF or layout could not be extracted/)
   ).toBeVisible();
@@ -471,7 +450,7 @@ it('extracts without manual dates using the printed statement date', async () =>
     { page: 1, line: 2, text: 'Statement Date: 14 JAN 2026' },
     { page: 1, line: 3, text: '31 DEC MARKET SGD 12.30' },
   ]);
-  setup(undefined, 4, false);
+  await setup(undefined, 4, false);
   expect(screen.getByLabelText('Period start')).not.toBeVisible();
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue('MARKET');
   expect(screen.getByLabelText('Date')).toHaveValue('2025-12-31');
@@ -481,7 +460,7 @@ it('extracts without manual dates using the printed statement date', async () =>
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 it('retains the PDF and reveals manual dates when no reliable header is available', async () => {
-  setup(undefined, 4, false);
+  await setup(undefined, 4, false);
   expect(
     await screen.findByText(/We could not read a clear statement date/)
   ).toBeVisible();
@@ -503,7 +482,7 @@ it('does not reuse inferred dates for a second PDF', async () => {
     { page: 1, line: 2, text: 'Statement Date: 14 JAN 2026' },
     { page: 1, line: 3, text: '31 DEC MARKET SGD 12.30' },
   ]);
-  setup(undefined, 4, false);
+  await setup(undefined, 4, false);
   await screen.findByLabelText('Date');
   mocks.extract.mockResolvedValue([
     { page: 1, line: 1, text: 'UOB' },
@@ -529,7 +508,7 @@ it('re-extracts a corrected automatic period without reselecting the PDF and rel
     { page: 1, line: 2, text: 'Statement Date: 14 JAN 2026' },
     { page: 1, line: 3, text: '31 DEC MARKET SGD 12.30' },
   ]);
-  setup(undefined, 4, false);
+  await setup(undefined, 4, false);
   await screen.findByLabelText('Date');
   fireEvent.click(screen.getByRole('button', { name: 'Change statement' }));
   fireEvent.click(screen.getByText('Dates (optional)'));
@@ -559,7 +538,7 @@ it('hides repayments, filters refunds and bulk-selects all eligible expenses acr
       '31 DEC REFUND SHOP SGD 10.00 CR',
     ].map((text, index) => ({ page: 1, line: index + 1, text }))
   );
-  setup();
+  await setup();
   await screen.findAllByLabelText('Item / Brand');
   expect(screen.queryByDisplayValue('CARD PAYMENT')).not.toBeInTheDocument();
   fireEvent.click(
@@ -570,18 +549,14 @@ it('hides repayments, filters refunds and bulk-selects all eligible expenses acr
     screen.getByRole('button', { name: 'Check 7 for duplicates' })
   ).toBeEnabled();
   expect(mocks.insert).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'refunds' },
-  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'refunds');
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('REFUND SHOP');
   fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
   expect(screen.getByText('0 selected · SGD 0.00')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Select all 1 expense' }));
   expect(screen.getByText('1 selected · SGD 10.00')).toBeVisible();
   expect(screen.getByText(/Refund: subtracts from Other/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'transfers' },
-  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'transfers');
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('CARD PAYMENT');
   expect(screen.getByText('Does not count as spending')).toBeVisible();
   expect(
@@ -596,19 +571,15 @@ it('keeps other credits blocked until the reviewer picks a saveable kind', async
       text,
     }))
   );
-  setup();
+  await setup();
   expect(
     await screen.findByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'all' },
-  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'all');
   expect(
     screen.getByRole('checkbox', { name: /Select expense from page 1/ })
   ).toBeDisabled();
-  fireEvent.change(screen.getByLabelText('Classification'), {
-    target: { value: 'refund' },
-  });
+  await selectValue(screen.getByLabelText('Classification'), 'refund');
   expect(
     screen.getByRole('checkbox', { name: /Select expense from page 1/ })
   ).toBeEnabled();
@@ -626,11 +597,9 @@ it('hints at a probable own-account transfer for an equal opposite amount within
       '31 DEC SHOP F SGD 61.00 CR',
     ].map((text, index) => ({ page: 1, line: index + 1, text }))
   );
-  setup();
+  await setup();
   await screen.findByText(/source rows:/);
-  fireEvent.change(screen.getByLabelText('Show transactions'), {
-    target: { value: 'all' },
-  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'all');
   expect(
     screen.getAllByText(/Possible transfer between your own accounts/)
   ).toHaveLength(2);
@@ -638,14 +607,12 @@ it('hints at a probable own-account transfer for an equal opposite amount within
   expect(screen.getByText(/matches row #1/)).toBeVisible();
 });
 it('previews both original values before restoring and opens row rules in a dialog', async () => {
-  setup();
+  await setup();
   await screen.findByLabelText('Item / Brand');
   fireEvent.change(screen.getByLabelText('Item / Brand'), {
     target: { value: 'My shop' },
   });
-  fireEvent.change(screen.getByLabelText('Category'), {
-    target: { value: 'groceries' },
-  });
+  await selectValue(screen.getByLabelText('Category'), 'groceries');
   fireEvent.click(screen.getByText('Description and details'));
   fireEvent.click(
     screen.getByRole('button', { name: 'Review changes / restore' })
@@ -664,7 +631,7 @@ it('previews both original values before restoring and opens row rules in a dial
   );
   fireEvent.click(screen.getByRole('button', { name: 'Restore values' }));
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('SYNTHETIC MARKET');
-  expect(screen.getByLabelText('Category')).toHaveValue('other');
+  expectSelected(screen.getByLabelText('Category'), 'other');
   fireEvent.click(screen.getByRole('button', { name: 'Create rule' }));
   expect(screen.getByRole('dialog', { name: 'Review rule' })).toBeVisible();
   expect(screen.getByLabelText('Matching words')).toHaveValue(
@@ -679,7 +646,7 @@ it('pins the row pager, numbers rows across pages and focuses the first card aft
       ...Array.from({ length: 7 }, (_, i) => `31 DEC MARKET ${i} SGD 12.30`),
     ].map((text, index) => ({ page: 1, line: index + 1, text }))
   );
-  setup();
+  await setup();
   await screen.findAllByLabelText('Item / Brand');
   expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
     'Review'
@@ -695,7 +662,9 @@ it('pins the row pager, numbers rows across pages and focuses the first card aft
   ).toEqual(['#6', '#7']);
   for (const name of ['Original statement', 'Extracted transaction drafts'])
     expect(
-      screen.getByRole('region', { name }).querySelector('[style]')
+      screen
+        .getByRole('region', { name })
+        .querySelector('[style]:not([data-slot="select-value"])')
     ).toBeNull();
 });
 
@@ -722,11 +691,11 @@ it('defaults the bank to Auto-detect', () => {
     </AmountVisibilityProvider>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  expect(screen.getByLabelText('Statement bank')).toHaveValue('auto');
+  expectSelected(screen.getByLabelText('Statement bank'), 'auto');
 });
 it('detects the bank, parses with it and labels it as detected', async () => {
   mocks.extract.mockResolvedValue(DBS_LINES);
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue(
     'EXAMPLE MARKET'
   );
@@ -736,7 +705,7 @@ it('detects the bank, parses with it and labels it as detected', async () => {
 });
 it('keeps a manual choice and never switches to the detected bank', async () => {
   mocks.extract.mockResolvedValue(DBS_LINES);
-  setup(undefined, 4, true, 'uob');
+  await setup(undefined, 4, true, 'uob');
   expect(
     await screen.findByText(
       'The selected bank could not be identified in this PDF. Choose a different bank or use Auto-detect.'
@@ -746,9 +715,7 @@ it('keeps a manual choice and never switches to the detected bank', async () => 
   expect(mocks.parse).not.toHaveBeenCalledWith('dbs');
   expect(screen.queryByText(/Detected:/)).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Item / Brand')).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'dbs' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'dbs');
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue(
     'EXAMPLE MARKET'
   );
@@ -758,49 +725,41 @@ it('keeps a manual choice and never switches to the detected bank', async () => 
 });
 it('changes the bank from the review header without reopening the PDF', async () => {
   mocks.extract.mockResolvedValue(DBS_LINES);
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   expect(await screen.findByText('Detected: DBS')).toBeVisible();
   mocks.parse.mockClear();
-  fireEvent.change(screen.getByLabelText('Change statement bank'), {
-    target: { value: 'uob' },
-  });
+  await selectValue(screen.getByLabelText('Change statement bank'), 'uob');
   expect(
     await screen.findByText(/selected bank could not be identified/)
   ).toBeVisible();
   expect(mocks.parse).toHaveBeenCalledWith('uob');
   expect(mocks.open).toHaveBeenCalledTimes(1);
   expect(mocks.extract).toHaveBeenCalledTimes(1);
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'dbs' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'dbs');
   expect(await screen.findByText('Chosen: DBS')).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Change statement bank'), {
-    target: { value: 'auto' },
-  });
+  await selectValue(screen.getByLabelText('Change statement bank'), 'auto');
   expect(await screen.findByText('Detected: DBS')).toBeVisible();
   expect(mocks.open).toHaveBeenCalledTimes(1);
   expect(mocks.extract).toHaveBeenCalledTimes(1);
 });
 it('scopes a new merchant rule to the detected bank, never to auto', async () => {
   mocks.extract.mockResolvedValue(DBS_LINES);
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   await screen.findByText('Detected: DBS');
   fireEvent.click(screen.getByText('Description and details'));
   fireEvent.click(screen.getByRole('button', { name: 'Create rule' }));
-  expect(screen.getByLabelText('Bank scope')).toHaveValue('dbs');
+  expectSelected(screen.getByLabelText('Bank scope'), 'dbs');
 });
 it('offers no save or rule control while the bank is unresolved', async () => {
   mocks.extract.mockResolvedValue(UNKNOWN_LINES);
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   await screen.findByText(/could not tell which bank/);
   expect(screen.queryByLabelText('Change statement bank')).toBeNull();
   expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Create rule' })).toBeNull();
   expect(mocks.insert).not.toHaveBeenCalled();
   mocks.detect.mockReturnValue({ status: 'ambiguous', banks: ['dbs', 'hsbc'] });
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'auto' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'auto');
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
   await screen.findByText(/looks like DBS or HSBC/);
   expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
@@ -808,7 +767,7 @@ it('offers no save or rule control while the bank is unresolved', async () => {
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 it('labels a manual choice as chosen', async () => {
-  setup();
+  await setup();
   expect(await screen.findByText('Chosen: UOB')).toBeVisible();
 });
 it('parses nothing when no bank is detected, then reparses stored lines on choosing a bank without re-reading', async () => {
@@ -819,7 +778,7 @@ it('parses nothing when no bank is detected, then reparses stored lines on choos
       text,
     }))
   );
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   expect(
     await screen.findByText(
       'We could not tell which bank this statement is from. Choose the bank above, then extract again.'
@@ -827,9 +786,7 @@ it('parses nothing when no bank is detected, then reparses stored lines on choos
   ).toBeVisible();
   expect(mocks.parse).not.toHaveBeenCalled();
   expect(screen.queryByLabelText('Item / Brand')).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'uob' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'uob');
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue('MARKET');
   expect(screen.getByText('Chosen: UOB')).toBeVisible();
   expect(mocks.parse).toHaveBeenCalledWith('uob');
@@ -838,7 +795,7 @@ it('parses nothing when no bank is detected, then reparses stored lines on choos
 });
 it('shows the savings message for a deposit-account statement with bank DBS', async () => {
   mocks.extract.mockResolvedValue(SAVINGS_LINES);
-  setup(undefined, 4, true, 'dbs');
+  await setup(undefined, 4, true, 'dbs');
   expect(
     await screen.findByText(
       'Savings account statements are not supported yet. Import a card statement.'
@@ -848,30 +805,26 @@ it('shows the savings message for a deposit-account statement with bank DBS', as
 });
 it('shows no rows for an unrelated statement', async () => {
   mocks.extract.mockResolvedValue(UNKNOWN_LINES);
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   expect(await screen.findByText(/could not tell which bank/)).toBeVisible();
   expect(screen.queryByLabelText('Item / Brand')).not.toBeInTheDocument();
 });
 it('names the candidates on an ambiguous result and parses nothing', async () => {
   mocks.detect.mockReturnValue({ status: 'ambiguous', banks: ['dbs', 'hsbc'] });
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   expect(await screen.findByText(/looks like DBS or HSBC/)).toBeVisible();
   expect(mocks.parse).not.toHaveBeenCalled();
   mocks.detect.mockReturnValue(undefined);
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'uob' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'uob');
   expect(await screen.findByLabelText('Item / Brand')).toBeVisible();
   expect(mocks.extract).toHaveBeenCalledTimes(1);
 });
 it('clears the stored lines on Clear review so a bank change needs a new extraction', async () => {
   mocks.extract.mockResolvedValue(UNKNOWN_LINES);
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   await screen.findByText(/could not tell which bank/);
   fireEvent.click(screen.getByRole('button', { name: 'Clear review' }));
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'uob' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'uob');
   expect(screen.queryByLabelText('Item / Brand')).not.toBeInTheDocument();
   expect(mocks.parse).not.toHaveBeenCalled();
 });
@@ -888,7 +841,7 @@ const DBS_HEADER_LINES = [
 
 it('reads the period from the resolved bank header without typed dates', async () => {
   mocks.extract.mockResolvedValue(DBS_HEADER_LINES);
-  setup(undefined, 4, false, 'auto');
+  await setup(undefined, 4, false, 'auto');
   expect(await screen.findByText('Detected: DBS')).toBeVisible();
   expect(screen.getByLabelText('Date')).toHaveValue('2026-09-20');
   fireEvent.click(screen.getByRole('button', { name: 'Change statement' }));
@@ -897,17 +850,13 @@ it('reads the period from the resolved bank header without typed dates', async (
 });
 it('re-reads a detected period for the new bank without a second extraction', async () => {
   mocks.extract.mockResolvedValue(DBS_HEADER_LINES);
-  setup(undefined, 4, false, 'auto');
+  await setup(undefined, 4, false, 'auto');
   expect(await screen.findByText('Detected: DBS')).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Change statement bank'), {
-    target: { value: 'citibank' },
-  });
+  await selectValue(screen.getByLabelText('Change statement bank'), 'citibank');
   await screen.findByText(/selected bank could not be identified/);
   expect(screen.getByLabelText('Period start')).toHaveValue('2026-09-01');
   expect(screen.getByLabelText('Period end')).toHaveValue('2026-10-10');
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'dbs' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'dbs');
   expect(await screen.findByText('Chosen: DBS')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Change statement' }));
   expect(screen.getByLabelText('Period end')).toHaveValue('2026-10-15');
@@ -916,31 +865,25 @@ it('re-reads a detected period for the new bank without a second extraction', as
 });
 it('asks for dates and keeps the PDF when the new bank has no readable period', async () => {
   mocks.extract.mockResolvedValue(DBS_HEADER_LINES);
-  setup(undefined, 4, false, 'auto');
+  await setup(undefined, 4, false, 'auto');
   expect(await screen.findByText('Detected: DBS')).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Change statement bank'), {
-    target: { value: 'paylah' },
-  });
+  await selectValue(screen.getByLabelText('Change statement bank'), 'paylah');
   expect(
     await screen.findByText(/We could not read a clear statement date/)
   ).toBeVisible();
   expect(screen.queryByLabelText('Item / Brand')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Period start')).toBeVisible();
   expect(mocks.destroy).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Statement bank'), {
-    target: { value: 'dbs' },
-  });
+  await selectValue(screen.getByLabelText('Statement bank'), 'dbs');
   expect(await screen.findByText('Chosen: DBS')).toBeVisible();
   expect(mocks.open).toHaveBeenCalledTimes(1);
   expect(mocks.extract).toHaveBeenCalledTimes(1);
 });
 it('keeps a typed period over detection and across a bank change', async () => {
   mocks.extract.mockResolvedValue(DBS_HEADER_LINES);
-  setup(undefined, 4, true, 'auto');
+  await setup(undefined, 4, true, 'auto');
   expect(await screen.findByText('Detected: DBS')).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Change statement bank'), {
-    target: { value: 'citibank' },
-  });
+  await selectValue(screen.getByLabelText('Change statement bank'), 'citibank');
   await screen.findByText(/selected bank could not be identified/);
   expect(screen.getByLabelText('Period start')).toHaveValue('2025-12-15');
   expect(screen.getByLabelText('Period end')).toHaveValue('2026-01-14');
