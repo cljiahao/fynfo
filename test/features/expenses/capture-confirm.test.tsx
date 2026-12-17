@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { VaultLockProvider, useVaultLock } from '@/features/auth';
 import { CaptureConfirm } from '@/features/expenses/components/capture-confirm';
-import { CAPTURE_UNDO_WINDOW_MS } from '@/features/expenses/constants';
+import {
+  CAPTURE_HISTORY_TIMEOUT_MS,
+  CAPTURE_UNDO_WINDOW_MS,
+} from '@/features/expenses/constants';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import {
@@ -15,12 +18,17 @@ import {
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ capture: vi.fn(), remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  capture: vi.fn(),
+  remove: vi.fn(),
+  history: vi.fn(),
+}));
 vi.mock('@/features/expenses/actions/capture-actions', () => ({
   captureExpense: mocks.capture,
 }));
 vi.mock('@/features/expenses/actions/expense-actions', () => ({
   deleteExpense: mocks.remove,
+  getExpenses: mocks.history,
 }));
 
 const at = new Date(Date.now() - 3_600_000).toISOString();
@@ -62,6 +70,8 @@ function setFragment(extra = '', cur = 'SGD') {
 beforeEach(() => {
   mocks.capture.mockReset();
   mocks.remove.mockReset();
+  mocks.history.mockReset();
+  mocks.history.mockResolvedValue([]);
   mocks.capture.mockResolvedValue({ status: 'saved', id: 'cap_1' });
   mocks.remove.mockResolvedValue(undefined);
 });
@@ -237,6 +247,134 @@ describe('CaptureConfirm', () => {
         vi.useRealTimers();
         errors.mockRestore();
       }
+    });
+  });
+
+  describe('category resolution', () => {
+    const past = (type: string, item = 'Cafe', date = '2026-11-01') => ({
+      id: `${type}-${date}`,
+      date,
+      type,
+      item,
+      info: '',
+      amount: 5,
+      splitType: 'self',
+      splits: [],
+    });
+
+    it('auto-saves with the category learned from past expenses', async () => {
+      mocks.history.mockResolvedValue([
+        past('groceries', ' CAFE  ', '2026-10-01'),
+        past('groceries', 'cafe', '2026-10-02'),
+        past('travel', 'Cafe', '2026-11-05'),
+      ]);
+      setFragment();
+      renderPage(true);
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'groceries' })
+      );
+    });
+
+    it('lets a valid cat in the link win over history', async () => {
+      mocks.history.mockResolvedValue([past('travel')]);
+      setFragment('&cat=Food%20%26%20Drink');
+      renderPage(true);
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'food_drink' })
+      );
+    });
+
+    it('falls back to history when cat is invalid', async () => {
+      mocks.history.mockResolvedValue([past('transport')]);
+      setFragment('&cat=Pizza');
+      renderPage(true);
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'transport' })
+      );
+    });
+
+    it('uses other with no history', async () => {
+      setFragment();
+      renderPage(true);
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'other' })
+      );
+    });
+
+    it('uses other when history fails to load', async () => {
+      mocks.history.mockRejectedValue(new Error('boom'));
+      setFragment();
+      renderPage(true);
+      expect(
+        await screen.findByText('Saved', {}, { timeout: 5000 })
+      ).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'other' })
+      );
+    });
+
+    it('waits for history, then falls back to other after the timeout', async () => {
+      mocks.history.mockReturnValue(new Promise(() => undefined));
+      setFragment();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        renderPage(true);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(CAPTURE_HISTORY_TIMEOUT_MS - 100);
+        });
+        expect(mocks.capture).not.toHaveBeenCalled();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(200);
+        });
+        await waitFor(() => expect(mocks.capture).toHaveBeenCalledTimes(1));
+        expect(mocks.capture).toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'other' })
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('auto-saves with the category from an already cached history', async () => {
+      const client = new QueryClient();
+      client.setQueryData(['expenses'], [past('health')]);
+      setFragment();
+      render(
+        <QueryClientProvider client={client}>
+          <VaultLockProvider initiallyUnlocked>
+            <CaptureConfirm />
+          </VaultLockProvider>
+        </QueryClientProvider>
+      );
+      await screen.findByText('Saved');
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'health' })
+      );
+    });
+
+    it('shows the suggestion in the category select when locked', async () => {
+      setFragment();
+      const client = new QueryClient();
+      client.setQueryData(['expenses'], [past('health')]);
+      render(
+        <QueryClientProvider client={client}>
+          <VaultLockProvider initiallyUnlocked={false}>
+            <CaptureConfirm />
+          </VaultLockProvider>
+        </QueryClientProvider>
+      );
+      const select = await screen.findByLabelText('Category');
+      expect(select).toHaveValue('health');
+      fireEvent.change(select, { target: { value: 'gift' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('Saved');
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'gift' })
+      );
     });
   });
 });

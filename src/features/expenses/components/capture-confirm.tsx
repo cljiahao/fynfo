@@ -20,17 +20,20 @@ import {
 import { captureExpense } from '../actions/capture-actions';
 import { deleteExpense } from '../actions/expense-actions';
 import {
+  CAPTURE_HISTORY_TIMEOUT_MS,
   CAPTURE_UNDO_WINDOW_MS,
   EXPENSE_KEY,
   EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
 } from '../constants';
+import { useExpenses } from '../hooks/use-expenses';
 import {
   CAPTURE_SHORTCUT_PROMPT,
   CAPTURE_SHORTCUT_URL_TEMPLATE,
   parseCaptureFragment,
   type CaptureDraft,
 } from '../lib/capture';
+import { suggestCategoryForMerchant } from '../lib/merchant-category';
 import type { ExpenseType } from '../types';
 
 type Phase =
@@ -100,10 +103,22 @@ function CaptureBody() {
   );
   const [merchant, setMerchant] = useState(draft?.merchant ?? '');
   const [card, setCard] = useState(draft?.card ?? '');
-  const [type, setType] = useState<ExpenseType>(draft?.cat ?? 'other');
+  const [pickedType, setPickedType] = useState<ExpenseType | null>(null);
+  const [historyTimedOut, setHistoryTimedOut] = useState(false);
   const [at, setAt] = useState(draft?.at ?? '');
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Grouping by merchant needs the decrypted expenses, so it only happens in
+  // the browser and only once the vault is unlocked.
+  const history = useExpenses({ enabled: !locked });
+  const needsHistory = draft !== null && draft.cat === null;
+  const suggestion = needsHistory
+    ? suggestCategoryForMerchant(draft.merchant, history.data ?? [])
+    : null;
+  const type: ExpenseType = pickedType ?? draft?.cat ?? suggestion ?? 'other';
+  const historySettled = history.isSuccess || history.isError;
+  const categoryReady = !needsHistory || historySettled || historyTimedOut;
 
   useEffect(() => {
     // Merchant and amount must not linger in the address bar or history.
@@ -116,8 +131,17 @@ function CaptureBody() {
     void save(false);
   });
   useEffect(() => {
-    startAutoSave();
-  }, []);
+    if (categoryReady) startAutoSave();
+  }, [categoryReady]);
+
+  useEffect(() => {
+    if (!autoSave || !needsHistory) return;
+    const timer = setTimeout(
+      () => setHistoryTimedOut(true),
+      CAPTURE_HISTORY_TIMEOUT_MS
+    );
+    return () => clearTimeout(timer);
+  }, [autoSave, needsHistory]);
 
   useEffect(() => {
     if (phase !== 'saved' || !undoOpen) return;
@@ -301,7 +325,9 @@ function CaptureBody() {
               id={`${ids}-type`}
               className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
               value={type}
-              onChange={(event) => setType(event.target.value as ExpenseType)}
+              onChange={(event) =>
+                setPickedType(event.target.value as ExpenseType)
+              }
             >
               {EXPENSE_TYPES.map((value) => (
                 <option key={value} value={value}>
@@ -362,9 +388,12 @@ function CaptureShortcutHelp() {
           Select the cards to include and choose Run Immediately.
         </li>
         <li>
-          Add the Use Model action (on-device) with this prompt, inserting the
-          Transaction&apos;s Merchant variable where {'{Merchant}'} is. Output:
-          text.
+          Optional: add the Use Model action (on-device) with this prompt,
+          inserting the Transaction&apos;s Merchant variable where{' '}
+          {'{Merchant}'} is. Output: text. Without it, Fynfo uses the category
+          of your past expenses at the same merchant. If you add it, append{' '}
+          <code>&amp;cat=</code> and the result (URL Encoded) to the address
+          below.
           <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
             {CAPTURE_SHORTCUT_PROMPT}
           </pre>
@@ -372,7 +401,7 @@ function CaptureShortcutHelp() {
         <li>
           Add a Text action with your Fynfo address followed by the path below,
           using the matching Transaction variables. Use URL Encode on the
-          Merchant, Card and category values.
+          Merchant and Card values.
           <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs break-all whitespace-pre-wrap">
             {`https://<fynfo-host>${CAPTURE_SHORTCUT_URL_TEMPLATE}`}
           </pre>

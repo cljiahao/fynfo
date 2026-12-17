@@ -1,6 +1,6 @@
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { z } from 'zod';
-import { EXPENSE_TYPES } from '../constants';
+import { EXPENSE_TYPES, EXPENSE_TYPE_LABELS } from '../constants';
 import type { ExpenseType } from '../types';
 
 export const expenseCaptureMarkerSchema = z.strictObject({
@@ -33,8 +33,28 @@ function amountToCents(value: string): number {
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
 
-function isExpenseType(value: string): value is ExpenseType {
-  return (EXPENSE_TYPES as string[]).includes(value);
+/** `&`, `/`, `-`, spaces and underscores are one separator; "and" is dropped. */
+function categoryKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .split(/[\s/_-]+/)
+    .filter((token) => token !== '' && token !== 'and')
+    .join('_');
+}
+
+const CATEGORY_BY_KEY = new Map<string, ExpenseType>(
+  EXPENSE_TYPES.flatMap((type) => [
+    [categoryKey(type), type] as const,
+    [categoryKey(EXPENSE_TYPE_LABELS[type]), type] as const,
+  ])
+);
+
+/** Resolves a slug or display label; null when nothing matches. */
+export function resolveCaptureCategory(
+  value: string | undefined
+): ExpenseType | null {
+  return CATEGORY_BY_KEY.get(categoryKey(value ?? '')) ?? null;
 }
 
 export const captureFragmentSchema = z
@@ -60,10 +80,7 @@ export const captureFragmentSchema = z
     cat: z
       .string()
       .optional()
-      .transform((value): ExpenseType => {
-        const normalized = (value ?? '').trim().toLowerCase();
-        return isExpenseType(normalized) ? normalized : 'other';
-      }),
+      .transform((value): ExpenseType | null => resolveCaptureCategory(value)),
     at: z
       .string()
       .transform(restoreOffsetPlus)
@@ -108,4 +125,4 @@ word only, in lowercase, no punctuation.
 Allowed: ${EXPENSE_TYPES.join(', ')}.
 Merchant: {Merchant}`;
 
-export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>&cat=<Model result>&at=<Current Date, ISO 8601>`;
+export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>&at=<Current Date, ISO 8601>`;

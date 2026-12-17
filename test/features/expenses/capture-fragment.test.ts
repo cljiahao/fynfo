@@ -51,12 +51,25 @@ describe('parseCaptureFragment', () => {
     }
   );
 
-  it('coerces an unknown category to other', () => {
-    expect(parseCaptureFragment(hash({ cat: 'Pizza!' }))?.cat).toBe('other');
-    expect(parseCaptureFragment(hash({ cat: ' Groceries ' }))?.cat).toBe(
-      'groceries'
-    );
-    expect(parseCaptureFragment(hash({ cat: undefined }))?.cat).toBe('other');
+  it.each([
+    ['food_drink', 'food_drink'],
+    ['FOOD_DRINK', 'food_drink'],
+    [' Groceries ', 'groceries'],
+    ['GROCERIES', 'groceries'],
+    ['Food & Drink', 'food_drink'],
+    ['food and drink', 'food_drink'],
+    ['Food-Drink', 'food_drink'],
+    ['food/drink', 'food_drink'],
+    ['Other', 'other'],
+    ['other', 'other'],
+  ])('resolves cat %j to %s', (cat, expected) => {
+    expect(parseCaptureFragment(hash({ cat }))?.cat).toBe(expected);
+  });
+
+  it('leaves an unresolvable or missing category null, not other', () => {
+    expect(parseCaptureFragment(hash({ cat: 'Pizza!' }))?.cat).toBeNull();
+    expect(parseCaptureFragment(hash({ cat: '' }))?.cat).toBeNull();
+    expect(parseCaptureFragment(hash({ cat: undefined }))?.cat).toBeNull();
   });
 
   it('rejects over-long merchant, bad and far-future timestamps', () => {

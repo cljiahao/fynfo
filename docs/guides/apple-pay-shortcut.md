@@ -13,7 +13,7 @@ Replace `<your-fynfo-domain>` everywhere below with the address you use to open 
 
 ## Before you start
 
-- An iPhone with Apple Intelligence. The category is picked by the Use Model action, which runs on the phone.
+- An iPhone. Apple Intelligence is optional: it only powers the Use Model step that suggests a category.
 - A Fynfo account and your vault PIN.
 - The name of each card exactly as it appears in Apple Wallet. Spelling and capital letters must match.
 
@@ -36,9 +36,9 @@ Replace `<your-fynfo-domain>` everywhere below with the address you use to open 
 3. Choose the cards to include.
 4. Choose Run Immediately, so it does not ask each time.
 
-### 3. Add the Use Model action
+### 3. Add the Use Model action (optional)
 
-Add the Use Model action (the on-device model). Paste this prompt. Where it says `{Merchant}`, delete that word and insert the Transaction's Merchant variable instead. Set the output to text.
+Skip this step if your phone has no Apple Intelligence or you do not want the delay. Fynfo then uses the category of your past expenses at the same merchant, and `other` for a merchant it has not seen. If you do add it, the category can be a slug or a label such as `Food & Drink`; matching ignores case. Add the Use Model action (the on-device model). Paste this prompt. Where it says `{Merchant}`, delete that word and insert the Transaction's Merchant variable instead. Set the output to text.
 
 ```text
 Pick exactly one category for this card purchase. Reply with the category
@@ -49,11 +49,13 @@ Merchant: {Merchant}
 
 ### 4. Build the link
 
-Add a Text action. Type the address below, and replace each `<...>` part with the matching variable from the Transaction (or the Use Model result):
+Add a Text action. Type the address below, and replace each `<...>` part with the matching variable from the Transaction (and, if you did step 3, the Use Model result):
 
 ```text
-https://<your-fynfo-domain>/dashboard/expenses/capture#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>&cat=<Model result>&at=<Current Date, ISO 8601>
+https://<your-fynfo-domain>/dashboard/expenses/capture#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>&at=<Current Date, ISO 8601>
 ```
+
+Only if you did step 3, add `&cat=<Model result>` after the card part.
 
 | Part       | Insert this variable                                                  |
 | ---------- | --------------------------------------------------------------------- |
@@ -61,7 +63,7 @@ https://<your-fynfo-domain>/dashboard/expenses/capture#amt=<Amount>&cur=<Currenc
 | `cur`      | Currency                                                              |
 | `merchant` | Merchant, run through URL Encode                                      |
 | `card`     | Card or Pass, run through URL Encode                                  |
-| `cat`      | The Use Model result, run through URL Encode                          |
+| `cat`      | Optional. The Use Model result, run through URL Encode                |
 | `at`       | Current Date, formatted as ISO 8601 and including the timezone offset |
 
 Notes on the date: set the date format to ISO 8601 and make sure the time zone offset (for example `+08:00`) is included. A date without an offset is rejected.
@@ -75,8 +77,8 @@ Add an Open URLs action and give it the Text from step 4. Save the automation.
 ## What happens after a tap
 
 1. Safari opens the Fynfo capture page.
-2. If your vault is locked, Fynfo asks for your PIN.
-3. The expense is shown filled in. Check the category and change it if the model got it wrong.
+2. If your vault is locked, Fynfo asks for your PIN. The category then comes from your past expenses at the same merchant once unlocked.
+3. The expense is shown filled in. Check the category and change it if it is wrong.
 4. Tap Save.
 
 If the same tap was already saved, Fynfo says "Already saved". You can choose "Save as new anyway" if it really is a second purchase.
@@ -126,7 +128,7 @@ After the import, any captured expense inside the statement period that has no s
 | "Nothing to capture. This page saves an Apple Pay tap sent by your Shortcut." | The page opened with no valid data, or a value was rejected                                    | Open the Shortcut and check the link in the Text action. Check the date has a timezone offset, the amount is a plain number, and no value is empty |
 | "Check the amount, merchant and card."                                        | A field was edited to something invalid before saving                                          | Fix the amount (above 0, up to 2 decimals), merchant and card, then Save again                                                                     |
 | "Could not save right now. Try again."                                        | The save failed, often a locked vault or a network problem                                     | Unlock with your PIN, check your connection, and try again                                                                                         |
-| Category is always `other`                                                    | The Use Model result did not match an allowed category                                         | Check the prompt is pasted exactly and the Merchant variable is inserted                                                                           |
+| Category is always `other`                                                    | The merchant has no past expenses, or the Use Model result did not match a category            | Save it once with the right category; later taps at that merchant reuse it. If using Use Model, check the prompt and Merchant variable             |
 | Merchant looks cut off or garbled                                             | URL Encode is missing for that value                                                           | Add URL Encode for Merchant, Card and category                                                                                                     |
 | A tap was not captured                                                        | The automation did not fire or the phone was offline                                           | Add the expense by hand, or leave it for the statement import                                                                                      |
 | Statement row was not auto-matched                                            | Different amount, date more than 1 day apart, foreign currency, or the card is not in Settings | Review the row normally. Check Wallet card name and label in Settings                                                                              |

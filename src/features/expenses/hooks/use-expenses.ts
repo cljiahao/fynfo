@@ -149,10 +149,11 @@ export function buildUpsertMutationOptions(queryClient: QueryClient) {
   };
 }
 
-export const useExpenses = () => {
+export const useExpenses = (options?: { enabled?: boolean }) => {
   const transport = useOverviewReadTransport();
   return useQuery({
     queryKey: EXPENSE_KEY,
+    enabled: options?.enabled ?? true,
     queryFn: transport
       ? ({ signal }) => transport.read('expenses', signal)
       : () => getExpenses(),
