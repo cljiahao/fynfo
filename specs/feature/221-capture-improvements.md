@@ -262,6 +262,48 @@ amended; the other slices are unaffected.
 - An iCloud link is hosted by Apple and can break if re-shared or removed; the
   manual steps remain the fallback.
 
+### Slice 6: Simpler Shortcut setup
+
+- Owner approval: Clarence, 2026-12-18, conversational ("Both"). Cites `§2.1`
+  (the fragment still never reaches the server), `§3.1` (Zod validation at the
+  boundary), `§5.1` (no DEK or PIN involved) and `§4.1` (no new dependency).
+- Problem: the Shortcut needs several URL Encode actions and a date action. The
+  goal is Automation, one Text action (a pasted link with Shortcut variables),
+  Open URLs.
+- Parts:
+  1. **`at` is optional.** When absent or blank, the page stamps the current
+     local time with its UTC offset once, when it first parses the fragment (a
+     `useState` initializer in `CaptureConfirm`). The stamp lives in component
+     state, so Undo, the confirm form and the slice 3 retry queue all reuse the
+     same value and the dedup HMAC stays stable across retries. The brief asked
+     to also write it back into the URL; that is deliberately not done because
+     `CaptureConfirm` already clears the whole fragment on mount (spec 217
+     privacy rule), so a reload has no merchant or amount to re-capture and a
+     fragment holding only a timestamp would add nothing. An explicit `at` is
+     still validated exactly as before.
+  2. **Un-encoded values are accepted.** The fragment is split only at `&`
+     directly followed by a known key and `=` (`amt|cur|merchant|card|cat|at`),
+     so `M&S Food` stays whole. Each value goes through `decodeURIComponent`,
+     falling back to the raw text on malformed `%` (`50% Off Store`). `+` is no
+     longer turned into a space (`A+B Cafe`); an `at` offset still accepts a
+     raw `+08:00`, a `%2B`, or the legacy space form. Strictness is kept:
+     duplicate keys, text before the first key, and a leftover `&name=` inside a
+     value (an unknown key) are rejected, and the 2048-character cap is
+     unchanged. Trade-off: a merchant that literally contains `&word=` must be
+     URL-encoded. Encoded links from existing Shortcuts parse identically except
+     that a form-style `+` for a space (never produced by Shortcuts' URL Encode,
+     which writes `%20`) is now a plus.
+  3. **Copy my link.** `CaptureCopyLink` (new, inside `CaptureShortcutHelp`)
+     shows the template `<origin>/dashboard/expenses/capture#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>`
+     built from `window.location.origin` and `PAGE_ROUTES.EXPENSE_CAPTURE`, with
+     a Copy my link button that shows "Copied". `'use client'` is justified: it
+     reads the browser origin and `navigator.clipboard`. If the clipboard is
+     unavailable or denied, the text stays visible and select-all, with a
+     message to copy it by hand.
+- Files: `lib/capture.ts`, new `components/capture-copy-link.tsx`,
+  `components/capture-shortcut-help.tsx`, `docs/guides/apple-pay-shortcut.md`,
+  tests. No migration, no dependency.
+
 ## Out of scope
 
 - Any background or silent save when the vault is locked, `/api/v1/*` pushes, or
@@ -329,6 +371,18 @@ Slice 5 (one-tap install)
 - [ ] Manual (owner): import on a clean iPhone via the iCloud link, edit the host
       field, run once, the capture page opens.
 
+Slice 6 (simpler Shortcut setup)
+
+- [ ] A fragment without `at` parses and gets one local-offset timestamp; an
+      invalid explicit `at` is still rejected.
+- [ ] Un-encoded `M&S Food`, `A+B Cafe`, `50% Off Store`, spaces and unicode parse
+      verbatim; previously encoded links parse the same; unknown or duplicate
+      keys and over-length input are still rejected.
+- [ ] Copy my link copies the origin-filled template, shows "Copied", and falls
+      back to select-able text when the clipboard fails.
+- [ ] The guide describes Automation, Text, Open URLs and notes old setups keep
+      working.
+
 Overall
 
 - [ ] No `any`, no `console.log`, no `eslint-disable` or `@ts-ignore`.
@@ -348,6 +402,7 @@ with its own gates, branching from the merged previous slice.
 | 3     | new `lib/capture-queue.ts`, new `hooks/use-capture-queue.ts`, `components/capture-confirm.tsx` plus a small queue panel component, `hooks/index.ts` and the barrel, `constants.ts`, `docs/guides/apple-pay-shortcut.md` (privacy text), tests | 1, 2, 4, 5     |
 | 5     | `docs/guides/apple-pay-shortcut.md`, `constants.ts`, the capture-shortcut-help component, optional owner-added `public/shortcuts/*.shortcut`                                                                                                  | 2, 3, 4        |
 | 4     | `lib/capture.ts` (schema, marker), `docs/guides/apple-pay-shortcut.md`, `components/capture-confirm.tsx` (source label), tests                                                                                                                | 1, 2, 3, 5     |
+| 6     | `lib/capture.ts`, new `components/capture-copy-link.tsx`, `components/capture-shortcut-help.tsx`, `docs/guides/apple-pay-shortcut.md`, tests                                                                                                  |
 
 Slices 1-3 all edit `capture-confirm.tsx` and `lib/capture.ts`, so they run
 strictly one after another. Slice 5 is mostly docs but shares the guide and
@@ -395,6 +450,11 @@ strictly one after another. Slice 5 is mostly docs but shares the guide and
 - **(d) `.shortcut` signing / iCloud link needs owner action.** The repo cannot
   generate a trusted installable file. Without the owner's iCloud link or signed
   file, slice 5 ships only the docs hook and an empty constant.
+- **(f) Tolerant parsing widens accepted input.** Slice 6 lets raw `&`, `%`, `+`
+  and spaces through, and a stamped `at` makes the capture time the moment the
+  page opened rather than the tap time, a delay of seconds normally but longer if
+  Safari opens late. Values are still length-capped, validated and rendered as
+  text, and the confirm card and Undo bound a mis-parse.
 - **(e) Undo must delete the row reliably.** `deleteExpense(id)` can fail
   (offline, expired session) or the owner can leave before the window ends. The
   Undo button shows only for the window; if the delete fails, the page keeps the
