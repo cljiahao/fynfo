@@ -7,6 +7,14 @@ import { Card, CardContent } from '@/components/ui/card';
 import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ConfirmDeleteDialog, SectionHeader } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
 import { Plane, Plus, Trash2, X } from 'lucide-react';
@@ -31,12 +39,9 @@ import type {
 } from '../types';
 import { CategoryBudgetBars } from './category-budget-bars';
 import { CategoryPicker } from './category-picker';
-import { ConfirmDeleteDialog } from './confirm-delete-dialog';
 import { SpendingSummary } from './spending-summary';
 
 const today = () => format(new Date(), 'yyyy-MM-dd');
-const SELECT_CLASS =
-  'border-input bg-background h-9 w-full rounded-md border px-3 text-sm disabled:opacity-50';
 
 type FormErrors<K extends string> = Partial<Record<K, string>>;
 
@@ -105,7 +110,7 @@ export function SharedSpending({ spaces }: { spaces: HouseholdSpace[] }) {
       <Card>
         <CardContent className="space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Household spending</h2>
+            <SectionHeader title="Household spending" />
             <div className="flex items-center gap-2">
               <Label htmlFor={monthId} className="text-xs">
                 Month
@@ -137,9 +142,7 @@ export function SharedSpending({ spaces }: { spaces: HouseholdSpace[] }) {
       </Card>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Trips</h2>
-        </div>
+        <SectionHeader title="Trips" />
         <NewTripForm />
         {trips.map((trip) => (
           <TripCard key={trip.id} trip={trip} />
@@ -301,19 +304,22 @@ function QuickAdd({
               <Label htmlFor={`${fieldId}-space`} className="text-xs">
                 For
               </Label>
-              <select
-                id={`${fieldId}-space`}
-                className={SELECT_CLASS}
+              <Select
                 disabled={hidden}
                 value={activeSpaceId}
-                onChange={(event) => setSpaceId(event.target.value)}
+                onValueChange={setSpaceId}
               >
-                {ordered.map((space) => (
-                  <option key={space.id} value={space.id}>
-                    {hidden ? 'Hidden' : space.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id={`${fieldId}-space`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ordered.map((space) => (
+                    <SelectItem key={space.id} value={space.id}>
+                      {hidden ? 'Hidden' : space.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1">
               <Label htmlFor={ids.date} className="text-xs">
@@ -593,7 +599,7 @@ function TripCard({ trip }: { trip: HouseholdSpace }) {
           entryCount === 1 ? 'entry' : 'entries'
         }. This cannot be undone.`}
         confirmLabel="Delete trip"
-        pending={removeTrip.isPending}
+        isPending={removeTrip.isPending}
         onConfirm={() =>
           removeTrip.mutate(trip.id, {
             onSuccess: () => setConfirmOpen(false),

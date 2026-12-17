@@ -15,7 +15,15 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { format } from 'date-fns/format';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 const actions = vi.hoisted(() => ({
   getSpaces: vi.fn(),
@@ -135,6 +143,17 @@ async function tick(ms: number) {
   });
 }
 
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'hasPointerCapture', {
+    configurable: true,
+    value: () => false,
+  });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: vi.fn(),
+  });
+});
+
 beforeEach(() => {
   visibility.hidden = false;
   vi.resetAllMocks();
@@ -181,7 +200,8 @@ it("summarises only this month's household spending with an equal-share settle-u
 
 it('quick-adds spending, then keeps space and category for the next entry', async () => {
   mount(spaces);
-  await userEvent.selectOptions(screen.getByLabelText('For'), 'japan');
+  await userEvent.click(screen.getByLabelText('For'));
+  await userEvent.click(await screen.findByRole('option', { name: 'Japan' }));
   await userEvent.type(screen.getByLabelText('Category'), 'Hotel');
   await userEvent.type(screen.getByLabelText('Amount (SGD)'), '640.5');
   await userEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -199,7 +219,7 @@ it('quick-adds spending, then keeps space and category for the next entry', asyn
     expect(screen.getByLabelText('Amount (SGD)')).toHaveValue(null)
   );
   expect(screen.getByLabelText('Category')).toHaveValue('Hotel');
-  expect(screen.getByLabelText('For')).toHaveValue('japan');
+  expect(screen.getByLabelText('For')).toHaveTextContent('Japan');
 });
 
 it('rejects a trip that ends before it starts without calling the server', async () => {
@@ -290,14 +310,14 @@ describe('trip removal', () => {
     actions.deleteSpace.mockResolvedValue(undefined);
     mount(spaces);
     fireEvent.click(screen.getByRole('button', { name: 'Delete trip Japan' }));
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('dialog');
     expect(actions.deleteSpace).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(actions.deleteSpace).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete trip Japan' }));
-    const again = await screen.findByRole('alertdialog');
+    const again = await screen.findByRole('dialog');
     fireEvent.click(within(again).getByRole('button', { name: 'Delete trip' }));
     await waitFor(() => expect(actions.deleteSpace).toHaveBeenCalledTimes(1));
     expect(actions.deleteSpace.mock.calls[0]?.[0]).toBe('japan');

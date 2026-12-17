@@ -3,6 +3,7 @@
 import { useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/widgets';
 import { cn } from '@/lib/utils';
 import { formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
@@ -51,12 +52,11 @@ export function GoalSavingsList({
         </Button>
       </div>
       {entries.length === 0 ? (
-        <div className="rounded-xl border border-dashed py-8 text-center">
-          <p className="font-medium">No savings recorded yet</p>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Record a saving to start building towards this goal.
-          </p>
-        </div>
+        <EmptyState
+          title="No savings recorded yet"
+          description="Record a saving to start building towards this goal."
+          className="py-8"
+        />
       ) : (
         <ul className="divide-y rounded-xl border">
           {entries.map((entry) => {

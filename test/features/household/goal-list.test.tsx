@@ -140,18 +140,18 @@ describe('goal list', () => {
       },
     ]);
     await pickAction('Delete');
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('1 contribution and 1 budget item');
     expect(external.deleteGoal).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
     expect(external.deleteGoal).not.toHaveBeenCalled();
 
     await pickAction('Delete');
-    const again = await screen.findByRole('alertdialog');
+    const again = await screen.findByRole('dialog');
     const confirm = within(again).getByRole('button', { name: 'Delete goal' });
     expect(confirm.className).toContain('bg-destructive');
     fireEvent.click(confirm);

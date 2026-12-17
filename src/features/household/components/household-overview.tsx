@@ -3,7 +3,7 @@
 import { useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/widgets';
+import { EmptyState, PageHeader } from '@/components/widgets';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -43,12 +43,11 @@ export function HouseholdOverview({
 
   if (household.isError) {
     return (
-      <div className="rounded-xl border border-dashed py-16 text-center">
-        <p className="font-medium">Couldn&apos;t load your household</p>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Refresh the page to try again.
-        </p>
-      </div>
+      <EmptyState
+        title="Couldn't load your household"
+        description="Refresh the page to try again."
+        className="py-16"
+      />
     );
   }
 
@@ -112,13 +111,11 @@ export function HouseholdOverview({
           <>
             {goals.isLoading && <HouseholdSkeleton />}
             {goals.isError && (
-              <div className="rounded-xl border border-dashed py-14 text-center">
-                <p className="font-medium">Couldn&apos;t load your goals</p>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  Something went wrong reading this household. Refresh to try
-                  again.
-                </p>
-              </div>
+              <EmptyState
+                title="Couldn't load your goals"
+                description="Something went wrong reading this household. Refresh to try again."
+                className="py-14"
+              />
             )}
             {goals.data && (
               <>

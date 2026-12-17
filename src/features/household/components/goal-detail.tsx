@@ -10,6 +10,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  ConfirmDeleteDialog,
+  EmptyState,
+  SectionHeader,
+} from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
 import { parseISO } from 'date-fns/parseISO';
@@ -56,7 +61,6 @@ import type {
 } from '../types';
 import { AddContributionDialog } from './add-contribution-dialog';
 import { AddGoalItemDialog } from './add-goal-item-dialog';
-import { ConfirmDeleteDialog } from './confirm-delete-dialog';
 import { EditPaymentDialog } from './edit-payment-dialog';
 import { GoalActivity } from './goal-activity';
 import { GoalBurnUpChart } from './goal-burn-up-chart';
@@ -83,12 +87,7 @@ function BackLink() {
 }
 
 function Notice({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="rounded-xl border border-dashed py-14 text-center">
-      <p className="font-medium">{title}</p>
-      <p className="text-muted-foreground mt-1 text-sm">{body}</p>
-    </div>
-  );
+  return <EmptyState title={title} description={body} />;
 }
 
 export function GoalDetail({ goalId }: { goalId: string }) {
@@ -253,6 +252,7 @@ function GoalDetailBody({ goal: source }: { goal: HouseholdGoal }) {
       },
       onError: () => toast.error('Could not delete the goal'),
     });
+    setDeleteOpen(false);
   }
 
   return (
@@ -366,23 +366,23 @@ function GoalDetailBody({ goal: source }: { goal: HouseholdGoal }) {
                   </p>
                 </>
               ) : (
-                <div className="rounded-xl border border-dashed py-8 text-center">
-                  <p className="font-medium">No budget items yet</p>
-                  <p className="text-muted-foreground mt-1 text-sm">
-                    Split this goal into items to track what is paid.
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="mt-4 pointer-coarse:min-h-11"
-                    disabled={hidden}
-                    onClick={openAddItem}
-                  >
-                    <Plus className="mr-1 size-3.5" />
-                    Add item
-                  </Button>
-                </div>
+                <EmptyState
+                  title="No budget items yet"
+                  description="Split this goal into items to track what is paid."
+                  action={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="pointer-coarse:min-h-11"
+                      disabled={hidden}
+                      onClick={openAddItem}
+                    >
+                      <Plus className="mr-1 size-3.5" />
+                      Add item
+                    </Button>
+                  }
+                />
               )}
             </TabsContent>
             <TabsContent value="savings">
@@ -400,11 +400,14 @@ function GoalDetailBody({ goal: source }: { goal: HouseholdGoal }) {
         {/* One grid item, so a tall items list cannot stretch the chart's row and open a gap above the activity. */}
         <div className="min-w-0 space-y-6 lg:space-y-8">
           <section className="space-y-3" aria-labelledby="burn-up-heading">
-            <h2 id="burn-up-heading" className="text-base font-semibold">
-              {basis === 'paid' && !hidden
-                ? 'Payments over time'
-                : 'Progress over time'}
-            </h2>
+            <SectionHeader
+              id="burn-up-heading"
+              title={
+                basis === 'paid' && !hidden
+                  ? 'Payments over time'
+                  : 'Progress over time'
+              }
+            />
             <GoalBurnUpChart goal={goal} />
           </section>
 
@@ -451,7 +454,7 @@ function GoalDetailBody({ goal: source }: { goal: HouseholdGoal }) {
         description={`This also deletes ${plural(goal.contributions.length, 'contribution')} and ${plural(goal.items.length, 'budget item')}. It cannot be undone.`}
         confirmLabel="Delete goal"
         onConfirm={confirmDelete}
-        pending={deleteGoal.isPending}
+        isPending={deleteGoal.isPending}
       />
     </div>
   );

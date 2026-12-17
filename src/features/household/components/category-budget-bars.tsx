@@ -3,7 +3,7 @@
 import { useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
-import { ProgressBar } from '@/components/widgets';
+import { EmptyState, ProgressBar } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -59,9 +59,11 @@ export function CategoryBudgetBars({
         />
       )}
       {rows.length === 0 && editing !== 'new' && (
-        <p className="text-muted-foreground text-sm">
-          No categories yet. Add a budget to track one.
-        </p>
+        <EmptyState
+          title="No categories yet"
+          description="Add a budget to track one."
+          className="py-8"
+        />
       )}
       <ul className="space-y-3">
         {rows.map((row) => (

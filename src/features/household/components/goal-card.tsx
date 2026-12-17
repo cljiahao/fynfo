@@ -2,6 +2,7 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -96,22 +97,24 @@ export function GoalCard({
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {!hidden && (
-              <span
+              <Badge
+                variant={
+                  status === 'funded' || status === 'on-track'
+                    ? 'gain'
+                    : status === 'behind'
+                      ? 'loss'
+                      : 'secondary'
+                }
                 className={cn(
-                  'flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
-                  (status === 'funded' || status === 'on-track') &&
-                    'bg-gain-subtle text-gain-strong',
-                  status === 'behind' && 'bg-destructive/10 text-destructive',
-                  status === 'no-date' && 'bg-muted text-muted-foreground',
                   celebrate && 'animate-in zoom-in-50 fade-in duration-500'
                 )}
                 onAnimationEnd={() => setCelebrate(false)}
               >
-                {funded && <Check className="size-3" />}
+                {funded && <Check />}
                 {funded && paidBasis
                   ? PAID_IN_FULL_LABEL
                   : GOAL_STATUS_LABEL[status]}
-              </span>
+              </Badge>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/widgets';
+import { EmptyState, PageHeader } from '@/components/widgets';
 import { ChevronLeft, Plus } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -39,12 +39,11 @@ export function HouseholdSpendingView() {
     return (
       <div className="space-y-4">
         <BackLink />
-        <div className="rounded-xl border border-dashed py-16 text-center">
-          <p className="font-medium">Couldn&apos;t load your household</p>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Refresh the page to try again.
-          </p>
-        </div>
+        <EmptyState
+          title="Couldn't load your household"
+          description="Refresh the page to try again."
+          className="py-16"
+        />
       </div>
     );
   }
@@ -88,14 +87,11 @@ export function HouseholdSpendingView() {
           <>
             {spaces.isLoading && <HouseholdSkeleton />}
             {spaces.isError && (
-              <div className="rounded-xl border border-dashed py-14 text-center">
-                <p className="font-medium">
-                  Couldn&apos;t load shared spending
-                </p>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  Refresh to try again.
-                </p>
-              </div>
+              <EmptyState
+                title="Couldn't load shared spending"
+                description="Refresh to try again."
+                className="py-14"
+              />
             )}
             {spaces.data && <SharedSpending spaces={spaces.data} />}
           </>

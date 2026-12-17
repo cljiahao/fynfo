@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { useAmountVisibility } from '@/features/privacy';
 import { formatSGDWhole } from '@/lib/utils/currency';
 import { ChevronDown } from 'lucide-react';
@@ -53,12 +54,13 @@ export function HouseholdYearTable({ schedule, goals }: Props) {
         const expanded = open === row.year;
         return (
           <div key={row.year}>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               aria-expanded={expanded}
               aria-controls={`household-year-${row.year}`}
               onClick={() => setOpen(expanded ? null : row.year)}
-              className="flex w-full items-center justify-between gap-2 p-3 text-left"
+              className="text-foreground h-auto w-full justify-between rounded-none p-3 text-left font-normal"
             >
               <span className="flex items-center gap-1.5 font-medium">
                 <ChevronDown
@@ -72,7 +74,7 @@ export function HouseholdYearTable({ schedule, goals }: Props) {
                 {row.year}
               </span>
               <span className="tabular-nums">{money(row.total)}</span>
-            </button>
+            </Button>
             {expanded && (
               <ul
                 id={`household-year-${row.year}`}

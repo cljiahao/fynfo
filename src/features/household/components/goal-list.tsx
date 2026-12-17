@@ -3,6 +3,7 @@
 import { useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmDeleteDialog, EmptyState } from '@/components/widgets';
 import { cn } from '@/lib/utils';
 import { Plus, Target } from 'lucide-react';
 import { useState } from 'react';
@@ -10,7 +11,6 @@ import { toast } from 'sonner';
 import { useDeleteGoal } from '../hooks/use-household';
 import type { HouseholdGoal } from '../types';
 import { AddContributionDialog } from './add-contribution-dialog';
-import { ConfirmDeleteDialog } from './confirm-delete-dialog';
 import { GoalCard } from './goal-card';
 import { GoalEditorDialog } from './goal-editor-dialog';
 
@@ -46,6 +46,7 @@ export function GoalList({ goals, className, onCreate }: GoalListProps) {
       onSuccess: () => toast.success('Goal deleted'),
       onError: () => toast.error('Could not delete the goal'),
     });
+    setDeleting(null);
   };
 
   const confirmDialog = (
@@ -60,37 +61,32 @@ export function GoalList({ goals, className, onCreate }: GoalListProps) {
       }
       confirmLabel="Delete goal"
       onConfirm={confirmRemove}
-      pending={deleteGoal.isPending}
+      isPending={deleteGoal.isPending}
     />
   );
 
   if (goals.length === 0) {
     return (
       <>
-        <div
-          className={cn(
-            'rounded-xl border border-dashed py-16 text-center',
-            className
-          )}
-        >
-          <Target className="text-muted-foreground/60 mx-auto size-8" />
-          <p className="mt-3 font-medium">No goals yet</p>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Create your first shared goal to start saving together.
-          </p>
-          <Button
-            className="mt-4"
-            onClick={
-              onCreate ??
-              (() => {
-                if (canReveal()) setCreateOpen(true);
-              })
-            }
-          >
-            <Plus className="mr-1 size-4" />
-            New goal
-          </Button>
-        </div>
+        <EmptyState
+          icon={Target}
+          title="No goals yet"
+          description="Create your first shared goal to start saving together."
+          className={cn('py-16', className)}
+          action={
+            <Button
+              onClick={
+                onCreate ??
+                (() => {
+                  if (canReveal()) setCreateOpen(true);
+                })
+              }
+            >
+              <Plus className="mr-1 size-4" />
+              New goal
+            </Button>
+          }
+        />
         {!onCreate && (
           <GoalEditorDialog open={createOpen} onOpenChange={setCreateOpen} />
         )}

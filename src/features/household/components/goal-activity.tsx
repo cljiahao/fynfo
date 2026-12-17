@@ -3,6 +3,7 @@
 import { useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
+import { EmptyState, SectionHeader } from '@/components/widgets';
 import { cn } from '@/lib/utils';
 import { formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
@@ -34,15 +35,13 @@ export function GoalActivity({ entries, onEdit }: GoalActivityProps) {
 
   return (
     <section className="space-y-3" aria-labelledby="activity-heading">
-      <h2 id="activity-heading" className="text-base font-semibold">
-        Recent activity
-      </h2>
+      <SectionHeader id="activity-heading" title="Recent activity" />
       {entries.length === 0 ? (
-        <div className="rounded-xl border p-4">
-          <p className="text-muted-foreground text-sm">
-            No activity yet. Add to the goal or record a payment to see it here.
-          </p>
-        </div>
+        <EmptyState
+          title="No activity yet"
+          description="Add to the goal or record a payment to see it here."
+          className="py-8"
+        />
       ) : (
         <ul className="divide-y rounded-xl border">
           {entries.map((entry) => {

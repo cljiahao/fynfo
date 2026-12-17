@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SectionHeader } from '@/components/widgets';
 import { Home, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -49,7 +50,7 @@ export function HouseholdSetup() {
             <div className="flex-center bg-primary size-8 rounded-lg">
               <Home className="text-primary-foreground size-4" />
             </div>
-            <h2 className="font-semibold">Start a household</h2>
+            <SectionHeader title="Start a household" />
           </div>
           <p className="text-muted-foreground text-sm">
             Create a shared space for up to four people. Your personal vault
@@ -77,7 +78,7 @@ export function HouseholdSetup() {
             <div className="bg-muted flex-center size-8 rounded-lg">
               <KeyRound className="size-4" />
             </div>
-            <h2 className="font-semibold">Join with a code</h2>
+            <SectionHeader title="Join with a code" />
           </div>
           <p className="text-muted-foreground text-sm">
             A household member shared a one-time invite code. Enter it to join.
