@@ -2,12 +2,12 @@
 id: 220
 slug: ui-standardization
 area: refactor
-status: approved
+status: shipped
 author: Claude (Sonnet 5.5)
 created: 2026-12-17
 approved: 2026-12-17 # Clarence, in conversation: "Keep narrow, approve"
-shipped:
-impl_pr:
+shipped: 2026-12-18
+impl_pr: 'main commits (no PRs, direct to main): S1 da956b2, S2 b0bb83b, S3-household bd08419, S3-equity-salary b71466e+a08e8ff, S3-assets 963c192, S3-import-review-merchant ed829fd+8542213, S3-expenses 13db18b, S3-misc 998fd50'
 supersedes:
 constitution_satisfies:
   - '§2.4'
@@ -139,23 +139,23 @@ Notes: `goal-detail.tsx:264` is the one in-feature `<h1>`. It becomes `PageHeade
 
 Every slice:
 
-- [ ] `pnpm format:check`, `pnpm lint` (max-warnings=0), `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
-- [ ] No `any`, `console.log`, `@ts-ignore` or `eslint-disable`; named exports only; imports through `@/components/widgets` and feature barrels
-- [ ] Diff contains only files listed for the slice
-- [ ] Manual (owner-pending, not a merge gate, as with prior UI specs): spot check each migrated surface at 375px and desktop, light and dark
-- [ ] Spec hash matches at implementation commit time
+- [x] `pnpm format:check`, `pnpm lint` (max-warnings=0), `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
+- [x] No `any`, `console.log`, `@ts-ignore` or `eslint-disable`; named exports only; imports through `@/components/widgets` and feature barrels
+- [x] Diff contains only files listed for the slice
+- [ ] Manual (owner manual check pending; not a merge gate, as with prior UI specs): spot check each migrated surface at 375px and desktop, light and dark
+- [x] Spec hash matches at implementation commit time
 
 Per slice:
 
-- [ ] **S1**: new unit tests for `DataTable` (rows, empty state, caption, column alignment), `SectionHeader` (both levels, id passthrough), unified `ConfirmDeleteDialog` (Cancel focused on open, Enter on Cancel does not confirm, double click confirms once, cannot close while pending, pending disables confirm, `notice` rendered, custom `confirmLabel`) and `formatCount`, `Badge` (variants) and `Spinner`. Existing widget tests pass unchanged. `src/components/ui/table.tsx`, `badge.tsx` and `spinner.tsx` exist.
-- [ ] **S2**: every dashboard route folder with a `page.tsx` has a `loading.tsx` (listed by `find src/app/dashboard -name page.tsx`), `household/`, `investments/`, `admin/` and `settings/api-callers/` have an `error.tsx`, and padding classes in `loading.tsx` match their page. `grep -n "<h1\|<h2" src/app/dashboard/investments/page.tsx src/app/dashboard/entry/page.tsx src/components/layout/dashboard-error.tsx` returns nothing; both pages render `PageHeader`.
-- [ ] **S3-assets**: no `<table`, `<button`, `<h1`, `<h2` under `src/features/assets/components` (apart from `snapshot-form.tsx` if S2 owns it); `rg "toLocaleString|Intl.NumberFormat" src/features/assets` returns nothing.
-- [ ] **S3-expenses**: no `<table`, `<button`, `<h2` under `src/features/expenses/components` and `src/features/recurring-expenses/components`; remaining `<input` are file/checkbox/radio only, each listed in the commit message body; `rg "toLocaleString|Intl.NumberFormat" src/features/expenses` returns nothing.
-- [ ] **S3-household**: no `<h2` and no `border-dashed` under `src/features/household/components`, and no `<h1` except one kept per the S3 note; `confirm-delete-dialog.tsx` is deleted there and `rg "from './confirm-delete-dialog'" src/features/household` returns nothing; `rg "alert-dialog" src --glob '!src/components/ui/**'` returns nothing.
-- [ ] **S3-import-review-merchant**: no text-like raw `<input` and no `<h1` under `src/features/import-review/components` and `src/features/merchant-rules/components`.
-- [ ] **S3-equity-salary**: no `<table`, `<button` under `src/features/equity/components` and `src/features/salary/components`; `holdings-table.tsx` share counts use `formatCount`.
-- [ ] **S3-misc**: no `<h2` in the listed files; `rg "toLocaleString|Intl.NumberFormat" src/features/review src/features/admin` returns nothing.
-- [ ] Umbrella close-out after all slices: `rg "<table" src --glob '!src/components/ui/**'` returns nothing; `rg "<select" src` returns nothing; `rg "animate-spin" src --glob '!src/components/ui/spinner.tsx' --glob '!src/features/auth/components/vault-unlock-flow.tsx'` returns nothing; `rg "<h1" src --glob '!src/components/widgets/page-header.tsx' --glob '!src/features/marketing/**'` returns only documented exceptions.
+- [x] **S1**: new unit tests for `DataTable` (rows, empty state, caption, column alignment), `SectionHeader` (both levels, id passthrough), unified `ConfirmDeleteDialog` (Cancel focused on open, Enter on Cancel does not confirm, double click confirms once, cannot close while pending, pending disables confirm, `notice` rendered, custom `confirmLabel`) and `formatCount`, `Badge` (variants) and `Spinner`. Existing widget tests pass unchanged. `src/components/ui/table.tsx`, `badge.tsx` and `spinner.tsx` exist.
+- [x] **S2**: every dashboard route folder with a `page.tsx` has a `loading.tsx` (listed by `find src/app/dashboard -name page.tsx`), `household/`, `investments/`, `admin/` and `settings/api-callers/` have an `error.tsx`, and padding classes in `loading.tsx` match their page. `grep -n "<h1\|<h2" src/app/dashboard/investments/page.tsx src/app/dashboard/entry/page.tsx src/components/layout/dashboard-error.tsx` returns nothing; both pages render `PageHeader`.
+- [x] **S3-assets**: no `<table`, `<button`, `<h1`, `<h2` under `src/features/assets/components` (apart from `snapshot-form.tsx` if S2 owns it); `rg "toLocaleString|Intl.NumberFormat" src/features/assets` returns nothing.
+- [x] **S3-expenses**: no `<table`, `<button`, `<h2` under `src/features/expenses/components` and `src/features/recurring-expenses/components`; remaining `<input` are file/checkbox/radio only, each listed in the commit message body; `rg "toLocaleString|Intl.NumberFormat" src/features/expenses` returns nothing.
+- [x] **S3-household**: no `<h2` and no `border-dashed` under `src/features/household/components`, and no `<h1` except one kept per the S3 note; `confirm-delete-dialog.tsx` is deleted there and `rg "from './confirm-delete-dialog'" src/features/household` returns nothing; `rg "alert-dialog" src --glob '!src/components/ui/**'` returns nothing.
+- [x] **S3-import-review-merchant**: no text-like raw `<input` and no `<h1` under `src/features/import-review/components` and `src/features/merchant-rules/components`.
+- [x] **S3-equity-salary**: no `<table`, `<button` under `src/features/equity/components` and `src/features/salary/components`; `holdings-table.tsx` share counts use `formatCount`.
+- [x] **S3-misc**: no `<h2` in the listed files; `rg "toLocaleString|Intl.NumberFormat" src/features/review src/features/admin` returns nothing.
+- [x] Umbrella close-out after all slices: `rg "<table" src --glob '!src/components/ui/**'` returns nothing; `rg "<select" src` returns nothing; `rg "animate-spin" src --glob '!src/components/ui/spinner.tsx' --glob '!src/features/auth/components/vault-unlock-flow.tsx'` returns nothing; `rg "<h1" src --glob '!src/components/widgets/page-header.tsx' --glob '!src/features/marketing/**'` returns only documented exceptions.
 
 Test expectations: existing feature tests that query by role or text pass without edits. Where a swap changes a role (for example a hand-built dialog to `AlertDialog`), the test is updated in the same slice and the commit message calls it out. No snapshot tests are added.
 
@@ -195,3 +195,10 @@ Test expectations: existing feature tests that query by role or text pass withou
 ## Amendments
 
 - 2026-12-17: `ConfirmDeleteDialog` stays on `ui/dialog` (owner decision; `AlertDialog` broke 10 existing tests).
+- 2026-12-18 close-out: all slices on main; Acceptance rg checks re-run on main and hit only the exceptions below.
+  - `formatCount` is en-SG with up to 3 decimals, not a grouped integer.
+  - "impl PR body" means the commit body (no PRs in this repo; direct to main).
+  - S3-expenses landed in reduced scope (owner decision 2026-12-17) without `capture-confirm.tsx`, `expense-quick-add.tsx` and `capture-queue-panel.tsx`, which spec 221 owns. Deferred to a follow-up after 221: `capture-confirm.tsx` `<h2` (two) and `<select`, `capture-queue-panel.tsx` `<h2`.
+  - Kept as-is (owner-accepted): household `goal-card.tsx` `<h2` and `goal-detail.tsx` `<h1`; `latest-records.tsx` raw `<button>` (popover trigger wrapping a block); native checkboxes in the recurring editors and import-review, plus the import-review file input; assets raw `<tfoot>` (no `TableFooter` in `ui/table`); `toLocaleDateString` in planning-scenarios.
+  - Accepted visual deltas: `Badge` is `rounded-full`, the "behind" chip loses its tint, `ui/table` cells use `p-2` padding, `DataTable` `column.className` styles the `th`, plus low nits in S3-assets and S3-expenses (table header and padding, last desktop row border, Button restyles).
+  - Owner manual browser check (375px and desktop, light and dark, migrated surfaces) is still pending.
