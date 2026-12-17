@@ -348,7 +348,20 @@ describe('salary recording through real forms and queries', () => {
         'Failed to delete salary record'
       )
     ).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Failed to delete salary record'
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /cancel/i,
+      })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'Delete salary record' })
+    );
     expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows an empty history rather than invented salary records', async () => {

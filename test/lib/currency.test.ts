@@ -94,13 +94,12 @@ describe('formatCurrency', () => {
 });
 
 describe('formatCount', () => {
-  it('groups thousands and drops fractions', () => {
-    expect(formatCount(1234567)).toBe(
-      new Intl.NumberFormat('en-SG').format(1234567)
-    );
-    expect(formatCount(1234.6)).toBe(
-      new Intl.NumberFormat('en-SG').format(1235)
-    );
+  it('groups thousands and keeps up to three decimals', () => {
+    expect(formatCount(1000)).toBe('1,000');
+    expect(formatCount(1234567)).toBe('1,234,567');
+    expect(formatCount(1.5)).toBe('1.5');
+    expect(formatCount(0.4)).toBe('0.4');
+    expect(formatCount(1234.5678)).toBe('1,234.568');
     expect(formatCount(0)).toBe('0');
   });
 });

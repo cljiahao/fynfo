@@ -100,7 +100,9 @@ function SalaryActionButtons({
         size="sm"
         disabled={hidden}
         onClick={() => {
-          if (canReveal()) setOpen(true);
+          if (!canReveal()) return;
+          deleteMutation.reset();
+          setOpen(true);
         }}
         aria-label="Delete salary record"
       >
@@ -108,10 +110,7 @@ function SalaryActionButtons({
       </Button>
       <ConfirmDeleteDialog
         open={open}
-        onOpenChange={(next) => {
-          if (next) deleteMutation.reset();
-          setOpen(next);
-        }}
+        onOpenChange={setOpen}
         title="Delete Salary Record"
         description={
           <>
@@ -195,7 +194,7 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-auto gap-1 p-0 font-medium hover:bg-transparent"
+                            className="h-auto gap-1 p-0 font-medium hover:bg-transparent has-[>svg]:px-0"
                             aria-expanded={isOpen}
                             aria-label={`${isOpen ? 'Hide' : 'Show'} income lines for ${r.id}`}
                             onClick={() =>

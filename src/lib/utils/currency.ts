@@ -46,7 +46,7 @@ export function formatCurrency(
 }
 
 const COUNT_FORMATTER = new Intl.NumberFormat('en-SG', {
-  maximumFractionDigits: 0,
+  maximumFractionDigits: 3,
 });
 
 export function formatCount(n: number): string {
