@@ -1,8 +1,7 @@
 import { StatCard } from '@/components/widgets';
+import { formatCount } from '@/lib/utils/currency';
 import { MousePointerClick, TrendingUp, UserPlus, Users } from 'lucide-react';
 import type { MarketingTotals } from '../types';
-
-const NUMBER_FORMAT = new Intl.NumberFormat('en-SG');
 
 interface StatCardsProps {
   totals: MarketingTotals;
@@ -12,12 +11,12 @@ export function StatCards({ totals }: StatCardsProps) {
   const items = [
     {
       label: 'Page views',
-      value: NUMBER_FORMAT.format(totals.pageViews),
+      value: formatCount(totals.pageViews),
       icon: Users,
     },
     {
       label: 'CTA clicks',
-      value: NUMBER_FORMAT.format(totals.ctaClicks),
+      value: formatCount(totals.ctaClicks),
       icon: MousePointerClick,
     },
     {
@@ -27,7 +26,7 @@ export function StatCards({ totals }: StatCardsProps) {
     },
     {
       label: 'Signups',
-      value: NUMBER_FORMAT.format(totals.signups),
+      value: formatCount(totals.signups),
       icon: UserPlus,
     },
   ];

@@ -6,6 +6,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { SectionHeader } from '@/components/widgets';
 import {
   calculateTotal,
   CATEGORY_LABELS,
@@ -235,9 +236,7 @@ export function LatestRecords({
   ];
   return (
     <section aria-labelledby="latest-records-heading" className="space-y-4">
-      <h2 id="latest-records-heading" className="font-semibold">
-        At a glance
-      </h2>
+      <SectionHeader id="latest-records-heading" title="At a glance" />
       <div className="grid gap-6 sm:grid-cols-3">
         {records.map((record) => (
           <section

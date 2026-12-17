@@ -10,8 +10,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Spinner } from '@/components/ui/spinner';
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, Loader2 } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useExportData } from '../hooks/use-export-data';
 import { BackupPassphraseDialog } from './backup-passphrase-dialog';
@@ -44,7 +45,7 @@ export function ExportDataCard() {
           variant="outline"
         >
           {isExporting ? (
-            <Loader2 className="mr-2 size-4 animate-spin" />
+            <Spinner size="sm" className="mr-2" />
           ) : (
             <Download className="mr-2 size-4" />
           )}

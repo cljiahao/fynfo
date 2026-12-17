@@ -21,8 +21,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -162,9 +162,7 @@ function ProfileFormInner({ initial }: { initial: ProfileData }) {
           />
 
           <Button type="submit" disabled={hidden || upsertProfile.isPending}>
-            {upsertProfile.isPending && (
-              <Loader2 className="mr-2 size-4 animate-spin" />
-            )}
+            {upsertProfile.isPending && <Spinner size="sm" className="mr-2" />}
             Save Profile
           </Button>
         </form>

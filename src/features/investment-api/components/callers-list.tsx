@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -218,7 +218,7 @@ function CallerCard({ caller, now }: { caller: CallerSummary; now: number }) {
               }}
             >
               {addScopes.isPending && (
-                <Loader2 className="mr-1 size-3 animate-spin" />
+                <Spinner size="sm" className="mr-1 size-3" />
               )}
               Add preset scopes
             </Button>
@@ -267,7 +267,7 @@ function CallerCard({ caller, now }: { caller: CallerSummary; now: number }) {
               <Button variant="outline">Cancel</Button>
             </DialogClose>
             <Button variant="destructive" onClick={confirm} disabled={pending}>
-              {pending && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {pending && <Spinner size="sm" className="mr-2" />}
               Revoke
             </Button>
           </DialogFooter>

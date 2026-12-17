@@ -3,10 +3,10 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { createSupabaseBrowserClient } from '@/integrations/clients/supabase';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
 import { useForm } from 'react-hook-form';
@@ -93,7 +93,7 @@ export function EmailLoginForm() {
         </p>
       )}
       <Button type="submit" disabled={!hydrated || isSubmitting}>
-        {isSubmitting && <Loader2 className="mr-2 size-4 animate-spin" />}
+        {isSubmitting && <Spinner size="sm" className="mr-2" />}
         Sign in
       </Button>
     </form>

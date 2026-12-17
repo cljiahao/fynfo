@@ -1,5 +1,6 @@
 'use client';
 
+import { SectionHeader } from '@/components/widgets';
 import { useAmountVisibility } from '@/features/privacy';
 
 import {
@@ -53,9 +54,7 @@ export function MonthlyReview() {
       className="border-border space-y-4 rounded-xl border p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="monthly-review-title" className="text-lg font-semibold">
-          Monthly review
-        </h2>
+        <SectionHeader id="monthly-review-title" title="Monthly review" />
         <div className="flex items-center gap-2">
           <Label htmlFor="review-month">Month</Label>
           <Input

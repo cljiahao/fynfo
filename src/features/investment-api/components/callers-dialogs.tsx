@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import { useState, type FormEvent } from 'react';
 import {
   useAddCallerKey,
@@ -180,9 +180,7 @@ export function CreateCallerDialog() {
             <ErrorText message={error} />
             <DialogFooter>
               <Button type="submit" disabled={create.isPending}>
-                {create.isPending && (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                )}
+                {create.isPending && <Spinner size="sm" className="mr-2" />}
                 Create
               </Button>
             </DialogFooter>
@@ -269,9 +267,7 @@ export function AddKeyDialog({
             <ErrorText message={error} />
             <DialogFooter>
               <Button type="submit" disabled={add.isPending}>
-                {add.isPending && (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                )}
+                {add.isPending && <Spinner size="sm" className="mr-2" />}
                 Add key
               </Button>
             </DialogFooter>
@@ -347,9 +343,7 @@ export function SealingKeyDialog({ callerId }: { callerId: string }) {
           <ErrorText message={error} />
           <DialogFooter>
             <Button type="submit" disabled={update.isPending}>
-              {update.isPending && (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              )}
+              {update.isPending && <Spinner size="sm" className="mr-2" />}
               Save
             </Button>
           </DialogFooter>

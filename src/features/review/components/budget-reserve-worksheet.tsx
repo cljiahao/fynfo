@@ -14,6 +14,7 @@ import {
   useAmountVisibility,
 } from '@/features/privacy';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { formatCount } from '@/lib/utils/currency';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import {
@@ -32,7 +33,7 @@ export interface BudgetReserveWorksheetProps {
 
 function formatCents(cents: number) {
   const value = BigInt(cents);
-  const whole = Number(value / BigInt(100)).toLocaleString('en-SG');
+  const whole = formatCount(Number(value / BigInt(100)));
   return `SGD ${whole}.${String(value % BigInt(100)).padStart(2, '0')}`;
 }
 
