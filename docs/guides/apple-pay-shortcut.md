@@ -10,6 +10,7 @@ Replace `<your-fynfo-domain>` everywhere below with the address you use to open 
 - The tap details (amount, merchant, card, time) travel in the part of the link after the `#`. Browsers never send that part to a website's server, so Fynfo's server never receives it and cannot log it.
 - The capture page reads the details in your browser, then removes them from the address bar straight away.
 - The expense is encrypted with your vault key when you tap Save, like any other expense in Fynfo.
+- One exception: if a save fails (no network or a server error), the amount, merchant, card, category and time are kept as plain text in this browser's local storage so Fynfo can retry. Nothing else is kept: never your PIN or vault key. An entry is removed when it saves, when you discard it, or after 7 days. At most 20 are kept. Clear your browser's site data to wipe them at once.
 
 ## Before you start
 
@@ -118,7 +119,7 @@ After the import, any captured expense inside the statement period that has no s
 ## Limitations
 
 - iOS automations occasionally do not fire. When that happens there is no capture and no warning.
-- A tap while the phone is offline opens a page that cannot load, and that tap is not captured.
+- A tap while the phone is offline opens a page that cannot load, and that tap is not captured. If the page loads but the save fails, the capture is kept under "Pending captures" on that device and retries when you are online and your vault is unlocked (open the capture page to trigger it). Use Retry now or Discard on each entry.
 - The statement import is the source of truth. A missed tap simply shows up as a normal row to review during import.
 
 ## Troubleshooting

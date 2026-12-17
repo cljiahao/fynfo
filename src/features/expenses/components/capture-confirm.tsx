@@ -26,6 +26,7 @@ import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
 } from '../constants';
+import { useCaptureQueue } from '../hooks/use-capture-queue';
 import { useExpenses } from '../hooks/use-expenses';
 import {
   CAPTURE_SHORTCUT_PROMPT,
@@ -35,6 +36,7 @@ import {
 } from '../lib/capture';
 import { suggestCategoryForMerchant } from '../lib/merchant-category';
 import type { ExpenseType } from '../types';
+import { CaptureQueuePanel } from './capture-queue-panel';
 
 type Phase =
   | 'empty'
@@ -84,6 +86,7 @@ function CaptureBody() {
   const ids = useId();
   const saving = useRef(false);
   const autoStarted = useRef(false);
+  const queuedKey = useRef<string | null>(null);
   const { locked } = useVaultLock();
   const [draft] = useState<CaptureDraft | null>(() =>
     parseCaptureFragment(window.location.hash)
@@ -112,6 +115,7 @@ function CaptureBody() {
   // Grouping by merchant needs the decrypted expenses, so it only happens in
   // the browser and only once the vault is unlocked.
   const history = useExpenses({ enabled: !locked });
+  const queue = useCaptureQueue({ unlocked: !locked });
   const needsHistory = draft !== null && draft.cat === null;
   const suggestion = needsHistory
     ? suggestCategoryForMerchant(draft.merchant, history.data ?? [])
@@ -164,6 +168,35 @@ function CaptureBody() {
     }
   }
 
+  function clearQueued() {
+    if (queuedKey.current === null) return;
+    queue.discard(queuedKey.current);
+    queuedKey.current = null;
+  }
+
+  // Only network and server failures are queued; a replay of a deliberate
+  // "save as new" would come back as a duplicate, so it is never queued.
+  function queueFailed(amountCents: number): boolean {
+    if (!draft) return false;
+    if (queuedKey.current === null) {
+      queuedKey.current = queue.enqueue({
+        merchant: merchant.trim(),
+        amountCents,
+        card: card.trim(),
+        type,
+        at,
+        sgd: draft.sgd,
+      });
+    }
+    return queuedKey.current !== null;
+  }
+
+  function failureMessage(queued: boolean): string {
+    return queued
+      ? 'Could not save right now. It is kept under Pending captures and retries when you are online and unlocked.'
+      : 'Could not save right now. Try again.';
+  }
+
   async function save(saveAsNew: boolean) {
     if (!draft || saving.current) return;
     const amountCents = toCents(amount);
@@ -184,6 +217,9 @@ function CaptureBody() {
         sgd: draft.sgd,
         saveAsNew,
       });
+      if (outcome.status === 'saved' || outcome.status === 'duplicate') {
+        clearQueued();
+      }
       if (outcome.status === 'saved') {
         void queryClient.invalidateQueries({ queryKey: EXPENSE_KEY });
         setSavedId(outcome.id);
@@ -196,12 +232,16 @@ function CaptureBody() {
         setFormError(
           outcome.status === 'invalid'
             ? 'Check the amount, merchant and card.'
-            : 'Could not save right now. Try again.'
+            : failureMessage(
+                outcome.status === 'unavailable' &&
+                  !saveAsNew &&
+                  queueFailed(amountCents)
+              )
         );
       }
     } catch {
       setPhase('confirm');
-      setFormError('Could not save right now. Try again.');
+      setFormError(failureMessage(!saveAsNew && queueFailed(amountCents)));
     } finally {
       saving.current = false;
       setPending(false);
@@ -368,6 +408,15 @@ function CaptureBody() {
           </Button>
         </form>
       )}
+      <CaptureQueuePanel
+        entries={queue.entries}
+        locked={locked}
+        retrying={queue.retrying}
+        droppedCount={queue.droppedCount}
+        onRetry={(key) => void queue.retryOne(key)}
+        onDiscard={queue.discard}
+        onDiscardAll={queue.discardAll}
+      />
     </>
   );
 }
@@ -413,8 +462,10 @@ function CaptureShortcutHelp() {
         </li>
         <li>
           Known limits: automations occasionally do not fire, and a tap while
-          offline opens a page that cannot load. The statement import stays the
-          source of truth, so a missed tap is just a normal review row.
+          offline opens a page that cannot load. If the page loads but the save
+          fails, the capture waits under Pending captures on this device. The
+          statement import stays the source of truth, so a missed tap is just a
+          normal review row.
         </li>
       </ol>
     </details>

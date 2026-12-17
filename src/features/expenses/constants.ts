@@ -154,3 +154,10 @@ export const IMPORT_REQUEST_TIMEOUT_MS = 30_000;
 export const IMPORT_SERVER_STEP_TIMEOUT_MS = 8_000;
 export const IMPORT_SAVE_MAX_BYTES = 512 * 1024;
 export const EXPENSE_READ_TIMEOUT_MS = 15_000;
+
+/** localStorage key for captures that failed to save and await a retry. */
+export const CAPTURE_QUEUE_KEY = 'fynfo:capture-queue:v1';
+
+export const CAPTURE_QUEUE_MAX = 20;
+
+export const CAPTURE_QUEUE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
