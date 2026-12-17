@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { SectionHeader } from '@/components/widgets';
 import { AlertCircle } from 'lucide-react';
 
 interface DashboardErrorProps {
@@ -26,7 +27,7 @@ export function DashboardError({
       className={`flex flex-col items-center justify-center gap-4 px-4 py-6 text-center ${compact ? 'min-h-28' : 'min-h-[60vh]'}`}
     >
       <AlertCircle className="text-destructive size-10" />
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <SectionHeader title={title} />
       <p className="text-muted-foreground max-w-md text-sm">
         An unexpected error occurred while loading the dashboard. Please try
         again.

@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProfileLoading() {
   return (
-    <div className="max-w-site mx-auto w-full space-y-6 px-6 py-8">
+    <div className="max-w-content mx-auto w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <div>
         <Skeleton className="h-9 w-28" />
         <Skeleton className="mt-2 h-5 w-96" />

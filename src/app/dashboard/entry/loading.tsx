@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function EntryLoading() {
   return (
-    <div className="max-w-content mx-auto w-full px-6 py-8">
+    <div className="max-w-content mx-auto w-full px-4 py-6 sm:px-6 sm:py-8">
       <div className="space-y-6">
         <div>
           <Skeleton className="h-9 w-48" />
