@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 interface ConfirmDeleteDialogProps {
   open: boolean;
@@ -37,8 +37,33 @@ export function ConfirmDeleteDialog({
   disabled = false,
   notice,
 }: ConfirmDeleteDialogProps) {
+  const [inFlight, setInFlight] = useState(false);
+  // State alone lags a synchronous second click; the ref closes that window.
+  const inFlightRef = useRef(false);
+  const busy = isPending || inFlight;
+
+  async function handleConfirm() {
+    if (busy || inFlightRef.current) return;
+    inFlightRef.current = true;
+    setInFlight(true);
+    try {
+      await onConfirm();
+    } catch {
+      // The caller owns error UI (mutation state, toast or inline message); a rejection here must not become unhandled.
+    } finally {
+      inFlightRef.current = false;
+      setInFlight(false);
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        onOpenChange(next);
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -49,14 +74,16 @@ export function ConfirmDeleteDialog({
         {notice}
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline" disabled={busy}>
+              Cancel
+            </Button>
           </DialogClose>
           <Button
             variant="destructive"
-            onClick={() => void onConfirm()}
-            disabled={isPending || disabled}
+            onClick={handleConfirm}
+            disabled={busy || disabled}
           >
-            {isPending && <Spinner size="sm" />}
+            {busy && <Spinner size="sm" />}
             {confirmLabel}
           </Button>
         </DialogFooter>

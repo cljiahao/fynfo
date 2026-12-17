@@ -26,10 +26,10 @@ function Spinner({ className, size, label, ...props }: SpinnerProps) {
     <Loader2
       data-slot="spinner"
       className={cn(spinnerVariants({ size }), className)}
+      {...props}
       {...(label
         ? { role: 'status', 'aria-label': label }
         : { 'aria-hidden': true })}
-      {...props}
     />
   );
 }
