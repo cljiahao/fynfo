@@ -13,6 +13,14 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
   ConfirmDeleteDialog,
   EmptyState,
   PaginationControls,
@@ -212,89 +220,92 @@ export function SnapshotTable({ snapshots }: SnapshotTableProps) {
       <CardContent>
         {/* Full table - hidden on small screens */}
         <div className="hidden overflow-x-auto lg:block">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b">
-                <th className="py-2 text-left font-medium">Month</th>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Month</TableHead>
                 {CATEGORIES.map((cat) => (
-                  <th key={cat} className="py-2 text-center font-medium">
+                  <TableHead key={cat} className="text-center">
                     {CATEGORY_LABELS[cat]}
-                  </th>
+                  </TableHead>
                 ))}
-                <th className="py-2 text-center font-medium">Total</th>
-                <th className="py-2 text-center font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+                <TableHead className="text-center">Total</TableHead>
+                <TableHead className="text-center">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {paged.map((s) => {
                 const total = calculateTotal(s.entries);
                 return (
-                  <tr key={s.id} className="border-b last:border-0">
-                    <td className="py-2 font-medium">{s.id}</td>
+                  <TableRow key={s.id}>
+                    <TableCell className="font-medium">{s.id}</TableCell>
                     {CATEGORIES.map((cat) => {
                       const amount = sumCategory(s.entries, cat);
                       return (
-                        <td key={cat} className="py-2 text-center tabular-nums">
+                        <TableCell
+                          key={cat}
+                          className="text-center tabular-nums"
+                        >
                           {mask(amount > 0 ? formatSGDWhole(amount) : '-')}
-                        </td>
+                        </TableCell>
                       );
                     })}
-                    <td className="py-2 text-center font-semibold tabular-nums">
+                    <TableCell className="text-center font-semibold tabular-nums">
                       {mask(formatSGDWhole(total))}
-                    </td>
-                    <td className="py-2 text-center">
+                    </TableCell>
+                    <TableCell className="text-center">
                       <SnapshotActionButtons snapshot={s} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
 
         {/* Compact table - shown on small screens */}
         <div className="overflow-x-auto lg:hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b">
-                <th className="py-2 text-left font-medium">Month</th>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Month</TableHead>
                 {COMPACT_COLUMNS.map((col) => (
-                  <th key={col.label} className="py-2 text-center font-medium">
+                  <TableHead key={col.label} className="text-center">
                     {col.label}
-                  </th>
+                  </TableHead>
                 ))}
-                <th className="py-2 text-center font-medium">Total</th>
-                <th className="py-2 text-center font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+                <TableHead className="text-center">Total</TableHead>
+                <TableHead className="text-center">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {paged.map((s) => {
                 const total = calculateTotal(s.entries);
                 return (
-                  <tr key={s.id} className="border-b last:border-0">
-                    <td className="py-2 font-medium">{s.id}</td>
+                  <TableRow key={s.id}>
+                    <TableCell className="font-medium">{s.id}</TableCell>
                     {COMPACT_COLUMNS.map((col) => {
                       const amount = col.getValue(s.entries);
                       return (
-                        <td
+                        <TableCell
                           key={col.label}
-                          className="py-2 text-center tabular-nums"
+                          className="text-center tabular-nums"
                         >
                           {mask(amount > 0 ? formatSGDWhole(amount) : '-')}
-                        </td>
+                        </TableCell>
                       );
                     })}
-                    <td className="py-2 text-center font-semibold tabular-nums">
+                    <TableCell className="text-center font-semibold tabular-nums">
                       {mask(formatSGDWhole(total))}
-                    </td>
-                    <td className="py-2 text-center">
+                    </TableCell>
+                    <TableCell className="text-center">
                       <SnapshotActionButtons snapshot={s} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
 
         {reversed.length > 0 && (

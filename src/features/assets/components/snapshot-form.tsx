@@ -20,9 +20,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { formatSGD } from '@/lib/utils/currency';
-import { Copy, Loader2, Plus, Trash2 } from 'lucide-react';
+import { Copy, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -149,7 +150,7 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
   if (editor.loading) {
     return (
       <div className="flex-center py-12">
-        <Loader2 className="size-6 animate-spin" />
+        <Spinner />
       </div>
     );
   }
@@ -483,7 +484,7 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
                 type="submit"
                 disabled={hidden || isSaving || isDuplicate || !!editor.issue}
               >
-                {isSaving && <Loader2 className="mr-2 size-4 animate-spin" />}
+                {isSaving && <Spinner size="sm" />}
                 {editId ? 'Update' : 'Save'} Snapshot
               </Button>
               <Button

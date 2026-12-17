@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import {
   DEFAULT_DIVIDEND_SPEND_SHARE_PCT,
@@ -66,16 +67,20 @@ export function DividendCoverageSection({
             <li
               key={milestone}
               data-state={isReached ? 'reached' : isNext ? 'next' : 'pending'}
-              className={
-                isReached
-                  ? 'bg-primary text-primary-foreground rounded-full px-2 py-0.5 text-xs'
-                  : isNext
-                    ? 'border-primary rounded-full border px-2 py-0.5 text-xs'
-                    : 'text-muted-foreground rounded-full border px-2 py-0.5 text-xs'
-              }
             >
-              {pct(milestone)}
-              {isReached ? ' reached' : isNext ? ' next' : ''}
+              <Badge
+                variant={isReached ? 'default' : 'outline'}
+                className={
+                  isReached
+                    ? undefined
+                    : isNext
+                      ? 'border-primary'
+                      : 'text-muted-foreground'
+                }
+              >
+                {pct(milestone)}
+                {isReached ? ' reached' : isNext ? ' next' : ''}
+              </Badge>
             </li>
           );
         })}

@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DataTable } from '@/components/widgets';
 import { useAmountVisibility } from '@/features/privacy';
 import { formatSGDWhole } from '@/lib/utils/currency';
 import { useMemo, useState } from 'react';
@@ -271,41 +272,40 @@ function YearlyTable({
   return (
     <section className="space-y-2">
       <h3 className="text-sm font-medium">Year by year (base case)</h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-muted-foreground text-left text-xs">
-              <th className="py-1 pr-3 font-normal">Year</th>
-              <th className="py-1 pr-3 text-right font-normal">
-                Invested a month
-              </th>
-              <th className="py-1 text-right font-normal">End balance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
+      <DataTable
+        className="tabular-nums"
+        rows={rows}
+        getRowKey={(row) => String(row.year)}
+        columns={[
+          {
+            header: 'Year',
+            cell: (row) => {
               const months = counts.get(row.year) ?? 12;
               return (
-                <tr key={row.year} className="tabular-nums">
-                  <td className="py-1 pr-3">
-                    {row.year}
-                    {months < 12 && (
-                      <span className="text-muted-foreground text-xs">
-                        {' '}
-                        ({plural(months, 'month')})
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-1 pr-3 text-right">
-                    {money(row.invested / months)}
-                  </td>
-                  <td className="py-1 text-right">{money(row.endBalance)}</td>
-                </tr>
+                <>
+                  {row.year}
+                  {months < 12 && (
+                    <span className="text-muted-foreground text-xs">
+                      {' '}
+                      ({plural(months, 'month')})
+                    </span>
+                  )}
+                </>
               );
-            })}
-          </tbody>
-        </table>
-      </div>
+            },
+          },
+          {
+            header: 'Invested a month',
+            align: 'right',
+            cell: (row) => money(row.invested / (counts.get(row.year) ?? 12)),
+          },
+          {
+            header: 'End balance',
+            align: 'right',
+            cell: (row) => money(row.endBalance),
+          },
+        ]}
+      />
       {projection.yearly.length > MAX_TABLE_ROWS && (
         <p className="text-muted-foreground text-xs">
           Showing the first {MAX_TABLE_ROWS} years.

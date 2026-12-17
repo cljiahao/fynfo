@@ -9,6 +9,14 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Input } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { formatSGD } from '@/lib/utils/currency';
 import { AlertCircle } from 'lucide-react';
 
@@ -50,19 +58,19 @@ export function MonthlyInvestmentTable({
             Monthly Investment — {mask(formatSGD(investmentAmount))}
           </AccordionTrigger>
           <AccordionContent className="px-0 pt-2 pb-0">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b">
-                  <th className="py-2 text-left font-medium">Category</th>
-                  <th className="py-2 text-center font-medium">Ratio</th>
-                  <th className="py-2 text-right font-medium">Monthly</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="text-center">Ratio</TableHead>
+                  <TableHead className="text-right">Monthly</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((row) => (
-                  <tr key={row.key} className="border-b last:border-0">
-                    <td className="py-2 font-medium">{row.label}</td>
-                    <td className="py-2 text-center">
+                  <TableRow key={row.key}>
+                    <TableCell className="font-medium">{row.label}</TableCell>
+                    <TableCell className="text-center">
                       <Input
                         disabled={hidden}
                         type="number"
@@ -78,27 +86,27 @@ export function MonthlyInvestmentTable({
                           updateRatio(row.key, Number(e.target.value) || 0)
                         }
                       />
-                    </td>
-                    <td className="py-2 text-right tabular-nums">
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
                       {mask(formatSGD(row.monthly))}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
+              </TableBody>
               <tfoot>
-                <tr className="border-t">
-                  <td className="py-2 font-semibold">Total</td>
-                  <td
-                    className={`py-2 text-center font-semibold tabular-nums ${totalRatio !== 100 ? 'text-loss' : ''}`}
+                <TableRow className="border-t">
+                  <TableCell className="font-semibold">Total</TableCell>
+                  <TableCell
+                    className={`text-center font-semibold tabular-nums ${totalRatio !== 100 ? 'text-loss' : ''}`}
                   >
                     {mask(`${totalRatio}%`)}
-                  </td>
-                  <td className="py-2 text-right font-semibold tabular-nums">
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">
                     {mask(formatSGD(investmentAmount))}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               </tfoot>
-            </table>
+            </Table>
             {totalRatio !== 100 && (
               <p className="text-loss mt-1 flex items-center gap-1 text-xs">
                 <AlertCircle className="size-3" />

@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { useAmountVisibility } from '@/features/privacy';
 import { formatSGD } from '@/lib/utils/currency';
 import { ChevronDown } from 'lucide-react';
@@ -88,14 +89,15 @@ export function PlannerFlow({ net, segments, stateLine }: PlannerFlowProps) {
           return (
             <li key={segment.key}>
               {expandable ? (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   aria-expanded={expanded}
                   onClick={() => setOpen(expanded ? null : segment.key)}
-                  className="hover:bg-muted/50 flex min-h-10 w-full items-center gap-2 py-2"
+                  className="text-foreground hover:bg-muted/50 hover:text-foreground h-auto min-h-10 w-full justify-start rounded-none px-0 py-2 font-normal whitespace-normal"
                 >
                   {row}
-                </button>
+                </Button>
               ) : (
                 <div className="flex items-center gap-2 py-2">{row}</div>
               )}

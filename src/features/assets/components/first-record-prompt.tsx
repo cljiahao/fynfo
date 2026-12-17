@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { SectionHeader } from '@/components/widgets';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
@@ -31,9 +32,10 @@ export function FirstRecordPrompt() {
       aria-labelledby="first-record-title"
       className="border-border space-y-3 rounded-xl border p-5"
     >
-      <h2 id="first-record-title" className="text-lg font-semibold">
-        Start with your current assets
-      </h2>
+      <SectionHeader
+        id="first-record-title"
+        title="Start with your current assets"
+      />
       <p className="text-muted-foreground text-sm">
         Add one snapshot to see your financial overview. You can fill in the
         rest later.

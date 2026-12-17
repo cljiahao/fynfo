@@ -9,6 +9,15 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import type { Holding } from '@/features/equity';
 import {
   finiteProduct,
@@ -17,8 +26,8 @@ import {
   validExchangeRate,
   type ValuationQuote,
 } from '@/features/equity';
-import { formatCurrency } from '@/lib/utils/currency';
-import { ArrowDown, ArrowUp, ArrowUpDown, Loader2 } from 'lucide-react';
+import { formatCount, formatCurrency } from '@/lib/utils/currency';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 type SortKey = 'ticker' | 'current' | 'alloc' | 'target' | 'lacking' | 'shares';
@@ -150,9 +159,9 @@ export function MarketAllocationTable({
   ) => {
     const active = sortKey === col;
     return (
-      <th
+      <TableHead
         key={col}
-        className={`hover:text-foreground cursor-pointer py-2 font-medium select-none ${align === 'left' ? 'text-left' : 'text-center'}`}
+        className={`hover:text-foreground cursor-pointer select-none ${align === 'left' ? 'text-left' : 'text-center'}`}
         onClick={() => toggleSort(col)}
       >
         <span className="inline-flex items-center gap-0.5">
@@ -167,7 +176,7 @@ export function MarketAllocationTable({
             <ArrowUpDown className="size-3 opacity-30" />
           )}
         </span>
-      </th>
+      </TableHead>
     );
   };
 
@@ -177,7 +186,7 @@ export function MarketAllocationTable({
         <AccordionTrigger className="px-4 hover:no-underline">
           <div className="flex w-full items-center gap-3 text-sm">
             <span className="font-semibold">{title}</span>
-            {pricesLoading && <Loader2 className="size-3 animate-spin" />}
+            {pricesLoading && <Spinner className="size-3" />}
           </div>
         </AccordionTrigger>
         <AccordionContent className="!px-0 pb-0">
@@ -206,29 +215,29 @@ export function MarketAllocationTable({
                 loaded.
               </p>
             )}
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-xs">
+            <Table>
+              <TableHeader>
+                <TableRow className="text-xs">
                   {renderSortHeader('Ticker', 'ticker', 'left')}
                   {renderSortHeader('Current', 'current')}
                   {renderSortHeader('Alloc %', 'alloc')}
                   {renderSortHeader('Target', 'target')}
                   {renderSortHeader('Lacking', 'lacking')}
                   {renderSortHeader('Shares', 'shares')}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {sorted.map((r) => (
-                  <tr key={r.ticker} className="border-b last:border-0">
-                    <td className="py-2 font-mono font-medium">
+                  <TableRow key={r.ticker}>
+                    <TableCell className="font-mono font-medium">
                       {mask(r.ticker)}
-                    </td>
-                    <td className="py-2 text-center tabular-nums">
+                    </TableCell>
+                    <TableCell className="text-center tabular-nums">
                       {r.currentValue !== null
                         ? mask(formatCurrency(r.currentValue, currency))
                         : '-'}
-                    </td>
-                    <td className="py-2 text-center">
+                    </TableCell>
+                    <TableCell className="text-center">
                       <Input
                         disabled={hidden}
                         aria-label={
@@ -249,16 +258,16 @@ export function MarketAllocationTable({
                           )
                         }
                       />
-                    </td>
-                    <td className="py-2 text-center tabular-nums">
+                    </TableCell>
+                    <TableCell className="text-center tabular-nums">
                       {mask(
                         r.alloc > 0 && r.tickerTarget !== null
                           ? formatCurrency(r.tickerTarget, currency)
                           : '-'
                       )}
-                    </td>
-                    <td
-                      className={`py-2 text-center tabular-nums ${
+                    </TableCell>
+                    <TableCell
+                      className={`text-center tabular-nums ${
                         !hidden &&
                         r.alloc > 0 &&
                         r.tickerTarget !== null &&
@@ -277,33 +286,33 @@ export function MarketAllocationTable({
                           ? formatCurrency(r.lacking, currency)
                           : '-'
                       )}
-                    </td>
-                    <td className="py-2 text-center font-mono tabular-nums">
+                    </TableCell>
+                    <TableCell className="text-center font-mono tabular-nums">
                       {mask(
                         r.alloc > 0 && r.sharesToBuy > 0
-                          ? r.sharesToBuy.toLocaleString()
+                          ? formatCount(r.sharesToBuy)
                           : '-'
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
+              </TableBody>
               {totalAllocPct > 0 && (
                 <tfoot>
-                  <tr className="border-t">
-                    <td className="py-2 font-medium" colSpan={2}>
+                  <TableRow className="border-t">
+                    <TableCell className="font-medium" colSpan={2}>
                       Total
-                    </td>
-                    <td
-                      className={`py-2 text-center font-medium tabular-nums ${totalAllocPct !== 100 ? 'text-loss' : ''}`}
+                    </TableCell>
+                    <TableCell
+                      className={`text-center font-medium tabular-nums ${totalAllocPct !== 100 ? 'text-loss' : ''}`}
                     >
                       {mask(`${totalAllocPct}%`)}
-                    </td>
-                    <td colSpan={3} />
-                  </tr>
+                    </TableCell>
+                    <TableCell colSpan={3} />
+                  </TableRow>
                 </tfoot>
               )}
-            </table>
+            </Table>
           </div>
         </AccordionContent>
       </AccordionItem>
