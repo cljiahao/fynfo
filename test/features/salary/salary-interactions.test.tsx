@@ -330,6 +330,27 @@ describe('salary recording through real forms and queries', () => {
     expect(actions.deleteSalaryRecord).toHaveBeenCalledWith('2026-11');
   });
 
+  it('keeps the dialog open with a failure message when deletion fails', async () => {
+    actions.getSalaryRecords.mockResolvedValue([salaryRow('2026-11', 1000, 0)]);
+    actions.deleteSalaryRecord.mockRejectedValue(new Error('boom'));
+    mount(<SalaryTable />);
+    const row = (await screen.findByText('2026-11')).closest('tr')!;
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'Delete salary record' })
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^Delete$/,
+      })
+    );
+    expect(
+      await within(screen.getByRole('dialog')).findByText(
+        'Failed to delete salary record'
+      )
+    ).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
   it('shows an empty history rather than invented salary records', async () => {
     mount(<SalaryTable />);
     expect(await screen.findByText('No salary records yet')).toBeTruthy();

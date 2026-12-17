@@ -2,6 +2,7 @@
 
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -12,6 +13,7 @@ import {
 } from '@/components/ui/card';
 import {
   ConfirmDeleteDialog,
+  DataTable,
   EmptyState,
   PaginationControls,
 } from '@/components/widgets';
@@ -92,6 +94,10 @@ function TradeActionButtons({
   );
 }
 
+function tradeCurrency(trade: EquityTradeData): 'SGD' | 'USD' {
+  return resolveMarket(trade) === 'SG' ? 'SGD' : 'USD';
+}
+
 export function TradeTable({ trades, onEdit }: TradeTableProps) {
   const { mask } = useAmountVisibility();
   const [page, setPage] = useState(0);
@@ -118,70 +124,74 @@ export function TradeTable({ trades, onEdit }: TradeTableProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b">
-                <th className="py-2 text-left font-medium">Date</th>
-                <th className="py-2 text-center font-medium">Broker</th>
-                <th className="py-2 text-center font-medium">Ticker</th>
-                <th className="py-2 text-center font-medium">Action</th>
-                <th className="py-2 text-center font-medium">Shares</th>
-                <th className="py-2 text-center font-medium">Price</th>
-                <th className="py-2 text-center font-medium">Fees</th>
-                <th className="py-2 text-center font-medium">Gross value</th>
-                <th className="py-2 text-center font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.map((t) => {
-                const currency = resolveMarket(t) === 'SG' ? 'SGD' : 'USD';
+        <DataTable
+          rows={paged}
+          getRowKey={(t) => t.id ?? `${t.ticker}-${t.date}-${t.action}`}
+          columns={[
+            {
+              header: 'Date',
+              className: 'font-medium',
+              cell: (t) => format(new Date(t.date), 'dd MMM yyyy'),
+            },
+            {
+              header: 'Broker',
+              align: 'center',
+              cell: (t) => mask(t.broker),
+            },
+            {
+              header: 'Ticker',
+              align: 'center',
+              className: 'font-mono font-medium',
+              cell: (t) => t.ticker,
+            },
+            {
+              header: 'Action',
+              align: 'center',
+              cell: (t) => (
+                <Badge variant={t.action === 'buy' ? 'gain' : 'loss'}>
+                  {t.action.toUpperCase()}
+                </Badge>
+              ),
+            },
+            {
+              header: 'Shares',
+              align: 'center',
+              className: 'tabular-nums',
+              cell: (t) => mask(t.shares),
+            },
+            {
+              header: 'Price',
+              align: 'center',
+              className: 'tabular-nums',
+              cell: (t) => mask(formatCurrency(t.price, tradeCurrency(t))),
+            },
+            {
+              header: 'Fees',
+              align: 'center',
+              className: 'tabular-nums',
+              cell: (t) =>
+                mask(
+                  t.fees > 0 ? formatCurrency(t.fees, tradeCurrency(t)) : '-'
+                ),
+            },
+            {
+              header: 'Gross value',
+              align: 'center',
+              className: 'font-semibold tabular-nums',
+              cell: (t) => {
                 const total = t.shares * t.price;
-                return (
-                  <tr key={t.id} className="border-b last:border-0">
-                    <td className="py-2 font-medium">
-                      {format(new Date(t.date), 'dd MMM yyyy')}
-                    </td>
-                    <td className="py-2 text-center">{mask(t.broker)}</td>
-                    <td className="py-2 text-center font-mono font-medium">
-                      {t.ticker}
-                    </td>
-                    <td className="py-2 text-center">
-                      <span
-                        className={`rounded px-2 py-0.5 text-xs font-medium ${
-                          t.action === 'buy'
-                            ? 'bg-gain-subtle text-gain-strong'
-                            : 'bg-loss-subtle text-loss-strong'
-                        }`}
-                      >
-                        {t.action.toUpperCase()}
-                      </span>
-                    </td>
-                    <td className="py-2 text-center tabular-nums">
-                      {mask(t.shares)}
-                    </td>
-                    <td className="py-2 text-center tabular-nums">
-                      {mask(formatCurrency(t.price, currency))}
-                    </td>
-                    <td className="py-2 text-center tabular-nums">
-                      {mask(
-                        t.fees > 0 ? formatCurrency(t.fees, currency) : '-'
-                      )}
-                    </td>
-                    <td className="py-2 text-center font-semibold tabular-nums">
-                      {Number.isFinite(total)
-                        ? mask(formatCurrency(total, currency))
-                        : 'Unavailable'}
-                    </td>
-                    <td className="py-2 text-center">
-                      <TradeActionButtons trade={t} onEdit={onEdit} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                return Number.isFinite(total)
+                  ? mask(formatCurrency(total, tradeCurrency(t)))
+                  : 'Unavailable';
+              },
+            },
+            {
+              header: 'Actions',
+              align: 'center',
+              cell: (t) => <TradeActionButtons trade={t} onEdit={onEdit} />,
+            },
+          ]}
+        />
 
         {trades.length > 0 && (
           <PaginationControls

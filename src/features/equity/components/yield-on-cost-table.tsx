@@ -2,6 +2,14 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { EmptyState } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
 import { ArrowDown, ArrowUp, ArrowUpDown, PiggyBank } from 'lucide-react';
@@ -125,8 +133,8 @@ export function YieldOnCostTable({
   ) => {
     const active = sortKey === col;
     return (
-      <th
-        className={`hover:text-foreground cursor-pointer py-2 font-medium select-none ${align === 'left' ? 'text-left' : 'text-right'}`}
+      <TableHead
+        className={`hover:text-foreground cursor-pointer select-none ${align === 'left' ? 'text-left' : 'text-right'}`}
         onClick={() => toggleSort(col)}
       >
         <span
@@ -143,34 +151,34 @@ export function YieldOnCostTable({
             <ArrowUpDown className="size-3 opacity-30" />
           )}
         </span>
-      </th>
+      </TableHead>
     );
   };
 
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b">
+    <Table>
+      <TableHeader>
+        <TableRow>
           {renderSortHeader('Ticker', 'ticker', 'left')}
           {renderSortHeader('Income (12m)', 'income', 'right')}
           {renderSortHeader('Yield on Cost', 'yield', 'right')}
-        </tr>
-      </thead>
-      <tbody>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map((r) => (
-          <tr key={r.ticker} className="border-b last:border-0">
-            <td className="py-2 font-medium">{r.ticker}</td>
-            <td className="py-2 text-right tabular-nums">
+          <TableRow key={r.ticker}>
+            <TableCell className="font-medium">{r.ticker}</TableCell>
+            <TableCell className="text-right tabular-nums">
               {r.ttm === null
                 ? 'Calculation unavailable'
                 : mask(formatSGD(r.ttm))}
-            </td>
-            <td className="text-gain py-2 text-right font-semibold tabular-nums">
+            </TableCell>
+            <TableCell className="text-gain text-right font-semibold tabular-nums">
               {r.yoc === null ? '—' : mask(`${(r.yoc * 100).toFixed(2)}%`)}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }

@@ -141,14 +141,16 @@ function SummaryColumn({
         <div className="flex items-center gap-2">
           <p className="text-muted-foreground pb-1 text-sm font-medium">Tax</p>
           {!summary.isNonResident && (
-            <button
+            <Button
               type="button"
-              className="bg-muted hover:bg-primary hover:text-primary-foreground mb-1 flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors"
+              variant="secondary"
+              size="xs"
+              className="hover:bg-primary hover:text-primary-foreground mb-1 h-auto gap-0.5 rounded-md px-1.5 py-0.5"
               onClick={onOpenReliefs}
             >
               <Plus className="size-3" />
               Reliefs
-            </button>
+            </Button>
           )}
         </div>
         <Accordion type="single" collapsible>

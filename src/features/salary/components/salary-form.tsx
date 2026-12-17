@@ -19,8 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { format } from 'date-fns/format';
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, type FormEvent } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -199,7 +200,7 @@ export function SalaryFormDialog({
 
         {editId && loadingExisting ? (
           <div className="flex-center py-8">
-            <Loader2 className="size-6 animate-spin" />
+            <Spinner />
           </div>
         ) : editId && (isError || !existing) ? (
           <div className="space-y-3">
@@ -348,9 +349,7 @@ export function SalaryFormDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={hidden || upsert.isPending}>
-                {upsert.isPending && (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                )}
+                {upsert.isPending && <Spinner size="sm" className="mr-2" />}
                 {editId ? 'Update' : 'Save'}
               </Button>
             </div>

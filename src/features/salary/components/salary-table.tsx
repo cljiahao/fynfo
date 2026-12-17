@@ -2,6 +2,7 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -10,6 +11,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   ConfirmDeleteDialog,
   EmptyState,
@@ -99,7 +108,10 @@ function SalaryActionButtons({
       </Button>
       <ConfirmDeleteDialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          if (next) deleteMutation.reset();
+          setOpen(next);
+        }}
         title="Delete Salary Record"
         description={
           <>
@@ -109,6 +121,13 @@ function SalaryActionButtons({
           </>
         }
         isPending={deleteMutation.isPending}
+        notice={
+          deleteMutation.isError ? (
+            <p role="alert" className="text-destructive text-sm">
+              Failed to delete salary record
+            </p>
+          ) : undefined
+        }
         onConfirm={async () => {
           if (!canReveal()) {
             toast.info('Show amounts before deleting salary records');
@@ -154,94 +173,95 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b">
-                    <th className="py-2 text-left font-medium">Month</th>
-                    <th className="py-2 text-center font-medium">Recurring</th>
-                    <th className="py-2 text-center font-medium">Bonus</th>
-                    <th className="py-2 text-center font-medium">One-time</th>
-                    <th className="py-2 text-center font-medium">Total</th>
-                    <th className="py-2 text-center font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((r) => {
-                    const isOpen = expanded.has(r.id);
-                    return (
-                      <Fragment key={r.id}>
-                        <tr className="border-b last:border-0">
-                          <td className="py-2 font-medium">
-                            <button
-                              type="button"
-                              className="flex items-center gap-1"
-                              aria-expanded={isOpen}
-                              aria-label={`${isOpen ? 'Hide' : 'Show'} income lines for ${r.id}`}
-                              onClick={() =>
-                                setExpanded((prev) => {
-                                  const next = new Set(prev);
-                                  if (!next.delete(r.id)) next.add(r.id);
-                                  return next;
-                                })
-                              }
-                            >
-                              {isOpen ? (
-                                <ChevronDown className="size-4" />
-                              ) : (
-                                <ChevronRight className="size-4" />
-                              )}
-                              {r.id}
-                            </button>
-                            {changed.has(r.id) && (
-                              <span
-                                className="bg-muted text-muted-foreground ml-1 rounded px-1.5 py-0.5 text-xs font-medium"
-                                title="Salary amount or employer differs from the previous month"
-                              >
-                                Salary changed
-                              </span>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Month</TableHead>
+                  <TableHead className="text-center">Recurring</TableHead>
+                  <TableHead className="text-center">Bonus</TableHead>
+                  <TableHead className="text-center">One-time</TableHead>
+                  <TableHead className="text-center">Total</TableHead>
+                  <TableHead className="text-center">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paged.map((r) => {
+                  const isOpen = expanded.has(r.id);
+                  return (
+                    <Fragment key={r.id}>
+                      <TableRow>
+                        <TableCell className="font-medium">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-auto gap-1 p-0 font-medium hover:bg-transparent"
+                            aria-expanded={isOpen}
+                            aria-label={`${isOpen ? 'Hide' : 'Show'} income lines for ${r.id}`}
+                            onClick={() =>
+                              setExpanded((prev) => {
+                                const next = new Set(prev);
+                                if (!next.delete(r.id)) next.add(r.id);
+                                return next;
+                              })
+                            }
+                          >
+                            {isOpen ? (
+                              <ChevronDown className="size-4" />
+                            ) : (
+                              <ChevronRight className="size-4" />
                             )}
-                          </td>
-                          <td className="py-2 text-center tabular-nums">
-                            {mask(formatSGD(r.recurring))}
-                          </td>
-                          <td className="py-2 text-center tabular-nums">
-                            {mask(r.bonus > 0 ? formatSGD(r.bonus) : '-')}
-                          </td>
-                          <td className="py-2 text-center tabular-nums">
-                            {mask(r.oneTime > 0 ? formatSGD(r.oneTime) : '-')}
-                          </td>
-                          <td className="py-2 text-center font-semibold tabular-nums">
-                            {mask(formatSGD(r.total))}
-                          </td>
-                          <td className="py-2 text-center">
-                            <SalaryActionButtons id={r.id} onEdit={onEdit} />
-                          </td>
-                        </tr>
-                        {isOpen &&
-                          r.lines.map((line) => (
-                            <tr
-                              key={line.id}
-                              className="text-muted-foreground border-b text-xs last:border-0"
+                            {r.id}
+                          </Button>
+                          {changed.has(r.id) && (
+                            <Badge
+                              variant="secondary"
+                              className="ml-1"
+                              title="Salary amount or employer differs from the previous month"
                             >
-                              <td className="py-1 pl-6">
-                                {TYPE_LABELS[line.type]}
-                              </td>
-                              <td className="py-1 text-center" colSpan={3}>
-                                {mask(line.label)}
-                              </td>
-                              <td className="py-1 text-center tabular-nums">
-                                {mask(formatSGD(line.amount))}
-                              </td>
-                              <td />
-                            </tr>
-                          ))}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                              Salary changed
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center tabular-nums">
+                          {mask(formatSGD(r.recurring))}
+                        </TableCell>
+                        <TableCell className="text-center tabular-nums">
+                          {mask(r.bonus > 0 ? formatSGD(r.bonus) : '-')}
+                        </TableCell>
+                        <TableCell className="text-center tabular-nums">
+                          {mask(r.oneTime > 0 ? formatSGD(r.oneTime) : '-')}
+                        </TableCell>
+                        <TableCell className="text-center font-semibold tabular-nums">
+                          {mask(formatSGD(r.total))}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <SalaryActionButtons id={r.id} onEdit={onEdit} />
+                        </TableCell>
+                      </TableRow>
+                      {isOpen &&
+                        r.lines.map((line) => (
+                          <TableRow
+                            key={line.id}
+                            className="text-muted-foreground text-xs"
+                          >
+                            <TableCell className="py-1 pl-6">
+                              {TYPE_LABELS[line.type]}
+                            </TableCell>
+                            <TableCell className="py-1 text-center" colSpan={3}>
+                              {mask(line.label)}
+                            </TableCell>
+                            <TableCell className="py-1 text-center tabular-nums">
+                              {mask(formatSGD(line.amount))}
+                            </TableCell>
+                            <TableCell />
+                          </TableRow>
+                        ))}
+                    </Fragment>
+                  );
+                })}
+              </TableBody>
+            </Table>
 
             {reversed.length > 0 && (
               <PaginationControls

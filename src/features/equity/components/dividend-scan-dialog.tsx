@@ -12,8 +12,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { EmptyState } from '@/components/widgets';
-import { Coins, Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
+import { DataTable, EmptyState } from '@/components/widgets';
+import { Coins } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { fetchDividends } from '../actions/price-actions';
@@ -191,7 +192,7 @@ export function DividendScanDialog({
         )}
         {scanning ? (
           <div className="text-muted-foreground flex items-center justify-center gap-2 py-12 text-sm">
-            <Loader2 className="size-4 animate-spin" />
+            <Spinner size="sm" />
             Scanning your trade history…
           </div>
         ) : scanInterrupted ? (
@@ -235,66 +236,68 @@ export function DividendScanDialog({
           />
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b">
-                  <th className="w-8 py-2" />
-                  <th className="py-2 text-left font-medium">Ticker</th>
-                  <th className="py-2 text-left font-medium">Ex-date</th>
-                  <th className="py-2 text-right font-medium">Shares</th>
-                  <th className="py-2 text-right font-medium">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr
-                    key={`${r.ticker}-${r.date}`}
-                    className="border-b last:border-0"
-                  >
-                    <td className="py-2">
-                      <Checkbox
-                        checked={r.selected}
+            <DataTable
+              rows={rows}
+              getRowKey={(r) => `${r.ticker}-${r.date}`}
+              columns={[
+                {
+                  header: '',
+                  className: 'w-8',
+                  cell: (r) => (
+                    <Checkbox
+                      checked={r.selected}
+                      disabled={hidden}
+                      onCheckedChange={() => toggle(rows.indexOf(r))}
+                      aria-label={`Include ${r.ticker} ${r.date}`}
+                    />
+                  ),
+                },
+                {
+                  header: 'Ticker',
+                  className: 'font-medium',
+                  cell: (r) => r.ticker,
+                },
+                { header: 'Ex-date', cell: (r) => r.date },
+                {
+                  header: 'Shares',
+                  align: 'right',
+                  className: 'tabular-nums',
+                  cell: (r) => mask(r.shares),
+                },
+                {
+                  header: 'Amount',
+                  align: 'right',
+                  cell: (r) => (
+                    <div className="flex items-center justify-end gap-1">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={hidden ? '' : r.amount}
                         disabled={hidden}
-                        onCheckedChange={() => toggle(i)}
-                        aria-label={`Include ${r.ticker} ${r.date}`}
+                        onChange={(e) =>
+                          setAmount(
+                            rows.indexOf(r),
+                            Number(e.target.value) || 0
+                          )
+                        }
+                        className="h-8 w-24 text-right"
+                        aria-label={`Amount for ${r.ticker} ${r.date}`}
                       />
-                    </td>
-                    <td className="py-2 font-medium">{r.ticker}</td>
-                    <td className="py-2">{r.date}</td>
-                    <td className="py-2 text-right tabular-nums">
-                      {mask(r.shares)}
-                    </td>
-                    <td className="py-2 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={hidden ? '' : r.amount}
-                          disabled={hidden}
-                          onChange={(e) =>
-                            setAmount(i, Number(e.target.value) || 0)
-                          }
-                          className="h-8 w-24 text-right"
-                          aria-label={`Amount for ${r.ticker} ${r.date}`}
-                        />
-                        <span className="text-muted-foreground text-xs">
-                          {r.currency}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <span className="text-muted-foreground text-xs">
+                        {r.currency}
+                      </span>
+                    </div>
+                  ),
+                },
+              ]}
+            />
 
             <Button
               onClick={handleImport}
               disabled={hidden || createMany.isPending || selectedCount === 0}
             >
-              {createMany.isPending && (
-                <Loader2 className="size-4 animate-spin" />
-              )}
+              {createMany.isPending && <Spinner size="sm" />}
               Add {mask(selectedCount)} selected
             </Button>
           </>

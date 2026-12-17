@@ -19,8 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { format } from 'date-fns/format';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -292,7 +293,7 @@ function DividendFormEditor({
               disabled={hidden || suggesting}
             >
               {suggesting ? (
-                <Loader2 className="size-4 animate-spin" />
+                <Spinner size="sm" />
               ) : (
                 <Sparkles className="size-4" />
               )}
@@ -323,7 +324,7 @@ function DividendFormEditor({
           </div>
         </fieldset>
         <Button type="submit" disabled={hidden || isPending}>
-          {isPending && <Loader2 className="size-4 animate-spin" />}
+          {isPending && <Spinner size="sm" />}
           {editDividend ? 'Save changes' : 'Add distribution'}
         </Button>
       </form>

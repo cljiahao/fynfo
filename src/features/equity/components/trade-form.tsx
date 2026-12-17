@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import { useEffect, useId, useMemo } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -522,7 +522,7 @@ export function TradeFormDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={hidden || isPending}>
-              {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {isPending && <Spinner size="sm" className="mr-2" />}
               {editTrade ? 'Update' : 'Add'} Trade
             </Button>
           </div>

@@ -11,9 +11,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
+import { Spinner } from '@/components/ui/spinner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { formatSGD } from '@/lib/utils/currency';
-import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { RELIEF_CATALOG } from '../constants';
@@ -190,7 +190,7 @@ function TaxReliefsDialogInner({
                   disabled={hidden || upsertReliefs.isPending}
                 >
                   {upsertReliefs.isPending && (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
+                    <Spinner size="sm" className="mr-2" />
                   )}
                   Confirm
                 </Button>

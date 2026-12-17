@@ -5,6 +5,7 @@ import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
 import { Button } from '@/components/ui/button';
 import {
   ConfirmDeleteDialog,
+  DataTable,
   EmptyState,
   PaginationControls,
 } from '@/components/widgets';
@@ -104,32 +105,32 @@ export function DividendTable({ dividends, onEdit }: DividendTableProps) {
 
   return (
     <>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b">
-            <th className="py-2 text-left font-medium">Date</th>
-            <th className="py-2 text-left font-medium">Ticker</th>
-            <th className="py-2 text-right font-medium">Amount</th>
-            <th className="py-2 text-right font-medium">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {paged.map((d) => (
-            <tr key={d.id} className="border-b last:border-0">
-              <td className="py-2">
-                {format(new Date(d.date), 'dd MMM yyyy')}
-              </td>
-              <td className="py-2 font-medium">{d.ticker}</td>
-              <td className="py-2 text-right tabular-nums">
-                {mask(formatCurrency(d.amount, d.currency))}
-              </td>
-              <td className="py-2">
-                <RowActions dividend={d} onEdit={onEdit} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+        rows={paged}
+        getRowKey={(d) => d.id ?? `${d.ticker}-${d.date}`}
+        columns={[
+          {
+            header: 'Date',
+            cell: (d) => format(new Date(d.date), 'dd MMM yyyy'),
+          },
+          {
+            header: 'Ticker',
+            className: 'font-medium',
+            cell: (d) => d.ticker,
+          },
+          {
+            header: 'Amount',
+            align: 'right',
+            className: 'tabular-nums',
+            cell: (d) => mask(formatCurrency(d.amount, d.currency)),
+          },
+          {
+            header: 'Actions',
+            align: 'right',
+            cell: (d) => <RowActions dividend={d} onEdit={onEdit} />,
+          },
+        ]}
+      />
       <PaginationControls
         page={page}
         pageSize={pageSize}

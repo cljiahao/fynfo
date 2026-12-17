@@ -9,8 +9,9 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { formatCurrency } from '@/lib/utils/currency';
-import { Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
+import { DataTable } from '@/components/widgets';
+import { formatCount, formatCurrency } from '@/lib/utils/currency';
 import { useMemo, useState } from 'react';
 import { useExchangeRate, useStockPrices } from '../hooks/use-prices';
 import { computeHoldings, holdingMarkets, type Holding } from '../lib/holdings';
@@ -46,68 +47,78 @@ function MarketTable({
   const sorted = [...holdings].sort((a, b) => a.ticker.localeCompare(b.ticker));
 
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b">
-          <th className="py-2 text-left font-medium">Ticker</th>
-          <th className="py-2 text-center font-medium">Price</th>
-          <th className="py-2 text-center font-medium">Shares</th>
-          <th className="py-2 text-center font-medium">Avg Cost</th>
-          <th className="py-2 text-center font-medium">Win/Lose</th>
-        </tr>
-      </thead>
-      <tbody>
-        {sorted.map((h) => {
-          const price = holdingPrice(h, prices);
-          const rawWinLose =
-            h.avgBuyPrice > 0 && price !== null
-              ? ((price - h.avgBuyPrice) / h.avgBuyPrice) * 100
-              : null;
-          const winLose =
-            rawWinLose !== null && Number.isFinite(rawWinLose)
-              ? rawWinLose
-              : null;
-
-          return (
-            <tr key={h.ticker} className="border-b last:border-0">
-              <td className="py-2 font-mono font-medium">{h.ticker}</td>
-              <td className="py-2 text-center tabular-nums">
-                {price !== null && rate !== null
-                  ? finiteProduct(price, rate) === null
-                    ? '—'
-                    : mask(formatCurrency(price * rate, displayCurrency))
-                  : '-'}
-              </td>
-              <td className="py-2 text-center tabular-nums">
-                {mask(h.shares.toLocaleString())}
-              </td>
-              <td className="py-2 text-center tabular-nums">
-                {rate === null
-                  ? '—'
-                  : finiteProduct(h.avgBuyPrice, rate) === null
-                    ? '—'
-                    : mask(
-                        formatCurrency(h.avgBuyPrice * rate, displayCurrency)
-                      )}
-              </td>
-              <td
-                className={`py-2 text-center font-medium tabular-nums ${
+    <DataTable
+      rows={sorted}
+      getRowKey={(h) => h.ticker}
+      columns={[
+        {
+          header: 'Ticker',
+          className: 'font-mono font-medium',
+          cell: (h) => h.ticker,
+        },
+        {
+          header: 'Price',
+          align: 'center',
+          className: 'tabular-nums',
+          cell: (h) => {
+            const price = holdingPrice(h, prices);
+            return price !== null && rate !== null
+              ? finiteProduct(price, rate) === null
+                ? '—'
+                : mask(formatCurrency(price * rate, displayCurrency))
+              : '-';
+          },
+        },
+        {
+          header: 'Shares',
+          align: 'center',
+          className: 'tabular-nums',
+          cell: (h) => mask(formatCount(h.shares)),
+        },
+        {
+          header: 'Avg Cost',
+          align: 'center',
+          className: 'tabular-nums',
+          cell: (h) =>
+            rate === null
+              ? '—'
+              : finiteProduct(h.avgBuyPrice, rate) === null
+                ? '—'
+                : mask(formatCurrency(h.avgBuyPrice * rate, displayCurrency)),
+        },
+        {
+          header: 'Win/Lose',
+          align: 'center',
+          className: 'font-medium tabular-nums',
+          cell: (h) => {
+            const price = holdingPrice(h, prices);
+            const rawWinLose =
+              h.avgBuyPrice > 0 && price !== null
+                ? ((price - h.avgBuyPrice) / h.avgBuyPrice) * 100
+                : null;
+            const winLose =
+              rawWinLose !== null && Number.isFinite(rawWinLose)
+                ? rawWinLose
+                : null;
+            return (
+              <span
+                className={
                   hidden || winLose === null
                     ? ''
                     : winLose >= 0
                       ? 'text-gain'
                       : 'text-loss'
-                }`}
+                }
               >
                 {price !== null && rate !== null && winLose !== null
                   ? mask(`${winLose >= 0 ? '▲' : '▼'} ${formatPct(winLose)}`)
                   : '-'}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+              </span>
+            );
+          },
+        },
+      ]}
+    />
   );
 }
 
@@ -152,7 +163,7 @@ function MarketCard({
                   ? 'Prices or exchange rate unavailable'
                   : mask(formatCurrency(total, displayCurrency))}
                 {pricesLoading && (
-                  <Loader2 className="ml-2 inline size-3 animate-spin" />
+                  <Spinner size="sm" className="ml-2 inline size-3" />
                 )}
               </span>
             </div>
