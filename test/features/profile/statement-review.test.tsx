@@ -197,7 +197,7 @@ it('reviews editable drafts, keeps provenance, navigates source pages and clears
   );
   fireEvent.click(screen.getByRole('button', { name: 'Extracted' }));
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('Edited draft');
-  expectSelected(screen.getByLabelText('Category'), 'groceries');
+  expectSelected(screen.getByLabelText('Category'), 'Groceries');
   expect(
     screen.queryByRole('button', { name: /^Save \d+ expenses?$/ })
   ).not.toBeInTheDocument();
@@ -281,7 +281,7 @@ it('updates classification counts, preserves the suggestion and restores it with
     target: { value: 'My correction' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Restore suggestion' }));
-  expectSelected(screen.getByLabelText('Classification'), 'expense');
+  expectSelected(screen.getByLabelText('Classification'), 'Expense');
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('My correction');
   expect(
     screen.getByText(/1 expense suggestions, 0 unresolved, 0 excluded/)
@@ -298,7 +298,7 @@ it('updates classification counts, preserves the suggestion and restores it with
   fireEvent.click(screen.getByText('Source text'));
   expect(screen.getByText(/31 DEC SYNTHETIC MARKET 12.30/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Extracted' }));
-  expectSelected(screen.getByLabelText('Classification'), 'unknown');
+  expectSelected(screen.getByLabelText('Classification'), 'Unknown');
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
   expect(screen.queryByLabelText('Classification')).not.toBeInTheDocument();
@@ -317,7 +317,7 @@ it('keeps source credit blockers after expense overrides and prevents summary cl
   const repayment = within(
     screen.getByRole('group', { name: 'Row 1: Expense suggestion' })
   );
-  expectSelected(repayment.getByLabelText('Classification'), 'card_repayment');
+  expectSelected(repayment.getByLabelText('Classification'), 'Card repayment');
   await selectValue(repayment.getByLabelText('Classification'), 'expense');
   fireEvent.change(repayment.getByLabelText('SGD billed amount'), {
     target: { value: '100.00' },
@@ -339,7 +339,7 @@ it('keeps source credit blockers after expense overrides and prevents summary cl
     screen.getByRole('group', { name: 'Row 2: Excluded from expenses' })
   );
   expect(summary.getByLabelText('Classification')).toBeDisabled();
-  expectSelected(summary.getByLabelText('Classification'), 'unknown');
+  expectSelected(summary.getByLabelText('Classification'), 'Unknown');
   expect(
     screen.queryByRole('button', { name: /^Save \d+ expenses?$/ })
   ).not.toBeInTheDocument();
@@ -384,20 +384,20 @@ it('preserves classification through Hide/Show, rejects hidden changes and clear
     screen.getByRole('button', { name: 'Restore suggestion' })
   ).toBeDisabled();
   expect(screen.getByText(/source rows:/).textContent).not.toMatch(/\d/);
-  expectSelected(classification, 'other_credit');
+  expectSelected(classification, 'Other credit');
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', {
       name: 'Show amounts',
     })
   );
   expect(classification).toBeEnabled();
-  expectSelected(classification, 'other_credit');
+  expectSelected(classification, 'Other credit');
   expect(
     screen.getByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
   cleanup();
   await setup();
-  expectSelected(await screen.findByLabelText('Classification'), 'expense');
+  expectSelected(await screen.findByLabelText('Classification'), 'Expense');
 });
 it('rejects size before reading or opening a worker', async () => {
   const read = vi.fn();
@@ -631,7 +631,7 @@ it('previews both original values before restoring and opens row rules in a dial
   );
   fireEvent.click(screen.getByRole('button', { name: 'Restore values' }));
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('SYNTHETIC MARKET');
-  expectSelected(screen.getByLabelText('Category'), 'other');
+  expectSelected(screen.getByLabelText('Category'), 'Other');
   fireEvent.click(screen.getByRole('button', { name: 'Create rule' }));
   expect(screen.getByRole('dialog', { name: 'Review rule' })).toBeVisible();
   expect(screen.getByLabelText('Matching words')).toHaveValue(
@@ -691,7 +691,7 @@ it('defaults the bank to Auto-detect', () => {
     </AmountVisibilityProvider>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
-  expectSelected(screen.getByLabelText('Statement bank'), 'auto');
+  expectSelected(screen.getByLabelText('Statement bank'), 'Auto-detect');
 });
 it('detects the bank, parses with it and labels it as detected', async () => {
   mocks.extract.mockResolvedValue(DBS_LINES);
@@ -748,7 +748,7 @@ it('scopes a new merchant rule to the detected bank, never to auto', async () =>
   await screen.findByText('Detected: DBS');
   fireEvent.click(screen.getByText('Description and details'));
   fireEvent.click(screen.getByRole('button', { name: 'Create rule' }));
-  expectSelected(screen.getByLabelText('Bank scope'), 'dbs');
+  expectSelected(screen.getByLabelText('Bank scope'), 'DBS');
 });
 it('offers no save or rule control while the bank is unresolved', async () => {
   mocks.extract.mockResolvedValue(UNKNOWN_LINES);

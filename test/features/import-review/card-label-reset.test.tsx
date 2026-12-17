@@ -44,5 +44,8 @@ it('clears the chosen card label when the bank returns to Auto-detect', async ()
   expectSelected(card, 'Altitude 1234');
 
   await selectValue(screen.getByLabelText('Statement bank'), 'auto');
-  expectSelected(screen.getByLabelText('Which card is this statement?'), '');
+  expectSelected(
+    screen.getByLabelText('Which card is this statement?'),
+    'None / not mapped'
+  );
 });

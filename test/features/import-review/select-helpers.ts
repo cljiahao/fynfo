@@ -71,10 +71,6 @@ export async function selectValue(trigger: HTMLElement, value: string) {
   await userEvent.click(option);
 }
 
-export function expectSelected(trigger: HTMLElement, value: string) {
-  const text = trigger.textContent?.trim() ?? '';
-  expect(
-    labelsFor(value).some((label) => text.startsWith(label)),
-    `expected "${text}" to show ${value}`
-  ).toBe(true);
+export function expectSelected(trigger: HTMLElement, label: string) {
+  expect(trigger.textContent?.trim()).toBe(label);
 }

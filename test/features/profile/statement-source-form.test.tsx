@@ -143,7 +143,7 @@ it('clears the error after a date change', () => {
 it('lists Auto-detect first and selects it when it is the choice', async () => {
   setup({ bank: 'auto' });
   const select = screen.getByLabelText('Statement bank');
-  expectSelected(select, 'auto');
+  expectSelected(select, 'Auto-detect');
   await userEvent.click(select);
   expect(
     within(screen.getByRole('listbox')).getAllByRole('option')[0]
