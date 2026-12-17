@@ -9,6 +9,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useState } from 'react';
 import { useCardMap, useSaveCardMap } from '../hooks/use-card-map';
 import {
@@ -84,20 +91,26 @@ export function CardMapSettings() {
                     update(index, { walletCard: event.target.value })
                   }
                 />
-                <select
-                  aria-label={`Bank ${index + 1}`}
-                  className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                <Select
                   value={entry.bank}
-                  onChange={(event) =>
-                    update(index, { bank: event.target.value as CardMapBank })
+                  onValueChange={(bank) =>
+                    update(index, { bank: bank as CardMapBank })
                   }
                 >
-                  {CARD_MAP_BANKS.map((bank) => (
-                    <option key={bank} value={bank}>
-                      {CARD_MAP_BANK_LABELS[bank]}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    aria-label={`Bank ${index + 1}`}
+                    className="w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CARD_MAP_BANKS.map((bank) => (
+                      <SelectItem key={bank} value={bank}>
+                        {CARD_MAP_BANK_LABELS[bank]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Input
                   aria-label={`Statement card label ${index + 1}`}
                   placeholder="Statement card label"

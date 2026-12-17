@@ -2,6 +2,13 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
 import { useId, useState } from 'react';
@@ -121,22 +128,23 @@ export function RecurringTemplateEditor({
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-category`}>Default category</Label>
-          <select
-            id={`${id}-category`}
-            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+          <Select
             value={definition.category}
-            onChange={(e) =>
-              change({
-                category: e.target.value as RecurringDefinition['category'],
-              })
+            onValueChange={(category) =>
+              change({ category: category as RecurringDefinition['category'] })
             }
           >
-            {Object.entries(EXPENSE_TYPE_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id={`${id}-category`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(EXPENSE_TYPE_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-notes`}>Default notes</Label>

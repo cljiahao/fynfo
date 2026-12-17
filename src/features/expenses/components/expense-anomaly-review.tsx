@@ -11,8 +11,17 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { PaginationControls } from '@/components/widgets';
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
+import { formatCount } from '@/lib/utils/currency';
 import { useIsMutating } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import {
@@ -31,7 +40,7 @@ import type { ExpenseData } from '../types';
 
 function formatCents(cents: number): string {
   const value = BigInt(cents);
-  const whole = Number(value / BigInt(100)).toLocaleString('en-SG');
+  const whole = formatCount(Number(value / BigInt(100)));
   return `SGD ${whole}.${String(value % BigInt(100)).padStart(2, '0')}`;
 }
 
@@ -69,38 +78,48 @@ function SourceReview({
       <summary className="cursor-pointer text-sm underline underline-offset-4">
         Review contributing records
       </summary>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b">
-              <th className="py-2 text-left">Date</th>
-              <th className="py-2 text-left">Item / brand</th>
-              <th className="py-2 text-right">Gross</th>
-              <th className="py-2 text-right">Other shares</th>
-              <th className="py-2 text-right">Personal share</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b">
-                <td className="py-2 pr-3 whitespace-nowrap">{row.date}</td>
-                <td className="max-w-xs py-2 pr-3 [overflow-wrap:anywhere]">
-                  {row.item || 'No item recorded'}
-                </td>
-                <td className="py-2 text-right tabular-nums">
-                  {formatCents(row.grossCents)}
-                </td>
-                <td className="py-2 text-right tabular-nums">
-                  {formatCents(row.otherCents)}
-                </td>
-                <td className="py-2 text-right tabular-nums">
-                  {formatCents(row.personalCents)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="text-foreground h-auto px-0 py-2 font-bold">
+              Date
+            </TableHead>
+            <TableHead className="text-foreground h-auto px-0 py-2 font-bold">
+              Item / brand
+            </TableHead>
+            <TableHead className="text-foreground h-auto px-0 py-2 text-right font-bold">
+              Gross
+            </TableHead>
+            <TableHead className="text-foreground h-auto px-0 py-2 text-right font-bold">
+              Other shares
+            </TableHead>
+            <TableHead className="text-foreground h-auto px-0 py-2 text-right font-bold">
+              Personal share
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.id} className="hover:bg-transparent">
+              <TableCell className="px-0 py-2 pr-3 whitespace-nowrap">
+                {row.date}
+              </TableCell>
+              <TableCell className="max-w-xs px-0 py-2 pr-3 [overflow-wrap:anywhere]">
+                {row.item || 'No item recorded'}
+              </TableCell>
+              <TableCell className="px-0 py-2 text-right tabular-nums">
+                {formatCents(row.grossCents)}
+              </TableCell>
+              <TableCell className="px-0 py-2 text-right tabular-nums">
+                {formatCents(row.otherCents)}
+              </TableCell>
+              <TableCell className="px-0 py-2 text-right tabular-nums">
+                {formatCents(row.personalCents)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       <PaginationControls
         page={page}
         pageSize={pageSize}

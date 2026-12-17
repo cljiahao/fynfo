@@ -17,9 +17,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
+import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns/format';
-import { CalendarIcon, Copy, Loader2, Trash2, Users, X } from 'lucide-react';
+import { CalendarIcon, Copy, Trash2, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -232,7 +234,7 @@ export function EditableRow({
 
   return (
     <>
-      <tr
+      <TableRow
         className={cn(
           'hover:bg-muted/40 border-b transition-colors max-md:grid max-md:grid-cols-2 max-md:gap-2 max-md:rounded-lg max-md:border max-md:p-3',
           isNew && 'bg-accent/30',
@@ -242,7 +244,7 @@ export function EditableRow({
         onKeyDown={handleRowKeyDown}
         onBlur={handleRowBlur}
       >
-        <td className="px-2 py-2 max-md:p-0">
+        <TableCell className="px-2 py-2 max-md:p-0">
           <Popover
             open={dateOpen && !saving && !hidden}
             onOpenChange={(open) => {
@@ -293,8 +295,8 @@ export function EditableRow({
               </div>
             </PopoverContent>
           </Popover>
-        </td>
-        <td className="px-2 py-2 max-md:p-0">
+        </TableCell>
+        <TableCell className="px-2 py-2 max-md:p-0">
           <ExpenseTypeSelect
             value={data.type}
             disabled={hidden || saving}
@@ -306,8 +308,8 @@ export function EditableRow({
             className="w-full"
             inputClassName="text-xs"
           />
-        </td>
-        <td className="px-2 py-2 max-md:p-0">
+        </TableCell>
+        <TableCell className="px-2 py-2 max-md:p-0">
           <Select
             value={data.kind ?? 'expense'}
             onValueChange={(v) => handleKindChange(v as ExpenseKind)}
@@ -343,8 +345,8 @@ export function EditableRow({
                 : 'Not counted as spending'}
             </p>
           )}
-        </td>
-        <td className="px-2 py-2 max-md:col-span-2 max-md:p-0">
+        </TableCell>
+        <TableCell className="px-2 py-2 max-md:col-span-2 max-md:p-0">
           <Input
             value={hidden ? '' : data.item}
             disabled={hidden || saving}
@@ -353,8 +355,8 @@ export function EditableRow({
             placeholder="Brand"
             className="h-9 w-full text-xs"
           />
-        </td>
-        <td className="px-2 py-2 max-md:col-span-2 max-md:p-0">
+        </TableCell>
+        <TableCell className="px-2 py-2 max-md:col-span-2 max-md:p-0">
           <Input
             value={hidden ? '' : data.info}
             disabled={hidden || saving}
@@ -363,8 +365,8 @@ export function EditableRow({
             placeholder="Description"
             className="h-9 w-full text-xs"
           />
-        </td>
-        <td className="px-2 py-2 max-md:p-0">
+        </TableCell>
+        <TableCell className="px-2 py-2 max-md:p-0">
           <Input
             type="number"
             aria-label="Amount (SGD)"
@@ -376,8 +378,8 @@ export function EditableRow({
             placeholder="0.00"
             className="h-9 w-full text-right text-xs tabular-nums"
           />
-        </td>
-        <td className="px-2 py-2 max-md:col-span-2 max-md:p-0">
+        </TableCell>
+        <TableCell className="px-2 py-2 max-md:col-span-2 max-md:p-0">
           <div className="flex items-center gap-2 max-md:flex-wrap max-md:justify-end md:justify-center">
             <Select
               open={splitSelectOpen && !saving && !hidden}
@@ -405,9 +407,10 @@ export function EditableRow({
             </Select>
             <div className="flex items-center justify-center max-md:contents md:w-9 md:shrink-0">
               {data.splitType === 'shared' && (
-                <button
+                <Button
                   type="button"
-                  className="border-input hover:bg-accent flex h-9 min-w-0 items-center gap-1 rounded-md border px-2 text-xs transition-colors max-md:order-last max-md:w-full md:w-full md:justify-center md:px-1"
+                  variant="outline"
+                  className="hover:bg-accent h-9 min-w-0 gap-1 bg-transparent px-2 text-xs font-normal shadow-none max-md:order-last max-md:w-full max-md:justify-start md:w-full md:px-1 dark:bg-transparent"
                   disabled={hidden || saving}
                   title={mask(splitSummary || 'Add people')}
                   aria-label={mask(splitSummary || 'Add...')}
@@ -423,7 +426,7 @@ export function EditableRow({
                   <span className="truncate md:hidden">
                     {mask(splitSummary || 'Add...')}
                   </span>
-                </button>
+                </Button>
               )}
               {!isNew && onReuse && data.splitType === 'self' && (
                 <Button
@@ -475,7 +478,7 @@ export function EditableRow({
               >
                 {saving ? (
                   <>
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    <Spinner className="size-3.5" />
                     <span className="sr-only">Saving…</span>
                   </>
                 ) : (
@@ -505,8 +508,8 @@ export function EditableRow({
               </Button>
             )}
           </div>
-        </td>
-      </tr>
+        </TableCell>
+      </TableRow>
 
       <SplitDialog
         open={splitDialogOpen && !saving}

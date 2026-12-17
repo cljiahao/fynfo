@@ -2,6 +2,14 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { EmptyState, PaginationControls } from '@/components/widgets';
 import { format } from 'date-fns/format';
 import { Receipt } from 'lucide-react';
@@ -165,8 +173,8 @@ export function ExpenseTable({
         onAddRow={addRow}
       />
 
-      <div className="md:overflow-x-auto md:rounded-lg md:border">
-        <table className="w-full table-fixed max-md:block md:min-w-[1060px]">
+      <div className="md:overflow-x-auto md:rounded-lg md:border max-md:[&_[data-slot=table-container]]:overflow-visible">
+        <Table className="w-full table-fixed text-base max-md:block md:min-w-[1060px]">
           <colgroup className="max-md:hidden">
             <col className="w-[150px]" />
             <col className="w-[130px]" />
@@ -176,8 +184,8 @@ export function ExpenseTable({
             <col className="w-[110px]" />
             <col className="w-[190px]" />
           </colgroup>
-          <thead className="max-md:hidden">
-            <tr className="bg-muted/50 border-b text-xs font-semibold tracking-wide">
+          <TableHeader className="max-md:hidden">
+            <TableRow className="bg-muted/50 hover:bg-muted/50 border-b text-xs font-semibold tracking-wide">
               <SortableHeader
                 label="Date"
                 sortKey="date"
@@ -192,7 +200,9 @@ export function ExpenseTable({
                 currentDir={sortDir}
                 onSort={toggleSort}
               />
-              <th className="px-2 py-3 text-center">Kind</th>
+              <TableHead className="text-foreground h-auto px-2 py-3 text-center font-semibold">
+                Kind
+              </TableHead>
               <SortableHeader
                 label="Item"
                 sortKey="item"
@@ -200,7 +210,9 @@ export function ExpenseTable({
                 currentDir={sortDir}
                 onSort={toggleSort}
               />
-              <th className="px-2 py-3 text-center">Info</th>
+              <TableHead className="text-foreground h-auto px-2 py-3 text-center font-semibold">
+                Info
+              </TableHead>
               <SortableHeader
                 label="Amount"
                 sortKey="amount"
@@ -215,9 +227,9 @@ export function ExpenseTable({
                 currentDir={sortDir}
                 onSort={toggleSort}
               />
-            </tr>
-          </thead>
-          <tbody className="max-md:block max-md:space-y-3">
+            </TableRow>
+          </TableHeader>
+          <TableBody className="max-md:block max-md:space-y-3">
             {newRows.map((row) => (
               <EditableRow
                 key={`new-${row.id}`}
@@ -244,8 +256,8 @@ export function ExpenseTable({
               />
             ))}
             {filtered.length === 0 && newRows.length === 0 && (
-              <tr className="max-md:block">
-                <td colSpan={7} className="px-3 py-10 max-md:block">
+              <TableRow className="hover:bg-transparent max-md:block">
+                <TableCell colSpan={7} className="px-3 py-10 max-md:block">
                   {(expenses ?? []).length === 0 ? (
                     <EmptyState
                       icon={Receipt}
@@ -258,11 +270,11 @@ export function ExpenseTable({
                       No expenses match your filters.
                     </p>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {filtered.length > 0 && (

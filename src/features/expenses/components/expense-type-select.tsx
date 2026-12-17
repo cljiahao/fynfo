@@ -2,6 +2,7 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
@@ -133,11 +134,12 @@ export function ExpenseTypeSelect({
         <div className="bg-popover absolute top-full z-50 mt-1 w-full overflow-hidden rounded-md border shadow-md">
           <div className="max-h-48 overflow-y-auto py-1">
             {filtered.map((t, i) => (
-              <button
+              <Button
                 key={t}
                 type="button"
+                variant="ghost"
                 className={cn(
-                  'flex w-full items-center px-3 py-1.5 text-sm transition-colors',
+                  'text-foreground h-auto w-full justify-start rounded-none px-3 py-1.5 font-normal whitespace-normal',
                   i === typeIndex
                     ? 'bg-accent text-accent-foreground'
                     : 'hover:bg-accent/50'
@@ -149,7 +151,7 @@ export function ExpenseTypeSelect({
                 onMouseEnter={() => setTypeIndex(i)}
               >
                 {EXPENSE_TYPE_LABELS[t]}
-              </button>
+              </Button>
             ))}
             {filtered.length === 0 && (
               <span className="text-muted-foreground block px-3 py-1.5 text-sm">

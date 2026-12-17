@@ -13,6 +13,14 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { formatSGD } from '@/lib/utils/currency';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -140,30 +148,32 @@ export function SplitDialog({
 
         <div className="space-y-4">
           <div className="grid grid-cols-2 rounded-lg border p-1 text-xs font-medium">
-            <button
+            <Button
               type="button"
+              variant={!paidFor ? 'default' : 'ghost'}
               disabled={hidden}
               onClick={() => {
                 if (!canReveal()) return;
                 setPaidFor(false);
                 setSplits((prev) => computeEvenSplitsFor(prev, false));
               }}
-              className={`rounded-md px-3 py-1.5 transition-colors ${!paidFor ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`h-auto rounded-md px-3 py-1.5 text-xs font-medium shadow-none ${!paidFor ? '' : 'hover:text-foreground hover:bg-transparent'}`}
             >
               Splitting with
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant={paidFor ? 'default' : 'ghost'}
               disabled={hidden}
               onClick={() => {
                 if (!canReveal()) return;
                 setPaidFor(true);
                 setSplits((prev) => computeEvenSplitsFor(prev, true));
               }}
-              className={`rounded-md px-3 py-1.5 transition-colors ${paidFor ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`h-auto rounded-md px-3 py-1.5 text-xs font-medium shadow-none ${paidFor ? '' : 'hover:text-foreground hover:bg-transparent'}`}
             >
               Paid for
-            </button>
+            </Button>
           </div>
           <p className="text-muted-foreground -mt-2 text-xs">
             {paidFor
@@ -208,15 +218,16 @@ export function SplitDialog({
               newName.length > 0 && (
                 <div className="bg-popover absolute top-full z-10 mt-1 w-full rounded-md border py-1 shadow-md">
                   {filtered.map((s) => (
-                    <button
+                    <Button
                       key={s}
                       type="button"
+                      variant="ghost"
                       disabled={hidden}
-                      className="hover:bg-muted w-full px-3 py-1.5 text-left text-sm"
+                      className="text-foreground hover:bg-muted h-auto w-full justify-start rounded-none px-3 py-1.5 text-left font-normal"
                       onMouseDown={() => addPerson(s)}
                     >
                       {s}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -225,24 +236,31 @@ export function SplitDialog({
           {splits.length > 0 && (
             <>
               <div className="rounded-lg border">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-muted/50 border-b text-xs font-medium">
-                      <th className="px-3 py-2 text-left">Person</th>
-                      <th className="w-[120px] px-3 py-2 text-right">Owes</th>
-                      <th className="w-[60px] px-3 py-2 text-center">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50 text-xs font-medium">
+                      <TableHead className="text-foreground h-auto px-3 py-2 text-xs">
+                        Person
+                      </TableHead>
+                      <TableHead className="text-foreground h-auto w-[120px] px-3 py-2 text-right text-xs">
+                        Owes
+                      </TableHead>
+                      <TableHead className="text-foreground h-auto w-[60px] px-3 py-2 text-center text-xs">
                         Settled
-                      </th>
-                      <th className="w-[40px]" />
-                    </tr>
-                  </thead>
-                  <tbody>
+                      </TableHead>
+                      <TableHead className="h-auto w-[40px] p-0" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {splits.map((s) => (
-                      <tr key={s.person} className="border-b last:border-0">
-                        <td className="px-3 py-1.5 font-medium">
+                      <TableRow
+                        key={s.person}
+                        className="last:border-0 hover:bg-transparent"
+                      >
+                        <TableCell className="px-3 py-1.5 font-medium">
                           {mask(s.person)}
-                        </td>
-                        <td className="px-3 py-1.5">
+                        </TableCell>
+                        <TableCell className="px-3 py-1.5">
                           <Input
                             type="number"
                             step="0.01"
@@ -259,16 +277,16 @@ export function SplitDialog({
                             }
                             className="h-7 w-full text-right text-xs"
                           />
-                        </td>
-                        <td className="px-3 py-1.5 text-center">
+                        </TableCell>
+                        <TableCell className="px-3 py-1.5 text-center">
                           <Checkbox
                             disabled={hidden}
                             checked={s.settled}
                             aria-label={`Settled by ${mask(s.person)}`}
                             onCheckedChange={() => toggleSettled(s.person)}
                           />
-                        </td>
-                        <td className="px-1 py-1.5">
+                        </TableCell>
+                        <TableCell className="px-1 py-1.5">
                           <Button
                             variant="ghost"
                             size="icon"
@@ -279,11 +297,11 @@ export function SplitDialog({
                           >
                             <Trash2 className="size-3" />
                           </Button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               <div className="flex items-center justify-between">

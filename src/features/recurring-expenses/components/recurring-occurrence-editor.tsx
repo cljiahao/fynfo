@@ -2,6 +2,13 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { EXPENSE_TYPE_LABELS, getExpenses } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -180,22 +187,23 @@ export function RecurringOccurrenceEditor({
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-category`}>Actual category</Label>
-          <select
-            id={`${id}-category`}
-            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+          <Select
             value={expense.category}
-            onChange={(e) =>
-              change({
-                category: e.target.value as RecurringExpense['category'],
-              })
+            onValueChange={(category) =>
+              change({ category: category as RecurringExpense['category'] })
             }
           >
-            {Object.entries(EXPENSE_TYPE_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id={`${id}-category`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(EXPENSE_TYPE_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor={`${id}-notes`}>Actual notes</Label>

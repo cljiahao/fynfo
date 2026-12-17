@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SectionHeader } from '@/components/widgets';
 import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
 import { useId, useState } from 'react';
@@ -45,13 +46,10 @@ export function RecurringReview() {
       className="space-y-3 border-t pt-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">Recurring expenses</h2>
-          <p className="text-muted-foreground text-sm">
-            Review monthly bills and subscriptions before recording each
-            payment.
-          </p>
-        </div>
+        <SectionHeader
+          title="Recurring expenses"
+          description="Review monthly bills and subscriptions before recording each payment."
+        />
         {!opened && (
           <Button
             type="button"
