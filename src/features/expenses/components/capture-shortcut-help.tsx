@@ -1,9 +1,6 @@
 import { CAPTURE_SHORTCUT_INSTALL_URL } from '../constants';
-import {
-  CAPTURE_SHORTCUT_PROMPT,
-  CAPTURE_SHORTCUT_URL_TEMPLATE,
-  isCaptureInstallUrl,
-} from '../lib/capture';
+import { CAPTURE_SHORTCUT_PROMPT, isCaptureInstallUrl } from '../lib/capture';
+import { CaptureCopyLink } from './capture-copy-link';
 
 export function CaptureShortcutHelp({
   installUrl = CAPTURE_SHORTCUT_INSTALL_URL,
@@ -44,19 +41,17 @@ export function CaptureShortcutHelp({
           inserting the Transaction&apos;s Merchant variable where{' '}
           {'{Merchant}'} is. Output: text. Without it, Fynfo uses the category
           of your past expenses at the same merchant. If you add it, append{' '}
-          <code>&amp;cat=</code> and the result (URL Encoded) to the address
-          below.
+          <code>&amp;cat=</code> and the result to the link below.
           <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
             {CAPTURE_SHORTCUT_PROMPT}
           </pre>
         </li>
         <li>
-          Add a Text action with your Fynfo address followed by the path below,
-          using the matching Transaction variables. Use URL Encode on the
-          Merchant and Card values.
-          <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs break-all whitespace-pre-wrap">
-            {`https://<fynfo-host>${CAPTURE_SHORTCUT_URL_TEMPLATE}`}
-          </pre>
+          Add one Text action and paste your link. Replace each{' '}
+          <code>&lt;...&gt;</code> part with the matching Transaction variable.
+          No URL Encode or date action is needed; a link with{' '}
+          <code>&amp;at=</code> still works.
+          <CaptureCopyLink />
         </li>
         <li>Add an Open URLs action with that text.</li>
         <li>

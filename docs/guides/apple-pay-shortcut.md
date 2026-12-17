@@ -65,26 +65,28 @@ Merchant: {Merchant}
 
 ### 4. Build the link
 
-Add a Text action. Type the address below, and replace each `<...>` part with the matching variable from the Transaction (and, if you did step 3, the Use Model result):
+In Fynfo, open the capture page, expand "Set up the Apple Pay Shortcut" and tap **Copy my link**. It copies your own address already filled in.
+
+Add one Text action and paste it. Then replace each `<...>` part with the matching variable from the Transaction (and, if you did step 3, the Use Model result):
 
 ```text
-https://<your-fynfo-domain>/dashboard/expenses/capture#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>&at=<Current Date, ISO 8601>
+https://<your-fynfo-domain>/dashboard/expenses/capture#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>
 ```
 
 Only if you did step 3, add `&cat=<Model result>` after the card part.
 
-| Part       | Insert this variable                                                  |
-| ---------- | --------------------------------------------------------------------- |
-| `amt`      | Amount                                                                |
-| `cur`      | Currency                                                              |
-| `merchant` | Merchant, run through URL Encode                                      |
-| `card`     | Card or Pass, run through URL Encode                                  |
-| `cat`      | Optional. The Use Model result, run through URL Encode                |
-| `at`       | Current Date, formatted as ISO 8601 and including the timezone offset |
+| Part       | Insert this variable           |
+| ---------- | ------------------------------ |
+| `amt`      | Amount                         |
+| `cur`      | Currency                       |
+| `merchant` | Merchant                       |
+| `card`     | Card or Pass                   |
+| `cat`      | Optional. The Use Model result |
+| `at`       | Optional, see below            |
 
-Notes on the date: set the date format to ISO 8601 and make sure the time zone offset (for example `+08:00`) is included. A date without an offset is rejected.
+You no longer need URL Encode actions or a date action. Fynfo reads merchant and card names as typed, including `&`, `+`, `%` and spaces. If `at` is left out, Fynfo uses the time the page opened, which is normally seconds after the tap.
 
-URL Encode is a separate action. Add it before the Text action for each of the three values, then insert its output into the Text.
+Older Shortcuts keep working: links that URL Encode the values and end with `&at=<Current Date, ISO 8601>` are still accepted. An `at` value, if you include one, must be ISO 8601 with the time zone offset (for example `+08:00`) or it is rejected.
 
 ### 5. Open the link
 
@@ -103,14 +105,14 @@ If the same tap was already saved, Fynfo says "Already saved". You can choose "S
 
 If any required value is missing or invalid, the page shows "Nothing to capture" and saves nothing.
 
-| Field      | Rule                                                                       |
-| ---------- | -------------------------------------------------------------------------- |
-| `amt`      | A number with up to 2 decimal places, greater than 0                       |
-| `cur`      | 3 letters, for example SGD. If empty, it is treated as SGD                 |
-| `merchant` | 1 to 256 characters                                                        |
-| `card`     | 1 to 128 characters                                                        |
-| `cat`      | One of the allowed categories in the prompt. Anything else becomes `other` |
-| `at`       | ISO 8601 date and time with offset, at most 1 day ahead and 400 days back  |
+| Field      | Rule                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `amt`      | A number with up to 2 decimal places, greater than 0                                                   |
+| `cur`      | 3 letters, for example SGD. If empty, it is treated as SGD                                             |
+| `merchant` | 1 to 256 characters                                                                                    |
+| `card`     | 1 to 128 characters                                                                                    |
+| `cat`      | One of the allowed categories in the prompt. Anything else becomes `other`                             |
+| `at`       | Optional. ISO 8601 date and time with offset, at most 1 day ahead and 400 days back. Missing means now |
 
 The whole link after the `#` must be 2048 characters or fewer. For a tap in a foreign currency, Fynfo shows an amount field to fill in with the SGD amount.
 
@@ -145,6 +147,6 @@ After the import, any captured expense inside the statement period that has no s
 | "Check the amount, merchant and card."                                        | A field was edited to something invalid before saving                                          | Fix the amount (above 0, up to 2 decimals), merchant and card, then Save again                                                                     |
 | "Could not save right now. Try again."                                        | The save failed, often a locked vault or a network problem                                     | Unlock with your PIN, check your connection, and try again                                                                                         |
 | Category is always `other`                                                    | The merchant has no past expenses, or the Use Model result did not match a category            | Save it once with the right category; later taps at that merchant reuse it. If using Use Model, check the prompt and Merchant variable             |
-| Merchant looks cut off or garbled                                             | URL Encode is missing for that value                                                           | Add URL Encode for Merchant, Card and category                                                                                                     |
+| Merchant looks cut off or garbled                                             | The name contains `&` followed by a word and `=`; URL Encode that value                        | Add URL Encode for Merchant, Card and category                                                                                                     |
 | A tap was not captured                                                        | The automation did not fire or the phone was offline                                           | Add the expense by hand, or leave it for the statement import                                                                                      |
 | Statement row was not auto-matched                                            | Different amount, date more than 1 day apart, foreign currency, or the card is not in Settings | Review the row normally. Check Wallet card name and label in Settings                                                                              |

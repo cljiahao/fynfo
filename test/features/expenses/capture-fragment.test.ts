@@ -13,11 +13,11 @@ function hash(overrides: Record<string, string | undefined> = {}) {
     at,
     ...overrides,
   };
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(base)) {
-    if (value !== undefined) params.set(key, value);
-  }
-  return `#${params.toString()}`;
+  // Shortcuts' URL Encode action, which writes spaces as %20.
+  return `#${Object.entries(base)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value as string)}`)
+    .join('&')}`;
 }
 
 describe('parseCaptureFragment', () => {
@@ -107,5 +107,92 @@ describe('parseCaptureFragment', () => {
       hash({ merchant: 'Caf\u00e9 & Co = 1' })
     );
     expect(parsed?.merchant).toBe('Caf\u00e9 & Co = 1');
+  });
+
+  it('keeps parsing a legacy URLSearchParams-encoded link', () => {
+    const legacy = `#amt=12.30&cur=SGD&merchant=Invented%20Cafe&card=Test%20Card&at=${encodeURIComponent(at)}`;
+    expect(parseCaptureFragment(legacy)).toMatchObject({
+      amountCents: 1230,
+      merchant: 'Invented Cafe',
+      card: 'Test Card',
+      at,
+    });
+  });
+});
+
+describe('parseCaptureFragment un-encoded values', () => {
+  const raw = (merchant: string, card = 'DBS Altitude', tail = '') =>
+    `#amt=12.50&merchant=${merchant}&card=${card}&cur=SGD${tail}`;
+
+  it.each([
+    'M&S Food',
+    'A+B Cafe',
+    '50% Off Store',
+    'Caf\u00e9 \u5496\u5561 Shop',
+    'Foo #1 Bar',
+    'Spaces  in   name',
+  ])('keeps merchant %j verbatim', (merchant) => {
+    const parsed = parseCaptureFragment(raw(merchant));
+    expect(parsed?.merchant).toBe(merchant);
+    expect(parsed?.card).toBe('DBS Altitude');
+    expect(parsed?.amountCents).toBe(1250);
+  });
+
+  it('decodes valid escapes and keeps a malformed value raw', () => {
+    expect(parseCaptureFragment(raw('100%25 Sale'))?.merchant).toBe(
+      '100% Sale'
+    );
+    expect(parseCaptureFragment(raw('100%25 %ZZ'))?.merchant).toBe(
+      '100%25 %ZZ'
+    );
+  });
+
+  it('does not turn a plus in card into a space', () => {
+    expect(parseCaptureFragment(raw('X', 'Visa+ Gold'))?.card).toBe(
+      'Visa+ Gold'
+    );
+  });
+
+  it('accepts un-encoded and encoded offsets in at', () => {
+    const local = new Date(Date.now() - 3_600_000);
+    const stamp = `${local.toISOString().slice(0, 19)}+08:00`;
+    expect(parseCaptureFragment(raw('X', 'Y', `&at=${stamp}`))?.at).toBe(stamp);
+    expect(
+      parseCaptureFragment(raw('X', 'Y', `&at=${encodeURIComponent(stamp)}`))
+        ?.at
+    ).toBe(stamp);
+  });
+
+  it('allows a category after an un-encoded merchant', () => {
+    const parsed = parseCaptureFragment(
+      raw('M&S Food', 'Y', '&cat=Food & Drink')
+    );
+    expect(parsed?.merchant).toBe('M&S Food');
+    expect(parsed?.cat).toBe('food_drink');
+  });
+
+  it('still rejects unknown keys, duplicates and a leading unknown key', () => {
+    expect(parseCaptureFragment(`${raw('X')}&extra=1`)).toBeNull();
+    expect(parseCaptureFragment(`${raw('X')}&amt=2`)).toBeNull();
+    expect(
+      parseCaptureFragment(`#junk=1${raw('X').replace('#', '&')}`)
+    ).toBeNull();
+  });
+});
+
+describe('parseCaptureFragment without at', () => {
+  it('stamps the current time with an offset when at is absent or blank', () => {
+    for (const hashValue of [hash({ at: undefined }), hash({ at: '' })]) {
+      const before = Date.now();
+      const stamp = parseCaptureFragment(hashValue)?.at ?? '';
+      expect(stamp).toMatch(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/
+      );
+      expect(Math.abs(Date.parse(stamp) - before)).toBeLessThan(5_000);
+    }
+  });
+
+  it('still rejects an invalid explicit at', () => {
+    expect(parseCaptureFragment(hash({ at: 'yesterday' }))).toBeNull();
   });
 });

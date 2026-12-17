@@ -23,9 +23,21 @@ function withinCaptureWindow(value: string): boolean {
   return delta <= FUTURE_LIMIT_MS && delta >= -PAST_LIMIT_MS;
 }
 
-/** URLSearchParams turns an unencoded `+08:00` offset into ` 08:00`. */
+/** Older links and form-style encoders turn the `+` of `+08:00` into a space. */
 function restoreOffsetPlus(value: string): string {
   return value.trim().replace(/ (\d{2}:\d{2})$/, '+$1');
+}
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** Local wall-clock time with its UTC offset, so the date shown is the owner's day. */
+export function captureTimestamp(now: Date = new Date()): string {
+  const offset = -now.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const abs = Math.abs(offset);
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  return `${date}T${time}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
 function amountToCents(value: string): number {
@@ -81,25 +93,68 @@ export const captureFragmentSchema = z
       .string()
       .optional()
       .transform((value): ExpenseType | null => resolveCaptureCategory(value)),
-    at: z
-      .string()
-      .transform(restoreOffsetPlus)
-      .pipe(z.iso.datetime({ offset: true }))
-      .refine(withinCaptureWindow),
+    at: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z
+        .string()
+        .transform(restoreOffsetPlus)
+        .pipe(z.iso.datetime({ offset: true }))
+        .refine(withinCaptureWindow)
+        .optional()
+    ),
   })
-  .transform(({ amt, cur, ...rest }) => ({
+  .transform(({ amt, cur, at, ...rest }) => ({
     ...rest,
+    // Without `at` the capture is stamped once, when the page first parses it.
+    at: at ?? captureTimestamp(),
     amountCents: amt,
     sgd: (cur ?? 'SGD') === 'SGD',
   }));
 
 export type CaptureDraft = z.output<typeof captureFragmentSchema>;
 
+const FRAGMENT_KEY_START = /(?:^|&)(amt|cur|merchant|card|cat|at)=/g;
+// A leftover `&name=` inside a value is a key this page does not know.
+const UNKNOWN_KEY = /&[A-Za-z][A-Za-z0-9_]*=/;
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * Shortcuts can paste merchant and card names without URL Encode, so `&`, `+`,
+ * `%` and spaces may appear raw inside a value. A new parameter therefore starts
+ * only at `&` followed by a known key and `=`; every value is decoded when it is
+ * valid percent-encoding and kept verbatim otherwise. `+` stays a plus.
+ */
+function splitCaptureFragment(raw: string): Record<string, string> | null {
+  const fields: Record<string, string> = {};
+  const starts = [...raw.matchAll(FRAGMENT_KEY_START)];
+  const first = starts[0];
+  if (!first || first.index !== 0) return null;
+  for (const [i, match] of starts.entries()) {
+    const key = match[1];
+    if (key === undefined || key in fields) return null;
+    const valueStart = match.index + match[0].length;
+    const end = starts[i + 1]?.index ?? raw.length;
+    const value = raw.slice(valueStart, end);
+    if (UNKNOWN_KEY.test(value)) return null;
+    fields[key] = safeDecode(value);
+  }
+  return fields;
+}
+
 /** Returns null for anything that is not a complete, valid capture. */
 export function parseCaptureFragment(hash: string): CaptureDraft | null {
   if (hash.length > CAPTURE_FRAGMENT_MAX_LENGTH) return null;
-  const params = new URLSearchParams(hash.replace(/^#/, ''));
-  const parsed = captureFragmentSchema.safeParse(Object.fromEntries(params));
+  const fields = splitCaptureFragment(hash.replace(/^#/, ''));
+  if (!fields) return null;
+  const parsed = captureFragmentSchema.safeParse(fields);
   return parsed.success ? parsed.data : null;
 }
 
@@ -125,7 +180,12 @@ word only, in lowercase, no punctuation.
 Allowed: ${EXPENSE_TYPES.join(', ')}.
 Merchant: {Merchant}`;
 
-export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>&at=<Current Date, ISO 8601>`;
+export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>`;
+
+/** The pasted link carries bracketed names the owner swaps for Shortcut variables. */
+export function buildCaptureLinkTemplate(origin: string): string {
+  return `${origin}${CAPTURE_SHORTCUT_URL_TEMPLATE}`;
+}
 
 const CAPTURE_INSTALL_URL_PREFIX = 'https://www.icloud.com/shortcuts/';
 
