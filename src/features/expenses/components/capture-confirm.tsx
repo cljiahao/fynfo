@@ -34,6 +34,7 @@ import {
   parseCaptureFragment,
   type CaptureDraft,
 } from '../lib/capture';
+import { readCaptureQueue } from '../lib/capture-queue';
 import { suggestCategoryForMerchant } from '../lib/merchant-category';
 import type { ExpenseType } from '../types';
 import { CaptureQueuePanel } from './capture-queue-panel';
@@ -178,7 +179,10 @@ function CaptureBody() {
   // "save as new" would come back as a duplicate, so it is never queued.
   function queueFailed(amountCents: number): boolean {
     if (!draft) return false;
-    if (queuedKey.current === null) {
+    const stillQueued =
+      queuedKey.current !== null &&
+      readCaptureQueue().some((entry) => entry.key === queuedKey.current);
+    if (!stillQueued) {
       queuedKey.current = queue.enqueue({
         merchant: merchant.trim(),
         amountCents,

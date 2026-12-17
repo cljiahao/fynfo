@@ -5,10 +5,12 @@ import { CAPTURE_QUEUE_KEY } from '@/features/expenses/constants';
 import {
   enqueueCapture,
   readCaptureQueue,
+  removeCaptureQueueEntry,
 } from '@/features/expenses/lib/capture-queue';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -188,5 +190,67 @@ describe('capture retry queue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard all' }));
     expect(screen.queryByText(/Pending captures \(/)).toBeNull();
     expect(readCaptureQueue()).toEqual([]);
+  });
+
+  it('does not send an entry discarded while another retry is in flight', async () => {
+    const first = seed('A');
+    const second = seed('B');
+    expect(first && second).toBeTruthy();
+    let release: (value: unknown) => void = () => undefined;
+    mocks.capture.mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve;
+      })
+    );
+    renderPage(true);
+    await waitFor(() => expect(mocks.capture).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Discard all' })).toBeDisabled();
+    removeCaptureQueueEntry(second!);
+    await act(async () => release({ status: 'saved', id: 'x' }));
+    await waitFor(() => expect(readCaptureQueue()).toEqual([]));
+    expect(mocks.capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes one call per entry when triggers overlap', async () => {
+    seed();
+    let release: (value: unknown) => void = () => undefined;
+    mocks.capture.mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve;
+      })
+    );
+    renderPage(false);
+    fireEvent.click(screen.getByText('test-unlock'));
+    await waitFor(() => expect(mocks.capture).toHaveBeenCalledTimes(1));
+    window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('online'));
+    await act(async () => release({ status: 'saved', id: 'x' }));
+    await waitFor(() => expect(readCaptureQueue()).toEqual([]));
+    expect(mocks.capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not queue a failed Save as new anyway', async () => {
+    setFragment();
+    mocks.capture.mockResolvedValueOnce({ status: 'duplicate' });
+    renderPage(true);
+    const button = await screen.findByRole('button', {
+      name: 'Save as new anyway',
+    });
+    mocks.capture.mockResolvedValueOnce({ status: 'unavailable' });
+    fireEvent.click(button);
+    await screen.findByText(/Could not save right now. Try again./);
+    expect(readCaptureQueue()).toEqual([]);
+  });
+
+  it('re-queues when the queued entry was discarded before a retry fails', async () => {
+    setFragment();
+    mocks.capture.mockResolvedValueOnce({ status: 'unavailable' });
+    renderPage(true);
+    await screen.findByText('Pending captures (1)');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(readCaptureQueue()).toEqual([]);
+    mocks.capture.mockResolvedValueOnce({ status: 'unavailable' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Pending captures (1)')).toBeInTheDocument();
   });
 });

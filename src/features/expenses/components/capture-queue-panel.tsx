@@ -34,7 +34,12 @@ export function CaptureQueuePanel({
             <h2 className="text-base font-semibold">
               Pending captures ({entries.length})
             </h2>
-            <Button variant="ghost" size="sm" onClick={onDiscardAll}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={retrying}
+              onClick={onDiscardAll}
+            >
               Discard all
             </Button>
           </div>
@@ -67,6 +72,7 @@ export function CaptureQueuePanel({
                   <Button
                     variant="ghost"
                     size="sm"
+                    disabled={retrying}
                     onClick={() => onDiscard(entry.key)}
                   >
                     Discard

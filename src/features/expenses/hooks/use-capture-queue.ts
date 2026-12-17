@@ -84,10 +84,11 @@ export function useCaptureQueue({ unlocked }: { unlocked: boolean }) {
       running.current = true;
       setRetrying(true);
       try {
-        const pending = readCaptureQueue().filter(
-          (entry) => !keys || keys.includes(entry.key)
-        );
-        for (const entry of pending) {
+        const wanted = keys ?? readCaptureQueue().map((entry) => entry.key);
+        for (const key of wanted) {
+          // Re-read so an entry discarded mid-run is never sent.
+          const entry = readCaptureQueue().find((item) => item.key === key);
+          if (!entry) continue;
           const result = await attempt(entry);
           if (result === 'kept') break;
           removeCaptureQueueEntry(entry.key);
