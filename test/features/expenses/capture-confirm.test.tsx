@@ -70,6 +70,7 @@ function setFragment(extra = '', cur = 'SGD') {
 beforeEach(() => {
   mocks.capture.mockReset();
   mocks.remove.mockReset();
+  queryClient.clear();
   mocks.history.mockReset();
   mocks.history.mockResolvedValue([]);
   mocks.capture.mockResolvedValue({ status: 'saved', id: 'cap_1' });
@@ -238,6 +239,8 @@ describe('CaptureConfirm', () => {
           await screen.findByRole('button', { name: 'Undo' })
         ).toBeInTheDocument();
         view.unmount();
+        // The shared client's cache-eviction timer is not the component's.
+        queryClient.clear();
         await act(async () => {
           await vi.advanceTimersByTimeAsync(CAPTURE_UNDO_WINDOW_MS + 1000);
         });
