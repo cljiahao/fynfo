@@ -1,4 +1,5 @@
 import {
+  formatCount,
   formatCurrency,
   formatSGD,
   formatSGDWhole,
@@ -89,5 +90,17 @@ describe('formatCurrency', () => {
   it('formats zero for both currencies', () => {
     expect(formatCurrency(0, 'SGD')).toBe(`${sgdSymbol}0.00`);
     expect(formatCurrency(0, 'USD')).toBe(`${usdInSgLocaleSymbol}0.00`);
+  });
+});
+
+describe('formatCount', () => {
+  it('groups thousands and drops fractions', () => {
+    expect(formatCount(1234567)).toBe(
+      new Intl.NumberFormat('en-SG').format(1234567)
+    );
+    expect(formatCount(1234.6)).toBe(
+      new Intl.NumberFormat('en-SG').format(1235)
+    );
+    expect(formatCount(0)).toBe('0');
   });
 });

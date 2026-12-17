@@ -44,3 +44,11 @@ export function formatCurrency(
 ): string {
   return CURRENCY_FORMATTERS[currency].format(value);
 }
+
+const COUNT_FORMATTER = new Intl.NumberFormat('en-SG', {
+  maximumFractionDigits: 0,
+});
+
+export function formatCount(n: number): string {
+  return COUNT_FORMATTER.format(n);
+}

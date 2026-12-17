@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import type { ReactNode } from 'react';
 
 interface ConfirmDeleteDialogProps {
@@ -19,11 +19,13 @@ interface ConfirmDeleteDialogProps {
   title: string;
   description: ReactNode;
   isPending: boolean;
-  onConfirm: () => Promise<void>;
+  onConfirm: () => void | Promise<void>;
+  confirmLabel?: string;
   disabled?: boolean;
   notice?: ReactNode;
 }
 
+/** Cancel precedes the confirm button, so it takes initial focus and Enter never confirms by accident. */
 export function ConfirmDeleteDialog({
   open,
   onOpenChange,
@@ -31,6 +33,7 @@ export function ConfirmDeleteDialog({
   description,
   isPending,
   onConfirm,
+  confirmLabel = 'Delete',
   disabled = false,
   notice,
 }: ConfirmDeleteDialogProps) {
@@ -50,11 +53,11 @@ export function ConfirmDeleteDialog({
           </DialogClose>
           <Button
             variant="destructive"
-            onClick={onConfirm}
+            onClick={() => void onConfirm()}
             disabled={isPending || disabled}
           >
-            {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-            Delete
+            {isPending && <Spinner size="sm" />}
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>
