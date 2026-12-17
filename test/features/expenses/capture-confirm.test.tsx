@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { VaultLockProvider } from '@/features/auth';
+import { VaultLockProvider, useVaultLock } from '@/features/auth';
 import { CaptureConfirm } from '@/features/expenses/components/capture-confirm';
 import { CAPTURE_UNDO_WINDOW_MS } from '@/features/expenses/constants';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ capture: vi.fn(), remove: vi.fn() }));
@@ -24,14 +25,30 @@ vi.mock('@/features/expenses/actions/expense-actions', () => ({
 
 const at = new Date(Date.now() - 3_600_000).toISOString();
 
-function renderPage(unlocked = false) {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
+const queryClient = new QueryClient();
+
+function page(unlocked: boolean) {
+  return (
+    <QueryClientProvider client={queryClient}>
       <VaultLockProvider initiallyUnlocked={unlocked}>
         <CaptureConfirm />
+        <UnlockButton />
       </VaultLockProvider>
     </QueryClientProvider>
   );
+}
+
+function UnlockButton() {
+  const { unlock } = useVaultLock();
+  return (
+    <button type="button" onClick={unlock}>
+      test-unlock
+    </button>
+  );
+}
+
+function renderPage(unlocked = false) {
+  return render(page(unlocked));
 }
 
 function setFragment(extra = '', cur = 'SGD') {
@@ -179,6 +196,46 @@ describe('CaptureConfirm', () => {
         );
       } finally {
         vi.useRealTimers();
+      }
+    });
+
+    it('saves exactly once under StrictMode, including after a re-render', async () => {
+      setFragment();
+      const view = render(<StrictMode>{page(true)}</StrictMode>);
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      view.rerender(<StrictMode>{page(true)}</StrictMode>);
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not auto-save when the vault is unlocked on the page', async () => {
+      setFragment();
+      renderPage(false);
+      fireEvent.click(await screen.findByText('test-unlock'));
+      expect(
+        await screen.findByRole('button', { name: 'Save' })
+      ).toBeInTheDocument();
+      expect(mocks.capture).not.toHaveBeenCalled();
+    });
+
+    it('does not update state after unmount while the Undo window is open', async () => {
+      setFragment();
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const view = renderPage(true);
+        expect(
+          await screen.findByRole('button', { name: 'Undo' })
+        ).toBeInTheDocument();
+        view.unmount();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(CAPTURE_UNDO_WINDOW_MS + 1000);
+        });
+        expect(vi.getTimerCount()).toBe(0);
+        expect(errors).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+        errors.mockRestore();
       }
     });
   });
