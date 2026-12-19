@@ -1,4 +1,3 @@
-import { cardMapSchema } from '@/features/expenses';
 import { merchantRulesSchema } from '@/features/merchant-rules';
 import { recurringTemplatesSchema } from '@/features/recurring-expenses';
 import { z } from 'zod';
@@ -222,9 +221,11 @@ const currentData = z.strictObject({
   merchantRules: merchantRulesSchema,
   recurringTemplates: recurringTemplatesSchema,
 });
-const cardMapData = z.strictObject({
+// Exports written before the card map was removed carry this section; it is
+// accepted and discarded so those backups still restore.
+const legacyCardMapData = z.strictObject({
   ...currentData.shape,
-  cardMap: cardMapSchema,
+  cardMap: z.array(z.unknown()).max(1000).optional(),
 });
 
 export const exportEnvelopeSchema = z.discriminatedUnion('version', [
@@ -277,7 +278,7 @@ export const exportEnvelopeSchema = z.discriminatedUnion('version', [
     version: z.literal(7),
     app: z.literal('fynfo'),
     exportedAt: timestamp,
-    data: cardMapData,
+    data: legacyCardMapData,
   }),
 ]);
 
@@ -351,7 +352,6 @@ export function parseExportJson(content: string): ExportParseResult {
   const merchantRules = 'merchantRules' in data ? data.merchantRules : [];
   const recurringTemplates =
     'recurringTemplates' in data ? data.recurringTemplates : [];
-  const cardMap = 'cardMap' in data ? data.cardMap : [];
   const counts: ExportReviewSummary['counts'] = {
     profile: data.profile === null ? 0 : 1,
     snapshots: data.snapshots.length,
@@ -364,7 +364,6 @@ export function parseExportJson(content: string): ExportParseResult {
     scenarios: version < 3 ? null : scenarios.length,
     merchantRules: version < 4 ? null : merchantRules.length,
     recurringTemplates: version < 5 ? null : recurringTemplates.length,
-    cardMap: version < 7 ? null : cardMap.length,
   };
   const rows =
     Object.values(counts).reduce<number>(
@@ -405,7 +404,6 @@ export function parseExportJson(content: string): ExportParseResult {
   if (version < 3) warnings.push(EXPORT_REVIEW_WARNINGS.scenarios);
   if (version < 4) warnings.push(EXPORT_REVIEW_WARNINGS.merchantRules);
   if (version < 5) warnings.push(EXPORT_REVIEW_WARNINGS.recurringTemplates);
-  if (version < 7) warnings.push(EXPORT_REVIEW_WARNINGS.cardMap);
   return {
     ok: true,
     summary: { version, exportedAt, counts, warnings },

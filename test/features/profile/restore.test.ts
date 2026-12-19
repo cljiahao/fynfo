@@ -148,9 +148,6 @@ const data: ExportData = {
     },
   ],
   recurringTemplates: [],
-  cardMap: [
-    { walletCard: 'DBS Altitude', bank: 'dbs', cardLabel: 'Altitude 1234' },
-  ],
 };
 
 function parsedEnvelope() {
@@ -196,7 +193,6 @@ describe('export to restore round trip', () => {
       scenarios: 1,
       merchantRules: 1,
       recurringTemplates: 0,
-      cardMap: 1,
     });
   });
 });
@@ -242,25 +238,6 @@ describe('buildRestorePayload', () => {
     expect(trade.ticker).toBe('enc(SG:D05)');
   });
 
-  it('seals the card map beside the RPC payload and omits an empty one', () => {
-    const { payload, cardMapPayload } = buildRestorePayload(
-      parsedEnvelope().envelope,
-      deps
-    );
-    expect(cardMapPayload).toContain('enc(');
-    expect(JSON.stringify(payload)).not.toContain('Altitude 1234');
-    const empty = parseExportJson(
-      JSON.stringify(
-        buildExportEnvelope(
-          { ...data, cardMap: [] },
-          '2026-12-01T00:00:00.000Z'
-        )
-      )
-    );
-    if (!empty.ok) throw new Error(empty.error);
-    expect(buildRestorePayload(empty.envelope, deps).cardMapPayload).toBeNull();
-  });
-
   it('seals rulebooks and omits empty ones', () => {
     const { payload } = buildRestorePayload(parsedEnvelope().envelope, deps);
     expect(payload.merchant_rulebook).toMatchObject({
@@ -282,31 +259,30 @@ describe('restorePersonalData', () => {
     expect(JSON.stringify(guard.rpc.mock.calls[0][1])).not.toContain('Lunch');
   });
 
-  it('writes the card map to its own table for the restoring user', async () => {
+  it('restores an old export that still carries a card map section', async () => {
     guard.rpc.mockResolvedValue({ error: null });
-    await restorePersonalData(input());
-    expect(guard.upsert).toHaveBeenCalledOnce();
-    const [table, row, options] = guard.upsert.mock.calls[0];
-    expect(table).toBe('expense_card_map');
-    expect(row).toMatchObject({ user_id: 'user-1' });
-    expect(JSON.stringify(row)).not.toContain('Altitude 1234');
-    expect(options).toEqual({ onConflict: 'user_id' });
-  });
-
-  it('reports a card map failure without failing the restore or leaking detail', async () => {
-    guard.rpc.mockResolvedValue({ error: null });
-    guard.upsert.mockResolvedValue({
-      error: { code: '42501', message: 'row violates expense_card_map policy' },
+    const legacy = {
+      ...input(),
+      data: {
+        ...input().data,
+        cardMap: [
+          {
+            walletCard: 'DBS Altitude',
+            bank: 'dbs',
+            cardLabel: 'Altitude 1234',
+          },
+        ],
+      },
+    };
+    const outcome = await restorePersonalData(legacy);
+    expect(outcome).toEqual({
+      status: 'restored',
+      counts: expect.any(Object),
     });
-    const outcome = await restorePersonalData(input());
-    expect(outcome).toMatchObject({ status: 'restored', cardMapFailed: true });
-    expect(JSON.stringify(outcome)).not.toContain('expense_card_map');
-  });
-
-  it('skips the card map write when the restore itself fails', async () => {
-    guard.rpc.mockResolvedValue({ error: { code: '23505', message: 'x' } });
-    await restorePersonalData(input());
     expect(guard.upsert).not.toHaveBeenCalled();
+    expect(JSON.stringify(guard.rpc.mock.calls[0][1])).not.toContain(
+      'Altitude 1234'
+    );
   });
 
   it('refuses a non-empty vault', async () => {

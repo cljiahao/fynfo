@@ -71,7 +71,6 @@ vi.mock('@/features/expenses', async () => ({
   ...(await import('@/features/expenses/lib/split-amounts')),
   ...(await import('@/features/expenses/components/split-dialog')),
   useDistinctPeople: () => ({ data: ['Alex'] }),
-  useCardMap: () => ({ data: [] }),
   cardLabelsForBank: () => [],
   resolveCardLabel: () => null,
   EXPENSE_TYPE_LABELS: { other: 'Other', groceries: 'Groceries' },

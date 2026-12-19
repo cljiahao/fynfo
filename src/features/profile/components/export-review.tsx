@@ -129,11 +129,7 @@ export function ExportReview({
       if (outcome.status === 'restored') {
         setResult(null);
         setConfirming(false);
-        setNotice(
-          outcome.cardMapFailed
-            ? 'Backup restored, but the Apple Pay card map could not be restored. Set it up again in expense settings.'
-            : 'Backup restored. Your records are back in your vault.'
-        );
+        setNotice('Backup restored. Your records are back in your vault.');
         onRestored?.();
       } else {
         setConfirming(false);

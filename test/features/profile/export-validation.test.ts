@@ -138,7 +138,7 @@ it('requires retained recurring history in version 5 and counts its nested recei
     summary: {
       version: 5,
       counts: { recurringTemplates: 1 },
-      warnings: ['Versions 1–6 do not include the Apple Pay card map.'],
+      warnings: [],
     },
   });
   expect(JSON.stringify(result)).not.toContain('Frozen');
@@ -250,12 +250,10 @@ describe('local export read contract', () => {
           scenarios: 1,
           merchantRules: null,
           recurringTemplates: null,
-          cardMap: null,
         },
         warnings: [
           'Versions 1–3 do not include merchant rules.',
           'Versions 1–4 do not include recurring templates or occurrence history.',
-          'Versions 1–6 do not include the Apple Pay card map.',
         ],
       },
     });
@@ -272,7 +270,7 @@ describe('local export read contract', () => {
     if (result.ok) {
       expect(result.summary.counts.scenarios).toBeNull();
       expect(result.summary.counts.dividends).toBe(version === 1 ? null : 1);
-      expect(result.summary.warnings.length).toBe(version === 1 ? 5 : 4);
+      expect(result.summary.warnings.length).toBe(version === 1 ? 4 : 3);
     }
   });
   it('supports null singleton domains and empty arrays', () => {
@@ -291,7 +289,6 @@ describe('local export read contract', () => {
     if (result.ok)
       expect(Object.values(result.summary.counts)).toEqual([
         ...Array(9).fill(0),
-        null,
         null,
         null,
       ]);
@@ -585,7 +582,6 @@ it('reviews version 4 merchant rules, rejects missing/duplicate/invalid rules an
       counts: { merchantRules: 1 },
       warnings: [
         'Versions 1–4 do not include recurring templates or occurrence history.',
-        'Versions 1–6 do not include the Apple Pay card map.',
       ],
     },
   });
@@ -665,13 +661,8 @@ it('validates the capture marker on exported expenses', () => {
   expect(reviewExportJson(JSON.stringify(base)).ok).toBe(true);
 });
 
-it('reviews a version 7 export with its card map and rejects a malformed map', () => {
+it('accepts and ignores a legacy card map section in a version 7 export', () => {
   const base = sample();
-  const entry = {
-    walletCard: 'DBS Altitude',
-    bank: 'dbs',
-    cardLabel: 'Altitude 1234',
-  };
   const file = (cardMap: unknown) =>
     JSON.stringify({
       ...base,
@@ -683,12 +674,14 @@ it('reviews a version 7 export with its card map and rejects a malformed map', (
         cardMap,
       },
     });
-  expect(reviewExportJson(file([entry]))).toMatchObject({
+  const entry = { walletCard: 'DBS Altitude', bank: 'dbs' };
+  const reviewed = reviewExportJson(file([entry]));
+  expect(reviewed).toMatchObject({
     ok: true,
-    summary: { version: 7, counts: { cardMap: 1 }, warnings: [] },
+    summary: { version: 7, warnings: [] },
   });
-  expect(reviewExportJson(file([{ ...entry, bank: 'uob' }])).ok).toBe(false);
-  expect(reviewExportJson(file([entry, entry])).ok).toBe(false);
+  expect(reviewExportJson(file([])).ok).toBe(true);
+  expect(reviewExportJson(file('not a list')).ok).toBe(false);
   expect(
     reviewExportJson(JSON.stringify({ ...JSON.parse(file([])), version: 6 })).ok
   ).toBe(false);

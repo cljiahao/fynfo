@@ -4,7 +4,7 @@ import type {
   SnapshotData,
 } from '@/features/assets';
 import type { DividendData, EquityTradeData } from '@/features/equity';
-import type { CardMapEntry, ExpenseData } from '@/features/expenses';
+import type { ExpenseData } from '@/features/expenses';
 import type { MerchantRule } from '@/features/merchant-rules';
 import type { RecurringTemplate } from '@/features/recurring-expenses';
 import type { SalaryData, TaxReliefData } from '@/features/salary';
@@ -29,7 +29,6 @@ export interface ExportData {
   scenarios: ScenarioRecord[];
   merchantRules: MerchantRule[];
   recurringTemplates: RecurringTemplate[];
-  cardMap: CardMapEntry[];
 }
 
 export interface ExportEnvelope {

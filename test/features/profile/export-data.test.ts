@@ -18,7 +18,6 @@ const empty: ExportData = {
   scenarios: [],
   merchantRules: [],
   recurringTemplates: [],
-  cardMap: [],
 };
 
 describe('buildExportEnvelope', () => {
@@ -37,7 +36,6 @@ describe('buildExportEnvelope', () => {
     };
     const env = buildExportEnvelope(data, 'now');
     expect(Object.keys(env.data).sort()).toEqual([
-      'cardMap',
       'dividends',
       'expenses',
       'merchantRules',
