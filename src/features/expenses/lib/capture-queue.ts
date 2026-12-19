@@ -14,7 +14,7 @@ export const captureQueueEntrySchema = z.strictObject({
   key: z.string().min(1).max(64),
   merchant: z.string().min(1).max(256),
   amountCents: z.number().int().positive().max(999_999_999_999),
-  card: z.string().min(1).max(128),
+  card: z.string().max(128).default(''),
   type: z.enum(EXPENSE_TYPES as [ExpenseType, ...ExpenseType[]]),
   at: z.iso.datetime({ offset: true }),
   sgd: z.boolean(),

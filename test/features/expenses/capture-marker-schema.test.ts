@@ -13,9 +13,16 @@ describe('expenseCaptureMarkerSchema', () => {
     expect(expenseCaptureMarkerSchema.safeParse(valid).success).toBe(true);
   });
 
+  it('accepts a marker without a card and an old one with it', () => {
+    const { card: _card, ...withoutCard } = valid;
+    expect(expenseCaptureMarkerSchema.safeParse(withoutCard).success).toBe(
+      true
+    );
+    expect(expenseCaptureMarkerSchema.parse(withoutCard).card).toBe('');
+  });
+
   it.each([
     { ...valid, v: 2 },
-    { ...valid, card: '' },
     { ...valid, at: 'yesterday' },
     { ...valid, sgd: 'yes' },
     { ...valid, extra: 1 },

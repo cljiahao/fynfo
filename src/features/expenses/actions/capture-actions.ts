@@ -7,7 +7,7 @@ import { randomUUID } from 'crypto';
 import {
   captureInputSchema,
   type CaptureOutcome,
-  type ExpenseCaptureMarker,
+  type ExpenseCaptureMarkerInput,
 } from '../lib/capture';
 import { deriveCaptureId } from '../lib/capture-id';
 
@@ -29,9 +29,8 @@ export async function captureExpense(input: unknown): Promise<CaptureOutcome> {
           card: value.card,
           at: value.at,
         });
-    const marker: ExpenseCaptureMarker = {
+    const marker: ExpenseCaptureMarkerInput = {
       v: 1,
-      card: value.card,
       at: value.at,
       sgd: value.sgd,
     };

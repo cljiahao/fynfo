@@ -5,12 +5,16 @@ import type { ExpenseType } from '../types';
 
 export const expenseCaptureMarkerSchema = z.strictObject({
   v: z.literal(1),
-  card: z.string().min(1).max(200),
+  // Rows captured before the card map was removed carry it; new rows omit it.
+  card: z.string().max(200).default(''),
   at: z.iso.datetime({ offset: true }),
   sgd: z.boolean(),
 });
 
 export type ExpenseCaptureMarker = z.infer<typeof expenseCaptureMarkerSchema>;
+export type ExpenseCaptureMarkerInput = z.input<
+  typeof expenseCaptureMarkerSchema
+>;
 
 export const CAPTURE_FRAGMENT_MAX_LENGTH = 2048;
 const AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/;
@@ -88,7 +92,8 @@ export const captureFragmentSchema = z
         .optional()
     ),
     merchant: z.string().trim().min(1).max(256),
-    card: z.string().trim().min(1).max(128),
+    // Still sent by older Shortcuts; kept only as an input to the capture id.
+    card: z.string().trim().max(128).default(''),
     cat: z
       .string()
       .optional()
@@ -161,7 +166,7 @@ export function parseCaptureFragment(hash: string): CaptureDraft | null {
 export const captureInputSchema = z.strictObject({
   amountCents: z.number().int().positive().max(999_999_999_999),
   merchant: z.string().trim().min(1).max(256),
-  card: z.string().trim().min(1).max(128),
+  card: z.string().trim().max(128).default(''),
   type: z.enum(EXPENSE_TYPES as [ExpenseType, ...ExpenseType[]]),
   at: z.iso.datetime({ offset: true }).refine(withinCaptureWindow),
   sgd: z.boolean(),
