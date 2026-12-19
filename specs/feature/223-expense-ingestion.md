@@ -2,12 +2,12 @@
 id: '223'
 slug: expense-ingestion
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-19
 approved: 2026-12-19
-shipped:
-impl_pr:
+shipped: 2026-12-20
+impl_pr: direct to main, 821ee66
 supersedes: 'card-map parts of 217 (217 stays as written)'
 constitution_satisfies:
   - '§2.1'
