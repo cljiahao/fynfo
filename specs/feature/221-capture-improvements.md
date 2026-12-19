@@ -2,12 +2,12 @@
 id: '221'
 slug: capture-improvements
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-17
 approved: 2026-12-17
-shipped:
-impl_pr:
+shipped: 2026-12-20
+impl_pr: 'direct to main, c764c1a, a1cc762, 9ef9705, 2802003, f8d89d7, cfb4f3a'
 supersedes:
 constitution_satisfies:
   - '§2.1'
@@ -490,3 +490,16 @@ strictly one after another. Slice 5 is mostly docs but shares the guide and
       Owner: Clarence — A: Default (owner approved 2026-12-17): iCloud link only; no signed `.shortcut` file.
 - [x] Q: Undo window length (proposed 8 seconds), and sonner toast or in-page state
       only? — Owner: Clarence — A: Default (owner approved 2026-12-17): 8 seconds, with a sonner toast plus the in-page Saved state showing Undo.
+
+## Close-out
+
+Slices 1, 2, 3, 5 and 6 shipped direct to main, with no PRs. Commits on main:
+slice 1 `c764c1a`, slice 2 `a1cc762`, slice 3 `9ef9705`, slice 5 `2802003`,
+slice 6 `f8d89d7` and `cfb4f3a`.
+
+Slice 4 (PayNow/PayLah! capture) is deferred and not built. It depends on an iOS
+Notification trigger, which research found unreliable on iOS 27.0.1. Revisit it
+in a new spec if the owner wants the feature.
+
+Spec 223 (expense ingestion) later removed the Wallet card map and replaced
+capture and statement matching. It supersedes the card-map parts of this spec.
