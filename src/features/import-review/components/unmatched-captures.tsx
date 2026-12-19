@@ -9,7 +9,7 @@ import {
 import { useAmountVisibility } from '@/features/privacy';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useState } from 'react';
-import type { UnmatchedCaptures as UnmatchedGroups } from '../lib/captured-matches';
+import type { UnmatchedCaptures as UnmatchedGroups } from '../lib/saved-matches';
 
 interface UnmatchedCapturesProps {
   groups: UnmatchedGroups;

@@ -1,10 +1,8 @@
 import {
   importedExpenseSchema,
-  type ExpenseData,
   type ImportedExpenseInput,
 } from '@/features/expenses';
 import type {
-  DuplicateMatch,
   StatementBank,
   StatementCandidate,
   StatementPeriod,
@@ -63,32 +61,6 @@ function samePurchase(
     a.cents === b.cents &&
     normalize(a.description) === normalize(b.description)
   );
-}
-
-export function savedImportMatches(
-  inputs: ImportedExpenseInput[],
-  saved: ExpenseData[]
-): Map<string, Extract<DuplicateMatch, { kind: 'saved' }>> {
-  const matches = new Map<string, Extract<DuplicateMatch, { kind: 'saved' }>>();
-  for (const input of inputs) {
-    const other = saved.find(
-      (record) =>
-        (record.kind ?? 'expense') === input.classification &&
-        samePurchase(input, {
-          date: record.date,
-          cents: Math.round(record.amount * 100),
-          description: record.item,
-        })
-    );
-    if (other)
-      matches.set(input.id, {
-        kind: 'saved',
-        date: other.date.slice(0, 10),
-        item: other.item,
-        amount: other.amount,
-      });
-  }
-  return matches;
 }
 
 /** Pairs each entry with the first other entry for the same purchase. */

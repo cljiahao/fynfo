@@ -167,12 +167,12 @@ export function StatementRowCard({
       {!hidden && match && (
         <div className="border-warning bg-warning-subtle space-y-2 rounded-md border p-3 text-sm">
           <p className="text-warning-strong font-medium">
-            {match.kind === 'captured'
-              ? autoMatched
-                ? 'Matched to an Apple Pay capture: this row will not be saved.'
-                : 'Possible duplicate: this matches an Apple Pay capture already in your expenses.'
+            {match.kind === 'auto'
+              ? 'Already saved: this row will not be saved again.'
               : match.kind === 'saved'
-                ? 'Possible duplicate: this purchase may already be in your expenses.'
+                ? match.flag === 'check'
+                  ? 'Check this one: a saved expense may be this purchase.'
+                  : 'Possible duplicate: this purchase may already be in your expenses.'
                 : 'Possible duplicate: this purchase appears twice in this statement.'}
           </p>
           <dl className="grid gap-2 sm:grid-cols-2">
@@ -186,8 +186,12 @@ export function StatementRowCard({
             </div>
             <div className="bg-background min-w-0 rounded-md border p-2">
               <dt className="text-muted-foreground text-xs font-medium">
-                {match.kind === 'captured' ? (
-                  'Captured expense'
+                {match.kind === 'auto' ? (
+                  match.captured ? (
+                    'Captured expense'
+                  ) : (
+                    'Saved expense'
+                  )
                 ) : match.kind === 'saved' ? (
                   'Already saved'
                 ) : (
@@ -212,13 +216,13 @@ export function StatementRowCard({
           {autoMatched ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-muted-foreground">
-                The captured expense stays your record.
+                The saved expense stays your record.
               </p>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => save.undoCaptured(row.id)}
+                onClick={() => save.undoAutoMatch(row.id)}
               >
                 Undo
               </Button>

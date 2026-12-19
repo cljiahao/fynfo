@@ -20,7 +20,6 @@ interface ImportActionBarProps {
   save: SaveReview;
   eligibleCount: number;
   onSelectAll: () => void;
-  onNextDuplicate: () => void;
   /** OCR rows whose total does not reconcile: no bulk selection. */
   selectAllBlocked?: boolean;
 }
@@ -30,7 +29,6 @@ export function ImportActionBar({
   save,
   eligibleCount,
   onSelectAll,
-  onNextDuplicate,
   selectAllBlocked = false,
 }: ImportActionBarProps) {
   const { hidden } = useAmountVisibility();
@@ -39,7 +37,6 @@ export function ImportActionBar({
     (attempt) => attempt.status === 'not_started'
   ).length;
   const selected = save.selection.length;
-  const duplicatesResolved = save.duplicateCount - save.openDuplicates.length;
 
   let status: string;
   let action: { label: string; run: () => void; disabled?: boolean };
@@ -91,12 +88,9 @@ export function ImportActionBar({
         : `Check ${save.pendingCount} for duplicates`,
       run: () => void save.compare(),
     };
-  } else if (save.openDuplicates.length > 0) {
-    status = `${duplicatesResolved} of ${plural(save.duplicateCount, 'possible duplicate')} resolved. Compare each with its source line.`;
-    action = { label: 'Go to next duplicate', run: onNextDuplicate };
   } else {
     status = save.duplicateCount
-      ? `Ready. ${save.duplicateCount} possible duplicate${save.duplicateCount === 1 ? '' : 's'} kept after comparison.`
+      ? `Ready. ${plural(save.duplicateCount, 'selected row')} flagged as a possible duplicate; compare it with its source line if unsure.`
       : 'Ready to save.';
     action = {
       label: `Save ${plural(selected, 'expense')}`,

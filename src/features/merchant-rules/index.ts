@@ -12,6 +12,7 @@ export {
 } from './constants';
 export { useMerchantRulebook } from './hooks/use-merchant-rulebook';
 export { matchMerchantRules, normalizeMerchant } from './lib/matching';
+export { merchantOverlap, merchantTokens } from './lib/merchant-tokens';
 export {
   applyMerchantSuggestion,
   restoreMerchantSource,

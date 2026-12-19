@@ -75,13 +75,21 @@ export interface StatementLineBox {
   height: number;
 }
 export type DuplicateMatch =
-  | { kind: 'saved'; date: string; item: string; amount: number }
   | {
-      kind: 'captured';
+      kind: 'saved';
       expenseId: string;
       date: string;
       item: string;
       amount: number;
+      flag: 'check' | 'possible';
+    }
+  | {
+      kind: 'auto';
+      expenseId: string;
+      date: string;
+      item: string;
+      amount: number;
+      captured: boolean;
     }
   | { kind: 'statement'; rowId: string };
 export type DuplicateResolution = 'keep' | 'skip' | 'amend';

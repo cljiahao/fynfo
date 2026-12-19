@@ -51,8 +51,8 @@ export function ImportComplete({
         {save.autoMatched.length > 0 && (
           <p className="text-muted-foreground text-sm">
             {save.autoMatched.length} row
-            {save.autoMatched.length === 1 ? '' : 's'} matched Apple Pay
-            captures and were not saved.
+            {save.autoMatched.length === 1 ? '' : 's'} already saved and
+            skipped.
           </p>
         )}
         {(save.kept > 0 || save.skipped > 0) && (

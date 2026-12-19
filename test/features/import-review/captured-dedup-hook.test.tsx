@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { CardMapEntry, ExpenseData } from '@/features/expenses';
+import type { ExpenseData } from '@/features/expenses';
 import type { ImportedExpenseInput } from '@/features/expenses/lib/import-expense';
 import { useStatementSave } from '@/features/import-review/hooks/use-statement-save';
 import { parseStatementLines } from '@/features/import-review/lib/statement-parser';
@@ -18,9 +18,6 @@ vi.mock('@/features/expenses', async () => ({
 }));
 
 const period = { from: '2026-12-01', to: '2026-12-31' };
-const MAP: CardMapEntry[] = [
-  { walletCard: 'DBS Altitude', bank: 'dbs', cardLabel: 'Altitude 1234' },
-];
 const LINES = [
   'DBS TEST CARDS',
   'DATE DESCRIPTION AMOUNT (S$)',
@@ -49,19 +46,16 @@ function capture(
   };
 }
 
-function fixture(cardLabel: string | null = 'Altitude 1234') {
+function fixture() {
   const rows = parseStatementLines(LINES, 'dbs', period);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const hook = renderHook(
-    () => useStatementSave(rows, 'dbs', period, { cardLabel, cardMap: MAP }),
-    {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    }
-  );
+  const hook = renderHook(() => useStatementSave(rows, 'dbs', period), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
   act(() => hook.result.current.selectExpenses(rows));
   return { ...hook, rows, client };
 }
@@ -85,7 +79,7 @@ it('drops a captured duplicate from the save and keeps the others', async () => 
   await act(() => result.current.compare());
   expect(result.current.autoMatched).toHaveLength(1);
   expect(result.current.autoMatched[0].match).toMatchObject({
-    kind: 'captured',
+    kind: 'auto',
     expenseId: 'cap-1',
   });
   expect(result.current.reviewed).toBe(true);
@@ -111,7 +105,7 @@ it('returns an undone row to the save as a normal keep', async () => {
   const { result } = fixture();
   await act(() => result.current.compare());
   const key = result.current.autoMatched[0].row.id;
-  act(() => result.current.undoCaptured(key));
+  act(() => result.current.undoAutoMatch(key));
   expect(result.current.autoMatched).toHaveLength(0);
   expect(result.current.resolutionFor(key)).toBe('keep');
   await act(() => result.current.save());
@@ -121,20 +115,57 @@ it('returns an undone row to the save as a normal keep', async () => {
   ).toEqual([1250, 300, 700].sort());
 });
 
-it('does nothing without a card label and never reads captures', async () => {
-  const { result } = fixture(null);
+function saved(id: string, amount: number, day: string, item: string) {
+  return {
+    ...capture(id, amount, day),
+    item,
+    capture: undefined,
+  } as ExpenseData;
+}
+
+it('skips a quick-added expense that is the single candidate', async () => {
+  api.read.mockResolvedValue([saved('qa-1', 7, '2026-12-21', 'Kopi')]);
+  const { result } = fixture();
   await act(() => result.current.compare());
-  expect(result.current.autoMatched).toHaveLength(0);
-  expect(result.current.unmatchedCaptures.unmatched).toEqual([]);
-  await act(() => result.current.save());
-  expect(api.save.mock.calls.flatMap(([inputs]) => inputs)).toHaveLength(3);
+  expect(result.current.autoMatched[0].match).toMatchObject({
+    kind: 'auto',
+    expenseId: 'qa-1',
+    captured: false,
+  });
+  expect(result.current.reviewed).toBe(true);
 });
 
-it('ignores captures made on another card', async () => {
+it('flags ambiguous saved expenses, skips by default and never blocks Save', async () => {
   api.read.mockResolvedValue([
-    capture('cap-x', 12.5, '2026-12-20', 'Some Other Card'),
+    saved('a', 7, '2026-12-21', 'Alpha'),
+    saved('b', 7, '2026-12-21', 'Bravo'),
   ]);
   const { result } = fixture();
   await act(() => result.current.compare());
   expect(result.current.autoMatched).toHaveLength(0);
+  expect(result.current.selection).toHaveLength(2);
+  expect(result.current.reviewed).toBe(true);
+  await act(() => result.current.save());
+  const sent = api.save.mock.calls.flatMap(([inputs]) => inputs);
+  expect(sent.map((input: ImportedExpenseInput) => input.cents).sort()).toEqual(
+    [1250, 300].sort()
+  );
+});
+
+it('keeps a flagged row when the user chooses Keep', async () => {
+  api.read.mockResolvedValue([
+    saved('a', 7, '2026-12-21', 'Alpha'),
+    saved('b', 7, '2026-12-21', 'Bravo'),
+  ]);
+  const { result, rows } = fixture();
+  await act(() => result.current.compare());
+  const row = rows.find((entry) => entry.amount === '7.00')!;
+  expect(result.current.resolutionFor(row.id)).toBe('skip');
+  expect(result.current.matchFor(row.id)).toMatchObject({
+    kind: 'saved',
+    flag: 'possible',
+  });
+  act(() => result.current.resolve(row.id, 'keep'));
+  expect(result.current.selection).toContain(row.id);
+  expect(result.current.reviewed).toBe(true);
 });

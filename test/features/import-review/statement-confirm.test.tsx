@@ -211,7 +211,6 @@ describe('action bar with a blocked select all', () => {
           save={result.current}
           eligibleCount={1}
           onSelectAll={() => {}}
-          onNextDuplicate={() => {}}
           selectAllBlocked={blocked}
         />
       )

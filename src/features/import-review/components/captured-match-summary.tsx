@@ -15,11 +15,11 @@ export function CapturedMatchSummary({ save }: CapturedMatchSummaryProps) {
   return (
     <details className="bg-muted/40 rounded-md border p-3 text-sm">
       <summary className="cursor-pointer font-medium">
-        {items.length} row{items.length === 1 ? '' : 's'} auto-matched to Apple
-        Pay captures
+        {items.length} already saved, skipped
       </summary>
       <p className="text-muted-foreground mt-2">
-        These rows are not saved: the captured expense is already your record.
+        These rows are not saved again: the expense you already have stays your
+        record.
       </p>
       <ul className="mt-2 divide-y">
         {items.map(({ row, match }) => (
@@ -31,7 +31,7 @@ export function CapturedMatchSummary({ save }: CapturedMatchSummaryProps) {
               {row.date} · {row.description} · SGD {row.amount}
               <span className="text-muted-foreground">
                 {' '}
-                matched capture: {match.item}
+                matches saved: {match.item}
               </span>
             </span>
             <Button
@@ -39,8 +39,8 @@ export function CapturedMatchSummary({ save }: CapturedMatchSummaryProps) {
               size="sm"
               variant="outline"
               disabled={save.busy || save.locked(row.id)}
-              aria-label={`Undo auto-match for ${row.description}`}
-              onClick={() => canReveal() && save.undoCaptured(row.id)}
+              aria-label={`Undo skip for ${row.description}`}
+              onClick={() => canReveal() && save.undoAutoMatch(row.id)}
             >
               Undo
             </Button>

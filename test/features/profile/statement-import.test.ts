@@ -2,7 +2,6 @@ import { importedExpenseValues } from '@/features/expenses/lib/import-expense';
 import { checkImportOutcome } from '@/features/import-review/lib/import-outcomes';
 import {
   createImportInput,
-  savedImportMatches,
   statementImportMatches,
 } from '@/features/import-review/lib/import-selection';
 import { parseStatementLines } from '@/features/import-review/lib/statement-parser';
@@ -95,25 +94,6 @@ describe('import eligibility and warnings', () => {
         ['b', 'a'],
       ])
     );
-    expect(
-      savedImportMatches(
-        [input],
-        [{ ...importedExpenseValues(input), id: 'saved', splitType: 'shared' }]
-      )
-    ).toEqual(
-      new Map([
-        [
-          id,
-          { kind: 'saved', date: '2026-10-01', item: 'MARKET', amount: 12.3 },
-        ],
-      ])
-    );
-    expect(
-      savedImportMatches(
-        [input],
-        [{ ...importedExpenseValues(input), date: '2026-10-02' }]
-      ).size
-    ).toBe(0);
   });
   it('checks exact match, conflict and missing outcome without constructing a replacement', () => {
     const input = createImportInput(

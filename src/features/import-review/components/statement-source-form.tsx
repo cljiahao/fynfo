@@ -17,15 +17,11 @@ import type { DetectedStatementPeriod } from '../lib/statement-period';
 import type { StatementBankChoice } from '../types';
 
 // Radix Select rejects empty-string item values.
-const NO_CARD = '__none__';
 const PERIOD_ERROR = 'Enter both period dates, or use the dates from the PDF.';
 
 interface StatementSourceFormProps {
   controlId: string;
   bank: StatementBankChoice;
-  cardLabels: string[];
-  cardLabel: string | null;
-  onCardLabelChange: (label: string | null) => void;
   from: string;
   to: string;
   manualPeriod: boolean;
@@ -43,9 +39,6 @@ interface StatementSourceFormProps {
 export function StatementSourceForm({
   controlId,
   bank,
-  cardLabels,
-  cardLabel,
-  onCardLabelChange,
   from,
   to,
   manualPeriod,
@@ -126,33 +119,6 @@ export function StatementSourceForm({
             </SelectContent>
           </Select>
         </div>
-        {cardLabels.length > 0 && (
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor={`${controlId}-card`}>
-              Which card is this statement?
-            </Label>
-            <Select
-              disabled={hidden}
-              value={cardLabel ?? NO_CARD}
-              onValueChange={(value) => {
-                if (!canReveal()) return;
-                onCardLabelChange(value === NO_CARD ? null : value);
-              }}
-            >
-              <SelectTrigger id={`${controlId}-card`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_CARD}>None / not mapped</SelectItem>
-                {cardLabels.map((label) => (
-                  <SelectItem key={label} value={label}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
         <div className="space-y-2">
           <Label htmlFor={`${controlId}-file`}>Bank statement PDF</Label>
           <div className="flex min-w-0 items-center gap-2">

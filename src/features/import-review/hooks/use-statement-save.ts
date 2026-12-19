@@ -7,7 +7,6 @@ import {
   IMPORT_SAVE_LIMIT,
   IMPORT_SAVE_MAX_BYTES,
   insertImportedExpenses,
-  type CardMapEntry,
   type ExpenseData,
   type ImportedExpenseInput,
   type ImportExpenseOutcome,
@@ -15,20 +14,20 @@ import {
 import { useAmountVisibility } from '@/features/privacy';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect, useRef, useState } from 'react';
-import {
-  capturedImportMatches,
-  unmatchedCaptures as findUnmatchedCaptures,
-  shiftDate,
-  type CapturedMatch,
-} from '../lib/captured-matches';
 import { checkImportOutcome } from '../lib/import-outcomes';
 import {
   createImportInput,
-  savedImportMatches,
   statementImportMatches,
   withoutRemoved,
 } from '../lib/import-selection';
 import { withImportDeadline } from '../lib/request-deadline';
+import {
+  unmatchedCaptures as findUnmatchedCaptures,
+  MATCH_WINDOW_DAYS,
+  matchSavedExpenses,
+  shiftDate,
+  type AutoMatch,
+} from '../lib/saved-matches';
 import { isLowConfidenceRow } from '../lib/statement-guards';
 import type {
   DuplicateMatch,
@@ -66,32 +65,26 @@ const signatureOf = ({
   ...input
 }: ImportedExpenseInput) => JSON.stringify(input);
 
-/** Reads only the saved expenses dated within these inputs' dates. */
-function readSavedAround(inputs: ImportedExpenseInput[]) {
-  const dates = inputs.map((input) => input.date).sort();
+/** Reads saved expenses across the statement rows and period, plus the match window. */
+function readSavedAround(
+  inputs: ImportedExpenseInput[],
+  period: StatementPeriod
+) {
+  const dates = [...inputs.map((input) => input.date), period.from, period.to]
+    .filter(Boolean)
+    .sort();
   return withImportDeadline(
-    getExpensesInRange(dates[0], dates[dates.length - 1])
+    getExpensesInRange(
+      shiftDate(dates[0], -MATCH_WINDOW_DAYS),
+      shiftDate(dates[dates.length - 1], MATCH_WINDOW_DAYS)
+    )
   );
-}
-
-export interface CaptureContext {
-  cardLabel: string | null;
-  cardMap: readonly CardMapEntry[];
-}
-const NO_CAPTURE: CaptureContext = { cardLabel: null, cardMap: [] };
-
-/** Saved expenses that carry a capture marker, one day beyond the period. */
-function readCapturesAround(period: StatementPeriod) {
-  return withImportDeadline(
-    getExpensesInRange(shiftDate(period.from, -1), shiftDate(period.to, 1))
-  ).then((saved) => saved.filter((expense) => expense.capture));
 }
 
 export function useStatementSave(
   rows: StatementCandidate[],
   bank: StatementBank,
-  period: StatementPeriod,
-  capture: CaptureContext = NO_CAPTURE
+  period: StatementPeriod
 ) {
   const privacy = useAmountVisibility();
   const { canReveal, hidden } = privacy;
@@ -112,12 +105,10 @@ export function useStatementSave(
   const [savedMatches, setSavedMatches] = useState<Record<string, SavedMatch>>(
     {}
   );
-  const [capturedMatches, setCapturedMatches] = useState<
-    Record<string, CapturedMatch>
-  >({});
+  const [autoMatches, setAutoMatches] = useState<Record<string, AutoMatch>>({});
   // Rows the user took back from an auto-match; they never auto-match again.
   const [undone, setUndone] = useState<ReadonlySet<string>>(new Set());
-  const [captureLog, setCaptureLog] = useState<ExpenseData[]>([]);
+  const [savedLog, setSavedLog] = useState<ExpenseData[]>([]);
   const [resolutions, setResolutions] = useState<
     Record<string, DuplicateResolution>
   >({});
@@ -127,28 +118,6 @@ export function useStatementSave(
   const [run, setRun] = useState<SaveRun | null>(null);
   const [complete, setComplete] = useState(false);
   const [message, setMessage] = useState('');
-  // Matches and the checks behind them belong to the card they were made for.
-  const [labelSeen, setLabelSeen] = useState(capture.cardLabel);
-  if (labelSeen !== capture.cardLabel) {
-    setLabelSeen(capture.cardLabel);
-    const restore = Object.keys(capturedMatches).filter(
-      (key) => !undone.has(key) && resolutions[key] === 'skip'
-    );
-    setCapturedMatches({});
-    setUndone(new Set());
-    setCaptureLog([]);
-    if (restore.length) {
-      setResolutions(
-        Object.fromEntries(
-          Object.entries(resolutions).filter(([key]) => !restore.includes(key))
-        )
-      );
-      setSelection((current) => [
-        ...current,
-        ...restore.filter((key) => !current.includes(key)),
-      ]);
-    }
-  }
 
   function updateAttempts(next: Record<string, Attempt>) {
     attemptsRef.current = next;
@@ -232,10 +201,8 @@ export function useStatementSave(
     entries.length > 0 &&
     entries.length <= IMPORT_SAVE_LIMIT &&
     entries.every((entry) => entry.input !== null);
-  const checkKey = (input: ImportedExpenseInput) =>
-    `${capture.cardLabel ?? ''}|${signatureOf(input)}`;
   const isChecked = (key: string, input: ImportedExpenseInput | null) =>
-    !!input && checks[key] === checkKey(input);
+    !!input && checks[key] === signatureOf(input);
   const partners = statementImportMatches(
     liveRows.flatMap((row) => {
       if (resolutions[row.id] === 'skip') return [];
@@ -248,13 +215,13 @@ export function useStatementSave(
     if (!isChecked(key, inputById.get(key) ?? null)) return null;
     const partner = partners.get(key);
     return (
-      capturedMatches[key] ??
+      autoMatches[key] ??
       savedMatches[key] ??
       (partner ? { kind: 'statement', rowId: partner } : null)
     );
   }
   const autoMatched = liveRows.flatMap((row) => {
-    const match = capturedMatches[row.id];
+    const match = autoMatches[row.id];
     return match &&
       !undone.has(row.id) &&
       resolutions[row.id] === 'skip' &&
@@ -273,13 +240,9 @@ export function useStatementSave(
       resolutions[row.id] === 'amend' && isChecked(row.id, input)
   ).length;
   const matched = entries.filter(({ row }) => matchFor(row.id));
-  const openDuplicates = matched
-    .filter(({ row }) => !resolutions[row.id])
-    .map(({ row }) => row.id);
-  const reviewed =
-    ready &&
-    pending.length === 0 &&
-    matched.every(({ row }) => resolutions[row.id] === 'keep');
+  // Flagged rows are advice: a saved expense may only look like the row, so
+  // Save never waits on a decision about them.
+  const reviewed = ready && pending.length === 0;
 
   function needsConfirmation(row: StatementCandidate) {
     return isLowConfidenceRow(row) && !confirmed.has(row.id);
@@ -294,7 +257,7 @@ export function useStatementSave(
     if (!privacy.canReveal() || running.current || attemptsRef.current[row.id])
       return;
     if (autoMatchedIds.has(row.id)) {
-      undoCaptured(row.id);
+      undoAutoMatch(row.id);
       return;
     }
     if (selection.includes(row.id)) {
@@ -303,7 +266,7 @@ export function useStatementSave(
     }
     if (needsConfirmation(row)) return;
     // Selecting a row the user has seen auto-matched is a decision to import it.
-    if (capturedMatches[row.id])
+    if (autoMatches[row.id])
       setUndone((current) => new Set(current).add(row.id));
     setSelection([...selection, row.id]);
     if (resolutions[row.id] === 'skip') {
@@ -343,7 +306,7 @@ export function useStatementSave(
     setResolutions(drop);
     setChecks(drop);
     setSavedMatches(drop);
-    setCapturedMatches(drop);
+    setAutoMatches(drop);
     return true;
   }
   function restore(row: StatementCandidate) {
@@ -358,7 +321,7 @@ export function useStatementSave(
     if (!privacy.canReveal() || running.current) return;
     setSelection([]);
   }
-  function undoCaptured(key: string) {
+  function undoAutoMatch(key: string) {
     if (
       !privacy.canReveal() ||
       running.current ||
@@ -378,6 +341,8 @@ export function useStatementSave(
     setResolutions({ ...resolutions, [key]: choice });
     if (choice === 'skip')
       setSelection(selection.filter((selected) => selected !== key));
+    else if (choice === 'keep' && !selection.includes(key))
+      setSelection([...selection, key]);
   }
   function valid(op: number, epoch: number) {
     return (
@@ -439,24 +404,15 @@ export function useStatementSave(
     setChecking(targets.length);
     const { op, epoch } = begin('check');
     try {
-      const saved = await readSavedAround(targets.map(({ input }) => input));
-      const captures = capture.cardLabel
-        ? await readCapturesAround(period)
-        : [];
-      if (!valid(op, epoch)) return;
-      const found = savedImportMatches(
-        targets.map(({ input }) => input),
-        saved
+      const saved = await readSavedAround(
+        liveRows.flatMap((row) => {
+          const input = inputById.get(row.id);
+          return input ? [input] : [];
+        }),
+        period
       );
-      const existing = new Map<string, DuplicateMatch>();
-      for (const { key, input } of targets) {
-        const match = found.get(input.id);
-        const partner = partners.get(key);
-        if (match) existing.set(key, match);
-        else if (partner)
-          existing.set(key, { kind: 'statement', rowId: partner });
-      }
-      const captured = capturedImportMatches(
+      if (!valid(op, epoch)) return;
+      const found = matchSavedExpenses(
         liveRows.flatMap((row) => {
           const input = inputById.get(row.id);
           return input
@@ -470,45 +426,48 @@ export function useStatementSave(
               ]
             : [];
         }),
-        captures,
-        capture.cardLabel,
-        capture.cardMap,
-        existing
+        saved
       );
       const nextChecks = { ...checks };
       const nextMatches = { ...savedMatches };
-      const nextCaptured = { ...capturedMatches };
+      const nextAuto = { ...autoMatches };
       const nextResolutions = { ...resolutions };
       const dropped = new Set<string>();
+      let skippedCount = 0;
       let count = 0;
       for (const { key, input } of targets) {
-        nextChecks[key] = checkKey(input);
+        nextChecks[key] = signatureOf(input);
         delete nextResolutions[key];
-        delete nextCaptured[key];
-        const match = found.get(input.id);
-        const auto = undone.has(key) ? undefined : captured.get(key);
-        if (auto) {
-          nextCaptured[key] = auto;
+        delete nextAuto[key];
+        delete nextMatches[key];
+        const result = undone.has(key) ? undefined : found.get(key);
+        if (result?.outcome === 'auto') {
+          nextAuto[key] = result.match;
           nextResolutions[key] = 'skip';
-          delete nextMatches[key];
           dropped.add(key);
+          skippedCount++;
           continue;
         }
-        if (match) nextMatches[key] = match;
-        else delete nextMatches[key];
-        if (match || partners.has(key)) count++;
+        if (result) {
+          nextMatches[key] = result.match;
+          if (result.match.flag === 'possible') {
+            nextResolutions[key] = 'skip';
+            dropped.add(key);
+          }
+        }
+        if (result || partners.has(key)) count++;
       }
       setChecks(nextChecks);
       setSavedMatches(nextMatches);
-      setCapturedMatches(nextCaptured);
+      setAutoMatches(nextAuto);
       setResolutions(nextResolutions);
-      setCaptureLog(captures);
+      setSavedLog(saved);
       if (dropped.size)
         setSelection((current) => current.filter((key) => !dropped.has(key)));
-      // The action bar reports open duplicates live; a stored count goes stale.
+      // The action bar reports flagged rows live; a stored count goes stale.
       setMessage(
-        dropped.size
-          ? `${dropped.size} row${dropped.size === 1 ? '' : 's'} matched Apple Pay captures and will not be saved. Undo any you want imported.`
+        skippedCount
+          ? `${skippedCount} row${skippedCount === 1 ? '' : 's'} already saved and skipped. Undo any you want imported.`
           : count
             ? ''
             : 'No possible matches found in this read. Concurrent or overlapping imports can still duplicate purchases.'
@@ -645,7 +604,7 @@ export function useStatementSave(
     if (!unconfirmed.length) return;
     const { op, epoch } = begin('verify');
     try {
-      const saved = await readSavedAround(unconfirmed);
+      const saved = await readSavedAround(unconfirmed, period);
       if (!valid(op, epoch)) return;
       const next = { ...attemptsRef.current };
       for (const key of Object.keys(next)) {
@@ -706,9 +665,9 @@ export function useStatementSave(
     setConfirmed(new Set());
     setChecks({});
     setSavedMatches({});
-    setCapturedMatches({});
+    setAutoMatches({});
     setUndone(new Set());
-    setCaptureLog([]);
+    setSavedLog([]);
     setResolutions({});
     setMessage('');
     setBusy(false);
@@ -742,7 +701,6 @@ export function useStatementSave(
     pendingCount: pending.length,
     recheck,
     awaitingAmend,
-    openDuplicates,
     duplicateCount: matched.length,
     kept: attempted.filter((key) => resolutions[key] === 'keep').length,
     skipped: Object.entries(resolutions).filter(
@@ -750,12 +708,13 @@ export function useStatementSave(
     ).length,
     autoMatched,
     isAutoMatched: (key: string) => autoMatchedIds.has(key),
-    undoCaptured,
+    undoAutoMatch,
     unmatchedCaptures: findUnmatchedCaptures(
-      captureLog,
-      new Set(autoMatched.map(({ match }) => match.expenseId)),
-      capture.cardLabel,
-      capture.cardMap,
+      savedLog,
+      new Set([
+        ...autoMatched.map(({ match }) => match.expenseId),
+        ...Object.values(savedMatches).map((match) => match.expenseId),
+      ]),
       period
     ),
     progress: run && {

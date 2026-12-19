@@ -59,9 +59,6 @@ vi.mock('@/features/expenses', async () => ({
   ...(await import('@/features/expenses/lib/split-amounts')),
   ...(await import('@/features/expenses/components/split-dialog')),
   useDistinctPeople: () => ({ data: ['Alex'] }),
-  useCardMap: () => ({ data: [] }),
-  cardLabelsForBank: () => [],
-  resolveCardLabel: () => null,
   EXPENSE_TYPE_LABELS: { other: 'Other', groceries: 'Groceries' },
   EXPENSE_KEY: ['expenses'],
   IMPORT_SAVE_LIMIT: 500,
@@ -190,6 +187,8 @@ const savedMatch = {
   amount: 12.3,
   splitType: 'self',
   splits: [],
+  // A different kind keeps the match a flag; a same-kind lone candidate is skipped.
+  kind: 'transfer',
 };
 it('saves with the detected bank, never auto, after Auto-detect', async () => {
   mocks.extract.mockResolvedValue(
@@ -270,7 +269,7 @@ it('offers one primary action per step and closes on Done after a confirmed save
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(window.confirm).not.toHaveBeenCalled();
 });
-it('names the matched saved expense and requires a per-row keep that an edit invalidates', async () => {
+it('flags a saved expense of another kind, skips it by default and never blocks Save', async () => {
   await setup();
   mocks.read.mockResolvedValue([savedMatch]);
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
@@ -282,19 +281,13 @@ it('names the matched saved expense and requires a per-row keep that an edit inv
     screen.getByText('2026-10-01 · invented market · SGD 12.30')
   ).toBeVisible();
   expect(screen.getByText('This row (#1)')).toBeVisible();
-  expect(saveButton()).not.toBeInTheDocument();
-  expect(
-    screen.getByText(
-      '0 of 1 possible duplicate resolved. Compare each with its source line.'
-    )
-  ).toBeVisible();
+  expect(screen.getByText(/0 selected/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Save both' }));
   expect(screen.getByRole('button', { name: 'Save both' })).toHaveAttribute(
     'aria-pressed',
     'true'
   );
   expect(saveButton()).toBeEnabled();
-  expect(screen.queryByText(/to resolve|Compare each/)).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('SGD billed amount'), {
     target: { value: '12.40' },
   });
@@ -303,16 +296,15 @@ it('names the matched saved expense and requires a per-row keep that an edit inv
   expect(screen.getByRole('button', { name: 'Recheck 1 row' })).toBeEnabled();
   expect(mocks.insert).not.toHaveBeenCalled();
 });
-it('skips a duplicate row reversibly and rechecks a row marked needs amend', async () => {
+it('skips a flagged row reversibly and rechecks a row marked needs amend', async () => {
   await setup();
   mocks.read.mockResolvedValue([savedMatch]);
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
   fireEvent.click(
     screen.getByRole('button', { name: 'Check 1 for duplicates' })
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: "Don't save this row" })
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Save both' }));
+  fireEvent.click(screen.getByRole('button', { name: "Don't save this row" }));
   expect(screen.getByText(/0 selected/)).toBeVisible();
   expect(
     screen.getByText('Skipped. Select the row again to bring it back.')
@@ -331,21 +323,10 @@ it('skips a duplicate row reversibly and rechecks a row marked needs amend', asy
   await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
   await waitFor(() =>
     expect(
-      screen.getByRole('button', { name: 'Edit this row' })
-    ).toHaveAttribute('aria-pressed', 'false')
+      screen.getByRole('button', { name: "Don't save this row" })
+    ).toHaveAttribute('aria-pressed', 'true')
   );
-  expect(
-    screen.getByRole('button', { name: 'Go to next duplicate' })
-  ).toBeEnabled();
-  mocks.read.mockResolvedValue([]);
-  fireEvent.change(screen.getByLabelText('Item / Brand'), {
-    target: { value: 'Different market' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Recheck 1 row' }));
-  expect(
-    await screen.findByRole('button', { name: 'Save 1 expense' })
-  ).toBeEnabled();
-  expect(screen.queryByText(/Possible duplicate:/)).not.toBeInTheDocument();
+  expect(screen.getByText(/0 selected/)).toBeVisible();
 });
 it('links statement-internal duplicates and clears the partner warning on skip without a read', async () => {
   mocks.extract.mockResolvedValue(
@@ -390,7 +371,7 @@ it('links statement-internal duplicates and clears the partner warning on skip w
     screen.queryByRole('button', { name: /unsaved row/ })
   ).not.toBeInTheDocument();
 });
-it('goes to the next unresolved duplicate and focuses its decision', async () => {
+it('keeps Save available for the other rows while one is flagged', async () => {
   mocks.extract.mockResolvedValue(
     [
       'UOB SGD billed',
@@ -406,17 +387,9 @@ it('goes to the next unresolved duplicate and focuses its decision', async () =>
   fireEvent.click(
     screen.getByRole('button', { name: 'Check 2 for duplicates' })
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Go to next duplicate' })
-  );
-  expectSelected(
-    screen.getByLabelText('Show transactions'),
-    'Possible duplicates (1)'
-  );
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save both' })).toHaveFocus()
-  );
-  expect(screen.getAllByLabelText('Item / Brand')).toHaveLength(1);
+  expect(
+    await screen.findByRole('button', { name: 'Save 1 expense' })
+  ).toBeEnabled();
 });
 it('failed duplicate read blocks saving and retains editable selected draft', async () => {
   await setup();
@@ -929,10 +902,10 @@ it('shows the chosen file name before extraction', async () => {
     screen.getByRole('button', { name: 'Extract for review' })
   ).toBeEnabled();
 });
-it('reads only saved expenses on the checked dates', async () => {
+it('reads saved expenses across the period and the match window', async () => {
   await setup();
   await selectAndCheck();
-  expect(mocks.read).toHaveBeenLastCalledWith('2026-10-01', '2026-10-01');
+  expect(mocks.read).toHaveBeenLastCalledWith('2026-09-28', '2026-11-03');
 });
 it('splits a row before saving it as a shared expense', async () => {
   await setup();

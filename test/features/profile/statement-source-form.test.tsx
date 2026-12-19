@@ -30,9 +30,6 @@ function setup(
     <StatementSourceForm
       controlId="t"
       bank={overrides.bank ?? 'dbs'}
-      cardLabels={[]}
-      cardLabel={null}
-      onCardLabelChange={vi.fn()}
       from={overrides.from ?? ''}
       to={overrides.to ?? ''}
       manualPeriod={manualPeriod}

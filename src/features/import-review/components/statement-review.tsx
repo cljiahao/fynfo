@@ -24,7 +24,6 @@ import {
 } from '@/components/ui/select';
 import {
   IMPORT_SAVE_LIMIT,
-  useCardMap,
   useDistinctPeople,
   type ExpenseSplitData,
   type ExpenseType,
@@ -58,7 +57,6 @@ import {
   STATEMENT_ROWS_PER_PAGE,
 } from '../constants';
 import { useStatementSave } from '../hooks/use-statement-save';
-import { selectCardLabel } from '../lib/card-label';
 import { transferPairHints } from '../lib/import-selection';
 import type { LocalStatementPdf } from '../lib/local-pdf';
 import { applyRulesToStatement } from '../lib/merchant-rules';
@@ -157,8 +155,6 @@ function StatementReviewBody({
   >(null);
   const [pdf, setPdf] = useState<LocalStatementPdf | null>(null);
   const [bankChoice, setBankChoice] = useState<StatementBankChoice>('auto');
-  const cardMap = useCardMap().data;
-  const [cardChoice, setCardChoice] = useState<string | null>(null);
   const [resolvedBank, setResolvedBank] = useState<StatementBank | null>(null);
   const [bankDetected, setBankDetected] = useState(false);
   const [from, setFrom] = useState('');
@@ -192,18 +188,7 @@ function StatementReviewBody({
   const [ruleDraft, setRuleDraft] = useState<MerchantRule | null>(null);
   // Rows stay empty until a bank resolves, so the fallback is never saved.
   const bank = resolvedBank ?? 'uob';
-  const { labels: cardLabels, label: cardLabel } = selectCardLabel(
-    cardMap ?? [],
-    bankChoice,
-    resolvedBank,
-    cardChoice
-  );
-  const save = useStatementSave(
-    rows,
-    bank,
-    { from, to },
-    { cardLabel, cardMap: cardMap ?? [] }
-  );
+  const save = useStatementSave(rows, bank, { from, to });
   useEffect(() => {
     if (hidden || !canReveal() || save.busy || merchant.stage !== 'ready')
       return;
@@ -595,9 +580,6 @@ function StatementReviewBody({
   }
   function changeBank(next: StatementBankChoice) {
     if (!canReveal()) return;
-    // A card label belongs to one bank, so it cannot survive a return to
-    // Auto-detect.
-    if (next === 'auto') setCardChoice(null);
     if (extracted.current) {
       reparse(next);
       return;
@@ -676,10 +658,12 @@ function StatementReviewBody({
     };
   }
   function rowsFor(view: RowFilter) {
-    return reviewedRows.filter((row) => {
+    const visible = reviewedRows.filter((row) => {
       if (view === 'all') return true;
       if (save.isRemoved(row.id)) return false;
       if (view === 'duplicates') return save.matchFor(row.id) !== null;
+      // Auto-skipped rows live in the collapsed summary above the list.
+      if (save.isAutoMatched(row.id)) return false;
       if (row.isSummary) return false;
       if (view === 'refunds') return row.classification === 'refund';
       if (view === 'transfers')
@@ -693,6 +677,13 @@ function StatementReviewBody({
         row.classification === 'expense' || row.classification === 'unknown'
       );
     });
+    // Rows that need a look come first; the sort is stable so statement order
+    // holds within each group.
+    if (view === 'all') return visible;
+    const first = visible.filter(
+      (row) => save.matchFor(row.id)?.kind === 'saved'
+    );
+    return [...first, ...visible.filter((row) => !first.includes(row))];
   }
   // Once every duplicate is skipped the duplicates view is empty; fall back.
   const activeFilter: RowFilter =
@@ -759,10 +750,6 @@ function StatementReviewBody({
         `${id}-list`,
       ],
     };
-  }
-  function nextDuplicate() {
-    const rowId = rows.find((row) => save.openDuplicates.includes(row.id))?.id;
-    if (rowId && canReveal()) goToRow(rowId, true, 'duplicates');
   }
   function changeRowPage(next: number) {
     if (!canReveal()) return;
@@ -938,9 +925,6 @@ function StatementReviewBody({
             <StatementSourceForm
               controlId={id}
               bank={bankChoice}
-              cardLabels={cardLabels}
-              cardLabel={cardLabel}
-              onCardLabelChange={setCardChoice}
               from={from}
               to={to}
               manualPeriod={manualPeriod}
@@ -1177,7 +1161,6 @@ function StatementReviewBody({
               onSelectAll={() =>
                 selectAllBlocked ? undefined : save.selectExpenses(eligibleRows)
               }
-              onNextDuplicate={nextDuplicate}
             />
           </>
         )}
