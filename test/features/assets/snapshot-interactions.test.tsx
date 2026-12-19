@@ -248,7 +248,9 @@ it('renders desktop categories and mobile combined investments, and sends edit/d
   fireEvent.click(
     within(tables[0]).getByRole('button', { name: 'Edit snapshot' })
   );
-  expect(external.push).toHaveBeenCalledWith('/dashboard/entry?edit=2026-01');
+  expect(external.push).toHaveBeenCalledWith(
+    '/dashboard/wealth?add=snapshot&edit=2026-01'
+  );
   fireEvent.click(
     within(tables[1]).getByRole('button', { name: 'Delete snapshot' })
   );
@@ -317,7 +319,7 @@ it('prefills account names without copying balances and saves trimmed positive e
       undefined
     )
   );
-  expect(external.push).toHaveBeenCalledWith('/dashboard/assets');
+  expect(external.push).toHaveBeenCalledWith('/dashboard/wealth?view=history');
 });
 
 it('blocks duplicate month writes, supports adding/removing rows, and cancels without saving', async () => {
@@ -355,7 +357,7 @@ it('blocks duplicate month writes, supports adding/removing rows, and cancels wi
   fireEvent.click(within(added).getByRole('button'));
   expect(screen.getAllByPlaceholderText('Account name')).toHaveLength(count);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(external.push).toHaveBeenCalledWith('/dashboard/assets');
+  expect(external.push).toHaveBeenCalledWith('/dashboard/wealth?view=history');
   expect(external.upsertSnapshot).not.toHaveBeenCalled();
 });
 
@@ -369,7 +371,7 @@ it('returns to assets after successfully updating an existing snapshot', async (
   });
   fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
   await waitFor(() =>
-    expect(external.push).toHaveBeenCalledWith('/dashboard/assets')
+    expect(external.push).toHaveBeenCalledWith('/dashboard/wealth?view=history')
   );
   expect(external.upsertSnapshot).toHaveBeenCalledWith(
     expect.objectContaining({ id: '2026-01' }),

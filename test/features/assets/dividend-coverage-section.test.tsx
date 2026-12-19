@@ -31,7 +31,7 @@ describe('DividendCoverageSection', () => {
     ).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Log dividends' }).getAttribute('href')
-    ).toBe('/dashboard/equity?tab=dividends');
+    ).toBe('/dashboard/wealth?view=dividends');
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.queryByText(/0%/)).toBeNull();
     expect(screen.queryByText(/Estimates from your logged/)).toBeNull();

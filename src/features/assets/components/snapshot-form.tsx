@@ -205,7 +205,7 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
               <p className="text-destructive text-sm">
                 A snapshot for this month already exists.{' '}
                 <Link
-                  href={`${PAGE_ROUTES.ENTRY}?edit=${encodeURIComponent(selectedMonth)}`}
+                  href={`${PAGE_ROUTES.WEALTH}?add=snapshot&edit=${encodeURIComponent(selectedMonth)}`}
                   className="underline underline-offset-4"
                 >
                   Edit {selectedMonth} instead
@@ -490,7 +490,9 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => router.push(PAGE_ROUTES.ASSETS)}
+                onClick={() =>
+                  router.push(`${PAGE_ROUTES.WEALTH}?view=history`)
+                }
               >
                 Cancel
               </Button>

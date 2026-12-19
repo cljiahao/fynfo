@@ -105,7 +105,9 @@ function SnapshotActionButtons({ snapshot }: { snapshot: SnapshotRecord }) {
           size="sm"
           onClick={() =>
             canReveal() &&
-            router.push(`${PAGE_ROUTES.ENTRY}?edit=${encodeURIComponent(id)}`)
+            router.push(
+              `${PAGE_ROUTES.WEALTH}?add=snapshot&edit=${encodeURIComponent(id)}`
+            )
           }
           disabled={hidden}
           aria-label="Edit snapshot"

@@ -175,7 +175,9 @@ it('reviews an already-committed create through the edit route without replaying
     screen.getByRole('button', { name: 'Check latest and reload' })
   );
   await waitFor(() =>
-    expect(api.push).toHaveBeenCalledWith('/dashboard/entry?edit=2026-03')
+    expect(api.push).toHaveBeenCalledWith(
+      '/dashboard/wealth?add=snapshot&edit=2026-03'
+    )
   );
   expect(api.upsertSnapshot).toHaveBeenCalledTimes(1);
 });

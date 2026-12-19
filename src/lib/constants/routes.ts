@@ -4,6 +4,7 @@ export const PAGE_ROUTES = {
   LOGIN: '/login',
   AUTH_CALLBACK: '/auth/callback',
   ENTRY: '/dashboard/entry',
+  WEALTH: '/dashboard/wealth',
   ASSETS: '/dashboard/assets',
   SALARY: '/dashboard/salary',
   EQUITY: '/dashboard/equity',
