@@ -7,6 +7,7 @@ import type {
   SnapshotData,
 } from '@/features/assets';
 import {
+  EMPTY_PLANNER_VALUES,
   InvestmentAllocation,
   InvestmentBreakdown,
   SalaryPlanner,
@@ -15,25 +16,6 @@ import {
 import { useExpenses } from '@/features/expenses';
 import { useSalaryRecords } from '@/features/salary';
 import { useCallback, useState } from 'react';
-
-const EMPTY_PLAN: PlannerValues = {
-  investmentAmount: 0,
-  emergencyFundGoal: 0,
-  warChestGoal: 0,
-  householdEarmark: 0,
-  expenses: 0,
-  savingsAmt: 0,
-  netAfterCpf: 0,
-  bufferAmt: 0,
-  budgetsMonthly: 0,
-  goalsMonthly: 0,
-  householdGoalsMonthlyByYear: [],
-  householdGoalEnds: [],
-  householdIncluded: false,
-  expenseDriftPct: null,
-  expensesOverridden: false,
-  safetyRelease: null,
-};
 
 /**
  * The planner pieces share state (the planner publishes figures that the
@@ -50,7 +32,7 @@ export function MonthlyPlan({
   const { isError: salaryError, isPending: salaryPending } = useSalaryRecords();
   const { isSuccess: settingsReady } = usePlannerSettings();
   const { isSuccess: expensesReady } = useExpenses();
-  const [plan, setPlan] = useState<PlannerValues>(EMPTY_PLAN);
+  const [plan, setPlan] = useState<PlannerValues>(EMPTY_PLANNER_VALUES);
   const [budgets, setBudgets] = useState<MarketBudgets | null>(null);
 
   // useCallback justified: stabilizes references passed to child useEffects that notify parent of derived state

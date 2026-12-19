@@ -9,9 +9,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { format } from 'date-fns/format';
-import { subMonths } from 'date-fns/subMonths';
 import { useState } from 'react';
+import { lastSingaporeMonth } from '../lib/last-month';
 import { MonthlyReview } from './monthly-review';
 
 export function ReviewMonthCard({
@@ -20,7 +19,7 @@ export function ReviewMonthCard({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const lastMonth = format(subMonths(new Date(), 1), 'yyyy-MM');
+  const lastMonth = lastSingaporeMonth();
 
   return (
     <>

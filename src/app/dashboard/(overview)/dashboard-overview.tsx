@@ -1,11 +1,15 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/widgets';
 import type { PlannerValues } from '@/features/assets';
 import {
+  EMPTY_PLANNER_VALUES,
   FirstRecordPrompt,
   FreedomCard,
   SalaryPlanner,
+  usePlannerSettings,
   useSnapshots,
 } from '@/features/assets';
 import { useTrades } from '@/features/equity';
@@ -48,25 +52,10 @@ function DashboardOverviewContent({ reviewOpen }: { reviewOpen: boolean }) {
     refetch: retryExpenses,
   } = useExpenses();
   const { data: trades, isSuccess: tradesReady } = useTrades();
+  const settings = usePlannerSettings();
 
-  const [plannerValues, setPlannerValues] = useState<PlannerValues>({
-    investmentAmount: 0,
-    emergencyFundGoal: 0,
-    warChestGoal: 0,
-    householdEarmark: 0,
-    expenses: 0,
-    savingsAmt: 0,
-    netAfterCpf: 0,
-    bufferAmt: 0,
-    budgetsMonthly: 0,
-    goalsMonthly: 0,
-    householdGoalsMonthlyByYear: [],
-    householdGoalEnds: [],
-    householdIncluded: false,
-    expenseDriftPct: null,
-    expensesOverridden: false,
-    safetyRelease: null,
-  });
+  const [plannerValues, setPlannerValues] =
+    useState<PlannerValues>(EMPTY_PLANNER_VALUES);
   // The freedom card waits for the planner's first publish so it never flashes
   // an empty-expenses state before the real figures arrive.
   const [plannerReady, setPlannerReady] = useState(false);
@@ -132,6 +121,26 @@ function DashboardOverviewContent({ reviewOpen }: { reviewOpen: boolean }) {
           onPlannerValuesChange={handlePlannerValuesChange}
         />
       </div>
+
+      {!plannerReady && (salaryError || expensesError || settings.isError) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Freedom projection unavailable</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (salaryError) void retrySalary();
+                if (expensesError) void retryExpenses();
+                if (settings.isError) void settings.refetch();
+              }}
+            >
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {plannerReady && (
         <FreedomCard planner={plannerValues} snapshot={latest} />

@@ -5,7 +5,7 @@ export { FreedomCard } from './freedom-card';
 export { InvestmentAllocation } from './investment-allocation';
 export { InvestmentBreakdown } from './investment-breakdown';
 export type { MarketBudgets } from './investment-breakdown';
-export { SalaryPlanner } from './salary-planner';
+export { EMPTY_PLANNER_VALUES, SalaryPlanner } from './salary-planner';
 export type { PlannerValues } from './salary-planner';
 export { SnapshotForm } from './snapshot-form';
 export { SnapshotTable } from './snapshot-table';

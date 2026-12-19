@@ -5,7 +5,13 @@ import { Providers } from '@/components/layout/providers';
 import * as calculations from '@/features/assets/lib/calculations';
 import { OverviewPrefetch } from '@/features/overview';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { salaryRow } from '../../helpers/salary-fixture';
@@ -263,4 +269,31 @@ it('reviews a selected month using existing records and hides failed review tota
   fireEvent.click(retry);
   expect(await screen.findByText('Recorded gross income')).toBeTruthy();
   expect(screen.queryByText('private expense details')).toBeNull();
+});
+
+it('shows a visible retry when planner settings fail so the freedom card is not silently missing', async () => {
+  api.getPlannerSettings
+    .mockRejectedValueOnce(new Error('private settings detail'))
+    .mockResolvedValue(null);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DashboardOverview />
+    </QueryClientProvider>
+  );
+  expect(
+    await screen.findByText('Freedom projection unavailable')
+  ).toBeTruthy();
+  expect(screen.queryByText('private settings detail')).toBeNull();
+  fireEvent.click(
+    screen
+      .getAllByRole('button', { name: 'Retry' })
+      .find((button) => !button.closest('[hidden]'))!
+  );
+  await waitFor(() =>
+    expect(screen.queryByText('Freedom projection unavailable')).toBeNull()
+  );
+  expect(api.getPlannerSettings.mock.calls.length).toBeGreaterThan(1);
 });
