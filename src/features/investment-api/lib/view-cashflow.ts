@@ -18,14 +18,8 @@ import {
   computeHouseholdPlan,
   type HouseholdPlanInput,
 } from '@/features/household';
-import {
-  occurrenceState,
-  singaporeToday,
-  type RecurringBook,
-} from '@/features/recurring-expenses';
 import { estimateRecordedCpf, type SalaryData } from '@/features/salary';
 import {
-  CASHFLOW_MAX_COMMITMENTS,
   CASHFLOW_MAX_PLAINTEXT_BYTES,
   CASHFLOW_MONTHS,
   cashflowViewSchema,
@@ -34,7 +28,6 @@ import {
 
 export {
   CASHFLOW_CATEGORIES,
-  CASHFLOW_MAX_COMMITMENTS,
   CASHFLOW_MAX_PLAINTEXT_BYTES,
   cashflowViewSchema,
   type CashflowView,
@@ -224,40 +217,17 @@ function buildAnomalies(
   };
 }
 
-/**
- * Templates that apply this month. Confirmed occurrences are already ledger expenses, so these
- * describe what is fixed and are never added to spending. Null when there are too many to list.
- */
-export function buildCommitments(
-  book: RecurringBook | null,
-  currentMonth: string,
-  today: string
-): CashflowView['commitments'] | null {
-  const templates = book?.payload.templates ?? [];
-  const commitments = templates.flatMap((template) => {
-    const definition = template.definition;
-    if (
-      template.archived ||
-      !definition.enabled ||
-      currentMonth < definition.startMonth ||
-      (definition.endMonth !== null && currentMonth > definition.endMonth)
-    )
-      return [];
-    const state = occurrenceState(template, currentMonth, today);
-    if (state === 'inactive') return [];
-    return [
-      {
-        name: definition.name.slice(0, 80),
-        category: definition.category,
-        monthly: definition.cents / 100,
-        preferred_day: definition.preferredDay,
-        start_month: definition.startMonth,
-        end_month: definition.endMonth,
-        this_month: state,
-      },
-    ];
-  });
-  return commitments.length > CASHFLOW_MAX_COMMITMENTS ? null : commitments;
+/** Today's date in Singapore, the zone every cashflow month boundary is read in. */
+export function singaporeToday(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Singapore',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const get = (key: string) =>
+    parts.find((part) => part.type === key)?.value ?? '';
+  return `${get('year').padStart(4, '0')}-${get('month')}-${get('day')}`;
 }
 
 /** Unsettled split shares others owe the owner; names are not published. */
@@ -288,8 +258,6 @@ export interface CashflowInputs {
   salary?: readonly SalaryRecord[];
   /** Undefined while loading or after a failed read. */
   expenses?: readonly ExpenseData[];
-  /** Undefined while loading or after a failed read; null when no rulebook exists yet. */
-  rulebook?: RecurringBook | null;
   /** Undefined while loading or after a failed read. */
   household?: HouseholdPlanInput;
 }
@@ -353,12 +321,6 @@ export function buildCashflowView(input: CashflowInputs): CashflowView | null {
       'anomalies',
       expenses ? buildAnomalies(expenses, currentMonth) : null
     ),
-    ...keep(
-      'commitments',
-      input.rulebook !== undefined
-        ? buildCommitments(input.rulebook, currentMonth, asOf)
-        : null
-    ),
     ...keep('owed_to_me', expenses ? buildOwedToMe(expenses, now) : null),
     ...keep(
       'household',
@@ -368,11 +330,7 @@ export function buildCashflowView(input: CashflowInputs): CashflowView | null {
   if (Object.keys(view).length === 2) return null;
   const parsed = cashflowViewSchema.safeParse(view);
   if (!parsed.success) return null;
-  if (plaintextBytes(parsed.data) <= CASHFLOW_MAX_PLAINTEXT_BYTES)
-    return parsed.data;
-  // Commitments are the only key whose size the owner controls; drop them before giving up.
-  const rest: CashflowView = { ...parsed.data };
-  delete rest.commitments;
-  if (Object.keys(rest).length === 2) return null;
-  return plaintextBytes(rest) <= CASHFLOW_MAX_PLAINTEXT_BYTES ? rest : null;
+  return plaintextBytes(parsed.data) <= CASHFLOW_MAX_PLAINTEXT_BYTES
+    ? parsed.data
+    : null;
 }

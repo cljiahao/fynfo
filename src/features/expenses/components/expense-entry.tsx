@@ -16,10 +16,7 @@ import {
 } from './expense-quick-add';
 import { ExpenseTable } from './expense-table';
 
-export function ExpenseEntry({
-  overview,
-  recurring,
-}: { overview?: ReactNode; recurring?: ReactNode } = {}) {
+export function ExpenseEntry({ overview }: { overview?: ReactNode } = {}) {
   const [view, setView] = useState('spending');
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -167,9 +164,6 @@ export function ExpenseEntry({
           ),
         },
         { id: 'transactions', label: 'Transactions', content: transactions },
-        ...(recurring === undefined
-          ? []
-          : [{ id: 'recurring', label: 'Recurring', content: recurring }]),
       ]}
     />
   );

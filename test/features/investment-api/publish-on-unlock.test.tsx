@@ -119,7 +119,6 @@ vi.mock('@/features/investment-api/lib/view-planning', () => ({
 
 // The cashflow view publisher.
 let salary: Query;
-let rulebook: Query;
 const buildCashflowView = vi.fn(
   (input: { now: Date; salary?: unknown; expenses?: unknown }) =>
     input.salary === undefined && input.expenses === undefined
@@ -144,12 +143,9 @@ vi.mock('@/features/salary', () => ({
     useSalaryYtdStats(records, source),
   useTaxReliefs: (year: number) => useTaxReliefs(year),
 }));
-vi.mock('@/features/recurring-expenses', () => ({
-  useRecurringRulebookQuery: () => rulebook,
+vi.mock('@/features/investment-api/lib/view-cashflow', () => ({
   singaporeToday: (now = new Date()) =>
     new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10),
-}));
-vi.mock('@/features/investment-api/lib/view-cashflow', () => ({
   buildCashflowView: (input: {
     now: Date;
     salary?: unknown;
@@ -222,7 +218,6 @@ beforeEach(() => {
   prices = loading;
   fxQuery = { ...loading, dataUpdatedAt: 0 };
   salary = loading;
-  rulebook = loading;
   viewsResult = 1;
   household = loading;
   profile = loading;
@@ -476,20 +471,19 @@ describe('usePublishSummaryOnUnlock: cashflow view (spec 216)', () => {
     expenses = settled([]) as typeof expenses;
     household = settled({ state: 'none', goals: [] });
     salary = settled([{ id: '2026-11' }]);
-    rulebook = settled(null);
   }
   const cashflowCalls = () =>
     mutateViews.mock.calls.filter(
       (call) => (call[0] as { cashflow?: unknown }).cashflow !== undefined
     );
 
-  it('waits until salary, expenses, the rulebook and the household plan have settled', () => {
+  it('waits until salary, expenses and the household plan have settled', () => {
     settleCashflow();
-    rulebook = loading;
+    household = loading;
     const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
     expect(buildCashflowView).not.toHaveBeenCalled();
     expect(cashflowCalls()).toHaveLength(0);
-    rulebook = settled(null);
+    household = settled({ state: 'none', goals: [] });
     rerender();
     expect(cashflowCalls()).toHaveLength(1);
     expect(cashflowCalls()[0]?.[0]).toEqual({
@@ -497,7 +491,7 @@ describe('usePublishSummaryOnUnlock: cashflow view (spec 216)', () => {
     });
   });
 
-  it('passes a failed read as unknown, and a missing rulebook as null', () => {
+  it('passes a failed read as unknown', () => {
     settleCashflow();
     salary = { isSuccess: false, isError: true, data: undefined };
     household = { isSuccess: false, isError: true, data: undefined };
@@ -505,13 +499,11 @@ describe('usePublishSummaryOnUnlock: cashflow view (spec 216)', () => {
     const input = buildCashflowView.mock.calls.at(-1)?.[0] as {
       salary?: unknown;
       expenses?: unknown;
-      rulebook?: unknown;
       household?: unknown;
     };
     expect(input.salary).toBeUndefined();
     expect(input.household).toBeUndefined();
     expect(input.expenses).toEqual([]);
-    expect(input.rulebook).toBeNull();
     expect(cashflowCalls()).toHaveLength(1);
   });
 

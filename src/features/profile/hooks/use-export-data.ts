@@ -10,7 +10,6 @@ import {
 import { getDividends, getTrades } from '@/features/equity';
 import { getExpenses } from '@/features/expenses';
 import { getMerchantRulebook } from '@/features/merchant-rules';
-import { getRecurringRulebook } from '@/features/recurring-expenses';
 import { getAllTaxReliefs, getSalaryRecords } from '@/features/salary';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -69,7 +68,6 @@ export function useExportData() {
         plannerSettings,
         scenarios,
         merchantRulebook,
-        recurringRulebook,
       ] = await Promise.all([
         getProfile(),
         getSnapshots(),
@@ -81,7 +79,6 @@ export function useExportData() {
         getPlannerSettings(),
         getScenarios(),
         getMerchantRulebook(),
-        getRecurringRulebook(),
       ]);
 
       if (!mounted.current || !canReveal() || getHideEpoch() !== exportEpoch)
@@ -98,7 +95,6 @@ export function useExportData() {
           plannerSettings,
           scenarios,
           merchantRules: merchantRulebook?.payload.rules ?? [],
-          recurringTemplates: recurringRulebook?.payload.templates ?? [],
         },
         new Date().toISOString()
       );

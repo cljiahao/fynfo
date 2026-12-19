@@ -70,7 +70,6 @@ export const CASHFLOW_CATEGORIES = [
 export type CashflowCategory = (typeof CASHFLOW_CATEGORIES)[number];
 
 export const CASHFLOW_MONTHS = 12;
-export const CASHFLOW_MAX_COMMITMENTS = 50;
 /** Sealing roughly doubles the size, so this keeps the sealed text under its 65,536 limit. */
 export const CASHFLOW_MAX_PLAINTEXT_BYTES = 32_000;
 export const CASHFLOW_MAX_PCT = 1_000_000;
@@ -104,16 +103,6 @@ const cashflowMonthSchema = z.strictObject({
     })
     .optional(),
   savings_rate_pct: pct.optional(),
-});
-
-const commitmentSchema = z.strictObject({
-  name: z.string().min(1).max(80),
-  category,
-  monthly: money,
-  preferred_day: z.number().int().min(1).max(31),
-  start_month: yearMonth,
-  end_month: yearMonth.nullable(),
-  this_month: z.enum(['confirmed', 'skipped', 'planned', 'due']),
 });
 
 /** The `cashflow` view's plaintext; every key but `v` and `as_of` is optional and absent means unknown. */
@@ -153,10 +142,6 @@ export const cashflowViewSchema = z.strictObject({
         )
         .max(CASHFLOW_CATEGORIES.length),
     })
-    .optional(),
-  commitments: z
-    .array(commitmentSchema)
-    .max(CASHFLOW_MAX_COMMITMENTS)
     .optional(),
   owed_to_me: money.optional(),
   household: z

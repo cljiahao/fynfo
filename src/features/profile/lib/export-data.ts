@@ -6,7 +6,6 @@ import type {
 import type { DividendData, EquityTradeData } from '@/features/equity';
 import type { ExpenseData } from '@/features/expenses';
 import type { MerchantRule } from '@/features/merchant-rules';
-import type { RecurringTemplate } from '@/features/recurring-expenses';
 import type { SalaryData, TaxReliefData } from '@/features/salary';
 import type { ProfileData } from '../types';
 
@@ -28,7 +27,6 @@ export interface ExportData {
   plannerSettings: PlannerSettingsData | null;
   scenarios: ScenarioRecord[];
   merchantRules: MerchantRule[];
-  recurringTemplates: RecurringTemplate[];
 }
 
 export interface ExportEnvelope {

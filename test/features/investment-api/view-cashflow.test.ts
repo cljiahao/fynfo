@@ -11,7 +11,6 @@ import {
 import type { HouseholdPlanInput } from '@/features/household';
 import {
   buildCashflowView,
-  buildCommitments,
   CASHFLOW_CATEGORIES,
   CASHFLOW_MAX_PLAINTEXT_BYTES,
   cashflowViewSchema,
@@ -19,10 +18,6 @@ import {
   monthlyEmployeeCpf,
   type CashflowView,
 } from '@/features/investment-api/lib/view-cashflow';
-import type {
-  RecurringBook,
-  RecurringTemplate,
-} from '@/features/recurring-expenses';
 import { estimateRecordedCpf, type SalaryData } from '@/features/salary';
 import { generateJournalKeyPair, open, seal } from '@/lib/sealed-box';
 import { describe, expect, it } from 'vitest';
@@ -89,42 +84,6 @@ function salaryMonth(
 
 function month(view: CashflowView | null, key: string) {
   return view?.months?.find((m) => m.month === key);
-}
-
-function template(
-  over: Partial<RecurringTemplate['definition']> = {},
-  extra: Partial<Omit<RecurringTemplate, 'definition'>> = {}
-): RecurringTemplate {
-  return {
-    definition: {
-      id: crypto.randomUUID(),
-      name: 'Rent',
-      enabled: true,
-      preferredDay: 1,
-      startMonth: '2025-01',
-      endMonth: null,
-      cents: 200_000,
-      category: 'bills',
-      item: 'Rent',
-      info: '',
-      ...over,
-    },
-    archived: false,
-    occurrences: [],
-    ...extra,
-  };
-}
-
-function book(templates: RecurringTemplate[]): RecurringBook {
-  return {
-    id: crypto.randomUUID(),
-    revision: '1',
-    payload: {
-      schemaVersion: 1,
-      requestId: crypto.randomUUID(),
-      templates,
-    },
-  };
 }
 
 describe('buildCashflowView window (spec 216)', () => {
@@ -467,101 +426,13 @@ describe('buildCashflowView trend and anomalies (spec 216)', () => {
   });
 });
 
-describe('buildCashflowView commitments (spec 216)', () => {
-  it('excludes archived, disabled and out-of-range templates', () => {
-    const view = buildCashflowView({
-      now: NOW,
-      rulebook: book([
-        template({ name: 'Rent' }),
-        template({ name: 'Old gym' }, { archived: true }),
-        template({ name: 'Paused', enabled: false }),
-        template({ name: 'Ended', endMonth: '2026-11' }),
-        template({ name: 'Later', startMonth: '2027-01' }),
-        template(
-          { name: 'Disabled but confirmed', enabled: false },
-          {
-            occurrences: [
-              {
-                month: '2026-12',
-                requestId: crypto.randomUUID(),
-                outcome: 'skipped',
-                expense: null,
-              },
-            ],
-          }
-        ),
-      ]),
-    });
-    expect(view?.commitments).toEqual([
-      {
-        name: 'Rent',
-        category: 'bills',
-        monthly: 2000,
-        preferred_day: 1,
-        start_month: '2025-01',
-        end_month: null,
-        this_month: 'due',
-      },
-    ]);
-  });
-
-  it('reports this month as confirmed, skipped, planned or due', () => {
-    const confirmed = template(
-      { name: 'Phone', preferredDay: 5 },
-      {
-        occurrences: [
-          {
-            month: '2026-12',
-            requestId: crypto.randomUUID(),
-            outcome: 'confirmed',
-            expense: {
-              id: crypto.randomUUID(),
-              date: '2026-12-05',
-              category: 'bills',
-              item: 'Phone',
-              info: '',
-              cents: 4000,
-            },
-          },
-        ],
-      }
-    );
-    const result = buildCommitments(
-      book([
-        confirmed,
-        template({ name: 'Netflix', preferredDay: 20 }),
-        template({ name: 'Rent', preferredDay: 1 }),
-      ]),
-      '2026-12',
-      '2026-12-12'
-    );
-    expect(result?.map((c) => [c.name, c.this_month])).toEqual([
-      ['Phone', 'confirmed'],
-      ['Netflix', 'planned'],
-      ['Rent', 'due'],
-    ]);
-  });
-
-  it('never adds commitment amounts to spending', () => {
-    const expenses = [expense()];
-    const a = buildCashflowView({ now: NOW, expenses });
-    const b = buildCashflowView({
-      now: NOW,
-      expenses,
-      rulebook: book([template({ cents: 99_999_00 })]),
-    });
-    expect(b?.months).toEqual(a?.months);
-    expect(b?.totals_12m).toEqual(a?.totals_12m);
-  });
-
-  it('is [] without a rulebook and absent when the rulebook is unknown', () => {
+describe('buildCashflowView without commitments', () => {
+  it('publishes no commitments key and rejects one', () => {
+    const view = buildCashflowView({ now: NOW, expenses: [expense()] });
+    expect(view).not.toHaveProperty('commitments');
     expect(
-      buildCashflowView({ now: NOW, rulebook: null, expenses: [expense()] })
-        ?.commitments
-    ).toEqual([]);
-    expect(
-      buildCashflowView({ now: NOW, expenses: [expense()] })
-    ).not.toHaveProperty('commitments');
+      cashflowViewSchema.safeParse({ ...view, commitments: [] }).success
+    ).toBe(false);
   });
 });
 
@@ -690,32 +561,6 @@ describe('cashflowViewSchema (spec 216)', () => {
       cashflowViewSchema.safeParse({ ...base, owed_to_me: -1 }).success
     ).toBe(false);
   });
-
-  it('limits commitments to 50 with names of at most 80 characters', () => {
-    const c = {
-      name: 'x'.repeat(80),
-      category: 'bills',
-      monthly: 1,
-      preferred_day: 1,
-      start_month: '2026-01',
-      end_month: null,
-      this_month: 'due',
-    };
-    expect(
-      cashflowViewSchema.safeParse({ ...base, commitments: Array(50).fill(c) })
-        .success
-    ).toBe(true);
-    expect(
-      cashflowViewSchema.safeParse({ ...base, commitments: Array(51).fill(c) })
-        .success
-    ).toBe(false);
-    expect(
-      cashflowViewSchema.safeParse({
-        ...base,
-        commitments: [{ ...c, name: 'x'.repeat(81) }],
-      }).success
-    ).toBe(false);
-  });
 });
 
 describe('cashflow worst case size (spec 216)', () => {
@@ -726,21 +571,10 @@ describe('cashflow worst case size (spec 216)', () => {
       )
     );
     const salary = WINDOW.map((m) => salaryMonth(m, 12_345.67, 0, 1_234.56));
-    const rulebook = book(
-      Array.from({ length: 50 }, (_, i) =>
-        template({
-          name: `€${'名'.repeat(78)}${i % 10}`,
-          cents: 987_654_32,
-          preferredDay: 28,
-          endMonth: '2099-12',
-        })
-      )
-    );
     const view = buildCashflowView({
       now: NOW,
       expenses,
       salary,
-      rulebook,
       household: {
         state: 'ready',
         isDefaultSplit: true,
@@ -750,7 +584,6 @@ describe('cashflow worst case size (spec 216)', () => {
       },
     });
     expect(view?.months?.every((m) => m.income && m.spending)).toBe(true);
-    expect(view?.commitments).toHaveLength(50);
     const plaintext = JSON.stringify(view);
     expect(new TextEncoder().encode(plaintext).length).toBeLessThanOrEqual(
       CASHFLOW_MAX_PLAINTEXT_BYTES

@@ -9,7 +9,6 @@ export interface RestorePayloadCounts {
   dividends: number;
   scenarios: number;
   merchantRules: number;
-  recurringTemplates: number;
 }
 
 export interface RestorePayloadResult {
@@ -25,7 +24,6 @@ interface Dependencies {
 // Mirrors the per-RPC ciphertext caps so an oversized book fails before the
 // database call rather than as an opaque constraint error.
 const MERCHANT_CIPHERTEXT_MAX = 262_144;
-const RECURRING_CIPHERTEXT_MAX = 1_048_576;
 const SCENARIO_CIPHERTEXT_MAX = 32_768;
 
 export class RestorePayloadError extends Error {}
@@ -51,8 +49,6 @@ export function buildRestorePayload(
   const dividends = 'dividends' in data ? data.dividends : [];
   const scenarios = 'scenarios' in data ? data.scenarios : [];
   const merchantRules = 'merchantRules' in data ? data.merchantRules : [];
-  const recurringTemplates =
-    'recurringTemplates' in data ? data.recurringTemplates : [];
   const num = (value: number) => encrypt(String(value));
 
   const payload = {
@@ -189,21 +185,6 @@ export function buildRestorePayload(
             ),
           }
         : null,
-    recurring_rulebook:
-      recurringTemplates.length > 0
-        ? {
-            id: newId(),
-            payload: seal(
-              encrypt,
-              {
-                schemaVersion: 1,
-                requestId: newId(),
-                templates: recurringTemplates,
-              },
-              RECURRING_CIPHERTEXT_MAX
-            ),
-          }
-        : null,
   };
 
   return {
@@ -217,7 +198,6 @@ export function buildRestorePayload(
       dividends: dividends.length,
       scenarios: scenarios.length,
       merchantRules: merchantRules.length,
-      recurringTemplates: recurringTemplates.length,
     },
   };
 }

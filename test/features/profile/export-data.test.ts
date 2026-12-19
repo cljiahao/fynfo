@@ -17,7 +17,6 @@ const empty: ExportData = {
   plannerSettings: null,
   scenarios: [],
   merchantRules: [],
-  recurringTemplates: [],
 };
 
 describe('buildExportEnvelope', () => {
@@ -41,7 +40,6 @@ describe('buildExportEnvelope', () => {
       'merchantRules',
       'plannerSettings',
       'profile',
-      'recurringTemplates',
       'salary',
       'scenarios',
       'snapshots',

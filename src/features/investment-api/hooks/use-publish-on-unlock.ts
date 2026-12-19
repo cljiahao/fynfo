@@ -21,10 +21,6 @@ import { useExpenses } from '@/features/expenses';
 import { useHouseholdPlan } from '@/features/household';
 import { useProfile } from '@/features/profile';
 import {
-  singaporeToday,
-  useRecurringRulebookQuery,
-} from '@/features/recurring-expenses';
-import {
   useSalaryRecords,
   useSalaryYtdStats,
   useTaxReliefs,
@@ -35,7 +31,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { MAX_HOLDINGS } from '../lib/holdings-limit';
 import { toInvestable } from '../lib/investable';
 import { toPublishedHoldings } from '../lib/publish-holdings';
-import { buildCashflowView } from '../lib/view-cashflow';
+import { buildCashflowView, singaporeToday } from '../lib/view-cashflow';
 import { buildPlanningView } from '../lib/view-planning';
 import { buildByClass, buildPortfolioView } from '../lib/view-portfolio';
 import { buildTaxView } from '../lib/view-tax';
@@ -89,7 +85,6 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const household = useHouseholdPlan();
   const profile = useProfile();
   const salary = useSalaryRecords();
-  const rulebook = useRecurringRulebookQuery();
   const sgDay = useToday(sgToday);
   const dividends = useDividends();
   const { mutate: mutateViews } = usePublishViews();
@@ -200,7 +195,6 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const cashflowSettled =
     (salary.isSuccess || salary.isError) &&
     (expenses.isSuccess || expenses.isError) &&
-    (rulebook.isSuccess || rulebook.isError) &&
     (household.isSuccess || household.isError);
   const cashflow = useMemo(
     () =>
@@ -209,7 +203,6 @@ export function usePublishSummaryOnUnlock(userId: string): void {
             now: new Date(`${sgDay}T12:00:00+08:00`),
             salary: salary.isSuccess ? salary.data : undefined,
             expenses: expenses.isSuccess ? expenses.data : undefined,
-            rulebook: rulebook.isSuccess ? rulebook.data : undefined,
             household: household.isSuccess ? household.data : undefined,
           })
         : null,
@@ -220,8 +213,6 @@ export function usePublishSummaryOnUnlock(userId: string): void {
       salary.data,
       expenses.isSuccess,
       expenses.data,
-      rulebook.isSuccess,
-      rulebook.data,
       household.isSuccess,
       household.data,
     ]

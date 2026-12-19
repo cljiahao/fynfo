@@ -147,7 +147,6 @@ const data: ExportData = {
       category: 'food_drink',
     },
   ],
-  recurringTemplates: [],
 };
 
 function parsedEnvelope() {
@@ -192,7 +191,6 @@ describe('export to restore round trip', () => {
       dividends: 1,
       scenarios: 1,
       merchantRules: 1,
-      recurringTemplates: 0,
     });
   });
 });
@@ -243,7 +241,29 @@ describe('buildRestorePayload', () => {
     expect(payload.merchant_rulebook).toMatchObject({
       payload: expect.stringContaining('enc('),
     });
-    expect(payload.recurring_rulebook).toBeNull();
+    expect(payload).not.toHaveProperty('recurring_rulebook');
+  });
+
+  it('restores an old export that still carries recurring templates, ignoring them', () => {
+    const file = buildExportEnvelope(data, '2026-12-01T00:00:00.000Z');
+    const legacy = {
+      ...file,
+      data: {
+        ...file.data,
+        recurringTemplates: [
+          {
+            definition: { id: 'x', name: 'Rent' },
+            archived: false,
+            occurrences: [],
+          },
+        ],
+      },
+    };
+    const result = parseExportJson(JSON.stringify(legacy));
+    if (!result.ok) throw new Error(result.error);
+    const { payload } = buildRestorePayload(result.envelope, deps);
+    expect(payload).not.toHaveProperty('recurring_rulebook');
+    expect(JSON.stringify(payload)).not.toContain('Rent');
   });
 });
 

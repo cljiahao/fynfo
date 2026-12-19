@@ -66,9 +66,8 @@ export function ExportDataCard() {
           <p className="mt-2 leading-relaxed">
             Profile, snapshots, expenses, salary, tax reliefs, trades,
             dividends, planner settings, saved planning scenarios, merchant
-            rules, and recurring templates with occurrence history. Records are
-            decrypted during your unlocked session, then encrypted with your
-            passphrase before the file is created.
+            rules. Records are decrypted during your unlocked session, then
+            encrypted with your passphrase before the file is created.
           </p>
         </details>
         <details className="text-sm">

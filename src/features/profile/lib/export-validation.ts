@@ -1,5 +1,4 @@
 import { merchantRulesSchema } from '@/features/merchant-rules';
-import { recurringTemplatesSchema } from '@/features/recurring-expenses';
 import { z } from 'zod';
 import {
   EXPORT_REVIEW_DOMAINS,
@@ -219,12 +218,16 @@ const currentData = z.strictObject({
   dividends: rowList(dividend),
   scenarios: z.array(scenario).max(10),
   merchantRules: merchantRulesSchema,
-  recurringTemplates: recurringTemplatesSchema,
 });
-// Exports written before the card map was removed carry this section; it is
-// accepted and discarded so those backups still restore.
-const legacyCardMapData = z.strictObject({
+// Exports written before the card map and recurring templates were removed
+// carry those sections; they are accepted and discarded so those backups
+// still restore.
+const legacyRecurringData = z.strictObject({
   ...currentData.shape,
+  recurringTemplates: z.array(z.unknown()).max(50).optional(),
+});
+const legacyCardMapData = z.strictObject({
+  ...legacyRecurringData.shape,
   cardMap: z.array(z.unknown()).max(1000).optional(),
 });
 
@@ -266,13 +269,13 @@ export const exportEnvelopeSchema = z.discriminatedUnion('version', [
     version: z.literal(5),
     app: z.literal('fynfo'),
     exportedAt: timestamp,
-    data: currentData,
+    data: legacyRecurringData,
   }),
   z.strictObject({
     version: z.literal(6),
     app: z.literal('fynfo'),
     exportedAt: timestamp,
-    data: currentData,
+    data: legacyRecurringData,
   }),
   z.strictObject({
     version: z.literal(7),
@@ -350,8 +353,6 @@ export function parseExportJson(content: string): ExportParseResult {
   const dividends = 'dividends' in data ? data.dividends : [];
   const scenarios = 'scenarios' in data ? data.scenarios : [];
   const merchantRules = 'merchantRules' in data ? data.merchantRules : [];
-  const recurringTemplates =
-    'recurringTemplates' in data ? data.recurringTemplates : [];
   const counts: ExportReviewSummary['counts'] = {
     profile: data.profile === null ? 0 : 1,
     snapshots: data.snapshots.length,
@@ -363,7 +364,6 @@ export function parseExportJson(content: string): ExportParseResult {
     plannerSettings: data.plannerSettings === null ? 0 : 1,
     scenarios: version < 3 ? null : scenarios.length,
     merchantRules: version < 4 ? null : merchantRules.length,
-    recurringTemplates: version < 5 ? null : recurringTemplates.length,
   };
   const rows =
     Object.values(counts).reduce<number>(
@@ -371,13 +371,12 @@ export function parseExportJson(content: string): ExportParseResult {
       0
     ) +
     data.snapshots.reduce((sum, row) => sum + row.entries.length, 0) +
-    data.expenses.reduce((sum, row) => sum + row.splits.length, 0) +
-    recurringTemplates.reduce((sum, row) => sum + row.occurrences.length, 0);
+    data.expenses.reduce((sum, row) => sum + row.splits.length, 0);
   if (rows > EXPORT_REVIEW_MAX_ROWS)
     return {
       ok: false,
       error:
-        'This file exceeds the 10,000-row local review limit, including nested entries, splits and occurrence history. The original file is unchanged.',
+        'This file exceeds the 10,000-row local review limit, including nested entries and splits. The original file is unchanged.',
     };
   const duplicateDomains = [
     ['Snapshots', data.snapshots.map((row) => row.id)],
@@ -403,7 +402,6 @@ export function parseExportJson(content: string): ExportParseResult {
   if (version === 1) warnings.push(EXPORT_REVIEW_WARNINGS.dividends);
   if (version < 3) warnings.push(EXPORT_REVIEW_WARNINGS.scenarios);
   if (version < 4) warnings.push(EXPORT_REVIEW_WARNINGS.merchantRules);
-  if (version < 5) warnings.push(EXPORT_REVIEW_WARNINGS.recurringTemplates);
   return {
     ok: true,
     summary: { version, exportedAt, counts, warnings },

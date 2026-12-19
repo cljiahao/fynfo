@@ -8,7 +8,6 @@ import {
   OwedSummary,
   useExpenses,
 } from '@/features/expenses';
-import { RecurringReview } from '@/features/recurring-expenses';
 import { ExpensesSkeleton } from './expenses-skeleton';
 
 export default function ExpensesPage() {
@@ -31,7 +30,6 @@ export default function ExpensesPage() {
             <OwedSummary expenses={expenses ?? []} />
           </div>
         }
-        recurring={<RecurringReview />}
       />
     </div>
   );

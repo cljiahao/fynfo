@@ -378,12 +378,7 @@ it('uses the activation day rather than a mounted date across local midnight', a
 });
 
 it('opens Spending first and preserves Quick add while Transactions shows only history', () => {
-  render(
-    <ExpenseEntry
-      overview={<p>Spending overview</p>}
-      recurring={<p>Recurring templates</p>}
-    />
-  );
+  render(<ExpenseEntry overview={<p>Spending overview</p>} />);
   expect(screen.getByRole('button', { name: 'Spending' })).toHaveAttribute(
     'aria-pressed',
     'true'
@@ -405,8 +400,9 @@ it('opens Spending first and preserves Quick add while Transactions shows only h
     'Preserved draft'
   );
   fireEvent.click(screen.getByRole('button', { name: 'Import statement' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
-  expect(screen.getByText('Recurring templates')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Recurring' })
+  ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Spending' }));
   expect(screen.getByRole('button', { name: 'Choose bank PDF' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Quick add' }));
