@@ -2,6 +2,9 @@ export { getPlannerSettings } from './actions/planner-actions';
 export { getScenarios } from './actions/scenario-actions';
 export { getSnapshots } from './actions/snapshot-actions';
 export * from './components';
+export { FreedomAssumptionsForm } from './components/freedom-assumptions-form';
+export { PlannerSettingsSheet } from './components/planner-settings-sheet';
+export type { PlannerSettingsValues } from './components/planner-settings-sheet';
 export {
   CATEGORY_LABELS,
   DEFAULT_EMERGENCY_MONTHS,
@@ -13,7 +16,11 @@ export {
 } from './constants';
 export * from './hooks';
 export { useExpensesOverride } from './hooks/use-expenses-override';
-export { computeExpenseDriftPct } from './hooks/use-freedom-inputs';
+export {
+  computeExpenseDriftPct,
+  useFreedomAssumptions,
+} from './hooks/use-freedom-inputs';
+export { useUpsertPlannerSettings } from './hooks/use-planner-settings';
 export {
   calculateMoMChange,
   calculateTotal,
@@ -51,6 +58,7 @@ export type {
   PersonalReserves,
   PersonalSurplusInput,
 } from './lib/personal-surplus';
+export { DEFAULT_PLANNER_SETTINGS } from './lib/planner-figures';
 export {
   calcRecentAvgExpense,
   computeSalaryPlan,

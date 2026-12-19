@@ -42,8 +42,11 @@ it('exposes account destinations and clears financial cache before logout teardo
   expect(screen.getByText('Fixture Owner')).toBeTruthy();
   expect(screen.getByText('owner@example.test')).toBeTruthy();
   expect(
-    screen.getByRole('menuitem', { name: 'Profile' }).getAttribute('href')
-  ).toBe('/dashboard/profile');
+    screen.getByRole('menuitem', { name: 'Settings' }).getAttribute('href')
+  ).toBe('/dashboard/settings');
+  expect(screen.queryByRole('menuitem', { name: 'Profile' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'API callers' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'FAQ' })).toBeNull();
   fireEvent.click(logout);
   expect(client.getQueryData(['snapshots'])).toBeUndefined();
   expect(fetch).toHaveBeenCalledWith(

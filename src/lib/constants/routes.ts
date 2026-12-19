@@ -13,6 +13,7 @@ export const PAGE_ROUTES = {
   PROFILE: '/dashboard/profile',
   INVESTMENTS: '/dashboard/investments',
   API_CALLERS: '/dashboard/settings/api-callers',
+  SETTINGS: '/dashboard/settings',
 } as const;
 
 export const API_ROUTES = {
