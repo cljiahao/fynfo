@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { PlannerSection } from '@/app/dashboard/settings/_sections/planner-section';
 import { TaxReliefsSection } from '@/app/dashboard/settings/_sections/tax-reliefs-section';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { StrictMode, type ReactElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
-  mutate: vi.fn(),
   mutateAsync: vi.fn().mockResolvedValue(undefined),
   settings: { data: undefined as unknown, isError: false, isPending: false },
   onChange: undefined as ((p: object) => void) | undefined,
@@ -38,8 +43,8 @@ vi.mock('@/features/assets', () => ({
   },
   usePlannerSettings: () => h.settings,
   useUpsertPlannerSettings: () => ({
-    mutate: h.mutate,
     mutateAsync: h.mutateAsync,
+    isPending: false,
   }),
   useFreedomAssumptions: () => ({ assumptions: {} }),
   PlannerSettingsSheet: (p: { onChange: (x: object) => void }) => {
@@ -65,7 +70,14 @@ const saved = {
   tithePct: 10,
   allowanceEnabled: false,
   allowancePct: 5,
+  householdHorizonMonths: 24,
+  expenseBufferPct: 5,
+  freedomRealReturnPct: 3,
+  freedomWithdrawalRatePct: 4,
   freedomTargetYear: 2045,
+  dividendSpendThresholdPct: 2,
+  dividendSpendSharePct: 50,
+  insurancePct: 3,
 };
 const freedom = {
   realReturnPct: 4,
@@ -75,8 +87,8 @@ const freedom = {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  h.mutate.mockClear();
-  h.mutateAsync.mockClear();
+  h.mutateAsync.mockReset();
+  h.mutateAsync.mockResolvedValue(undefined);
   h.canReveal = true;
   h.epoch = 0;
   h.settings = { data: saved, isError: false, isPending: false };
@@ -86,95 +98,103 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const saveButton = () => screen.getByRole('button', { name: 'Save' });
+
 it.each([
   ['plain', (ui: ReactElement) => ui],
   ['StrictMode', (ui: ReactElement) => <StrictMode>{ui}</StrictMode>],
-])('does not save on first render or an idle unmount (%s)', (_name, wrap) => {
+])('does not save on render, timers or unmount (%s)', (_name, wrap) => {
   const view = render(wrap(<PlannerSection />));
   act(() => void vi.advanceTimersByTime(5000));
   view.unmount();
-  expect(h.mutate).not.toHaveBeenCalled();
   expect(h.mutateAsync).not.toHaveBeenCalled();
 });
 
-it('debounces a planner edit and keeps stored freedom fields', () => {
+it('starts with Save disabled and no timer-driven save after an edit', () => {
   render(<PlannerSection />);
+  expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
   act(() => h.onChange?.({ emergencyMonths: 9 }));
-  expect(h.mutate).not.toHaveBeenCalled();
-  act(() => void vi.advanceTimersByTime(800));
-  expect(h.mutate).toHaveBeenCalledOnce();
-  expect(h.mutate).toHaveBeenCalledWith(
-    expect.objectContaining({ emergencyMonths: 9, freedomTargetYear: 2045 })
-  );
+  act(() => void vi.advanceTimersByTime(5000));
+  expect(h.mutateAsync).not.toHaveBeenCalled();
+  expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
 });
 
-it('does not save when the amounts were hidden before the timer fired', () => {
+it('sends one upsert with the full row on Save', async () => {
+  render(<PlannerSection />);
+  act(() => h.onChange?.({ emergencyMonths: 9 }));
+  await act(async () => {
+    fireEvent.click(saveButton());
+  });
+  expect(h.mutateAsync).toHaveBeenCalledOnce();
+  expect(h.mutateAsync).toHaveBeenCalledWith({
+    ...saved,
+    emergencyMonths: 9,
+  });
+  expect(screen.getByText('Saved')).toBeTruthy();
+});
+
+it('shows an error, keeps the edits and retries after a failed save', async () => {
+  h.mutateAsync.mockRejectedValueOnce(new Error('boom'));
+  render(<PlannerSection />);
+  act(() => h.onChange?.({ emergencyMonths: 9 }));
+  await act(async () => {
+    fireEvent.click(saveButton());
+  });
+  expect(
+    screen.getByText(/Could not save\. Your changes are kept/)
+  ).toBeTruthy();
+  expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
+  await act(async () => {
+    fireEvent.click(saveButton());
+  });
+  expect(h.mutateAsync).toHaveBeenCalledTimes(2);
+  expect(h.mutateAsync).toHaveBeenLastCalledWith(
+    expect.objectContaining({ emergencyMonths: 9 })
+  );
+  expect(screen.queryByText(/Could not save\. Your changes/)).toBeNull();
+});
+
+it('disables Save while amounts are hidden', () => {
   render(<PlannerSection />);
   act(() => h.onChange?.({ emergencyMonths: 9 }));
   h.canReveal = false;
-  act(() => void vi.advanceTimersByTime(800));
-  expect(h.mutate).not.toHaveBeenCalled();
+  act(() => h.onChange?.({ warChestMonths: 7 }));
+  expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
 });
 
-it('does not save when the hide epoch changed before the timer fired', () => {
+it('does not send when the hide epoch changed after the edit', async () => {
   render(<PlannerSection />);
   act(() => h.onChange?.({ emergencyMonths: 9 }));
   h.epoch = 1;
-  act(() => void vi.advanceTimersByTime(800));
-  expect(h.mutate).not.toHaveBeenCalled();
+  await act(async () => {
+    fireEvent.click(saveButton());
+  });
+  expect(h.mutateAsync).not.toHaveBeenCalled();
 });
 
-it('flushes the pending edit on unmount with the full payload', () => {
-  const view = render(<PlannerSection />);
-  act(() => h.onChange?.({ emergencyMonths: 9 }));
-  view.unmount();
-  expect(h.mutate).toHaveBeenCalledOnce();
-  expect(h.mutate).toHaveBeenCalledWith(
-    expect.objectContaining({ emergencyMonths: 9, freedomTargetYear: 2045 })
-  );
-});
-
-it('does not flush on unmount while hidden', () => {
-  const view = render(<PlannerSection />);
-  act(() => h.onChange?.({ emergencyMonths: 9 }));
-  h.canReveal = false;
-  view.unmount();
-  expect(h.mutate).not.toHaveBeenCalled();
-});
-
-it('saves a pending planner edit and the freedom values in one upsert', async () => {
+it('blocks the freedom form while the planner is dirty, then saves one row', async () => {
   render(<PlannerSection />);
+  expect(screen.queryByText('Save planner changes first')).toBeNull();
   act(() => h.onChange?.({ emergencyMonths: 9 }));
+  expect(screen.getByText('Save planner changes first')).toBeTruthy();
+  expect(
+    (screen.getByText('freedom').closest('fieldset') as HTMLFieldSetElement)
+      .disabled
+  ).toBe(true);
+  await act(async () => {
+    fireEvent.click(saveButton());
+  });
+  expect(screen.queryByText('Save planner changes first')).toBeNull();
   await act(async () => {
     await h.onSave?.(freedom);
   });
-  expect(h.mutateAsync).toHaveBeenCalledOnce();
-  expect(h.mutateAsync).toHaveBeenCalledWith(
-    expect.objectContaining({
-      emergencyMonths: 9,
-      freedomRealReturnPct: 4,
-      freedomWithdrawalRatePct: 3.5,
-      freedomTargetYear: 2050,
-    })
-  );
-  act(() => void vi.advanceTimersByTime(2000));
-  expect(h.mutate).not.toHaveBeenCalled();
-});
-
-it('keeps freedom values saved earlier when a later planner edit saves', async () => {
-  render(<PlannerSection />);
-  await act(async () => {
-    await h.onSave?.(freedom);
+  expect(h.mutateAsync).toHaveBeenLastCalledWith({
+    ...saved,
+    freedomRealReturnPct: 4,
+    freedomWithdrawalRatePct: 3.5,
+    freedomTargetYear: 2050,
   });
-  act(() => h.onChange?.({ warChestMonths: 12 }));
-  act(() => void vi.advanceTimersByTime(800));
-  expect(h.mutate).toHaveBeenCalledWith(
-    expect.objectContaining({
-      warChestMonths: 12,
-      freedomRealReturnPct: 4,
-      freedomTargetYear: 2050,
-    })
-  );
 });
 
 it('keeps the editor when a background refetch fails', () => {
