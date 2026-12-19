@@ -28,7 +28,25 @@ export function TaxReliefsSection() {
         <p className="text-muted-foreground">
           Reliefs and deductions feed your tax estimate on the Salary page.
         </p>
-        {stats.profileState === 'ready' && stats.estSummary ? (
+        {stats.profileState === 'loading' ||
+        (stats.profileState === 'ready' && stats.reliefState === 'loading') ? (
+          <p className="text-muted-foreground">Loading your tax profile…</p>
+        ) : stats.profileState === 'error' ||
+          (stats.profileState === 'ready' && stats.reliefState === 'error') ? (
+          <p role="alert" className="text-destructive">
+            Could not load your tax profile.
+          </p>
+        ) : stats.profileState === 'incomplete' ? (
+          <p>
+            Complete your profile first.{' '}
+            <Link
+              href={`${PAGE_ROUTES.SETTINGS}?section=profile`}
+              className="text-primary font-medium underline-offset-4 hover:underline"
+            >
+              Go to Profile
+            </Link>
+          </p>
+        ) : (
           <>
             {hidden && (
               <p className="text-muted-foreground">
@@ -47,27 +65,14 @@ export function TaxReliefsSection() {
             <TaxReliefsDialog
               open={open}
               onOpenChange={setOpen}
-              earnedIncomeRelief={stats.estSummary.earnedIncomeRelief}
-              nsmanRelief={stats.estSummary.nsmanRelief}
-              isNonResident={stats.estSummary.isNonResident}
+              earnedIncomeRelief={stats.estSummary?.earnedIncomeRelief ?? 0}
+              nsmanRelief={stats.estSummary?.nsmanRelief ?? 0}
+              isNonResident={
+                stats.estSummary?.isNonResident ??
+                stats.taxProfile.residencyStatus === 'non_resident'
+              }
             />
           </>
-        ) : stats.profileState === 'loading' ? (
-          <p className="text-muted-foreground">Loading your tax profileâ€¦</p>
-        ) : stats.profileState === 'error' ? (
-          <p role="alert" className="text-destructive">
-            Could not load your tax profile.
-          </p>
-        ) : (
-          <p>
-            Complete your profile first.{' '}
-            <Link
-              href={`${PAGE_ROUTES.SETTINGS}?section=profile`}
-              className="text-primary font-medium underline-offset-4 hover:underline"
-            >
-              Go to Profile
-            </Link>
-          </p>
         )}
       </CardContent>
     </Card>
