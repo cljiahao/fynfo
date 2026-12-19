@@ -33,7 +33,7 @@ constitution_overrides: # SOFT only; HARD requires governance/ spec first
 
 Fynfo has grown feature by feature into seven top-level nav items, an avatar menu with Profile, API callers and FAQ, and about 20 tabs and sub-views. A new user cannot tell where to start or where a number lives. The same data shows in several places: investments in Assets, Equity, the dashboard Investments tab and `/dashboard/investments`; dividends in Equity and the dashboard; snapshot entry at `/dashboard/entry` and in Assets; salary and savings figures feed the dashboard planner, the Assets planner and the Household overview. Expenses can be added three ways (quick add, capture page, PDF import) with no single front door. Settings are scattered over six places (recurring, card map, planner settings sheet, freedom assumptions, tax reliefs dialog, household member name) plus Profile and API callers.
 
-Goal: a first-time user thinks "this is super easy and simple, and looks clean". Concretely: four nav items, one Add control per page, no page with more than one row of tabs, one Settings page, and every old URL still works.
+Goal: a first-time user thinks "this is super easy and simple, and looks clean". Concretely: four nav items, one Add control per page plus a global Add on Home, no page with more than one row of tabs, one Settings page, and every old URL still works.
 
 This is an umbrella spec. It decides keep / merge / move / cut for every page and element, defines the target IA, and schedules child slices 222a to 222f. Each slice lands as its own commit batch.
 
@@ -64,18 +64,18 @@ K keep, M merge into target, V move to target, X cut. Targets use the new IA nam
 
 ### Dashboard (`/dashboard`) and Entry (`/dashboard/entry`)
 
-| Page / area | Element                                        | Decision | Target                                                  | Reason                                            |
-| ----------- | ---------------------------------------------- | -------- | ------------------------------------------------------- | ------------------------------------------------- |
-| Dashboard   | Tabs Overview / Investments / Review month     | X        | Home, single scroll                                     | Three tabs hide the core numbers.                 |
-| Overview    | LatestRecords (assets, salary, expenses cards) | K        | Home stat cards (net worth, income, month spend)        | Core glance, trimmed to three.                    |
-| Overview    | SalaryPlanner                                  | M        | Wealth > Overview "Monthly plan"                        | Allocation planning, not a glance.                |
-| Overview    | FreedomCard                                    | K        | Home                                                    | The single motivating number.                     |
-| Overview    | FirstRecordPrompt (only when no trades)        | M        | Home onboarding checklist (222f)                        | Checklist covers snapshot, salary, first expense. |
-| Investments | InvestmentBreakdown, InvestmentAllocation      | M        | Wealth > Overview "Monthly plan"                        | Duplicates the Assets planner; one planner only.  |
-| Investments | DividendSummary                                | M        | Wealth > Dividends                                      | Dividends live in one place.                      |
-| Review      | MonthlyReview                                  | M        | Home card "Review last month" (opens a sheet)           | Keep the feature, drop the tab.                   |
-| Header      | "Add Snapshot" button                          | M        | Home single Add menu (snapshot, expense, salary, trade) | One Add control instead of one per page.          |
-| Entry       | Snapshot form page                             | M        | Dialog on Wealth, opened from Home Add menu             | One record form needs no route; route redirects.  |
+| Page / area | Element                                        | Decision | Target                                            | Reason                                            |
+| ----------- | ---------------------------------------------- | -------- | ------------------------------------------------- | ------------------------------------------------- |
+| Dashboard   | Tabs Overview / Investments / Review month     | X        | Home, single scroll                               | Three tabs hide the core numbers.                 |
+| Overview    | LatestRecords (assets, salary, expenses cards) | K        | Home stat cards (net worth, income, month spend)  | Core glance, trimmed to three.                    |
+| Overview    | SalaryPlanner                                  | M        | Wealth > Overview "Monthly plan"                  | Allocation planning, not a glance.                |
+| Overview    | FreedomCard                                    | K        | Home                                              | The single motivating number.                     |
+| Overview    | FirstRecordPrompt (only when no trades)        | M        | Home onboarding checklist (222f)                  | Checklist covers snapshot, salary, first expense. |
+| Investments | InvestmentBreakdown, InvestmentAllocation      | M        | Wealth > Overview "Monthly plan"                  | Duplicates the Assets planner; one planner only.  |
+| Investments | DividendSummary                                | M        | Wealth > Dividends                                | Dividends live in one place.                      |
+| Review      | MonthlyReview                                  | M        | Home card "Review last month" (opens a sheet)     | Keep the feature, drop the tab.                   |
+| Header      | "Add Snapshot" button                          | M        | Home Add menu, plus a contextual Add on each page | Global Add on Home; one Add per page.             |
+| Entry       | Snapshot form page                             | M        | Dialog on Wealth, opened from Home Add menu       | One record form needs no route; route redirects.  |
 
 ### Assets (`/dashboard/assets`) and Equity (`/dashboard/equity`)
 
@@ -169,10 +169,10 @@ New routes are canonical. Old routes redirect (server `redirect()` in the old pa
 
 Mobile first at 375px: single column, no horizontal scroll, tables use their existing stacked rows, at most one `PageViews` row of up to four short labels.
 
-- **Home**: header + one Add menu (Snapshot, Expense, Salary, Trade). Three stat cards (Net worth, This month's spending, Income this month). FreedomCard. "Review last month" card. Onboarding checklist on top until done. No tabs.
-- **Spending**: header + Add expense menu (Manual, Import statement, Apple Pay). Month chart, OwedSummary only when non-zero, anomaly banner when relevant, "N recurring due" notice linking to Settings. Transactions table with the existing toolbar.
-- **Wealth**: Add menu (Snapshot, Trade). Tabs: Overview (summary cards, net-worth chart, category breakdown, collapsed "Monthly plan"), Holdings & trades, Dividends, History.
-- **Income**: header + Add record. Summary cards and salary chart, Records table, collapsible "Tax & CPF". No tabs.
+- **Home**: header + Add menu (Snapshot, Expense, Salary, Trade); this is the global Add, and each other page also has its own contextual Add. Three stat cards (Net worth, This month's spending, Income this month). FreedomCard. "Review last month" card. Onboarding checklist on top until done. No tabs.
+- **Spending**: header + contextual Add expense menu (Manual, Import statement, Apple Pay). Month chart, OwedSummary only when non-zero, anomaly banner when relevant, "N recurring due" notice linking to Settings. Transactions table with the existing toolbar.
+- **Wealth**: contextual Add menu (Snapshot, Trade). Tabs: Overview (summary cards, net-worth chart, category breakdown, collapsed "Monthly plan"), Holdings & trades, Dividends, History.
+- **Income**: header + contextual Add record button. Summary cards and salary chart, Records table, collapsible "Tax & CPF". No tabs.
 - **Household**: unchanged pages; nav item shown when the household query returns a household.
 - **Settings**: section list on desktop, stacked sections on mobile, deep-linkable with `?section=`. Sections: Profile; Spending rules (recurring, card map, merchant rules); Planner assumptions (planner settings, freedom assumptions); Tax reliefs; Household (create/join, member name); Data (export/backup); Advanced (API callers, Journal timeline); Help (FAQ link).
 
@@ -188,18 +188,18 @@ Home shows a checklist card while any of three are missing: first snapshot, firs
 
 ## Solution shape
 
-Six ordered slices. Each is shippable and green on its own. File ownership does not overlap; `routes.ts` and the navbar are append-only for later slices.
+Six ordered slices. Each is shippable and green on its own. Slices run strictly in the order a to f, never in parallel, so the shared `routes.ts` is safe: each slice only adds its own key, and only 222f removes keys. File ownership does not overlap, except that 222a creates the Spending rules section file and hands it to 222e.
 
-| Slice                                | Scope                                                                                                                                                                              | Files owned                                                                                                                                                                                                                                                                              |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 222a Settings + avatar               | New Settings page with all sections; avatar menu becomes Settings / theme / logout; profile, api-callers and investments routes redirect. Components are re-hosted, not rewritten. | `src/app/dashboard/settings/**`, `src/app/dashboard/profile/page.tsx`, `src/app/dashboard/investments/page.tsx`, `src/components/layout/user-menu-dropdown.tsx`, `src/lib/constants/routes.ts` (adds `SETTINGS`), `src/features/profile/**`, `src/features/investment-api/index.ts`      |
-| 222b Home                            | Tab-less Home, stat cards, FreedomCard, review card, Add menu; `/dashboard/entry` becomes a redirect. Planner and Investments tab content leave Home.                              | `src/app/dashboard/(overview)/**`, `src/app/dashboard/entry/**`, `src/features/overview/**`, `src/features/review/**`                                                                                                                                                                    |
-| 222c Wealth                          | `/dashboard/wealth` with four tabs; absorbs assets, equity, planner disclosure, dividend summary; old routes redirect.                                                             | `src/app/dashboard/wealth/**` (new), `src/app/dashboard/assets/**`, `src/app/dashboard/equity/**`, `src/features/assets/**` (except `first-record-prompt.tsx`), `src/features/equity/**`, `routes.ts` (adds `WEALTH`)                                                                    |
-| 222d Income                          | `/dashboard/income` with chart and Tax & CPF inline; `salary` redirects.                                                                                                           | `src/app/dashboard/income/**` (new), `src/app/dashboard/salary/**`, `src/features/salary/**`, `routes.ts` (adds `INCOME`)                                                                                                                                                                |
-| 222e Spending (after spec 221 ships) | `/dashboard/spending`, Transactions-first, Add expense menu; recurring, card map and merchant rules re-hosted in the Settings sections from 222a. Capture flow untouched.          | `src/app/dashboard/spending/**` (new), `src/app/dashboard/expenses/page.tsx`, `src/features/expenses/components/{expense-entry,expense-chart,owed-summary,card-map-settings}.tsx`, `src/features/recurring-expenses/**`, `src/features/merchant-rules/**`, `routes.ts` (adds `SPENDING`) |
-| 222f Nav + onboarding                | Final four-item nav with conditional Household; onboarding checklist; remove dead route keys and `FirstRecordPrompt`.                                                              | `src/components/layout/dashboard-navbar.tsx`, `src/features/onboarding/**` (new), `src/features/assets/components/first-record-prompt.tsx`, `routes.ts` (cleanup), docs                                                                                                                  |
+| Slice                                | Scope                                                                                                                                                                                                                                                                                               | Files owned                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 222a Settings + avatar               | New Settings page with every section; avatar menu becomes Settings / theme / logout; profile, api-callers and investments routes redirect. The Spending rules section ships as a placeholder that links to the current Expenses page; 222e fills it. Other components are re-hosted, not rewritten. | `src/app/dashboard/settings/**`, `src/app/dashboard/profile/page.tsx`, `src/app/dashboard/investments/page.tsx`, `src/components/layout/user-menu-dropdown.tsx`, `routes.ts` (adds `SETTINGS`), `src/features/profile/**`, `src/features/investment-api/index.ts`                                                                                                              |
+| 222b Wealth                          | `/dashboard/wealth` with four tabs and a contextual Add menu (Snapshot, Trade); snapshot form becomes a dialog opened by `?add=snapshot`; absorbs assets, equity, planner disclosure, dividend summary. Old `assets`, `equity` and `entry` routes redirect.                                         | `src/app/dashboard/wealth/**` (new), `src/app/dashboard/assets/**`, `src/app/dashboard/equity/**`, `src/app/dashboard/entry/**`, `src/features/assets/**` (except `first-record-prompt.tsx`), `src/features/equity/**`, `routes.ts` (adds `WEALTH`)                                                                                                                            |
+| 222c Home                            | Tab-less Home, stat cards, FreedomCard, review card, Home Add menu (Snapshot to Wealth, Trade to Wealth, Salary and Expense to their current pages via `?add=`; 222d and 222e redirects forward them). Planner and Investments tab content leave Home.                                              | `src/app/dashboard/(overview)/**`, `src/features/overview/**`, `src/features/review/**`                                                                                                                                                                                                                                                                                        |
+| 222d Income                          | `/dashboard/income` with chart, Tax & CPF inline and a contextual Add record button; `salary` redirects and honors `?add=`.                                                                                                                                                                         | `src/app/dashboard/income/**` (new), `src/app/dashboard/salary/**`, `src/features/salary/**`, `routes.ts` (adds `INCOME`)                                                                                                                                                                                                                                                      |
+| 222e Spending (after spec 221 ships) | `/dashboard/spending`, Transactions-first, contextual Add expense menu; `expenses` redirects and honors `?add=`. Fills the Settings > Spending rules placeholder from 222a with recurring, card map and merchant rules. Capture flow untouched.                                                     | `src/app/dashboard/spending/**` (new), `src/app/dashboard/expenses/page.tsx`, `src/app/dashboard/settings/` Spending rules section file only (handed over by 222a), `src/features/expenses/components/{expense-entry,expense-chart,owed-summary,card-map-settings}.tsx`, `src/features/recurring-expenses/**`, `src/features/merchant-rules/**`, `routes.ts` (adds `SPENDING`) |
+| 222f Nav + onboarding                | Final four-item nav with conditional Household; onboarding checklist; remove dead route keys and `FirstRecordPrompt`.                                                                                                                                                                               | `src/components/layout/dashboard-navbar.tsx`, `src/features/onboarding/**` (new), `src/features/assets/components/first-record-prompt.tsx`, `routes.ts` (cleanup), docs                                                                                                                                                                                                        |
 
-Until 222f the nav keeps its seven items; their hrefs resolve through the redirects, so slices a to e never edit the navbar.
+Until 222f the nav keeps its seven items; their hrefs resolve through the redirects, so slices a to e never edit the navbar. Wealth ships before Home so every Home link and redirect target already exists.
 
 Not touched by any slice: `src/features/expenses/components/{capture-confirm,expense-quick-add,capture-queue-panel,capture-copy-link,capture-shortcut-help}.tsx`, capture lib and actions (spec 221), `src/app/dashboard/expenses/capture/**`, household routes and components, admin. No data model change, no migration, no encryption-touching path.
 
@@ -216,9 +216,10 @@ Not touched by any slice: `src/features/expenses/components/{capture-confirm,exp
 
 - [ ] Per slice: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green (`/next-verify`).
 - [ ] Redirect tests: every old route in the route map redirects to its target including `?view=` params; `/dashboard/expenses/capture` is unchanged and renders.
+- [ ] Slices ship in order a to f; each slice only adds its own `routes.ts` key.
 - [ ] Component tests: Settings renders each section and honors `?section=`; Home has no tabs and shows the checklist only when data is missing; Household nav item hidden with no household and shown with one.
 - [ ] Moved components keep their existing tests (import updates only).
-- [ ] No page has more than one tab row or more than one primary Add control.
+- [ ] No page has more than one tab row or more than one Add control of its own (Home: the global menu; other pages: their contextual one).
 - [ ] Manual (owner, per slice, 375px and desktop): every moved item reachable within two clicks; empty account sees the checklist, populated account does not.
 - [ ] No new `any`, `console.log`, `eslint-disable`; no new dependency.
 - [ ] Spec hash matches at impl PR time.
@@ -230,13 +231,19 @@ Not touched by any slice: `src/features/expenses/components/{capture-confirm,exp
 - **Reversibility**: each slice is pure UI and routing and reverts with one `git revert`; old route keys stay in `PAGE_ROUTES` until 222f.
 - **Backout plan**: revert the offending slice commit, which removes its redirects with it. No migration to roll back.
 
+## Resolved decisions
+
+Answered by Clarence on 2026-12-19 ("Agree with all"):
+
+1. Journal timeline moves to Settings > Advanced.
+2. Both a global Add menu on Home and a contextual Add on each page (Wealth: snapshot/trade; Income: salary record; Spending: Add expense menu).
+3. Monthly plan is collapsed by default on Wealth.
+4. Household nav item is hidden until the user has a household.
+5. Names are Wealth and Income.
+6. Recurring expenses live in Settings > Spending rules, with a "recurring due" notice on Spending.
+7. Review month stays as a Home card.
+8. Onboarding checklist dismissal is stored in `localStorage` (per device), no migration.
+
 ## Open questions
 
-- [ ] Q: Is the Journal timeline (`/dashboard/investments`) used regularly? If yes, make it a Wealth tab instead of Settings > Advanced? — Owner: Clarence — A:
-- [ ] Q: Is one Home Add menu enough, or keep per-page Add buttons too? — Owner: Clarence — A:
-- [ ] Q: Is a collapsed "Monthly plan" on Wealth acceptable, or do you use the planner often enough that it should stay open or be its own tab? — Owner: Clarence — A:
-- [ ] Q: Hide the Household nav item until a household exists (discovery via Settings only), or always show it? — Owner: Clarence — A:
-- [ ] Q: Names "Wealth" and "Income" versus keeping "Assets" and "Salary"? — Owner: Clarence — A:
-- [ ] Q: Do you use recurring expenses often enough that they should stay inside Spending instead of Settings? — Owner: Clarence — A:
-- [ ] Q: Is "Review month" used? Keep as a Home card (draft) or demote to Spending? — Owner: Clarence — A:
-- [ ] Q: Is a `localStorage` checklist dismissal acceptable (not synced across devices), given a stored flag would need a migration outside this spec? — Owner: Clarence — A:
+None.
