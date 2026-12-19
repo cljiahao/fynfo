@@ -636,6 +636,8 @@ it('accepts and ignores a legacy card map section in a version 7 export', () => 
   });
   expect(reviewExportJson(file([])).ok).toBe(true);
   expect(reviewExportJson(file('not a list')).ok).toBe(false);
+  expect(reviewExportJson(file(Array(50).fill(entry))).ok).toBe(true);
+  expect(reviewExportJson(file(Array(51).fill(entry))).ok).toBe(false);
   expect(
     reviewExportJson(JSON.stringify({ ...JSON.parse(file([])), version: 6 })).ok
   ).toBe(false);

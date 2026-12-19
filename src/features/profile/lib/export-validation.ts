@@ -228,7 +228,7 @@ const legacyRecurringData = z.strictObject({
 });
 const legacyCardMapData = z.strictObject({
   ...legacyRecurringData.shape,
-  cardMap: z.array(z.unknown()).max(1000).optional(),
+  cardMap: z.array(z.unknown()).max(50).optional(),
 });
 
 export const exportEnvelopeSchema = z.discriminatedUnion('version', [
