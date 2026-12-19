@@ -14,7 +14,9 @@ export function HouseholdSection() {
   const household = useHousehold();
 
   if (household.isPending) {
-    return <p className="text-muted-foreground text-sm">Loading household…</p>;
+    return (
+      <p className="text-muted-foreground text-sm">Loading household...</p>
+    );
   }
   if (!household.data) return <HouseholdSetup />;
 

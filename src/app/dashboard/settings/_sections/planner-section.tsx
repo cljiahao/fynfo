@@ -16,6 +16,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const SAVE_DELAY_MS = 800;
 
+type FreedomAssumptions = ReturnType<
+  typeof useFreedomAssumptions
+>['assumptions'];
+
 function valuesFrom(data: PlannerSettingsData): PlannerSettingsValues {
   const defaults = DEFAULT_PLANNER_SETTINGS;
   return {
@@ -53,57 +57,83 @@ function toPlannerData(
   };
 }
 
+interface Pending {
+  values: PlannerSettingsValues;
+  hideEpoch: number;
+}
+
 /**
- * Both editors write the same planner_settings row, so they share one pending
- * edit and read the latest saved row when it fires rather than when it was
- * scheduled.
+ * Both editors write the same planner_settings row, so every save is built
+ * from one latest-saved ref plus whatever planner edit is pending. A freedom
+ * save sends both in a single upsert so neither can overwrite the other.
  */
 function usePlannerAutosave(saved: PlannerSettingsData) {
   const { canReveal, getHideEpoch } = useAmountVisibility();
-  const { mutate } = useUpsertPlannerSettings();
+  const { mutate, mutateAsync } = useUpsertPlannerSettings();
   const savedRef = useRef(saved);
-  const pendingRef = useRef<PlannerSettingsValues | null>(null);
+  const pendingRef = useRef<Pending | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     savedRef.current = saved;
   }, [saved]);
 
-  const cancel = useCallback(() => {
+  const take = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    const pending = pendingRef.current;
     pendingRef.current = null;
+    return pending;
   }, []);
 
-  const flush = useCallback(() => {
-    const pending = pendingRef.current;
-    cancel();
-    if (pending && canReveal())
-      mutate(toPlannerData(savedRef.current, pending));
-  }, [cancel, canReveal, mutate]);
+  const send = useCallback(
+    (pending: Pending | null) => {
+      if (!pending || !canReveal() || getHideEpoch() !== pending.hideEpoch)
+        return;
+      const data = toPlannerData(savedRef.current, pending.values);
+      savedRef.current = data;
+      mutate(data);
+    },
+    [canReveal, getHideEpoch, mutate]
+  );
 
   const schedule = useCallback(
     (next: PlannerSettingsValues) => {
       if (!canReveal()) return;
-      const hideEpoch = getHideEpoch();
-      if (timer.current) clearTimeout(timer.current);
-      pendingRef.current = next;
-      timer.current = setTimeout(() => {
-        const pending = pendingRef.current;
-        cancel();
-        if (pending && canReveal() && getHideEpoch() === hideEpoch)
-          mutate(toPlannerData(savedRef.current, pending));
-      }, SAVE_DELAY_MS);
+      take();
+      pendingRef.current = { values: next, hideEpoch: getHideEpoch() };
+      timer.current = setTimeout(() => send(take()), SAVE_DELAY_MS);
     },
-    [cancel, canReveal, getHideEpoch, mutate]
+    [canReveal, getHideEpoch, send, take]
   );
 
-  const flushRef = useRef(flush);
-  useEffect(() => {
-    flushRef.current = flush;
-  }, [flush]);
-  useEffect(() => () => flushRef.current(), []);
+  const saveFreedom = useCallback(
+    async (next: FreedomAssumptions) => {
+      const pending = take();
+      const base =
+        pending && getHideEpoch() === pending.hideEpoch
+          ? toPlannerData(savedRef.current, pending.values)
+          : savedRef.current;
+      const data: PlannerSettingsData = {
+        ...base,
+        freedomRealReturnPct: next.realReturnPct,
+        freedomWithdrawalRatePct: next.withdrawalRatePct,
+        freedomTargetYear: next.targetYear,
+      };
+      savedRef.current = data;
+      await mutateAsync(data);
+    },
+    [getHideEpoch, mutateAsync, take]
+  );
 
-  return { schedule, flush };
+  const sendRef = useRef(send);
+  const takeRef = useRef(take);
+  useEffect(() => {
+    sendRef.current = send;
+    takeRef.current = take;
+  }, [send, take]);
+  useEffect(() => () => sendRef.current(takeRef.current()), []);
+
+  return { schedule, saveFreedom };
 }
 
 function PlannerSettingsEditor({
@@ -114,15 +144,14 @@ function PlannerSettingsEditor({
   schedule: (next: PlannerSettingsValues) => void;
 }) {
   const [values, setValues] = useState(() => valuesFrom(saved));
-  const isFirstRender = useRef(true);
+  const valuesRef = useRef(values);
 
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    schedule(values);
-  }, [values, schedule]);
+  const onChange = (patch: Partial<PlannerSettingsValues>) => {
+    const next = { ...valuesRef.current, ...patch };
+    valuesRef.current = next;
+    setValues(next);
+    schedule(next);
+  };
 
   return (
     <div className="space-y-2">
@@ -131,16 +160,18 @@ function PlannerSettingsEditor({
         Emergency fund, war chest, tithe, allowance and insurance. These shape
         your allocation estimate.
       </p>
-      <PlannerSettingsSheet
-        values={values}
-        onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-      />
+      <PlannerSettingsSheet values={values} onChange={onChange} />
     </div>
   );
 }
 
-function FreedomAssumptionsEditor({ flush }: { flush: () => void }) {
-  const { assumptions, save, isSaving } = useFreedomAssumptions();
+function FreedomAssumptionsEditor({
+  saveFreedom,
+}: {
+  saveFreedom: (next: FreedomAssumptions) => Promise<void>;
+}) {
+  const { assumptions } = useFreedomAssumptions();
+  const [isSaving, setIsSaving] = useState(false);
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-medium">Freedom projection</h3>
@@ -148,8 +179,12 @@ function FreedomAssumptionsEditor({ flush }: { flush: () => void }) {
         assumptions={assumptions}
         currentYear={new Date().getFullYear()}
         onSave={async (next) => {
-          flush();
-          await save(next);
+          setIsSaving(true);
+          try {
+            await saveFreedom(next);
+          } finally {
+            setIsSaving(false);
+          }
         }}
         isSaving={isSaving}
       />
@@ -158,11 +193,11 @@ function FreedomAssumptionsEditor({ flush }: { flush: () => void }) {
 }
 
 function PlannerEditors({ saved }: { saved: PlannerSettingsData }) {
-  const { schedule, flush } = usePlannerAutosave(saved);
+  const { schedule, saveFreedom } = usePlannerAutosave(saved);
   return (
     <>
       <PlannerSettingsEditor saved={saved} schedule={schedule} />
-      <FreedomAssumptionsEditor flush={flush} />
+      <FreedomAssumptionsEditor saveFreedom={saveFreedom} />
     </>
   );
 }
@@ -178,7 +213,7 @@ export function PlannerSection() {
             Could not load your planner settings. Reload to try again.
           </p>
         ) : settings.isPending ? (
-          <p className="text-muted-foreground text-sm">Loading settings…</p>
+          <p className="text-muted-foreground text-sm">Loading settings...</p>
         ) : (
           <PlannerEditors saved={settings.data ?? DEFAULT_PLANNER_SETTINGS} />
         )}

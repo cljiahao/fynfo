@@ -30,7 +30,7 @@ export function TaxReliefsSection() {
         </p>
         {stats.profileState === 'loading' ||
         (stats.profileState === 'ready' && stats.reliefState === 'loading') ? (
-          <p className="text-muted-foreground">Loading your tax profile…</p>
+          <p className="text-muted-foreground">Loading your tax profile...</p>
         ) : stats.profileState === 'error' ||
           (stats.profileState === 'ready' && stats.reliefState === 'error') ? (
           <p role="alert" className="text-destructive">
