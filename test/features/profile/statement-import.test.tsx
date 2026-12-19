@@ -269,7 +269,7 @@ it('offers one primary action per step and closes on Done after a confirmed save
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(window.confirm).not.toHaveBeenCalled();
 });
-it('flags a saved expense of another kind, skips it by default and never blocks Save', async () => {
+it('flags a saved expense of another kind, keeps it selected and never blocks Save', async () => {
   await setup();
   mocks.read.mockResolvedValue([savedMatch]);
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
@@ -281,12 +281,6 @@ it('flags a saved expense of another kind, skips it by default and never blocks 
     screen.getByText('2026-10-01 · invented market · SGD 12.30')
   ).toBeVisible();
   expect(screen.getByText('This row (#1)')).toBeVisible();
-  expect(screen.getByText(/0 selected/)).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Save both' }));
-  expect(screen.getByRole('button', { name: 'Save both' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
   expect(saveButton()).toBeEnabled();
   fireEvent.change(screen.getByLabelText('SGD billed amount'), {
     target: { value: '12.40' },
@@ -303,8 +297,9 @@ it('skips a flagged row reversibly and rechecks a row marked needs amend', async
   fireEvent.click(
     screen.getByRole('button', { name: 'Check 1 for duplicates' })
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Save both' }));
-  fireEvent.click(screen.getByRole('button', { name: "Don't save this row" }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: "Don't save this row" })
+  );
   expect(screen.getByText(/0 selected/)).toBeVisible();
   expect(
     screen.getByText('Skipped. Select the row again to bring it back.')
@@ -323,10 +318,10 @@ it('skips a flagged row reversibly and rechecks a row marked needs amend', async
   await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
   await waitFor(() =>
     expect(
-      screen.getByRole('button', { name: "Don't save this row" })
-    ).toHaveAttribute('aria-pressed', 'true')
+      screen.getByRole('button', { name: 'Edit this row' })
+    ).toHaveAttribute('aria-pressed', 'false')
   );
-  expect(screen.getByText(/0 selected/)).toBeVisible();
+  expect(saveButton()).toBeEnabled();
 });
 it('links statement-internal duplicates and clears the partner warning on skip without a read', async () => {
   mocks.extract.mockResolvedValue(
@@ -388,7 +383,7 @@ it('keeps Save available for the other rows while one is flagged', async () => {
     screen.getByRole('button', { name: 'Check 2 for duplicates' })
   );
   expect(
-    await screen.findByRole('button', { name: 'Save 1 expense' })
+    await screen.findByRole('button', { name: 'Save 2 expenses' })
   ).toBeEnabled();
 });
 it('failed duplicate read blocks saving and retains editable selected draft', async () => {
@@ -905,7 +900,7 @@ it('shows the chosen file name before extraction', async () => {
 it('reads saved expenses across the period and the match window', async () => {
   await setup();
   await selectAndCheck();
-  expect(mocks.read).toHaveBeenLastCalledWith('2026-09-28', '2026-11-03');
+  expect(mocks.read).toHaveBeenLastCalledWith('2026-09-24', '2026-11-07');
 });
 it('splits a row before saving it as a shared expense', async () => {
   await setup();

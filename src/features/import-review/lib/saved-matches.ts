@@ -20,7 +20,7 @@ export interface SavedMatchRow {
 const DAY_MS = 86_400_000;
 export const MATCH_WINDOW_DAYS = 3;
 // A capture that posted late is still worth a look, never an automatic skip.
-const CAPTURE_FLAG_WINDOW_DAYS = 7;
+export const CAPTURE_FLAG_WINDOW_DAYS = 7;
 export const OVERLAP_THRESHOLD = 0.5;
 const AMBIGUOUS_AMOUNT_ISSUE = 'Multiple amount columns are ambiguous';
 // Captures in the last days of a period often post on the next statement.
@@ -76,7 +76,8 @@ function autoMatch(saved: ExpenseData): AutoMatch {
 
 function flagged(
   saved: ExpenseData,
-  flag: SavedFlag['flag']
+  flag: SavedFlag['flag'],
+  defaultSkip = false
 ): SavedImportMatch {
   return {
     outcome: 'flag',
@@ -87,6 +88,7 @@ function flagged(
       item: saved.item,
       amount: saved.amount,
       flag,
+      defaultSkip,
     },
   };
 }
@@ -120,8 +122,15 @@ export function matchSavedExpenses(
         edges.push({ entry, order, saved: expense, gap });
     }
   });
-  // Array.sort is stable, so statement order breaks ties between equal gaps.
-  edges.sort((a, b) => a.gap - b.gap || a.order - b.order);
+  // Rows already saved or attempted claim their expense first at equal gaps,
+  // so an unattempted twin cannot take the one just imported. Array.sort is
+  // stable, so statement order breaks the remaining ties.
+  edges.sort(
+    (a, b) =>
+      a.gap - b.gap ||
+      Number(!!b.entry.claimOnly) - Number(!!a.entry.claimOnly) ||
+      a.order - b.order
+  );
 
   const rowsDone = new Set<string>();
   const savedUsed = new Set<string>();
@@ -129,6 +138,11 @@ export function matchSavedExpenses(
   for (const edge of edges) {
     const { entry, saved: expense, gap } = edge;
     if (rowsDone.has(entry.key) || savedUsed.has(expense.id)) continue;
+    if (entry.claimOnly) {
+      rowsDone.add(entry.key);
+      savedUsed.add(expense.id);
+      continue;
+    }
     const rivals = edges.filter(
       (other) =>
         other !== edge &&
@@ -150,17 +164,17 @@ export function matchSavedExpenses(
           ? { outcome: 'auto', match: autoMatch(expense) }
           : flagged(expense, 'check');
     } else if (classificationDiffers) {
-      result = flagged(expense, 'possible');
+      result = flagged(expense, 'possible', false);
     } else if (!tied || overlap >= OVERLAP_THRESHOLD) {
       result = { outcome: 'auto', match: autoMatch(expense) };
     } else {
-      result = flagged(expense, 'possible');
+      result = flagged(expense, 'possible', true);
     }
     rowsDone.add(entry.key);
     // A flagged tie leaves the saved expense free so each tied row is flagged.
     if (result.outcome === 'auto' || !tied) savedUsed.add(expense.id);
     else contested.add(expense.id);
-    if (!entry.claimOnly) results.set(entry.key, result);
+    results.set(entry.key, result);
   }
   return results;
 }
