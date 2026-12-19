@@ -42,7 +42,9 @@ export function FirstRecordPrompt() {
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild>
-          <Link href={PAGE_ROUTES.ENTRY}>Add your first snapshot</Link>
+          <Link href={`${PAGE_ROUTES.WEALTH}?add=snapshot`}>
+            Add your first snapshot
+          </Link>
         </Button>
         <Link
           href={PAGE_ROUTES.EXPENSES}

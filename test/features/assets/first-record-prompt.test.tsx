@@ -12,7 +12,7 @@ it('offers real record routes and remembers Skip across remounts in the tab', ()
     screen
       .getByRole('link', { name: 'Add your first snapshot' })
       .getAttribute('href')
-  ).toBe('/dashboard/entry');
+  ).toBe('/dashboard/wealth?add=snapshot');
   expect(
     screen
       .getByRole('link', { name: 'Start with an expense' })

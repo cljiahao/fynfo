@@ -199,7 +199,7 @@ export function LatestRecords({
     {
       label: 'Total Assets',
       state: assetsState,
-      href: PAGE_ROUTES.ASSETS,
+      href: PAGE_ROUTES.WEALTH,
       source: 'assets',
       retry: retryAssets,
       value: assets

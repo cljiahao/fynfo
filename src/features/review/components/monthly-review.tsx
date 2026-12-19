@@ -171,7 +171,7 @@ export function MonthlyReview() {
                   <li>
                     <Link
                       className="underline underline-offset-4"
-                      href={PAGE_ROUTES.ASSETS}
+                      href={`${PAGE_ROUTES.WEALTH}?view=history`}
                     >
                       Review month-end balances
                     </Link>
