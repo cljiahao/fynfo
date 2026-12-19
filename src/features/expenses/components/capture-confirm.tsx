@@ -88,11 +88,11 @@ function CaptureBody() {
   const [draft] = useState<CaptureDraft | null>(() =>
     parseCaptureFragment(window.location.hash)
   );
-  // Read once: a vault unlocked by typing the PIN on this page keeps the
-  // confirm card, so only a vault already unlocked at load auto-saves.
-  const [autoSave] = useState(() => draft !== null && draft.sgd && !locked);
+  // A locked vault defers the save until PIN unlock; the draft lives only in
+  // this component's memory until then.
+  const autoSave = draft !== null && draft.sgd;
   const [phase, setPhase] = useState<Phase>(
-    draft ? (autoSave ? 'autosaving' : 'confirm') : 'empty'
+    draft ? (draft.sgd ? 'autosaving' : 'confirm') : 'empty'
   );
   const [savedId, setSavedId] = useState<string | null>(null);
   const [undoOpen, setUndoOpen] = useState(false);
@@ -102,7 +102,7 @@ function CaptureBody() {
     draft?.sgd ? (draft.amountCents / 100).toFixed(2) : ''
   );
   const [merchant, setMerchant] = useState(draft?.merchant ?? '');
-  const [card, setCard] = useState(draft?.card ?? '');
+  const card = draft?.card ?? '';
   const [pickedType, setPickedType] = useState<ExpenseType | null>(null);
   const [historyTimedOut, setHistoryTimedOut] = useState(false);
   const [at, setAt] = useState(draft?.at ?? '');
@@ -127,22 +127,22 @@ function CaptureBody() {
   }, []);
 
   const startAutoSave = useEffectEvent(() => {
-    if (!autoSave || autoStarted.current) return;
+    if (!autoSave || locked || autoStarted.current) return;
     autoStarted.current = true;
     void save(false);
   });
   useEffect(() => {
-    if (categoryReady) startAutoSave();
-  }, [categoryReady]);
+    if (categoryReady && !locked) startAutoSave();
+  }, [categoryReady, locked]);
 
   useEffect(() => {
-    if (!autoSave || !needsHistory) return;
+    if (!autoSave || locked || !needsHistory) return;
     const timer = setTimeout(
       () => setHistoryTimedOut(true),
       CAPTURE_HISTORY_TIMEOUT_MS
     );
     return () => clearTimeout(timer);
-  }, [autoSave, needsHistory]);
+  }, [autoSave, locked, needsHistory]);
 
   useEffect(() => {
     if (phase !== 'saved' || !undoOpen) return;
@@ -200,8 +200,8 @@ function CaptureBody() {
   async function save(saveAsNew: boolean) {
     if (!draft || saving.current) return;
     const amountCents = toCents(amount);
-    if (amountCents === null || !merchant.trim() || !card.trim()) {
-      setFormError('Check the amount, merchant and card.');
+    if (amountCents === null || !merchant.trim()) {
+      setFormError('Check the amount and merchant.');
       return;
     }
     saving.current = true;
@@ -231,7 +231,7 @@ function CaptureBody() {
         setPhase('confirm');
         setFormError(
           outcome.status === 'invalid'
-            ? 'Check the amount, merchant and card.'
+            ? 'Check the amount and merchant.'
             : failureMessage(
                 outcome.status === 'unavailable' &&
                   !saveAsNew &&
@@ -269,7 +269,7 @@ function CaptureBody() {
       )}
       {phase === 'autosaving' && (
         <p role="status" className="text-muted-foreground text-sm">
-          Saving...
+          {locked ? 'Unlock with your PIN to save this expense.' : 'Saving...'}
         </p>
       )}
       {(phase === 'saved' || phase === 'undone' || phase === 'duplicate') && (
@@ -386,16 +386,6 @@ function CaptureBody() {
               onChange={(event) =>
                 event.target.value && setAt(withDate(at, event.target.value))
               }
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`${ids}-card`}>Card</Label>
-            <Input
-              id={`${ids}-card`}
-              value={card}
-              maxLength={128}
-              required
-              onChange={(event) => setCard(event.target.value)}
             />
           </div>
           {formError && (

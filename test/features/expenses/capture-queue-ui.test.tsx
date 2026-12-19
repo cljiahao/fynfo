@@ -109,7 +109,7 @@ describe('capture retry queue', () => {
   it('does not queue a capture abandoned at the PIN prompt', async () => {
     setFragment();
     renderPage(false);
-    await screen.findByDisplayValue('4.50');
+    await screen.findByText('Unlock with your PIN to save this expense.');
     expect(localStorage.getItem(CAPTURE_QUEUE_KEY)).toBeNull();
     expect(mocks.capture).not.toHaveBeenCalled();
   });

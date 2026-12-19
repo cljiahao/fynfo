@@ -88,12 +88,8 @@ describe('CaptureConfirm', () => {
       '',
       `/dashboard/expenses/capture#amt=4.50&cur=SGD&merchant=Cafe&card=Visa&cat=food_drink&at=${encodeURIComponent(at)}`
     );
-    renderPage();
+    renderPage(true);
     expect(window.location.hash).toBe('');
-    expect(await screen.findByDisplayValue('4.50')).toBeInTheDocument();
-    const save = screen.getByRole('button', { name: 'Save' });
-    fireEvent.click(save);
-    fireEvent.click(save);
     expect(await screen.findByText('Saved')).toBeInTheDocument();
     expect(mocks.capture).toHaveBeenCalledTimes(1);
     expect(mocks.capture).toHaveBeenCalledWith(
@@ -120,8 +116,7 @@ describe('CaptureConfirm', () => {
       `/x#amt=4.50&merchant=Cafe&card=Visa&at=${encodeURIComponent(at)}`
     );
     mocks.capture.mockResolvedValueOnce({ status: 'duplicate' });
-    renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    renderPage(true);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Save as new anyway' })
     );
@@ -143,11 +138,11 @@ describe('CaptureConfirm', () => {
       expect(mocks.remove).toHaveBeenCalledWith('cap_1');
     });
 
-    it('keeps the confirm card when the vault is locked', async () => {
+    it('waits while the vault is locked without saving', async () => {
       setFragment();
       renderPage(false);
       expect(
-        await screen.findByRole('button', { name: 'Save' })
+        await screen.findByText('Unlock with your PIN to save this expense.')
       ).toBeInTheDocument();
       expect(mocks.capture).not.toHaveBeenCalled();
     });
@@ -219,14 +214,16 @@ describe('CaptureConfirm', () => {
       expect(mocks.capture).toHaveBeenCalledTimes(1);
     });
 
-    it('does not auto-save when the vault is unlocked on the page', async () => {
+    it('saves once, from memory, right after PIN unlock', async () => {
       setFragment();
       renderPage(false);
+      expect(window.location.hash).toBe('');
       fireEvent.click(await screen.findByText('test-unlock'));
-      expect(
-        await screen.findByRole('button', { name: 'Save' })
-      ).toBeInTheDocument();
-      expect(mocks.capture).not.toHaveBeenCalled();
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledTimes(1);
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ amountCents: 450, merchant: 'Cafe' })
+      );
     });
 
     it('does not update state after unmount while the Undo window is open', async () => {
@@ -359,7 +356,7 @@ describe('CaptureConfirm', () => {
       );
     });
 
-    it('shows the suggestion in the category select when locked', async () => {
+    it('waits for unlock instead of saving with a cached suggestion', async () => {
       setFragment();
       const client = new QueryClient();
       client.setQueryData(['expenses'], [past('health')]);
@@ -370,14 +367,8 @@ describe('CaptureConfirm', () => {
           </VaultLockProvider>
         </QueryClientProvider>
       );
-      const select = await screen.findByLabelText('Category');
-      expect(select).toHaveValue('health');
-      fireEvent.change(select, { target: { value: 'gift' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await screen.findByText('Saved');
-      expect(mocks.capture).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'gift' })
-      );
+      await screen.findByText('Unlock with your PIN to save this expense.');
+      expect(mocks.capture).not.toHaveBeenCalled();
     });
   });
 });

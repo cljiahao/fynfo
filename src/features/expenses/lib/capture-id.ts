@@ -2,7 +2,9 @@ import { createHmac } from 'crypto';
 
 /**
  * Keyed by the DEK so a database reader cannot test guesses of
- * merchant/amount/card against the primary key.
+ * merchant/amount/card against the primary key. `card` stays in the input even
+ * though it is no longer stored: dropping it would change the id of every
+ * already-sent link and break re-open idempotency against existing rows.
  */
 export function deriveCaptureId(
   dek: Buffer,

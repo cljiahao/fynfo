@@ -49,7 +49,6 @@ describe('captureExpense', () => {
     expect(decryptPayload(row.amount!, dek)).toBe('12.3');
     expect(JSON.parse(decryptPayload(row.capture!, dek))).toEqual({
       v: 1,
-      card: 'Test Card',
       at: input.at,
       sgd: true,
     });
