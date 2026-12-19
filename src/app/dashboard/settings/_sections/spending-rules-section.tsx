@@ -7,8 +7,8 @@ export function SpendingRulesSection() {
     <Card>
       <CardContent className="space-y-2 pt-6 text-sm">
         <p className="text-muted-foreground">
-          Recurring expenses, card mapping and merchant rules are managed from
-          Expenses for now.
+          Merchant rules are managed while reviewing an imported statement in
+          Expenses.
         </p>
         <Link
           href={PAGE_ROUTES.EXPENSES}

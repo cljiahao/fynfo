@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 
 const SECTION_DESCRIPTIONS: Record<SettingsSectionKey, string> = {
   profile: 'Your personal details for accurate tax and CPF calculations.',
-  'spending-rules': 'Recurring expenses, card mapping and merchant rules.',
+  'spending-rules': 'Merchant rules for imported statements.',
   planner: 'Savings targets, giving and the freedom projection.',
   'tax-reliefs': 'Deductions that feed your tax estimate.',
   household: 'Create or join a household and set your display name.',
