@@ -2,10 +2,10 @@
 id: '222'
 slug: expense-ingestion
 area: feature
-status: draft
+status: approved
 author: Claude Code
 created: 2026-12-19
-approved:
+approved: 2026-12-19
 shipped:
 impl_pr:
 supersedes: 'card-map parts of 217 (217 stays as written)'
@@ -271,5 +271,5 @@ Defaults chosen; Clarence can change any:
 
 ## Open questions
 
-- [ ] Q1: Confirm thresholds under "Decisions for review". — Owner: Clarence — A:
-- [ ] Q2: Backup procedure acceptable for `§6.3`? — Owner: Clarence — A:
+- [x] Q1: Confirm thresholds under "Decisions for review". — Owner: Clarence — A: defaults accepted as drafted (Clarence, 2026-12-19)
+- [x] Q2: Backup procedure acceptable for `§6.3`? — Owner: Clarence — A: backup procedure accepted (Clarence, 2026-12-19)
