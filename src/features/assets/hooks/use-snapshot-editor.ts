@@ -219,7 +219,7 @@ export function useSnapshotEditor(editId?: string) {
         return;
       }
       toast.success(`Snapshot ${values.id} saved`);
-      router.push(PAGE_ROUTES.ASSETS);
+      router.push(`${PAGE_ROUTES.WEALTH}?view=history`);
     } catch {
       if (activeContext.current !== context) return;
       setIssue({ context, month: values.id, kind: 'uncertain' });
@@ -261,7 +261,7 @@ export function useSnapshotEditor(editId?: string) {
       if (latest) {
         if (latest.id !== editId) {
           router.push(
-            `${PAGE_ROUTES.ENTRY}?edit=${encodeURIComponent(latest.id)}`
+            `${PAGE_ROUTES.WEALTH}?add=snapshot&edit=${encodeURIComponent(latest.id)}`
           );
           return;
         }

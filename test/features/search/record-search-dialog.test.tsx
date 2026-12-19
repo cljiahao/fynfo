@@ -390,7 +390,7 @@ it('renders at most twenty escaped matches with honest record destinations and b
   expect(screen.getAllByText('More matches; refine search.')).toHaveLength(5);
   expect(
     screen.getAllByRole('link', { name: 'Edit snapshot' })[0]
-  ).toHaveAttribute('href', '/dashboard/entry?edit=2026-06');
+  ).toHaveAttribute('href', '/dashboard/wealth?add=snapshot&edit=2026-06');
   expect(
     screen.getAllByRole('link', { name: 'Open Salary' })[0]
   ).toHaveAttribute('href', '/dashboard/salary');

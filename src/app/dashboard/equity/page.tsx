@@ -1,98 +1,19 @@
-'use client';
+import { redirect } from 'next/navigation';
+import { parseWealthView, wealthHref } from '../wealth/wealth-views';
 
-import { DashboardError } from '@/components/layout/dashboard-error';
-import { Button } from '@/components/ui/button';
-import { PageHeader, PageViews } from '@/components/widgets';
-import {
-  DistributionsSection,
-  EquityTradeData,
-  HoldingsTable,
-  PortfolioSummary,
-  TradeFormDialog,
-  TradeTable,
-  useTrades,
-} from '@/features/equity';
-import { Plus } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
-import { EquitySkeleton } from './equity-skeleton';
+type Param = string | string[] | undefined;
 
-function EquityContent() {
-  const tab = useSearchParams().get('tab');
-  const [view, setView] = useState(
-    tab === 'dividends' ? 'dividends' : 'holdings'
-  );
-  const { data: trades, isLoading, isError, refetch } = useTrades();
-  const [formOpen, setFormOpen] = useState(false);
-  const [editTrade, setEditTrade] = useState<EquityTradeData | undefined>();
+const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
 
-  if (isLoading) return <EquitySkeleton />;
-  if (isError) return <DashboardError reset={() => void refetch()} />;
-
-  function handleAdd() {
-    setEditTrade(undefined);
-    setFormOpen(true);
-  }
-
-  function handleEdit(trade: EquityTradeData) {
-    setEditTrade(trade);
-    setFormOpen(true);
-  }
-
-  return (
-    <div className="max-w-site mx-auto w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      <PageHeader
-        title="Equity Tracker"
-        description="Record and track your stock trades"
-        action={
-          <Button onClick={handleAdd}>
-            <Plus className="mr-2 size-4" />
-            Add Trade
-          </Button>
-        }
-      />
-
-      <PageViews
-        value={view}
-        onValueChange={setView}
-        label="Equity views"
-        views={[
-          {
-            id: 'holdings',
-            label: 'Holdings',
-            content: (
-              <>
-                <PortfolioSummary trades={trades ?? []} />
-                <HoldingsTable trades={trades ?? []} />
-              </>
-            ),
-          },
-          {
-            id: 'trades',
-            label: 'Trade history',
-            content: <TradeTable trades={trades ?? []} onEdit={handleEdit} />,
-          },
-          {
-            id: 'dividends',
-            label: 'Dividends',
-            content: <DistributionsSection trades={trades ?? []} />,
-          },
-        ]}
-      />
-
-      <TradeFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        editTrade={editTrade}
-      />
-    </div>
-  );
-}
-
-export default function EquityPage() {
-  return (
-    <Suspense>
-      <EquityContent />
-    </Suspense>
-  );
+export default async function EquityRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: Param; tab?: Param }>;
+}): Promise<never> {
+  const params = await searchParams;
+  // Equity used ?tab= before the merge; both spellings keep working.
+  const requested = first(params.view) ?? first(params.tab);
+  if (!requested) redirect(wealthHref('holdings'));
+  const view = parseWealthView(requested);
+  redirect(wealthHref(view === 'overview' ? 'holdings' : view));
 }

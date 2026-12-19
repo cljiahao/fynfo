@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge';
+import { PAGE_ROUTES } from '@/lib/constants/routes';
 import Link from 'next/link';
 import {
   DEFAULT_DIVIDEND_SPEND_SHARE_PCT,
@@ -19,7 +20,7 @@ interface DividendCoverageSectionProps {
   sharePct?: number;
 }
 
-const DIVIDENDS_TAB_HREF = '/dashboard/equity?tab=dividends';
+const DIVIDENDS_TAB_HREF = `${PAGE_ROUTES.WEALTH}?view=dividends`;
 
 const pct = (fraction: number) => `${Math.round(fraction * 100)}%`;
 

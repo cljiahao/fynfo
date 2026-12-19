@@ -94,5 +94,7 @@ it('links a duplicate month to its edit page', async () => {
   const link = await screen.findByRole('link', {
     name: `Edit ${month} instead`,
   });
-  expect(link.getAttribute('href')).toBe(`/dashboard/entry?edit=${month}`);
+  expect(link.getAttribute('href')).toBe(
+    `/dashboard/wealth?add=snapshot&edit=${month}`
+  );
 });

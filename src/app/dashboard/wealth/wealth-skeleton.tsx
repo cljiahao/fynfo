@@ -1,8 +1,8 @@
 import { Skeleton } from '@/components/ui/skeleton';
 
-// Shared loading skeleton for the assets page — rendered by both loading.tsx
+// Shared loading skeleton for the wealth page — rendered by both loading.tsx
 // (RSC nav suspense) and the page's client `isLoading` branch.
-export function AssetsSkeleton() {
+export function WealthSkeleton() {
   return (
     <div className="max-w-site mx-auto w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex-between">

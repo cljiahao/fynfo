@@ -119,7 +119,7 @@ it('offers existing routes when no selected-month records exist', async () => {
   ).toHaveAttribute('href', '/dashboard/expenses');
   expect(
     within(steps).getByRole('link', { name: 'Review month-end balances' })
-  ).toHaveAttribute('href', '/dashboard/assets');
+  ).toHaveAttribute('href', '/dashboard/wealth?view=history');
 });
 it.each([1, 2])(
   'reports%s recorded expense(s) without assuming statement completeness',

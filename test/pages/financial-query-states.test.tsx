@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import AssetsPage from '@/app/dashboard/assets/page';
-import EquityPage from '@/app/dashboard/equity/page';
 import ExpensesPage from '@/app/dashboard/expenses/page';
 import SalaryPage from '@/app/dashboard/salary/page';
+import WealthPage from '@/app/dashboard/wealth/page';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -19,6 +18,7 @@ vi.mock('@/features/assets', () => ({
 }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock('@/features/equity', () => ({ useTrades: () => query }));
 vi.mock('@/features/salary', () => ({ useSalaryRecords: () => query }));
@@ -30,8 +30,7 @@ afterEach(() => {
 });
 
 it.each([
-  ['assets', AssetsPage],
-  ['equity', EquityPage],
+  ['wealth', WealthPage],
   ['salary', SalaryPage],
   ['expenses', ExpensesPage],
 ] as const)(
@@ -40,7 +39,7 @@ it.each([
     render(<Page />);
     expect(screen.getByRole('alert')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(query.refetch).toHaveBeenCalledOnce();
+    expect(query.refetch).toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: 'Add Snapshot' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: /Add Trade|Add Record/ })

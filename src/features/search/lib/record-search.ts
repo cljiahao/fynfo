@@ -80,7 +80,7 @@ export function searchPersonalRecords(
             )
           )?.account ?? ''
         ),
-        href: `${PAGE_ROUTES.ENTRY}?edit=${encodeURIComponent(record.id)}`,
+        href: `${PAGE_ROUTES.WEALTH}?add=snapshot&edit=${encodeURIComponent(record.id)}`,
         action: 'Edit snapshot',
       }),
       true
@@ -136,7 +136,7 @@ export function searchPersonalRecords(
         key: `trade-${index}`,
         label: excerpt(`${record.ticker} · ${record.action}`),
         context: excerpt(`${record.date.slice(0, 10)} · ${record.broker}`),
-        href: PAGE_ROUTES.EQUITY,
+        href: `${PAGE_ROUTES.WEALTH}?view=holdings`,
         action: 'Open Equity',
       })
     ),
@@ -147,7 +147,7 @@ export function searchPersonalRecords(
         key: `distribution-${index}`,
         label: excerpt(`${record.ticker} · ${record.currency}`),
         context: record.date.slice(0, 10),
-        href: PAGE_ROUTES.EQUITY,
+        href: `${PAGE_ROUTES.WEALTH}?view=dividends`,
         action: 'Open Equity',
       })
     ),
