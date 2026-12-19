@@ -1,5 +1,5 @@
 ---
-id: '222'
+id: '223'
 slug: expense-ingestion
 area: feature
 status: approved
@@ -28,7 +28,7 @@ constitution_satisfies:
 constitution_overrides:
 ---
 
-# Spec 222: One expense ingestion flow (auto-saved taps, auto-skipped duplicates, no card map, no recurring)
+# Spec 223: One expense ingestion flow (auto-saved taps, auto-skipped duplicates, no card map, no recurring)
 
 ## Problem
 
