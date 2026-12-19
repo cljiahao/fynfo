@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useSignOut } from '@/features/auth';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
-import { CircleHelp, KeyRound, LogOut, UserRound } from 'lucide-react';
+import { LogOut, Settings, UserRound } from 'lucide-react';
 import Link from 'next/link';
 
 interface UserMenuDropdownProps {
@@ -60,23 +60,9 @@ export function UserMenuDropdown({
         <DropdownMenuSeparator />
 
         <DropdownMenuItem asChild>
-          <Link href={PAGE_ROUTES.PROFILE}>
-            <UserRound className="mr-2 size-4" />
-            Profile
-          </Link>
-        </DropdownMenuItem>
-
-        <DropdownMenuItem asChild>
-          <Link href={PAGE_ROUTES.API_CALLERS}>
-            <KeyRound className="mr-2 size-4" />
-            API callers
-          </Link>
-        </DropdownMenuItem>
-
-        <DropdownMenuItem asChild>
-          <Link href="/#faq">
-            <CircleHelp className="mr-2 size-4" />
-            FAQ
+          <Link href={PAGE_ROUTES.SETTINGS}>
+            <Settings className="mr-2 size-4" />
+            Settings
           </Link>
         </DropdownMenuItem>
 

@@ -38,7 +38,9 @@ export {
   MemberNameCard,
 } from './components';
 export { HouseholdRecommendations } from './components/household-recommendations';
+export { HouseholdSetup } from './components/household-setup';
 export { HouseholdYearTable } from './components/household-year-table';
+export { useHousehold } from './hooks/use-household';
 export { useHouseholdPlan } from './hooks/use-household-plan';
 export { useMemberLabels } from './hooks/use-member-labels';
 export { householdGoalsSeries } from './lib/household-goal-series';
