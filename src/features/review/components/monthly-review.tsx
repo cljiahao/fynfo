@@ -27,9 +27,11 @@ import { buildMonthlyReview } from '../lib/monthly-review';
 import { BudgetReserveWorksheet } from './budget-reserve-worksheet';
 import { MonthlyReviewSources } from './monthly-review-sources';
 
-export function MonthlyReview() {
+export function MonthlyReview({ initialMonth }: { initialMonth?: string }) {
   const { mask } = useAmountVisibility();
-  const [month, setMonth] = useState(format(new Date(), 'yyyy-MM'));
+  const [month, setMonth] = useState(
+    initialMonth ?? format(new Date(), 'yyyy-MM')
+  );
   const snapshots = useSnapshots();
   const salary = useSalaryRecords();
   const expenses = useExpenses();

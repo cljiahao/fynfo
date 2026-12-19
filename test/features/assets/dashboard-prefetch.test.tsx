@@ -38,7 +38,9 @@ beforeEach(() => {
 });
 
 it('prefetches four independent keys despite client hook reference exports', async () => {
-  const page = DashboardOverviewPage();
+  const page = await DashboardOverviewPage({
+    searchParams: Promise.resolve({}),
+  });
   expect(page.type).toBe(OverviewPrefetch);
   const hydrated = await OverviewPrefetch(page.props);
   for (const read of Object.values(actions))

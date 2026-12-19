@@ -1,36 +1,38 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { PageHeader, PageViews, QueryContent } from '@/components/widgets';
-import type { MarketBudgets, PlannerValues } from '@/features/assets';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/widgets';
+import type { PlannerValues } from '@/features/assets';
 import {
+  EMPTY_PLANNER_VALUES,
   FirstRecordPrompt,
   FreedomCard,
-  InvestmentAllocation,
-  InvestmentBreakdown,
   SalaryPlanner,
   usePlannerSettings,
   useSnapshots,
 } from '@/features/assets';
-import { DividendSummary, useTrades } from '@/features/equity';
+import { useTrades } from '@/features/equity';
 import { useExpenses } from '@/features/expenses';
 import { LatestRecords, OverviewReadProvider } from '@/features/overview';
-import { MonthlyReview } from '@/features/review';
+import { ReviewMonthCard } from '@/features/review';
 import { useSalaryRecords } from '@/features/salary';
-import { PAGE_ROUTES } from '@/lib/constants/routes';
-import { Plus } from 'lucide-react';
-import Link from 'next/link';
 import { useCallback, useState } from 'react';
+import { HomeAddMenu } from './home-add-menu';
 
-export function DashboardOverview() {
+export function DashboardOverview({
+  reviewOpen = false,
+}: {
+  reviewOpen?: boolean;
+}) {
   return (
     <OverviewReadProvider>
-      <DashboardOverviewContent />
+      <DashboardOverviewContent reviewOpen={reviewOpen} />
     </OverviewReadProvider>
   );
 }
 
-function DashboardOverviewContent() {
+function DashboardOverviewContent({ reviewOpen }: { reviewOpen: boolean }) {
   const {
     data: snapshots,
     isPending: assetsPending,
@@ -43,7 +45,6 @@ function DashboardOverviewContent() {
     isError: salaryError,
     refetch: retrySalary,
   } = useSalaryRecords();
-  const { isSuccess: settingsReady } = usePlannerSettings();
   const {
     data: expenses,
     isSuccess: expensesReady,
@@ -51,40 +52,18 @@ function DashboardOverviewContent() {
     refetch: retryExpenses,
   } = useExpenses();
   const { data: trades, isSuccess: tradesReady } = useTrades();
+  const settings = usePlannerSettings();
 
-  const [plannerValues, setPlannerValues] = useState<PlannerValues>({
-    investmentAmount: 0,
-    emergencyFundGoal: 0,
-    warChestGoal: 0,
-    householdEarmark: 0,
-    expenses: 0,
-    savingsAmt: 0,
-    netAfterCpf: 0,
-    bufferAmt: 0,
-    budgetsMonthly: 0,
-    goalsMonthly: 0,
-    householdGoalsMonthlyByYear: [],
-    householdGoalEnds: [],
-    householdIncluded: false,
-    expenseDriftPct: null,
-    expensesOverridden: false,
-    safetyRelease: null,
-  });
+  const [plannerValues, setPlannerValues] =
+    useState<PlannerValues>(EMPTY_PLANNER_VALUES);
   // The freedom card waits for the planner's first publish so it never flashes
   // an empty-expenses state before the real figures arrive.
   const [plannerReady, setPlannerReady] = useState(false);
-  const [marketBudgets, setMarketBudgets] = useState<MarketBudgets | null>(
-    null
-  );
 
   // useCallback justified: stabilizes references passed to child useEffects that notify parent of derived state
   const handlePlannerValuesChange = useCallback((values: PlannerValues) => {
     setPlannerValues(values);
     setPlannerReady(true);
-  }, []);
-
-  const handleBudgetsChange = useCallback((budgets: MarketBudgets | null) => {
-    setMarketBudgets(budgets);
   }, []);
 
   const latest = (snapshots ?? []).reduce<
@@ -100,103 +79,74 @@ function DashboardOverviewContent() {
       <PageHeader
         title="Dashboard"
         description="Overview of your financial health"
-        action={
-          <Button asChild>
-            <Link href={PAGE_ROUTES.ENTRY}>
-              <Plus className="mr-2 size-4" />
-              Add Snapshot
-            </Link>
-          </Button>
+        action={<HomeAddMenu />}
+      />
+
+      {!assetsPending &&
+        !assetsError &&
+        !salaryPending &&
+        !salaryError &&
+        expensesReady &&
+        tradesReady &&
+        snapshots?.length === 0 &&
+        salaryRecords?.length === 0 &&
+        expenses?.length === 0 &&
+        trades?.length === 0 && <FirstRecordPrompt />}
+
+      <LatestRecords
+        snapshots={snapshots}
+        salary={salaryRecords}
+        expenses={expenses}
+        assetsState={
+          assetsError ? 'error' : assetsPending ? 'loading' : 'ready'
         }
+        salaryState={
+          salaryError ? 'error' : salaryPending ? 'loading' : 'ready'
+        }
+        expensesState={
+          expensesError ? 'error' : expensesReady ? 'ready' : 'loading'
+        }
+        retryAssets={() => void retryAssets()}
+        retrySalary={() => void retrySalary()}
+        retryExpenses={() => void retryExpenses()}
       />
 
-      <PageViews
-        label="Dashboard views"
-        views={[
-          {
-            id: 'overview',
-            label: 'Overview',
-            content: (
-              <>
-                {!assetsPending &&
-                  !assetsError &&
-                  !salaryPending &&
-                  !salaryError &&
-                  expensesReady &&
-                  tradesReady &&
-                  snapshots?.length === 0 &&
-                  salaryRecords?.length === 0 &&
-                  expenses?.length === 0 &&
-                  trades?.length === 0 && <FirstRecordPrompt />}
+      {/* The freedom figure is derived from the planner's published values,
+          and only that component computes them. It stays mounted but unseen;
+          the visible planner lives on Wealth. */}
+      <div hidden>
+        <SalaryPlanner
+          isSnapshotReady={!assetsPending && !assetsError}
+          snapshot={latest}
+          onPlannerValuesChange={handlePlannerValuesChange}
+        />
+      </div>
 
-                <LatestRecords
-                  snapshots={snapshots}
-                  salary={salaryRecords}
-                  expenses={expenses}
-                  assetsState={
-                    assetsError ? 'error' : assetsPending ? 'loading' : 'ready'
-                  }
-                  salaryState={
-                    salaryError ? 'error' : salaryPending ? 'loading' : 'ready'
-                  }
-                  expensesState={
-                    expensesError
-                      ? 'error'
-                      : expensesReady
-                        ? 'ready'
-                        : 'loading'
-                  }
-                  retryAssets={() => void retryAssets()}
-                  retrySalary={() => void retrySalary()}
-                  retryExpenses={() => void retryExpenses()}
-                />
+      {!plannerReady && (salaryError || expensesError || settings.isError) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Freedom projection unavailable</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (salaryError) void retrySalary();
+                if (expensesError) void retryExpenses();
+                if (settings.isError) void settings.refetch();
+              }}
+            >
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
-                <SalaryPlanner
-                  isSnapshotReady={!assetsPending && !assetsError}
-                  snapshot={latest}
-                  onPlannerValuesChange={handlePlannerValuesChange}
-                />
+      {plannerReady && (
+        <FreedomCard planner={plannerValues} snapshot={latest} />
+      )}
 
-                {plannerReady && (
-                  <FreedomCard planner={plannerValues} snapshot={latest} />
-                )}
-              </>
-            ),
-          },
-          {
-            id: 'investments',
-            label: 'Investments',
-            content: (
-              <>
-                <QueryContent
-                  ready={
-                    !assetsPending &&
-                    !assetsError &&
-                    !salaryPending &&
-                    !salaryError &&
-                    settingsReady &&
-                    expensesReady
-                  }
-                >
-                  <InvestmentBreakdown
-                    investmentAmount={plannerValues.investmentAmount}
-                    emergencyFundGoal={plannerValues.emergencyFundGoal}
-                    warChestGoal={plannerValues.warChestGoal}
-                    householdEarmark={plannerValues.householdEarmark}
-                    snapshot={latest}
-                    onBudgetsChange={handleBudgetsChange}
-                  />
-
-                  <InvestmentAllocation budgets={marketBudgets} />
-                </QueryContent>
-
-                <DividendSummary monthlyExpenses={plannerValues.expenses} />
-              </>
-            ),
-          },
-          { id: 'review', label: 'Review month', content: <MonthlyReview /> },
-        ]}
-      />
+      <ReviewMonthCard defaultOpen={reviewOpen} />
     </div>
   );
 }

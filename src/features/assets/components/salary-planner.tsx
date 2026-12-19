@@ -93,6 +93,25 @@ export interface PlannerValues {
   safetyRelease: { monthly: number; fromMonth: number } | null;
 }
 
+export const EMPTY_PLANNER_VALUES: PlannerValues = {
+  investmentAmount: 0,
+  emergencyFundGoal: 0,
+  warChestGoal: 0,
+  householdEarmark: 0,
+  expenses: 0,
+  savingsAmt: 0,
+  netAfterCpf: 0,
+  bufferAmt: 0,
+  budgetsMonthly: 0,
+  goalsMonthly: 0,
+  householdGoalsMonthlyByYear: [],
+  householdGoalEnds: [],
+  householdIncluded: false,
+  expenseDriftPct: null,
+  expensesOverridden: false,
+  safetyRelease: null,
+};
+
 interface SalaryPlannerProps {
   snapshot?: SnapshotData;
   isSnapshotReady?: boolean;

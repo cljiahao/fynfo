@@ -1,0 +1,38 @@
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { ChevronDown, Plus } from 'lucide-react';
+import Link from 'next/link';
+
+export const HOME_ADD_ITEMS = [
+  { label: 'Snapshot', href: `${PAGE_ROUTES.WEALTH}?add=snapshot` },
+  { label: 'Expense', href: PAGE_ROUTES.EXPENSES },
+  { label: 'Salary', href: PAGE_ROUTES.SALARY },
+  { label: 'Trade', href: `${PAGE_ROUTES.WEALTH}?add=trade` },
+] as const;
+
+export function HomeAddMenu() {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button>
+          <Plus className="mr-2 size-4" />
+          Add
+          <ChevronDown className="ml-2 size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {HOME_ADD_ITEMS.map((item) => (
+          <DropdownMenuItem key={item.label} asChild>
+            <Link href={item.href}>{item.label}</Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
