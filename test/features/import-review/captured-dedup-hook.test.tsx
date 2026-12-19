@@ -169,3 +169,33 @@ it('keeps a flagged row when the user chooses Keep', async () => {
   expect(result.current.selection).toContain(row.id);
   expect(result.current.reviewed).toBe(true);
 });
+
+it('shows no match for a row the user took back', async () => {
+  const { result } = fixture();
+  await act(() => result.current.compare());
+  const key = result.current.autoMatched[0].row.id;
+  act(() => result.current.undoAutoMatch(key));
+  expect(result.current.matchFor(key)).toBeNull();
+  expect(result.current.duplicateCount).toBe(0);
+});
+
+it('reads saved expenses padded by the capture window', async () => {
+  const { result } = fixture();
+  await act(() => result.current.compare());
+  expect(api.read).toHaveBeenLastCalledWith('2026-11-24', '2027-01-07');
+});
+
+it('keeps a classification mismatch selected instead of skipping it', async () => {
+  api.read.mockResolvedValue([
+    { ...saved('t', 7, '2026-12-21', 'Alpha'), kind: 'transfer' },
+  ]);
+  const { result, rows } = fixture();
+  await act(() => result.current.compare());
+  const row = rows.find((entry) => entry.amount === '7.00')!;
+  expect(result.current.matchFor(row.id)).toMatchObject({
+    kind: 'saved',
+    defaultSkip: false,
+  });
+  expect(result.current.selection).toContain(row.id);
+  expect(result.current.resolutionFor(row.id)).toBeUndefined();
+});

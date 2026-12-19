@@ -22,8 +22,8 @@ import {
 } from '../lib/import-selection';
 import { withImportDeadline } from '../lib/request-deadline';
 import {
+  CAPTURE_FLAG_WINDOW_DAYS,
   unmatchedCaptures as findUnmatchedCaptures,
-  MATCH_WINDOW_DAYS,
   matchSavedExpenses,
   shiftDate,
   type AutoMatch,
@@ -75,8 +75,8 @@ function readSavedAround(
     .sort();
   return withImportDeadline(
     getExpensesInRange(
-      shiftDate(dates[0], -MATCH_WINDOW_DAYS),
-      shiftDate(dates[dates.length - 1], MATCH_WINDOW_DAYS)
+      shiftDate(dates[0], -CAPTURE_FLAG_WINDOW_DAYS),
+      shiftDate(dates[dates.length - 1], CAPTURE_FLAG_WINDOW_DAYS)
     )
   );
 }
@@ -215,7 +215,7 @@ export function useStatementSave(
     if (!isChecked(key, inputById.get(key) ?? null)) return null;
     const partner = partners.get(key);
     return (
-      autoMatches[key] ??
+      (undone.has(key) ? undefined : autoMatches[key]) ??
       savedMatches[key] ??
       (partner ? { kind: 'statement', rowId: partner } : null)
     );
@@ -329,6 +329,12 @@ export function useStatementSave(
       !autoMatchedIds.has(key)
     )
       return;
+    if (selection.length >= IMPORT_SAVE_LIMIT) {
+      setMessage(
+        `Select up to ${IMPORT_SAVE_LIMIT} purchases at a time. Save some first, then undo this skip.`
+      );
+      return;
+    }
     setUndone((current) => new Set(current).add(key));
     setResolutions((current) => ({ ...current, [key]: 'keep' }));
     setSelection((current) =>
@@ -450,7 +456,7 @@ export function useStatementSave(
         }
         if (result) {
           nextMatches[key] = result.match;
-          if (result.match.flag === 'possible') {
+          if (result.match.defaultSkip) {
             nextResolutions[key] = 'skip';
             dropped.add(key);
           }

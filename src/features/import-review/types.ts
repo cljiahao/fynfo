@@ -82,6 +82,8 @@ export type DuplicateMatch =
       item: string;
       amount: number;
       flag: 'check' | 'possible';
+      // Only a same-kind lookalike leaves the row unselected until chosen.
+      defaultSkip: boolean;
     }
   | {
       kind: 'auto';

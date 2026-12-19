@@ -192,6 +192,19 @@ describe('matchSavedExpenses assignment', () => {
   });
 });
 
+describe('matchSavedExpenses claims', () => {
+  it('lets an attempted row keep its own expense against an unattempted twin', () => {
+    const twin = row('twin', 1000, '2026-12-20');
+    const claim = { ...row('imported', 1000, '2026-12-20'), claimOnly: true };
+    const result = matchSavedExpenses(
+      [twin, claim],
+      [saved('s', 10, '2026-12-20', { item: 'STATEMENT TEXT' })]
+    );
+    expect(result.has('twin')).toBe(false);
+    expect(result.size).toBe(0);
+  });
+});
+
 describe('matchSavedExpenses quick-add and manual rows', () => {
   it('auto-skips a single candidate whatever the wording', () => {
     const result = matchSavedExpenses(
@@ -225,7 +238,7 @@ describe('matchSavedExpenses quick-add and manual rows', () => {
     );
     expect(result.get('r')).toMatchObject({
       outcome: 'flag',
-      match: { flag: 'possible' },
+      match: { flag: 'possible', defaultSkip: true },
     });
   });
 
@@ -236,7 +249,7 @@ describe('matchSavedExpenses quick-add and manual rows', () => {
     );
     expect(result.get('r')).toMatchObject({
       outcome: 'flag',
-      match: { flag: 'possible' },
+      match: { flag: 'possible', defaultSkip: false },
     });
   });
 
