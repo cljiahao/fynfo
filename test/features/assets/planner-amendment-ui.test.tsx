@@ -96,7 +96,7 @@ describe('planner salary and buffer', () => {
     expect(screen.queryByLabelText('Gross Salary')).toBeNull();
     expect(
       screen.getByRole('link', { name: /latest salary record/ })
-    ).toHaveAttribute('href', '/dashboard/salary');
+    ).toHaveAttribute('href', '/dashboard/income');
   });
 
   it('adds no buffer line by default', async () => {

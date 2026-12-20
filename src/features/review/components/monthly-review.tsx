@@ -143,7 +143,7 @@ export function MonthlyReview({ initialMonth }: { initialMonth?: string }) {
                   <li>
                     <Link
                       className="underline underline-offset-4"
-                      href={PAGE_ROUTES.SALARY}
+                      href={PAGE_ROUTES.INCOME}
                     >
                       Compare salary with your payslip
                     </Link>

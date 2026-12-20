@@ -1,6 +1,7 @@
 import AssetsRedirect from '@/app/dashboard/assets/page';
 import EntryRedirect from '@/app/dashboard/entry/page';
 import EquityRedirect from '@/app/dashboard/equity/page';
+import SalaryRedirect from '@/app/dashboard/salary/page';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const redirect = vi.hoisted(() =>
@@ -59,5 +60,18 @@ describe('entry redirect', () => {
     expect(await target(EntryRedirect, { edit: '2026-03' })).toBe(
       '/dashboard/wealth?add=snapshot&edit=2026-03'
     );
+  });
+});
+
+describe('salary redirect', () => {
+  it.each([
+    [{}, '/dashboard/income'],
+    [{ view: 'tax' }, '/dashboard/income?view=tax'],
+    [{ tab: 'tax' }, '/dashboard/income?view=tax'],
+    [{ view: 'history' }, '/dashboard/income'],
+    [{ add: 'record' }, '/dashboard/income?add=record'],
+    [{ view: 'tax', add: 'record' }, '/dashboard/income?view=tax&add=record'],
+  ])('%j -> %s', async (params, expected) => {
+    expect(await target(SalaryRedirect, params)).toBe(expected);
   });
 });

@@ -103,7 +103,7 @@ export function searchPersonalRecords(
               includes(line.label, line.type, INCOME_TYPE_LABELS[line.type])
             )?.label ?? ''
           ) || 'Recorded month',
-        href: PAGE_ROUTES.SALARY,
+        href: PAGE_ROUTES.INCOME,
         action: 'Open Salary',
       }),
       true

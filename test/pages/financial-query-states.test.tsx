@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import ExpensesPage from '@/app/dashboard/expenses/page';
-import SalaryPage from '@/app/dashboard/salary/page';
+import IncomePage from '@/app/dashboard/income/page';
 import WealthPage from '@/app/dashboard/wealth/page';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -31,7 +31,7 @@ afterEach(() => {
 
 it.each([
   ['wealth', WealthPage],
-  ['salary', SalaryPage],
+  ['income', IncomePage],
   ['expenses', ExpensesPage],
 ] as const)(
   '%s shows an opaque retry state instead of empty financial content',

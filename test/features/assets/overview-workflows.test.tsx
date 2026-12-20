@@ -217,7 +217,7 @@ it('links the Add menu to Wealth dialogs and the current salary and expense page
   expect(hrefs).toEqual({
     Snapshot: '/dashboard/wealth?add=snapshot',
     Expense: '/dashboard/expenses',
-    Salary: '/dashboard/salary',
+    Salary: '/dashboard/income?add=record',
     Trade: '/dashboard/wealth?add=trade',
   });
 });

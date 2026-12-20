@@ -608,7 +608,7 @@ function SalaryPlannerInner({
                 {salary > 0 ? mask(formatSGD(salary)) : 'No salary record'}
               </p>
               <Link
-                href={PAGE_ROUTES.SALARY}
+                href={PAGE_ROUTES.INCOME}
                 className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-2"
               >
                 {salary > 0

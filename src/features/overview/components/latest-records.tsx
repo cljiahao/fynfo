@@ -211,7 +211,7 @@ export function LatestRecords({
     {
       label: 'Salary',
       state: salaryState,
-      href: PAGE_ROUTES.SALARY,
+      href: PAGE_ROUTES.INCOME,
       source: 'salary',
       retry: retrySalary,
       value: pay ? money(pay.latest.recurring) : 'Not recorded',

@@ -111,7 +111,7 @@ it('offers existing routes when no selected-month records exist', async () => {
     within(steps).getByRole('link', {
       name: 'Compare salary with your payslip',
     })
-  ).toHaveAttribute('href', '/dashboard/salary');
+  ).toHaveAttribute('href', '/dashboard/income');
   expect(
     within(steps).getByRole('link', {
       name: 'Compare expenses with your statement',

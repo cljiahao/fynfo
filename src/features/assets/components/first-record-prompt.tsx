@@ -53,7 +53,7 @@ export function FirstRecordPrompt() {
           Start with an expense
         </Link>
         <Link
-          href={PAGE_ROUTES.SALARY}
+          href={PAGE_ROUTES.INCOME}
           className="text-sm underline underline-offset-4"
         >
           Start with salary
