@@ -2,12 +2,12 @@
 id: 224
 slug: planner-values-hook
 area: refactor
-status: approved
+status: shipped
 author: Claude (Sonnet 5.5)
 created: 2026-12-20
 approved: 2026-12-20
-shipped:
-impl_pr:
+shipped: 2026-12-20
+impl_pr: 'direct to main, 958b045'
 supersedes:
 constitution_satisfies:
   - '§2.4'
