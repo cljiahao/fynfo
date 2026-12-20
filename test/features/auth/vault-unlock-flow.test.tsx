@@ -27,6 +27,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function vaultPosts(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls.filter(
+    ([url, init]) => url === '/api/vault' && init?.method === 'POST'
+  );
+}
+
 describe('VaultUnlockFlow', () => {
   beforeEach(() => router.refresh.mockClear());
 
@@ -157,16 +163,14 @@ describe('VaultUnlockFlow', () => {
   it('reveals after the timeout when the refresh never settles', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      vi.stubGlobal(
-        'fetch',
-        vi
-          .fn()
-          .mockResolvedValueOnce({
-            ok: true,
-            json: async () => ({ initialized: true }),
-          })
-          .mockResolvedValue({ ok: true })
-      );
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ initialized: true }),
+        })
+        .mockResolvedValue({ ok: true });
+      vi.stubGlobal('fetch', fetchMock);
       const client = new QueryClient();
       vi.spyOn(client, 'invalidateQueries').mockReturnValue(
         new Promise(() => {})
@@ -191,13 +195,11 @@ describe('VaultUnlockFlow', () => {
       fireEvent.change(screen.getByLabelText('6-digit vault PIN'), {
         target: { value: '123456' },
       });
-      fireEvent.submit(
-        screen.getByRole('button', { name: 'Unlock Vault' }).closest('form')!
-      );
       await vi.advanceTimersByTimeAsync(1000);
       expect(onUnlocked).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(6000);
       expect(onUnlocked).toHaveBeenCalledOnce();
+      expect(vaultPosts(fetchMock)).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }
