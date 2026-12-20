@@ -149,7 +149,7 @@ export function BudgetReserveWorksheet({
                   {spending.message && <p>{spending.message}</p>}
                   <Link
                     className="underline underline-offset-4"
-                    href={PAGE_ROUTES.EXPENSES}
+                    href={PAGE_ROUTES.SPENDING}
                   >
                     Review expenses
                   </Link>

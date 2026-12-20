@@ -260,7 +260,7 @@ function CaptureBody() {
             expense by hand instead.
           </p>
           <Link
-            href={PAGE_ROUTES.EXPENSES}
+            href={PAGE_ROUTES.SPENDING}
             className="text-brand underline underline-offset-4"
           >
             Go to expenses
@@ -294,7 +294,7 @@ function CaptureBody() {
             <p className="text-sm">
               Could not undo. Delete it from{' '}
               <Link
-                href={PAGE_ROUTES.EXPENSES}
+                href={PAGE_ROUTES.SPENDING}
                 className="text-brand underline underline-offset-4"
               >
                 your expenses
@@ -313,7 +313,7 @@ function CaptureBody() {
           )}
           <div>
             <Link
-              href={PAGE_ROUTES.EXPENSES}
+              href={PAGE_ROUTES.SPENDING}
               className="text-brand underline underline-offset-4"
             >
               View expenses

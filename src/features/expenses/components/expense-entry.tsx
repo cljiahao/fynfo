@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { PageViews } from '@/components/widgets';
 import { StatementReview } from '@/features/import-review';
 import { MerchantRulesButton } from '@/features/merchant-rules';
 import { useAmountVisibility } from '@/features/privacy';
@@ -16,15 +15,21 @@ import {
 } from './expense-quick-add';
 import { ExpenseTable } from './expense-table';
 
-export function ExpenseEntry({ overview }: { overview?: ReactNode } = {}) {
-  const [view, setView] = useState('spending');
-  const returnFocus = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (view === 'transactions' && returnFocus.current) {
-      returnFocus.current.focus();
-      returnFocus.current = null;
-    }
-  }, [view]);
+export type ExpenseAddMode = 'manual' | 'import';
+
+/**
+ * One scroll: overview, then the open add panel, then Transactions. The add
+ * panels stay mounted while closed so a half-typed draft survives closing.
+ */
+export function ExpenseEntry({
+  overview,
+  add,
+  onAddChange,
+}: {
+  overview?: ReactNode;
+  add: ExpenseAddMode | null;
+  onAddChange: (next: ExpenseAddMode | null) => void;
+}) {
   const { hidden, canReveal, getHideEpoch } = useAmountVisibility();
   const lifetime = useRef({ active: true });
   useEffect(() => {
@@ -37,51 +42,48 @@ export function ExpenseEntry({ overview }: { overview?: ReactNode } = {}) {
   const quickAdd = useRef<ExpenseQuickAddHandle>(null);
   const queryClient = useQueryClient();
   const pendingWrites = useIsMutating();
-  const [entryMode, setEntryMode] = useState<'quick' | 'pdf'>('quick');
   const pendingReuse = useRef<Parameters<
     ExpenseQuickAddHandle['requestReuse']
   > | null>(null);
+  const manualHeading = useRef<HTMLHeadingElement>(null);
+  const importHeading = useRef<HTMLHeadingElement>(null);
+  // Reuse focuses its own field, so the heading only takes focus for plain opens.
   useEffect(() => {
-    if (
-      entryMode !== 'quick' ||
-      (overview !== undefined && view !== 'spending') ||
-      !pendingReuse.current
-    )
-      return;
+    if (!add || pendingReuse.current) return;
+    const heading = add === 'manual' ? manualHeading : importHeading;
+    heading.current?.focus();
+    heading.current?.scrollIntoView?.({ block: 'start' });
+  }, [add]);
+  useEffect(() => {
+    if (add !== 'manual' || !pendingReuse.current) return;
     const request = pendingReuse.current;
     pendingReuse.current = null;
     quickAdd.current?.requestReuse(...request);
-  }, [entryMode, view, overview]);
+  }, [add]);
   const [reuseAvailable, setReuseAvailable] = useState(true);
-  const entry = (
-    <div className="space-y-3">
-      <div className="flex gap-1" role="group" aria-label="Add expenses">
-        <Button
-          variant={entryMode === 'quick' ? 'default' : 'ghost'}
-          aria-pressed={entryMode === 'quick'}
-          onClick={() => setEntryMode('quick')}
+  // A saving or failed reuse must stay on screen until it resolves.
+  const manualOpen = add === 'manual' || !reuseAvailable;
+  return (
+    <>
+      {overview}
+      <section
+        hidden={!manualOpen}
+        aria-label="Add expense"
+        className="space-y-3 rounded-lg border p-4"
+      >
+        <h2
+          ref={manualHeading}
+          tabIndex={-1}
+          className="text-lg font-semibold outline-none"
         >
-          Quick add
-        </Button>
-        <Button
-          variant={entryMode === 'pdf' ? 'default' : 'ghost'}
-          aria-pressed={entryMode === 'pdf'}
-          onClick={() => setEntryMode('pdf')}
-        >
-          Import statement
-        </Button>
-      </div>
-      <div hidden={entryMode !== 'quick'}>
+          Add expense
+        </h2>
         <ExpenseQuickAdd
           ref={quickAdd}
-          onReturnToSource={
-            overview === undefined
-              ? undefined
-              : (origin) => {
-                  returnFocus.current = origin;
-                  setView('transactions');
-                }
-          }
+          onReturnToSource={(origin) => {
+            onAddChange(null);
+            origin.focus();
+          }}
           onReuseAvailabilityChange={setReuseAvailable}
           readSavedExpenses={async () => {
             if (!canReveal()) throw new Error('Review unavailable');
@@ -105,66 +107,51 @@ export function ExpenseEntry({ overview }: { overview?: ReactNode } = {}) {
               queryClient.setQueryData(EXPENSE_KEY, records);
           }}
         />
-      </div>
-      <div
-        hidden={entryMode !== 'pdf'}
+        <Button
+          variant="ghost"
+          disabled={!reuseAvailable}
+          onClick={() => onAddChange(null)}
+        >
+          Close
+        </Button>
+      </section>
+      <section
+        hidden={add !== 'import' || manualOpen}
+        aria-label="Import statement"
         className="space-y-3 rounded-lg border p-4"
       >
+        <h2
+          ref={importHeading}
+          tabIndex={-1}
+          className="text-lg font-semibold outline-none"
+        >
+          Import statement
+        </h2>
         <p className="text-sm">
           Upload a bank PDF, check the extracted expenses, then save.
         </p>
         <div className="flex flex-wrap gap-2">
           <StatementReview triggerLabel="Choose bank PDF" />
           <MerchantRulesButton />
+          <Button variant="ghost" onClick={() => onAddChange(null)}>
+            Close
+          </Button>
         </div>
-      </div>
-    </div>
-  );
-  const transactions = (
-    <ExpenseTable
-      onReuse={
-        hidden || pendingWrites || !reuseAvailable
-          ? undefined
-          : (expense, origin) => {
-              if (
-                entryMode === 'quick' &&
-                (overview === undefined || view === 'spending')
-              )
-                quickAdd.current?.requestReuse(expense, origin);
-              else {
-                pendingReuse.current = [expense, origin];
-                setView('spending');
-                setEntryMode('quick');
+      </section>
+      <ExpenseTable
+        onReuse={
+          hidden || pendingWrites || !reuseAvailable
+            ? undefined
+            : (expense, origin) => {
+                if (add === 'manual')
+                  quickAdd.current?.requestReuse(expense, origin);
+                else {
+                  pendingReuse.current = [expense, origin];
+                  onAddChange('manual');
+                }
               }
-            }
-      }
-    />
-  );
-  if (overview === undefined)
-    return (
-      <>
-        {entry}
-        {transactions}
-      </>
-    );
-  return (
-    <PageViews
-      label="Expense views"
-      value={view}
-      onValueChange={setView}
-      views={[
-        {
-          id: 'spending',
-          label: 'Spending',
-          content: (
-            <>
-              {overview}
-              {entry}
-            </>
-          ),
-        },
-        { id: 'transactions', label: 'Transactions', content: transactions },
-      ]}
-    />
+        }
+      />
+    </>
   );
 }

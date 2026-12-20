@@ -12,7 +12,7 @@ vi.mock('@/app/dashboard/settings/_sections/profile-section', () => ({
   DataSection: () => <div>data body</div>,
 }));
 vi.mock('@/app/dashboard/settings/_sections/spending-rules-section', () => ({
-  SpendingRulesSection: () => <a href="/dashboard/expenses">Open Expenses</a>,
+  SpendingRulesSection: () => <div>spending rules body</div>,
 }));
 vi.mock('@/app/dashboard/settings/_sections/planner-section', () => ({
   PlannerSection: () => <div>planner body</div>,
@@ -50,7 +50,7 @@ it('defaults to Profile', async () => {
 });
 
 it.each([
-  ['spending-rules', 'Open Expenses'],
+  ['spending-rules', 'spending rules body'],
   ['planner', 'planner body'],
   ['tax-reliefs', 'reliefs body'],
   ['household', 'household body'],

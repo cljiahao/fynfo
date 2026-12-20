@@ -221,7 +221,7 @@ export function LatestRecords({
     {
       label: 'Spending this month',
       state: expensesState,
-      href: PAGE_ROUTES.EXPENSES,
+      href: PAGE_ROUTES.SPENDING,
       source: 'expenses',
       retry: retryExpenses,
       value:

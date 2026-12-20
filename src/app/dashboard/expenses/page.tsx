@@ -1,36 +1,32 @@
-'use client';
-
-import { DashboardError } from '@/components/layout/dashboard-error';
-import { PageHeader } from '@/components/widgets';
+import { redirect } from 'next/navigation';
 import {
-  ExpenseChart,
-  ExpenseEntry,
-  OwedSummary,
-  useExpenses,
-} from '@/features/expenses';
-import { ExpensesSkeleton } from './expenses-skeleton';
+  SPENDING_ADD_IMPORT,
+  SPENDING_ADD_MANUAL,
+  spendingHref,
+} from '../spending/spending-views';
 
-export default function ExpensesPage() {
-  const { data: expenses, isLoading, isError, refetch } = useExpenses();
+type Param = string | string[] | undefined;
 
-  if (isLoading) return <ExpensesSkeleton />;
-  if (isError) return <DashboardError reset={() => void refetch()} />;
+const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
 
-  return (
-    <div className="max-w-site mx-auto w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      <PageHeader
-        title="Expenses"
-        description="Track your expenses and split shared costs"
-      />
-
-      <ExpenseEntry
-        overview={
-          <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-            <ExpenseChart expenses={expenses ?? []} />
-            <OwedSummary expenses={expenses ?? []} />
-          </div>
-        }
-      />
-    </div>
+export default async function ExpensesRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<{ add?: Param; tab?: Param; view?: Param }>;
+}): Promise<never> {
+  const { add, tab, view } = await searchParams;
+  const wantsImport =
+    first(add) === SPENDING_ADD_IMPORT ||
+    first(tab) === SPENDING_ADD_IMPORT ||
+    first(view) === SPENDING_ADD_IMPORT;
+  const wantsAdd = first(add) !== undefined;
+  redirect(
+    spendingHref({
+      add: wantsImport
+        ? SPENDING_ADD_IMPORT
+        : wantsAdd
+          ? SPENDING_ADD_MANUAL
+          : null,
+    })
   );
 }

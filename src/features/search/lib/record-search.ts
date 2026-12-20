@@ -124,7 +124,7 @@ export function searchPersonalRecords(
             (EXPENSE_TYPE_LABELS[record.type] ?? record.type)
         ),
         context: `${record.date.slice(0, 10)} · ${EXPENSE_TYPE_LABELS[record.type] ?? record.type}`,
-        href: PAGE_ROUTES.EXPENSES,
+        href: PAGE_ROUTES.SPENDING,
         action: 'Open Expenses',
       })
     ),

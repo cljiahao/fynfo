@@ -396,7 +396,7 @@ it('renders at most twenty escaped matches with honest record destinations and b
   ).toHaveAttribute('href', '/dashboard/income');
   expect(
     screen.getAllByRole('link', { name: 'Open Expenses' })[0]
-  ).toHaveAttribute('href', '/dashboard/expenses');
+  ).toHaveAttribute('href', '/dashboard/spending');
   expect(
     within(screen.getByRole('region', { name: 'Expenses search' })).getByText(
       '<script> expense0'
@@ -438,7 +438,7 @@ it('closes when selecting a supported result without constructing guessed edit p
     target: { value: 'meal' },
   });
   const link = screen.getByRole('link', { name: 'Open Expenses' });
-  expect(link).toHaveAttribute('href', '/dashboard/expenses');
+  expect(link).toHaveAttribute('href', '/dashboard/spending');
   const click = new MouseEvent('click', { bubbles: true, cancelable: true });
   click.preventDefault();
   fireEvent(link, click);

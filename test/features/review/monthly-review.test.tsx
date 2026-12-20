@@ -116,7 +116,7 @@ it('offers existing routes when no selected-month records exist', async () => {
     within(steps).getByRole('link', {
       name: 'Compare expenses with your statement',
     })
-  ).toHaveAttribute('href', '/dashboard/expenses');
+  ).toHaveAttribute('href', '/dashboard/spending');
   expect(
     within(steps).getByRole('link', { name: 'Review month-end balances' })
   ).toHaveAttribute('href', '/dashboard/wealth?view=history');

@@ -9,10 +9,11 @@ import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { ChevronDown, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { incomeHref } from '../income/income-views';
+import { spendingHref } from '../spending/spending-views';
 
 export const HOME_ADD_ITEMS = [
   { label: 'Snapshot', href: `${PAGE_ROUTES.WEALTH}?add=snapshot` },
-  { label: 'Expense', href: PAGE_ROUTES.EXPENSES },
+  { label: 'Expense', href: spendingHref({ add: 'manual' }) },
   { label: 'Salary', href: incomeHref({ add: true }) },
   { label: 'Trade', href: `${PAGE_ROUTES.WEALTH}?add=trade` },
 ] as const;

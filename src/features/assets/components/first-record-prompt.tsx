@@ -47,7 +47,7 @@ export function FirstRecordPrompt() {
           </Link>
         </Button>
         <Link
-          href={PAGE_ROUTES.EXPENSES}
+          href={PAGE_ROUTES.SPENDING}
           className="text-sm underline underline-offset-4"
         >
           Start with an expense

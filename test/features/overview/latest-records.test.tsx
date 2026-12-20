@@ -54,7 +54,7 @@ it('shows newest recorded periods regardless of order, using the Singapore month
     screen
       .getByRole('link', { name: 'Spending this month' })
       .getAttribute('href')
-  ).toBe('/dashboard/expenses');
+  ).toBe('/dashboard/spending');
 });
 
 it('shows change lines and opens details on tap', () => {

@@ -156,7 +156,7 @@ export function MonthlyReview({ initialMonth }: { initialMonth?: string }) {
                   <li>
                     <Link
                       className="underline underline-offset-4"
-                      href={PAGE_ROUTES.EXPENSES}
+                      href={PAGE_ROUTES.SPENDING}
                     >
                       Compare expenses with your statement
                     </Link>

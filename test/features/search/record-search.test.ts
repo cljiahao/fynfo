@@ -51,7 +51,7 @@ it('matches native text with honest feature destinations and no invented currenc
   });
   expect(
     searchPersonalRecords('FOOD & DRINK', histories).expenses.results[0]
-  ).toMatchObject({ href: '/dashboard/expenses', action: 'Open Expenses' });
+  ).toMatchObject({ href: '/dashboard/spending', action: 'Open Expenses' });
   expect(
     searchPersonalRecords('[notes]', histories).expenses.results
   ).toHaveLength(1);

@@ -17,7 +17,7 @@ it('offers real record routes and remembers Skip across remounts in the tab', ()
     screen
       .getByRole('link', { name: 'Start with an expense' })
       .getAttribute('href')
-  ).toBe('/dashboard/expenses');
+  ).toBe('/dashboard/spending');
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(
     screen.queryByRole('heading', { name: 'Start with your current assets' })

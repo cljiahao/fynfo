@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { EditableRow } from '@/features/expenses/components/editable-expense-row';
-import { ExpenseEntry } from '@/features/expenses/components/expense-entry';
+import {
+  ExpenseEntry,
+  type ExpenseAddMode,
+} from '@/features/expenses/components/expense-entry';
 import {
   ExpenseQuickAdd,
   type ExpenseQuickAddHandle,
@@ -25,7 +28,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { format } from 'date-fns/format';
-import { createRef } from 'react';
+import { createRef, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const boundary = vi.hoisted(() => ({
@@ -377,72 +380,102 @@ it('uses the activation day rather than a mounted date across local midnight', a
   );
 });
 
-it('opens Spending first and preserves Quick add while Transactions shows only history', () => {
-  render(<ExpenseEntry overview={<p>Spending overview</p>} />);
-  expect(screen.getByRole('button', { name: 'Spending' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+function Entry({
+  initial = 'manual',
+  overview,
+}: {
+  initial?: ExpenseAddMode | null;
+  overview?: ReactNode;
+}) {
+  const [add, setAdd] = useState<ExpenseAddMode | null>(initial);
+  return <ExpenseEntry add={add} onAddChange={setAdd} overview={overview} />;
+}
+
+it('shows overview and Transactions in one scroll and keeps a closed draft', () => {
+  render(<Entry initial={null} overview={<p>Spending overview</p>} />);
   expect(screen.getByText('Spending overview')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Reuse' })).toBeVisible();
+  expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('button', { name: 'Reuse' })
-  ).not.toBeInTheDocument();
+    screen.getByRole('textbox', { name: 'Item / Brand', hidden: true })
+  ).not.toBeVisible();
+});
+
+it('keeps a typed draft when the panel closes and reopens', () => {
+  render(<Entry />);
   fireEvent.change(screen.getByRole('textbox', { name: 'Item / Brand' }), {
     target: { value: 'Preserved draft' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+  expect(
+    screen.getByRole('textbox', { name: 'Item / Brand', hidden: true })
+  ).not.toBeVisible();
   expect(screen.getByRole('button', { name: 'Reuse' })).toBeVisible();
-  expect(
-    screen.queryByRole('button', { name: 'Quick add' })
-  ).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Spending' }));
-  expect(screen.getByRole('textbox', { name: 'Item / Brand' })).toHaveValue(
-    'Preserved draft'
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Import statement' }));
-  expect(
-    screen.queryByRole('button', { name: 'Recurring' })
-  ).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Spending' }));
-  expect(screen.getByRole('button', { name: 'Choose bank PDF' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Quick add' }));
-  expect(screen.getByRole('textbox', { name: 'Item / Brand' })).toHaveValue(
-    'Preserved draft'
-  );
 });
 
-it('reveals Quick add for Reuse and returns focus to Transactions on cancellation', async () => {
-  render(<ExpenseEntry overview={<p>Spending overview</p>} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Import statement' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+it('opens the add panel for Reuse and returns focus to the origin on cancellation', async () => {
+  render(<Entry initial="import" overview={<p>Spending overview</p>} />);
   const origin = screen.getByRole('button', { name: 'Reuse' });
   fireEvent.click(origin);
-  expect(screen.getByRole('button', { name: 'Spending' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
   expect(screen.getByRole('textbox', { name: 'Item / Brand' })).toHaveValue(
     source.item
   );
   expect(screen.getByRole('textbox', { name: 'Item / Brand' })).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel reuse' }));
   await waitFor(() => expect(origin).toHaveFocus());
-  expect(screen.getByRole('button', { name: 'Transactions' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
   expect(boundary.save).not.toHaveBeenCalled();
 });
 
+it('opens the panel when Reuse meets a kept draft so the replace prompt is visible', () => {
+  render(<Entry />);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Item / Brand' }), {
+    target: { value: 'Kept draft' },
+  });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+  fireEvent.click(screen.getByRole('button', { name: 'Reuse' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent(
+    'Replace current draft?'
+  );
+  expect(
+    screen.getByRole('textbox', { name: 'Item / Brand', hidden: true })
+  ).toBeVisible();
+});
+
+it('moves focus to the panel heading when a panel opens', () => {
+  const { rerender } = render(
+    <ExpenseEntry add={null} onAddChange={vi.fn()} />
+  );
+  rerender(<ExpenseEntry add="import" onAddChange={vi.fn()} />);
+  expect(
+    screen.getByRole('heading', { name: 'Import statement' })
+  ).toHaveFocus();
+});
+
+it('keeps the panel open and Close disabled while a reuse save is in flight', async () => {
+  let finish: () => void = () => undefined;
+  boundary.save.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      })
+  );
+  render(<Entry initial={null} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Reuse' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
+  expect(screen.getAllByRole('button', { name: 'Close' })[0]).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: 'Item / Brand' })).toBeVisible();
+  await act(async () => finish());
+});
+
 it('coordinates the actual table action with Quick Add and suppresses optimistic pending sources', () => {
-  const { rerender } = render(<ExpenseEntry />);
+  const { rerender } = render(<Entry />);
   fireEvent.click(screen.getByRole('button', { name: 'Reuse' }));
   expect(screen.getByRole('textbox', { name: 'Item / Brand' })).toHaveValue(
     source.item
   );
   expect(boundary.save).not.toHaveBeenCalled();
   boundary.pending = 1;
-  rerender(<ExpenseEntry />);
+  rerender(<Entry />);
   expect(
     screen.queryByRole('button', { name: 'Reuse' })
   ).not.toBeInTheDocument();
@@ -450,7 +483,7 @@ it('coordinates the actual table action with Quick Add and suppresses optimistic
 
 it('keeps a reused draft frozen when its authoritative read fails despite matching cached data', async () => {
   boundary.save.mockRejectedValue(new Error('synthetic failure'));
-  render(<ExpenseEntry />);
+  render(<Entry />);
   fireEvent.click(screen.getByRole('button', { name: 'Reuse' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
   await screen.findByRole('button', { name: 'Retry same expense' });
@@ -469,7 +502,7 @@ it('keeps a reused draft frozen when its authoritative read fails despite matchi
 
 it('does not confirm a cached match returned by a reverted query cancellation', async () => {
   boundary.save.mockRejectedValue(new Error('synthetic failure'));
-  render(<ExpenseEntry />);
+  render(<Entry />);
   fireEvent.click(screen.getByRole('button', { name: 'Reuse' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
   await screen.findByRole('button', { name: 'Retry same expense' });
@@ -494,7 +527,7 @@ it('does not repopulate the expense cache when an authoritative read completes a
       })
   );
   boundary.save.mockRejectedValue(new Error('synthetic failure'));
-  const { unmount } = render(<ExpenseEntry />);
+  const { unmount } = render(<Entry />);
   fireEvent.click(screen.getByRole('button', { name: 'Reuse' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
   await screen.findByRole('button', { name: 'Retry same expense' });
@@ -507,7 +540,7 @@ it('does not repopulate the expense cache when an authoritative read completes a
 
 it('does not overwrite pending optimistic rows with an authoritative read snapshot', async () => {
   boundary.save.mockRejectedValue(new Error('synthetic failure'));
-  render(<ExpenseEntry />);
+  render(<Entry />);
   fireEvent.click(screen.getByRole('button', { name: 'Reuse' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
   await screen.findByRole('button', { name: 'Retry same expense' });
@@ -570,7 +603,7 @@ function privacyEntry() {
   return render(
     <AmountVisibilityProvider>
       <AmountVisibilityToggle />
-      <ExpenseEntry />
+      <Entry />
     </AmountVisibilityProvider>
   );
 }
@@ -639,27 +672,18 @@ describe('reuse integration with actual amount visibility', () => {
   });
 });
 
-it('keeps a typed quick-add draft while switching to PDF import and back', () => {
-  render(<ExpenseEntry />);
-  const item = screen.getByRole('textbox', { name: 'Item / Brand' });
-  fireEvent.change(item, { target: { value: 'My unsaved groceries' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Import statement' }));
+it('shows the import panel and hides the manual form while it is open', () => {
+  render(<Entry initial="import" />);
   expect(screen.getByRole('button', { name: 'Choose bank PDF' })).toBeVisible();
-  expect(item).not.toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Quick add' }));
-  expect(item).toBeVisible();
-  expect(item).toHaveValue('My unsaved groceries');
+  expect(
+    screen.getByRole('textbox', { name: 'Item / Brand', hidden: true })
+  ).not.toBeVisible();
   expect(boundary.save).not.toHaveBeenCalled();
 });
 
-it('reveals Quick add before focusing a reused expense from PDF mode', () => {
-  render(<ExpenseEntry />);
-  fireEvent.click(screen.getByRole('button', { name: 'Import statement' }));
+it('reveals the manual panel before focusing a reused expense from the import panel', () => {
+  render(<Entry initial="import" />);
   fireEvent.click(screen.getByRole('button', { name: 'Reuse' }));
-  expect(screen.getByRole('button', { name: 'Quick add' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
   expect(screen.getByRole('textbox', { name: 'Item / Brand' })).toHaveValue(
     source.item
   );

@@ -182,7 +182,7 @@ describe('CaptureConfirm', () => {
       expect(await screen.findByText(/Could not undo/)).toBeInTheDocument();
       expect(
         screen.getByRole('link', { name: 'your expenses' })
-      ).toHaveAttribute('href', '/dashboard/expenses');
+      ).toHaveAttribute('href', '/dashboard/spending');
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     });
 
