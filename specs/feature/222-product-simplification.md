@@ -2,12 +2,12 @@
 id: '222'
 slug: product-simplification
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped
 author: Claude Code
 created: 2026-12-19
 approved: 2026-12-20 # YYYY-MM-DD, set on approval
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # link to impl PR, set on shipped
+shipped: 2026-12-20
+impl_pr: 'direct to main, 62d6d99 (222a), 56135fc (222b), 253884d (222c), 74a102e (222d), 0ad1c5f (222e), fe13174 (222f)'
 supersedes: # spec id, if applicable
 constitution_satisfies:
   - '§1.1'
