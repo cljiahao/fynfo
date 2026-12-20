@@ -3,10 +3,14 @@ import { DashboardNavbar } from '@/components/layout/dashboard-navbar';
 import '@/features/search/components/record-search-task';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
+const household = vi.hoisted(() => ({
+  getHousehold: vi.fn(async (): Promise<unknown> => null),
+}));
+vi.mock('@/features/household/actions/household-actions', () => household);
 const api = vi.hoisted(() => ({
   getSnapshots: vi.fn(async () => []),
   getSalaryRecords: vi.fn(async () => []),
@@ -47,7 +51,7 @@ it('closes and resets search on pathname changes without clearing financial hist
   const input = await screen.findByLabelText('Search your records');
   await userEvent.type(input, 'Synthetic private term');
   client.setQueryData(['retained-history'], ['Synthetic retained']);
-  route.pathname = '/dashboard/assets';
+  route.pathname = '/dashboard/wealth';
   view.rerender(
     <QueryClientProvider client={client}>
       <DashboardNavbar />
@@ -72,26 +76,44 @@ it('opens an explicit personal record search rather than duplicating navigation 
     await screen.findByRole('textbox', { name: 'Search your records' })
   ).toBeInTheDocument();
 });
-it('marks only the current destination in desktop and mobile navigation', async () => {
-  route.pathname = '/dashboard/assets';
+it('shows exactly Home, Spending, Wealth and Income without a household', async () => {
   mountNavbar();
-  expect(screen.getByRole('link', { name: 'Assets' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
-  expect(screen.getByRole('link', { name: 'Salary' })).not.toHaveAttribute(
-    'aria-current'
-  );
+  const names = screen
+    .getAllByRole('link')
+    .map((link) => link.textContent)
+    .filter((text) => text !== 'Fynfo');
+  expect(names).toEqual(['Home', 'Spending', 'Wealth', 'Income']);
+  await Promise.resolve();
+  expect(screen.queryByRole('link', { name: 'Household' })).toBeNull();
+});
+it('adds Household only once the user is in a household', async () => {
+  household.getHousehold.mockResolvedValueOnce({ id: 'h1' });
+  mountNavbar();
+  const link = await screen.findByRole('link', { name: 'Household' });
+  expect(link).toHaveAttribute('href', '/dashboard/household');
+});
+it.each([
+  ['/dashboard', 'Home'],
+  ['/dashboard/spending', 'Spending'],
+  ['/dashboard/spending/capture', 'Spending'],
+  ['/dashboard/wealth', 'Wealth'],
+  ['/dashboard/income', 'Income'],
+])('marks %s as %s in desktop and mobile navigation', async (path, name) => {
+  route.pathname = path;
+  mountNavbar();
+  const current = screen.getByRole('link', { name });
+  expect(current).toHaveAttribute('aria-current', 'page');
+  expect(screen.getAllByRole('link', { current: 'page' })).toHaveLength(1);
   await userEvent.click(
     screen.getByRole('button', { name: 'Open navigation menu' })
   );
-  expect(
+  const mobile = within(
     screen.getByRole('navigation', { name: 'Mobile navigation' })
-  ).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Assets' })).toHaveAttribute(
+  );
+  expect(mobile.getByRole('link', { name })).toHaveAttribute(
     'aria-current',
     'page'
   );
-  await userEvent.click(screen.getByRole('link', { name: 'Salary' }));
+  await userEvent.click(mobile.getByRole('link', { name: 'Income' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

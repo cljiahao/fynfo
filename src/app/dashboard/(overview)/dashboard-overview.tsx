@@ -6,18 +6,20 @@ import { PageHeader } from '@/components/widgets';
 import type { PlannerValues } from '@/features/assets';
 import {
   EMPTY_PLANNER_VALUES,
-  FirstRecordPrompt,
   FreedomCard,
   SalaryPlanner,
   usePlannerSettings,
   useSnapshots,
 } from '@/features/assets';
-import { useTrades } from '@/features/equity';
 import { useExpenses } from '@/features/expenses';
+import { OnboardingChecklist } from '@/features/onboarding';
 import { LatestRecords, OverviewReadProvider } from '@/features/overview';
 import { ReviewMonthCard } from '@/features/review';
 import { useSalaryRecords } from '@/features/salary';
+import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { useCallback, useState } from 'react';
+import { incomeHref } from '../income/income-views';
+import { spendingHref } from '../spending/spending-views';
 import { HomeAddMenu } from './home-add-menu';
 
 export function DashboardOverview({
@@ -51,7 +53,6 @@ function DashboardOverviewContent({ reviewOpen }: { reviewOpen: boolean }) {
     isError: expensesError,
     refetch: retryExpenses,
   } = useExpenses();
-  const { data: trades, isSuccess: tradesReady } = useTrades();
   const settings = usePlannerSettings();
 
   const [plannerValues, setPlannerValues] =
@@ -87,11 +88,32 @@ function DashboardOverviewContent({ reviewOpen }: { reviewOpen: boolean }) {
         !salaryPending &&
         !salaryError &&
         expensesReady &&
-        tradesReady &&
-        snapshots?.length === 0 &&
-        salaryRecords?.length === 0 &&
-        expenses?.length === 0 &&
-        trades?.length === 0 && <FirstRecordPrompt />}
+        snapshots &&
+        salaryRecords &&
+        expenses && (
+          <OnboardingChecklist
+            items={[
+              {
+                id: 'snapshot',
+                label: 'Add your first snapshot',
+                href: `${PAGE_ROUTES.WEALTH}?add=snapshot`,
+                done: snapshots.length > 0,
+              },
+              {
+                id: 'salary',
+                label: 'Add your first salary record',
+                href: incomeHref({ add: true }),
+                done: salaryRecords.length > 0,
+              },
+              {
+                id: 'expense',
+                label: 'Add your first expense',
+                href: spendingHref({ add: 'manual' }),
+                done: expenses.length > 0,
+              },
+            ]}
+          />
+        )}
 
       <LatestRecords
         snapshots={snapshots}

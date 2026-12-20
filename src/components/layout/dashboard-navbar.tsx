@@ -9,6 +9,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { BrandText } from '@/components/widgets';
+import { useHousehold } from '@/features/household';
 import {
   AmountVisibilityToggle,
   AmountsHiddenNotice,
@@ -22,20 +23,31 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
 const NAV_ITEMS = [
-  { label: 'Dashboard', href: PAGE_ROUTES.DASHBOARD, exact: true },
-  { label: 'Assets', href: PAGE_ROUTES.ASSETS, exact: false },
-  { label: 'Salary', href: PAGE_ROUTES.SALARY, exact: false },
-  { label: 'Equity', href: PAGE_ROUTES.EQUITY, exact: false },
-  { label: 'Expenses', href: PAGE_ROUTES.EXPENSES, exact: false },
-  { label: 'Household', href: PAGE_ROUTES.HOUSEHOLD, exact: false },
-  { label: 'Investments', href: PAGE_ROUTES.INVESTMENTS, exact: false },
+  { label: 'Home', href: PAGE_ROUTES.DASHBOARD, exact: true },
+  { label: 'Spending', href: PAGE_ROUTES.SPENDING, exact: false },
+  { label: 'Wealth', href: PAGE_ROUTES.WEALTH, exact: false },
+  { label: 'Income', href: PAGE_ROUTES.INCOME, exact: false },
 ] as const;
+
+type NavItem = { label: string; href: string; exact: boolean };
+
+const HOUSEHOLD_ITEM: NavItem = {
+  label: 'Household',
+  href: PAGE_ROUTES.HOUSEHOLD,
+  exact: false,
+};
 
 export function DashboardNavbar({ userMenu }: { userMenu?: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Household appears only once membership is confirmed, so a user outside a
+  // household never sees the link flash in and out.
+  const { data: household } = useHousehold();
+  const navItems: readonly NavItem[] = household
+    ? [...NAV_ITEMS, HOUSEHOLD_ITEM]
+    : NAV_ITEMS;
 
-  const isActive = (item: (typeof NAV_ITEMS)[number]) => {
+  const isActive = (item: NavItem) => {
     if (item.exact) return pathname === item.href;
     return pathname.startsWith(item.href);
   };
@@ -52,7 +64,7 @@ export function DashboardNavbar({ userMenu }: { userMenu?: React.ReactNode }) {
         </Link>
 
         <div className="hidden items-center gap-1 lg:flex">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -106,7 +118,7 @@ export function DashboardNavbar({ userMenu }: { userMenu?: React.ReactNode }) {
                   aria-label="Mobile navigation"
                   className="flex flex-col gap-1 px-3 pt-4"
                 >
-                  {NAV_ITEMS.map((item) => (
+                  {navItems.map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}

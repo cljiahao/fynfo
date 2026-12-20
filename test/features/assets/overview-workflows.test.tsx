@@ -136,7 +136,7 @@ it('keeps assets pending without zero cards while the salary row is ready', asyn
   expect(screen.getByRole('status', { name: 'Loading assets' })).toBeTruthy();
   expect(screen.queryByText('Total Assets')).toBeNull();
   expect(screen.queryByText('Investment Breakdown')).toBeNull();
-  expect(api.getTrades).toHaveBeenCalledOnce();
+  expect(api.getTrades).not.toHaveBeenCalled();
   resolveSnapshots([]);
   expect(await screen.findByText('Total Assets')).toBeTruthy();
   expect(screen.queryByRole('status', { name: 'Loading assets' })).toBeNull();
@@ -229,7 +229,7 @@ it('publishes the freedom card from the planner without showing the planner', as
   expect(screen.getByText('Gross Salary').closest('[hidden]')).not.toBeNull();
 });
 
-it('shows the first-record prompt when all prefetched datasets are empty', async () => {
+it('shows the onboarding checklist when all prefetched datasets are empty', async () => {
   api.getSnapshots.mockResolvedValue([]);
   api.getSalaryRecords.mockResolvedValue([]);
   render(<Providers>{await getPrefetchedOverview()}</Providers>);

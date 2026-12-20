@@ -2,6 +2,7 @@
 import { DashboardNavbar } from '@/components/layout/dashboard-navbar';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { PaginationControls } from '@/components/widgets/pagination-controls';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -11,23 +12,35 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const route = vi.hoisted(() => ({ pathname: '/dashboard/assets/entry' }));
+vi.mock('@/features/household/actions/household-actions', () => ({
+  getHousehold: vi.fn(async () => null),
+}));
+const route = vi.hoisted(() => ({ pathname: '/dashboard/wealth' }));
 vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
+function renderNavbar(userMenu?: React.ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <DashboardNavbar userMenu={userMenu} />
+    </QueryClientProvider>
+  );
+}
+
 describe('dashboard navigation', () => {
   it.each([
-    ['Dashboard', '/dashboard'],
-    ['Assets', '/dashboard/assets'],
-    ['Salary', '/dashboard/salary'],
-    ['Equity', '/dashboard/equity'],
-    ['Expenses', '/dashboard/expenses'],
-    ['Household', '/dashboard/household'],
+    ['Home', '/dashboard'],
+    ['Spending', '/dashboard/spending'],
+    ['Wealth', '/dashboard/wealth'],
+    ['Income', '/dashboard/income'],
   ])('links %s to its matching page', (name, href) => {
-    render(<DashboardNavbar />);
+    renderNavbar();
     expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href);
   });
   it('provides a real help destination in the footer', () => {
@@ -37,7 +50,7 @@ describe('dashboard navigation', () => {
     ).toBe('/#faq');
   });
   it('opens the mobile menu and closes it after selecting a destination', async () => {
-    render(<DashboardNavbar userMenu={<button>Fixture account</button>} />);
+    renderNavbar(<button>Fixture account</button>);
     expect(
       screen.getAllByRole('button', { name: 'Fixture account' })
     ).toHaveLength(2);
@@ -45,8 +58,8 @@ describe('dashboard navigation', () => {
       screen.getByRole('button', { name: 'Open navigation menu' })
     );
     const menu = await screen.findByRole('dialog');
-    const link = within(menu).getByRole('link', { name: 'Salary' });
-    expect(link.getAttribute('href')).toBe('/dashboard/salary');
+    const link = within(menu).getByRole('link', { name: 'Income' });
+    expect(link.getAttribute('href')).toBe('/dashboard/income');
     fireEvent.click(link);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -55,8 +68,8 @@ describe('dashboard navigation', () => {
     route.pathname = '/dashboard';
     const scroll = vi.fn();
     vi.stubGlobal('scrollTo', scroll);
-    render(<DashboardNavbar />);
-    expect(screen.getByRole('link', { name: 'Dashboard' }).className).toContain(
+    renderNavbar();
+    expect(screen.getByRole('link', { name: 'Home' }).className).toContain(
       'text-foreground'
     );
     fireEvent.click(screen.getByRole('link', { name: 'Fynfo' }));
