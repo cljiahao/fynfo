@@ -3,8 +3,9 @@
 import { refreshQueriesAfterMutation } from '@/lib/query-refresh';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { getHouseholdPlanInput } from '../actions/plan-actions';
+import { HOUSEHOLD_PLAN_KEY, PLANNER_COMMITMENT_KEY } from '../constants';
 
-export const PLANNER_COMMITMENT_KEY = ['household-planner-commitment'] as const;
+export { PLANNER_COMMITMENT_KEY } from '../constants';
 
 /** Goals, budgets, the split and membership all feed the household plan. */
 export function refreshPlannerCommitment(qc: QueryClient): Promise<void> {
@@ -18,7 +19,7 @@ export function refreshPlannerCommitment(qc: QueryClient): Promise<void> {
  */
 export function useHouseholdPlan() {
   return useQuery({
-    queryKey: [...PLANNER_COMMITMENT_KEY, 'plan-input'],
+    queryKey: HOUSEHOLD_PLAN_KEY,
     queryFn: getHouseholdPlanInput,
     retry: false,
   });

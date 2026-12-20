@@ -7,11 +7,13 @@ const actions = vi.hoisted(() => ({
   getSalaryRecords: vi.fn(),
   getPlannerSettings: vi.fn(),
   getExpenses: vi.fn(),
+  getHouseholdPlanInput: vi.fn(),
 }));
 vi.mock('@/features/assets/actions/snapshot-actions', () => actions);
 vi.mock('@/features/assets/actions/planner-actions', () => actions);
 vi.mock('@/features/salary/actions/salary-actions', () => actions);
 vi.mock('@/features/expenses/actions/expense-actions', () => actions);
+vi.mock('@/features/household/actions/plan-actions', () => actions);
 // Model the preserved Next compiler boundary, not ordinary JS exports.
 vi.mock('@/features/assets/hooks/use-snapshots', () => ({
   SNAPSHOTS_KEY: () => null,
@@ -35,9 +37,10 @@ beforeEach(() => {
   actions.getSalaryRecords.mockResolvedValue([]);
   actions.getPlannerSettings.mockResolvedValue(null);
   actions.getExpenses.mockResolvedValue([]);
+  actions.getHouseholdPlanInput.mockResolvedValue({ state: 'locked' });
 });
 
-it('prefetches four independent keys despite client hook reference exports', async () => {
+it('prefetches five independent keys despite client hook reference exports', async () => {
   const page = await DashboardOverviewPage({
     searchParams: Promise.resolve({}),
   });
@@ -51,6 +54,7 @@ it('prefetches four independent keys despite client hook reference exports', asy
       .sort()
   ).toEqual([
     '["expenses"]',
+    '["household-planner-commitment","plan-input"]',
     '["planner-settings"]',
     '["salary"]',
     '["snapshots"]',
@@ -77,7 +81,7 @@ it('starts all reads eagerly and waits for the slowest before hydration', async 
   resolveExpenses([]);
   const hydrated = await prefetch;
   expect(hydrated.props.children).toBe('overview');
-  expect(hydrated.props.state.queries).toHaveLength(4);
+  expect(hydrated.props.state.queries).toHaveLength(5);
 });
 
 it('hydrates successful sources only, including a missing planner setting', async () => {
@@ -87,7 +91,12 @@ it('hydrates successful sources only, including a missing planner setting', asyn
     hydrated.props.state.queries
       .map((query: { queryHash: string }) => query.queryHash)
       .sort()
-  ).toEqual(['["planner-settings"]', '["salary"]', '["snapshots"]']);
+  ).toEqual([
+    '["household-planner-commitment","plan-input"]',
+    '["planner-settings"]',
+    '["salary"]',
+    '["snapshots"]',
+  ]);
   const planner = hydrated.props.state.queries.find(
     (query: { queryHash: string }) => query.queryHash === '["planner-settings"]'
   );
@@ -115,4 +124,19 @@ it('keeps all denied reads out of the dehydrated cache', async () => {
     read.mockRejectedValue(new Error('denied'));
   const hydrated = await OverviewPrefetch({ children: null });
   expect(hydrated.props.state.queries).toEqual([]);
+});
+
+it('leaves only the household plan unhydrated when its read fails', async () => {
+  actions.getHouseholdPlanInput.mockRejectedValue(new Error('read failed'));
+  const hydrated = await OverviewPrefetch({ children: 'overview' });
+  expect(
+    hydrated.props.state.queries
+      .map((query: { queryHash: string }) => query.queryHash)
+      .sort()
+  ).toEqual([
+    '["expenses"]',
+    '["planner-settings"]',
+    '["salary"]',
+    '["snapshots"]',
+  ]);
 });

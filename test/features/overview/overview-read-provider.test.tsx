@@ -54,6 +54,7 @@ const auth = vi.hoisted(() => ({
     (event: string, session: { user: { id: string } } | null) => void
   >(),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/features/overview/actions/overview-actions', () => api);
 vi.mock('@/features/assets/actions/snapshot-actions', () => api);
 vi.mock('@/features/assets/actions/planner-actions', () => api);

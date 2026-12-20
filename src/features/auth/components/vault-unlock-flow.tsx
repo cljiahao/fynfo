@@ -5,7 +5,15 @@ import { SignOutButton } from './signout-button';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, Lock } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -19,7 +27,7 @@ import { createSupabaseBrowserClient } from '@/integrations/clients/supabase';
 import { deriveKeyClient, deriveKeyLegacy } from '@/lib/client-crypto';
 import { useVaultStatus } from '../hooks/use-vault-status';
 
-// Bound surviving-query invalidation; freshly mounted pages own their skeletons.
+// Bound the post-unlock server refresh; Home's own skeletons cover a slow one.
 const DATA_WAIT_TIMEOUT_MS = 6000;
 const LOADING_DATA_MESSAGE = 'Loading your dashboard…';
 
@@ -40,6 +48,10 @@ interface VaultUnlockFlowProps {
 
 export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
+  const refreshDoneRef = useRef<(() => void) | null>(null);
+  const revealingRef = useRef(false);
   const fieldId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const derivingRef = useRef<Promise<string> | null>(null);
@@ -83,16 +95,39 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
     defaultValues: { pin: '', confirmation: '' },
   });
 
-  // Invalidate surviving queries before mounting the unlocked dashboard. With
-  // the financial subtree unmounted, its queries fetch fresh data on mount.
+  useEffect(() => {
+    if (isRefreshing) return;
+    refreshDoneRef.current?.();
+    refreshDoneRef.current = null;
+  }, [isRefreshing]);
+
+  // The server prefetch ran while the vault was locked and hydrated nothing.
+  // Re-running it now that the DEK cookie exists lets Home mount with data
+  // instead of fetching every read from an empty client cache.
   const revealWhenReady = useCallback(async () => {
+    if (revealingRef.current) return;
+    revealingRef.current = true;
     setLoadingData(true);
-    await Promise.race([
-      queryClient.invalidateQueries(),
-      new Promise((resolve) => setTimeout(resolve, DATA_WAIT_TIMEOUT_MS)),
-    ]);
+    const refreshed = new Promise<void>((resolve) => {
+      refreshDoneRef.current = resolve;
+      startRefresh(() => {
+        router.refresh();
+      });
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        queryClient.invalidateQueries().then(() => refreshed),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, DATA_WAIT_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      revealingRef.current = false;
+    }
     onUnlocked?.();
-  }, [queryClient, onUnlocked]);
+  }, [queryClient, router, onUnlocked]);
 
   const getUserId = useCallback(async (): Promise<string> => {
     if (userIdRef.current) return userIdRef.current;

@@ -9,8 +9,10 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/integrations/clients/supabase', () => ({
   createSupabaseBrowserClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'test-user' } } }) },
@@ -26,6 +28,8 @@ afterEach(() => {
 });
 
 describe('VaultUnlockFlow', () => {
+  beforeEach(() => router.refresh.mockClear());
+
   function mount(onUnlocked = vi.fn()) {
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -147,6 +151,89 @@ describe('VaultUnlockFlow', () => {
       screen.getByRole('button', { name: 'Unlock Vault' }).closest('form')!
     );
     await waitFor(() => expect(onUnlocked).toHaveBeenCalled());
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('reveals after the timeout when the refresh never settles', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({ initialized: true }),
+          })
+          .mockResolvedValue({ ok: true })
+      );
+      const client = new QueryClient();
+      vi.spyOn(client, 'invalidateQueries').mockReturnValue(
+        new Promise(() => {})
+      );
+      const onUnlocked = vi.fn();
+      render(
+        <QueryClientProvider client={client}>
+          <VaultLockProvider initiallyUnlocked={false}>
+            <VaultUnlockFlow onUnlocked={onUnlocked} />
+          </VaultLockProvider>
+        </QueryClientProvider>
+      );
+      await waitFor(() =>
+        expect(
+          (
+            screen.getByRole('button', {
+              name: 'Unlock Vault',
+            }) as HTMLButtonElement
+          ).disabled
+        ).toBe(false)
+      );
+      fireEvent.change(screen.getByLabelText('6-digit vault PIN'), {
+        target: { value: '123456' },
+      });
+      fireEvent.submit(
+        screen.getByRole('button', { name: 'Unlock Vault' }).closest('form')!
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(onUnlocked).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(onUnlocked).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not refresh the server render after a rejected PIN', async () => {
+    router.refresh.mockClear();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ initialized: true }),
+        })
+        .mockResolvedValue({ ok: false, status: 401 })
+    );
+    const onUnlocked = mount();
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Unlock Vault',
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(false)
+    );
+    fireEvent.change(screen.getByLabelText('6-digit vault PIN'), {
+      target: { value: '123456' },
+    });
+    fireEvent.submit(
+      screen.getByRole('button', { name: 'Unlock Vault' }).closest('form')!
+    );
+    await screen.findByText('Incorrect PIN. Please try again.');
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(onUnlocked).not.toHaveBeenCalled();
   });
 });
 

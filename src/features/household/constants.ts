@@ -118,3 +118,10 @@ export const ITEM_BAR_OVER_FILL = 'fill-destructive/40';
 
 /** Payment rows shown in an item's accordion before it scrolls. */
 export const GOAL_ITEM_PAYMENT_VISIBLE_ROWS = 5;
+
+export const PLANNER_COMMITMENT_KEY = ['household-planner-commitment'] as const;
+/** Shared by the Home server prefetch and the client hook so they hydrate one entry. */
+export const HOUSEHOLD_PLAN_KEY = [
+  ...PLANNER_COMMITMENT_KEY,
+  'plan-input',
+] as const;

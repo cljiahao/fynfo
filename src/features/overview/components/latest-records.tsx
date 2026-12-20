@@ -37,6 +37,7 @@ import {
   spendingGlance,
   topCategories,
 } from '../lib/glance';
+import { GlanceSkeleton } from './glance-skeleton';
 
 type ReadState = 'loading' | 'error' | 'ready';
 function periodLabel(period: string) {
@@ -245,13 +246,7 @@ export function LatestRecords({
             className="min-w-0 space-y-2 border-b pb-5"
           >
             {record.state === 'loading' ? (
-              <p
-                role="status"
-                aria-label={`Loading ${record.source}`}
-                className="text-muted-foreground text-sm"
-              >
-                Loading {record.source}…
-              </p>
+              <GlanceSkeleton source={record.source} />
             ) : record.state === 'error' ? (
               <DashboardError
                 compact

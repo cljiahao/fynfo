@@ -22,6 +22,8 @@ vi.mock(
     autoScanDividends: () => autoScanDividends(),
   })
 );
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/integrations/clients/supabase', () => ({
   createSupabaseBrowserClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'test-user' } } }) },

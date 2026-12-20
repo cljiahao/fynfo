@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/widgets';
 import {
   FreedomCard,
+  FreedomCardSkeleton,
   usePlannerSettings,
   usePlannerValues,
   useSnapshots,
@@ -141,6 +142,11 @@ function DashboardOverviewContent({ reviewOpen }: { reviewOpen: boolean }) {
               </Button>
             </CardContent>
           </Card>
+        )}
+
+      {plannerValues === null &&
+        !(assetsError || salaryError || expensesError || settings.isError) && (
+          <FreedomCardSkeleton />
         )}
 
       {plannerValues !== null && (

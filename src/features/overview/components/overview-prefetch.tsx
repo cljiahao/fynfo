@@ -5,6 +5,10 @@ import {
   SNAPSHOTS_KEY,
 } from '@/features/assets';
 import { EXPENSE_KEY, getExpenses } from '@/features/expenses';
+import {
+  getHouseholdPlanInput,
+  HOUSEHOLD_PLAN_KEY,
+} from '@/features/household';
 import { getSalaryRecords, SALARY_KEY } from '@/features/salary';
 import {
   dehydrate,
@@ -31,6 +35,10 @@ export async function OverviewPrefetch({ children }: { children: ReactNode }) {
       queryFn: getPlannerSettings,
     }),
     queryClient.prefetchQuery({ queryKey: EXPENSE_KEY, queryFn: getExpenses }),
+    queryClient.prefetchQuery({
+      queryKey: HOUSEHOLD_PLAN_KEY,
+      queryFn: getHouseholdPlanInput,
+    }),
   ]);
 
   return (
