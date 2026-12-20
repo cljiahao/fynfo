@@ -2,12 +2,12 @@
 id: 225
 slug: home-loading
 area: fix
-status: approved
+status: shipped
 author: Claude (Sonnet 5.5)
 created: 2026-12-20
 approved: 2026-12-20
-shipped:
-impl_pr:
+shipped: 2026-12-21
+impl_pr: 'direct to main, 3e92f54'
 supersedes:
 constitution_satisfies:
   - '§2.1'
