@@ -222,11 +222,17 @@ it('links the Add menu to Wealth dialogs and the current salary and expense page
   });
 });
 
-it('publishes the freedom card from the planner without showing the planner', async () => {
+it('shows the freedom card from headless planner values without mounting the planner', async () => {
   render(<Providers>{await getPrefetchedOverview()}</Providers>);
   await screen.findByText('Salary');
   expect(await screen.findByText(/freedom/i)).toBeTruthy();
-  expect(screen.getByText('Gross Salary').closest('[hidden]')).not.toBeNull();
+  expect(screen.queryByText('Gross Salary')).toBeNull();
+});
+
+it('still shows the freedom card for an account with salary but no snapshots', async () => {
+  api.getSnapshots.mockResolvedValue([]);
+  render(<Providers>{await getPrefetchedOverview()}</Providers>);
+  expect(await screen.findByText(/freedom/i)).toBeTruthy();
 });
 
 it('shows the onboarding checklist when all prefetched datasets are empty', async () => {
@@ -287,11 +293,7 @@ it('shows a visible retry when planner settings fail so the freedom card is not 
     await screen.findByText('Freedom projection unavailable')
   ).toBeTruthy();
   expect(screen.queryByText('private settings detail')).toBeNull();
-  fireEvent.click(
-    screen
-      .getAllByRole('button', { name: 'Retry' })
-      .find((button) => !button.closest('[hidden]'))!
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() =>
     expect(screen.queryByText('Freedom projection unavailable')).toBeNull()
   );

@@ -8,7 +8,6 @@ import {
   validExchangeRate,
 } from '@/features/equity';
 import { useCallback, useMemo, useState } from 'react';
-import type { PlannerValues } from '../components/salary-planner';
 import {
   DEFAULT_EMERGENCY_MONTHS,
   DEFAULT_WAR_CHEST_MONTHS,
@@ -20,6 +19,7 @@ import {
   type FreedomInput,
   type LeverContext,
 } from '../lib/freedom-projection';
+import type { PlannerValues } from '../lib/planner-values';
 import { sumByCategory, type RecentAvgExpense } from '../lib/salary-plan';
 import type { PlannerSettingsData, SnapshotData } from '../types';
 import {

@@ -3,12 +3,10 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/widgets';
-import type { PlannerValues } from '@/features/assets';
 import {
-  EMPTY_PLANNER_VALUES,
   FreedomCard,
-  SalaryPlanner,
   usePlannerSettings,
+  usePlannerValues,
   useSnapshots,
 } from '@/features/assets';
 import { useExpenses } from '@/features/expenses';
@@ -17,7 +15,6 @@ import { LatestRecords, OverviewReadProvider } from '@/features/overview';
 import { ReviewMonthCard } from '@/features/review';
 import { useSalaryRecords } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
-import { useCallback, useState } from 'react';
 import { incomeHref } from '../income/income-views';
 import { spendingHref } from '../spending/spending-views';
 import { HomeAddMenu } from './home-add-menu';
@@ -55,24 +52,16 @@ function DashboardOverviewContent({ reviewOpen }: { reviewOpen: boolean }) {
   } = useExpenses();
   const settings = usePlannerSettings();
 
-  const [plannerValues, setPlannerValues] =
-    useState<PlannerValues>(EMPTY_PLANNER_VALUES);
-  // The freedom card waits for the planner's first publish so it never flashes
-  // an empty-expenses state before the real figures arrive.
-  const [plannerReady, setPlannerReady] = useState(false);
-
-  // useCallback justified: stabilizes references passed to child useEffects that notify parent of derived state
-  const handlePlannerValuesChange = useCallback((values: PlannerValues) => {
-    setPlannerValues(values);
-    setPlannerReady(true);
-  }, []);
-
   const latest = (snapshots ?? []).reduce<
     NonNullable<typeof snapshots>[number] | undefined
   >(
     (current, snapshot) =>
       !current || snapshot.id > current.id ? snapshot : current,
     undefined
+  );
+  const plannerValues = usePlannerValues(
+    latest,
+    !assetsPending && !assetsError
   );
 
   return (
@@ -133,38 +122,28 @@ function DashboardOverviewContent({ reviewOpen }: { reviewOpen: boolean }) {
         retryExpenses={() => void retryExpenses()}
       />
 
-      {/* The freedom figure is derived from the planner's published values,
-          and only that component computes them. It stays mounted but unseen;
-          the visible planner lives on Wealth. */}
-      <div hidden>
-        <SalaryPlanner
-          isSnapshotReady={!assetsPending && !assetsError}
-          snapshot={latest}
-          onPlannerValuesChange={handlePlannerValuesChange}
-        />
-      </div>
+      {plannerValues === null &&
+        (salaryError || expensesError || settings.isError) && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Freedom projection unavailable</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (salaryError) void retrySalary();
+                  if (expensesError) void retryExpenses();
+                  if (settings.isError) void settings.refetch();
+                }}
+              >
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
-      {!plannerReady && (salaryError || expensesError || settings.isError) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Freedom projection unavailable</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (salaryError) void retrySalary();
-                if (expensesError) void retryExpenses();
-                if (settings.isError) void settings.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {plannerReady && (
+      {plannerValues !== null && (
         <FreedomCard planner={plannerValues} snapshot={latest} />
       )}
 

@@ -59,6 +59,8 @@ export type {
   PersonalSurplusInput,
 } from './lib/personal-surplus';
 export { DEFAULT_PLANNER_SETTINGS } from './lib/planner-figures';
+export { EMPTY_PLANNER_VALUES } from './lib/planner-values';
+export type { PlannerValues } from './lib/planner-values';
 export {
   calcRecentAvgExpense,
   computeSalaryPlan,

@@ -1,11 +1,8 @@
 'use client';
 
 import {
-  householdGoalsSeries,
   householdRecommendations,
   useHouseholdPlan,
-  type HouseholdPlan,
-  type HouseholdPlanInput,
 } from '@/features/household';
 import { useAmountVisibility } from '@/features/privacy';
 import { chartColor } from '@/lib/chart-palette';
@@ -39,11 +36,8 @@ import {
   useUpsertPlannerSettings,
 } from '../hooks/use-planner-settings';
 import { expenseTrend } from '../lib/expense-trend';
-import type { FreedomGoalEnd } from '../lib/freedom-projection';
-import {
-  computePlannerFigures,
-  DEFAULT_PLANNER_SETTINGS,
-} from '../lib/planner-figures';
+import { DEFAULT_PLANNER_SETTINGS } from '../lib/planner-figures';
+import { buildPlannerValues, type PlannerValues } from '../lib/planner-values';
 import {
   calcRecentAvgExpense,
   calcRecentInsuranceAvg,
@@ -67,50 +61,7 @@ import { PlannerSettingsSheet } from './planner-settings-sheet';
 import { PlannerTargets, type TargetBar } from './planner-targets';
 import { PlanningScenarios } from './planning-scenarios';
 
-export interface PlannerValues {
-  investmentAmount: number;
-  emergencyFundGoal: number;
-  warChestGoal: number;
-  /** Spare savings the household plan already counts on; not deployable. */
-  householdEarmark: number;
-  expenses: number;
-  savingsAmt: number;
-  netAfterCpf: number;
-  bufferAmt: number;
-  /** Household budgets per month; 0 when the household is unavailable. */
-  budgetsMonthly: number;
-  /** Household goal set-aside per month today; 0 when the household is unavailable. */
-  goalsMonthly: number;
-  /** Average monthly goal set-aside per future year; empty when unavailable. */
-  householdGoalsMonthlyByYear: number[];
-  /** Goals with a scheduled end, soonest first; names are not masked. */
-  householdGoalEnds: FreedomGoalEnd[];
-  householdIncluded: boolean;
-  expenseDriftPct: number | null;
-  /** True when the drift percent is measured against the owner's planner expenses rather than the 12-month average. */
-  expensesOverridden: boolean;
-  /** Safety savings that join investing once the safety goals are funded. */
-  safetyRelease: { monthly: number; fromMonth: number } | null;
-}
-
-export const EMPTY_PLANNER_VALUES: PlannerValues = {
-  investmentAmount: 0,
-  emergencyFundGoal: 0,
-  warChestGoal: 0,
-  householdEarmark: 0,
-  expenses: 0,
-  savingsAmt: 0,
-  netAfterCpf: 0,
-  bufferAmt: 0,
-  budgetsMonthly: 0,
-  goalsMonthly: 0,
-  householdGoalsMonthlyByYear: [],
-  householdGoalEnds: [],
-  householdIncluded: false,
-  expenseDriftPct: null,
-  expensesOverridden: false,
-  safetyRelease: null,
-};
+export type { PlannerValues };
 
 interface SalaryPlannerProps {
   snapshot?: SnapshotData;
@@ -124,29 +75,6 @@ interface SalaryPlannerProps {
 function useStableValue<T>(value: T): T {
   const key = JSON.stringify(value);
   return useMemo(() => JSON.parse(key) as T, [key]);
-}
-
-function goalEnds(
-  input: HouseholdPlanInput,
-  plan: HouseholdPlan
-): FreedomGoalEnd[] {
-  const names = new Map(input.goals.map((goal) => [goal.id, goal.name]));
-  const monthly = new Map(plan.perGoal.map((g) => [g.goalId, g.monthly]));
-  const lastDate = new Map<string, string>();
-  for (const entry of plan.schedule) {
-    const seen = lastDate.get(entry.goalId);
-    if (seen === undefined || entry.date > seen) {
-      lastDate.set(entry.goalId, entry.date);
-    }
-  }
-  return [...lastDate.entries()]
-    .map(([goalId, date]) => ({
-      goalId,
-      name: names.get(goalId) ?? '',
-      endMonth: date.slice(0, 7),
-      extraInvesting: monthly.get(goalId) ?? 0,
-    }))
-    .sort((a, b) => a.endMonth.localeCompare(b.endMonth));
 }
 
 export function SalaryPlanner(props: SalaryPlannerProps) {
@@ -365,7 +293,7 @@ function SalaryPlannerInner({
     ? sumByCategory(snapshot.entries, 'savings')
     : 0;
   const currentBonds = snapshot ? sumByCategory(snapshot.entries, 'bonds') : 0;
-  const { plan, householdPlan, householdEarmark } = computePlannerFigures({
+  const { plan, householdPlan, values } = buildPlannerValues({
     salary,
     expenses,
     settings: {
@@ -380,10 +308,13 @@ function SalaryPlannerInner({
     },
     snapshot,
     household: readyInput,
+    recentAvg,
+    recentShort,
+    expensesOverride,
     now,
   });
   const householdMonthlyDeduction = householdPlan ? householdPlan.monthly : 0;
-  const { investmentAmt, emergencyFundGoal, warChestGoal } = plan;
+  const { investmentAmt } = plan;
   const shortfall = plan.householdShortfallAmt;
   const recommendations =
     readyInput && householdPlan
@@ -393,22 +324,8 @@ function SalaryPlannerInner({
         })
       : [];
 
-  const { savingsAmt, netAfterCpf, bufferAmt, goalsNeeded, goalsFunded } = plan;
-  const budgetsMonthly = householdPlan?.budgetsMonthly ?? 0;
-  const goalsMonthly = householdPlan?.goalsMonthly ?? 0;
-  const householdIncluded = readyInput !== null;
-  const householdGoalsMonthlyByYear = useStableValue(
-    householdPlan ? householdGoalsSeries(householdPlan, now).byYear : []
-  );
-  const householdGoalEnds = useStableValue(
-    readyInput && householdPlan ? goalEnds(readyInput, householdPlan) : []
-  );
-  const expenseDriftPct = computeExpenseDriftPct({
-    override: expensesOverride,
-    recentAvg,
-    recentShort,
-  });
-  const expensesOverridden = expensesOverride !== null;
+  const { savingsAmt, netAfterCpf } = plan;
+  const publishedValues = useStableValue(values);
   const trend = expenseTrend(
     computeExpenseDriftPct({ override: null, recentAvg, recentShort })
   );
@@ -418,59 +335,9 @@ function SalaryPlannerInner({
     savingsAmt
   );
   const premiumsPct = insuranceHintPct(insuranceAvg, netAfterCpf);
-  const safetyRelease =
-    savingsAmt > 0
-      ? {
-          monthly: savingsAmt,
-          fromMonth:
-            Math.ceil(Math.max(goalsNeeded - goalsFunded, 0) / savingsAmt) + 1,
-        }
-      : null;
-  const safetyMonthly = safetyRelease?.monthly ?? 0;
-  const safetyFromMonth = safetyRelease?.fromMonth ?? 0;
-
   useEffect(() => {
-    onPlannerValuesChange?.({
-      investmentAmount: investmentAmt,
-      emergencyFundGoal,
-      warChestGoal,
-      householdEarmark,
-      expenses,
-      savingsAmt,
-      netAfterCpf,
-      bufferAmt,
-      budgetsMonthly,
-      goalsMonthly,
-      householdGoalsMonthlyByYear,
-      householdGoalEnds,
-      householdIncluded,
-      expenseDriftPct,
-      expensesOverridden,
-      safetyRelease:
-        safetyMonthly > 0
-          ? { monthly: safetyMonthly, fromMonth: safetyFromMonth }
-          : null,
-    });
-  }, [
-    investmentAmt,
-    emergencyFundGoal,
-    warChestGoal,
-    householdEarmark,
-    expenses,
-    savingsAmt,
-    netAfterCpf,
-    bufferAmt,
-    budgetsMonthly,
-    goalsMonthly,
-    householdGoalsMonthlyByYear,
-    householdGoalEnds,
-    householdIncluded,
-    expenseDriftPct,
-    expensesOverridden,
-    safetyMonthly,
-    safetyFromMonth,
-    onPlannerValuesChange,
-  ]);
+    onPlannerValuesChange?.(publishedValues);
+  }, [publishedValues, onPlannerValuesChange]);
 
   const segments: FlowSegment[] = [
     {
