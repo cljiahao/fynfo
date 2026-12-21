@@ -27,7 +27,7 @@ it('exposes account destinations and clears financial cache before logout teardo
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>
-        <VaultLockProvider initiallyUnlocked>
+        <VaultLockProvider initiallyUnlocked payloadId="p0">
           <UserMenuDropdown name="Fixture Owner" email="owner@example.test" />
         </VaultLockProvider>
       </ThemeProvider>

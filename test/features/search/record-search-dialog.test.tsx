@@ -456,7 +456,11 @@ it.each(['SIGNED_OUT', 'SIGNED_IN'])(
     render(
       <Providers>
         <CaptureClient />
-        <VaultLockProvider initiallyUnlocked userId="synthetic-a">
+        <VaultLockProvider
+          initiallyUnlocked
+          payloadId="p0"
+          userId="synthetic-a"
+        >
           <AuthIdentityWatcher userId="synthetic-a" />
           <VaultGate>
             <RecordSearch />
@@ -493,7 +497,7 @@ it('keeps the same-owner refresh and active search intact', async () => {
   render(
     <Providers>
       <CaptureClient />
-      <VaultLockProvider initiallyUnlocked userId="synthetic-a">
+      <VaultLockProvider initiallyUnlocked payloadId="p0" userId="synthetic-a">
         <AuthIdentityWatcher userId="synthetic-a" />
         <VaultGate>
           <RecordSearch />

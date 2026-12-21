@@ -490,7 +490,11 @@ it.each(['SIGNED_OUT', 'SIGNED_IN'])(
     );
     render(
       <Providers>
-        <VaultLockProvider initiallyUnlocked userId="synthetic-a">
+        <VaultLockProvider
+          initiallyUnlocked
+          payloadId="p0"
+          userId="synthetic-a"
+        >
           <LifetimeControls />
           <AuthIdentityWatcher userId="synthetic-a" />
           <VaultGate>
@@ -538,7 +542,7 @@ it('unmounts actual locked financial children and starts fresh readers after unl
     });
   render(
     <Providers>
-      <VaultLockProvider initiallyUnlocked userId="synthetic-a">
+      <VaultLockProvider initiallyUnlocked payloadId="p0" userId="synthetic-a">
         <LifetimeControls />
         <VaultGate>
           <OverviewReadProvider>

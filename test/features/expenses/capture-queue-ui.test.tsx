@@ -43,7 +43,7 @@ function UnlockButton() {
 function renderPage(unlocked: boolean) {
   return render(
     <QueryClientProvider client={queryClient}>
-      <VaultLockProvider initiallyUnlocked={unlocked}>
+      <VaultLockProvider initiallyUnlocked={unlocked} payloadId="p0">
         <CaptureConfirm />
         <UnlockButton />
       </VaultLockProvider>

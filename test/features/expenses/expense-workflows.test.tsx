@@ -533,7 +533,7 @@ it('suppresses old success after actual095 vault identity replacement unmounts q
   });
   const node = (userId: string) => (
     <QueryClientProvider client={client}>
-      <VaultLockProvider initiallyUnlocked userId={userId}>
+      <VaultLockProvider initiallyUnlocked payloadId="p0" userId={userId}>
         <VaultGate>
           <ExpenseQuickAdd />
         </VaultGate>

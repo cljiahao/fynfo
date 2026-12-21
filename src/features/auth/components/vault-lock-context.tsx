@@ -29,7 +29,7 @@ interface VaultLockProviderProps {
    * Changes on every server render of the layout. The cookie can be cleared client-side without
    * a refresh, so the `initiallyUnlocked` prop alone cannot say whether a payload is fresh.
    */
-  payloadId?: string;
+  payloadId: string;
   userId?: string;
   children: ReactNode;
 }

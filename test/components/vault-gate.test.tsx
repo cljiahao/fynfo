@@ -22,7 +22,7 @@ describe('VaultGate', () => {
   it('does not mount financial content while locked and removes it on relock', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <VaultLockProvider initiallyUnlocked={false}>
+        <VaultLockProvider initiallyUnlocked={false} payloadId="p0">
           <VaultGate>
             <FinancialContent />
           </VaultGate>

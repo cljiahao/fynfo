@@ -17,7 +17,7 @@ function Probe() {
   });
   return <p>{value.locked ? 'locked' : 'open'}</p>;
 }
-const tree = (unlocked: boolean, userId = 'u1', payloadId?: string) => (
+const tree = (unlocked: boolean, userId = 'u1', payloadId = 'p0') => (
   <VaultLockProvider
     initiallyUnlocked={unlocked}
     userId={userId}

@@ -53,8 +53,8 @@ export function useIdleLock(): void {
       if (lockingRef.current) return;
       if (Date.now() - lastActivityRef.current < IDLE_LIMIT_MS) return;
       lockingRef.current = true;
-      // The layout payload stays stale after this lock; the next unlock waits for a fresh one, so
-      // cleared data is never refetched from the client what the server render already carries.
+      // The mounted layout payload is stale after this lock; the next unlock waits for a fresh
+      // stamp, so cleared data is not refetched client-side.
       queryClient.clear();
       lock();
       void fetch('/api/vault/lock', { method: 'POST' }).catch(() => {

@@ -38,7 +38,7 @@ const queryClient = new QueryClient();
 function page(unlocked: boolean) {
   return (
     <QueryClientProvider client={queryClient}>
-      <VaultLockProvider initiallyUnlocked={unlocked}>
+      <VaultLockProvider initiallyUnlocked={unlocked} payloadId="p0">
         <CaptureConfirm />
         <UnlockButton />
       </VaultLockProvider>
@@ -345,7 +345,7 @@ describe('CaptureConfirm', () => {
       setFragment();
       render(
         <QueryClientProvider client={client}>
-          <VaultLockProvider initiallyUnlocked>
+          <VaultLockProvider initiallyUnlocked payloadId="p0">
             <CaptureConfirm />
           </VaultLockProvider>
         </QueryClientProvider>
@@ -362,7 +362,7 @@ describe('CaptureConfirm', () => {
       client.setQueryData(['expenses'], [past('health')]);
       render(
         <QueryClientProvider client={client}>
-          <VaultLockProvider initiallyUnlocked={false}>
+          <VaultLockProvider initiallyUnlocked={false} payloadId="p0">
             <CaptureConfirm />
           </VaultLockProvider>
         </QueryClientProvider>

@@ -19,7 +19,7 @@ function makeWrapper(initiallyUnlocked: boolean) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <VaultLockProvider initiallyUnlocked={initiallyUnlocked}>
+        <VaultLockProvider initiallyUnlocked={initiallyUnlocked} payloadId="p0">
           {children}
         </VaultLockProvider>
       </QueryClientProvider>
