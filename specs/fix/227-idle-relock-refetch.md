@@ -2,12 +2,12 @@
 id: 227
 slug: idle-relock-refetch
 area: fix
-status: approved
+status: shipped
 author: Claude (Sonnet 5.5)
 created: 2026-12-21
 approved: 2026-12-21
-shipped:
-impl_pr:
+shipped: 2026-12-22
+impl_pr: 'direct to main, 2ad0c07'
 supersedes:
 constitution_satisfies:
   - '§2.1'
