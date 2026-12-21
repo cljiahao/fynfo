@@ -7,7 +7,8 @@ function NodeValue({ node }: { node: JournalNode }) {
   const { mask } = useAmountVisibility();
   switch (node.kind) {
     case 'text':
-      return <span className="break-words">{node.text}</span>;
+      // Free text can embed amounts, so every leaf is masked while hidden.
+      return <span className="break-words">{mask(node.text)}</span>;
     case 'number':
       return <span className="tabular-nums">{mask(node.text)}</span>;
     case 'list':
