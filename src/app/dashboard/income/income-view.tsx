@@ -1,14 +1,8 @@
 'use client';
 
 import { DashboardError } from '@/components/layout/dashboard-error';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/widgets';
+import { PageHeader, PageViews } from '@/components/widgets';
 import { useProfile } from '@/features/profile';
 import {
   SalaryChart,
@@ -16,54 +10,31 @@ import {
   SalarySummary,
   SalarySummaryCards,
   SalaryTable,
+  TaxReliefsList,
   useSalaryRecords,
 } from '@/features/salary';
-import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { Plus } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { IncomeSkeleton } from './income-skeleton';
-import { INCOME_ADD_RECORD, incomeHref } from './income-views';
-
-const TAX_SECTION = 'tax-cpf';
+import { INCOME_ADD_RECORD, incomeHref, parseIncomeView } from './income-views';
 
 export function IncomeView() {
   const router = useRouter();
   const params = useSearchParams();
   const addOpen = params.get('add') === INCOME_ADD_RECORD;
-  const taxRequested = params.get('view') === 'tax';
+  const view = parseIncomeView(params.get('view'));
+  const taxView = view === 'tax';
 
   const { data: records, isLoading, isError, refetch } = useSalaryRecords();
   const profile = useProfile();
   const [editId, setEditId] = useState<string | undefined>();
-  const [openSections, setOpenSections] = useState<string[]>(
-    taxRequested ? [TAX_SECTION] : []
-  );
-  // Derived during render: the section opens when ?view=tax appears after mount, not just on first mount.
-  const [seenTaxRequested, setSeenTaxRequested] = useState(taxRequested);
-  if (seenTaxRequested !== taxRequested) {
-    setSeenTaxRequested(taxRequested);
-    if (taxRequested && !openSections.includes(TAX_SECTION)) {
-      setOpenSections([...openSections, TAX_SECTION]);
-    }
-  }
-  const taxRef = useRef<HTMLDivElement>(null);
-  const loaded = !isLoading && !isError;
-
-  // Scrolling waits for the loaded layout; the skeleton has no Tax & CPF section.
-  useEffect(() => {
-    if (taxRequested && loaded) {
-      taxRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    }
-  }, [taxRequested, loaded]);
 
   if (isLoading) return <IncomeSkeleton />;
   if (isError) return <DashboardError reset={() => void refetch()} />;
 
-  const base = incomeHref({ tax: taxRequested });
-  const openAdd = () =>
-    router.push(incomeHref({ tax: taxRequested, add: true }));
+  const base = incomeHref({ tax: taxView });
+  const openAdd = () => router.push(incomeHref({ tax: taxView, add: true }));
   const closeDialog = () => {
     setEditId(undefined);
     if (addOpen) router.replace(base, { scroll: false });
@@ -82,34 +53,42 @@ export function IncomeView() {
         }
       />
 
-      <SalarySummaryCards compact records={records ?? []} profile={profile} />
-      <SalaryChart records={records ?? []} />
-      <SalaryTable onEdit={setEditId} />
-
-      <div ref={taxRef}>
-        <Accordion
-          type="multiple"
-          value={openSections}
-          onValueChange={setOpenSections}
-        >
-          <AccordionItem value={TAX_SECTION}>
-            <AccordionTrigger>Tax &amp; CPF</AccordionTrigger>
-            <AccordionContent className="space-y-4">
-              <SalarySummary records={records ?? []} profile={profile} />
-              <p className="text-muted-foreground text-sm">
-                Reliefs are edited in{' '}
-                <Link
-                  href={`${PAGE_ROUTES.SETTINGS}?section=tax-reliefs`}
-                  className="underline"
-                >
-                  Settings
-                </Link>
-                .
-              </p>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      </div>
+      <PageViews
+        label="Income views"
+        value={view}
+        onValueChange={(next) =>
+          router.replace(incomeHref({ tax: parseIncomeView(next) === 'tax' }), {
+            scroll: false,
+          })
+        }
+        views={[
+          {
+            id: 'salary',
+            label: 'Salary',
+            content: (
+              <>
+                <SalarySummaryCards
+                  compact
+                  records={records ?? []}
+                  profile={profile}
+                />
+                <SalaryChart records={records ?? []} />
+                <SalaryTable onEdit={setEditId} />
+              </>
+            ),
+          },
+          {
+            id: 'tax',
+            label: 'Tax & CPF',
+            content: (
+              <>
+                <TaxReliefsList records={records ?? []} profile={profile} />
+                <SalarySummary records={records ?? []} profile={profile} />
+              </>
+            ),
+          },
+        ]}
+      />
 
       <SalaryFormDialog
         open={addOpen || editId !== undefined}

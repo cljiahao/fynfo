@@ -28,6 +28,7 @@ vi.mock('@/features/salary', () => ({
     <button onClick={() => onEdit('rec-1')}>records-table</button>
   ),
   SalarySummary: () => <p>tax-summary</p>,
+  TaxReliefsList: () => <p>reliefs-list</p>,
   SalaryFormDialog: ({
     open,
     editId,
@@ -52,49 +53,52 @@ afterEach(() => {
 });
 
 describe('income page', () => {
-  it('composes summary, chart and records with Tax & CPF collapsed', () => {
+  it('shows the Salary tab by default with Tax & CPF hidden', () => {
     nav.query = '';
     render(<IncomePage />);
     expect(screen.getByText('summary-cards')).toBeVisible();
     expect(screen.getByText('salary-chart')).toBeVisible();
     expect(screen.getByText('records-table')).toBeVisible();
-    expect(screen.getByRole('button', { name: /Tax & CPF/ })).toHaveAttribute(
-      'aria-expanded',
-      'false'
+    expect(screen.getByRole('button', { name: 'Salary' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
     );
+    expect(screen.queryByText('reliefs-list')).toBeNull();
     expect(screen.queryByText('record-dialog new')).toBeNull();
-    expect(screen.queryByRole('tab')).toBeNull();
   });
 
-  it('opens Tax & CPF for ?view=tax and links to the reliefs settings', () => {
+  it('opens Tax & CPF for ?view=tax with the reliefs list and estimate', () => {
     nav.query = 'view=tax';
     render(<IncomePage />);
-    expect(screen.getByRole('button', { name: /Tax & CPF/ })).toHaveAttribute(
-      'aria-expanded',
+    expect(screen.getByRole('button', { name: 'Tax & CPF' })).toHaveAttribute(
+      'aria-pressed',
       'true'
     );
+    expect(screen.getByText('reliefs-list')).toBeVisible();
     expect(screen.getByText('tax-summary')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
-      'href',
-      '/dashboard/settings?section=tax-reliefs'
+    expect(screen.queryByText('salary-chart')).toBeNull();
+  });
+
+  it('falls back to Salary for an unknown view', () => {
+    nav.query = 'view=bogus';
+    render(<IncomePage />);
+    expect(screen.getByRole('button', { name: 'Salary' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
     );
   });
 
-  it('opens and scrolls to Tax & CPF once when ?view=tax appears after mount', () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it('writes the view to the URL when switching tabs', () => {
     nav.query = '';
-    const { rerender } = render(<IncomePage />);
-    expect(scroll).not.toHaveBeenCalled();
-    nav.query = 'view=tax';
-    rerender(<IncomePage />);
-    expect(screen.getByRole('button', { name: /Tax & CPF/ })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
-    rerender(<IncomePage />);
-    expect(scroll).toHaveBeenCalledTimes(1);
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    render(<IncomePage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tax & CPF' }));
+    expect(nav.replace).toHaveBeenCalledWith('/dashboard/income?view=tax', {
+      scroll: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salary' }));
+    expect(nav.replace).toHaveBeenLastCalledWith('/dashboard/income', {
+      scroll: false,
+    });
   });
 
   it('pushes ?add=record from the Add record button', () => {
