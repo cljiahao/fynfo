@@ -15,14 +15,10 @@ import type { SalaryData } from '../types';
 import { TaxReliefsDialog } from './tax-reliefs-dialog';
 
 function ReliefLine({ label, amount }: { label: string; amount: number }) {
-  const { hidden, mask } = useAmountVisibility();
-  // Variant and count suffixes can reveal what a relief is for, so hidden mode keeps the base name only.
-  const shownLabel = hidden
-    ? label.split(' — ')[0].replace(/\s*\(×\d+\)$/, '')
-    : label;
+  const { mask } = useAmountVisibility();
   return (
     <li className="flex-between py-1.5 text-sm">
-      <span>{shownLabel}</span>
+      <span>{label}</span>
       <span className="font-medium">{mask(formatSGD(amount))}</span>
     </li>
   );
@@ -88,42 +84,45 @@ export function TaxReliefsList({
           </p>
         ) : reliefsReady ? (
           <>
-            {isNonResident ? (
+            {hidden ? (
               <p className="text-muted-foreground text-sm">
-                Non-resident employment has no personal reliefs.
+                Show amounts to see your tax reliefs.
               </p>
             ) : (
-              <ul className="divide-y">
-                <ReliefLine
-                  label="Earned Income Relief"
-                  amount={stats.estSummary?.earnedIncomeRelief ?? 0}
-                />
-                {(stats.estSummary?.nsmanRelief ?? 0) > 0 && (
-                  <ReliefLine
-                    label="NSMan Relief"
-                    amount={stats.estSummary?.nsmanRelief ?? 0}
-                  />
+              <>
+                {isNonResident ? (
+                  <p className="text-muted-foreground text-sm">
+                    Non-resident employment has no personal reliefs.
+                  </p>
+                ) : (
+                  <ul className="divide-y">
+                    <ReliefLine
+                      label="Earned Income Relief"
+                      amount={stats.estSummary?.earnedIncomeRelief ?? 0}
+                    />
+                    {(stats.estSummary?.nsmanRelief ?? 0) > 0 && (
+                      <ReliefLine
+                        label="NSMan Relief"
+                        amount={stats.estSummary?.nsmanRelief ?? 0}
+                      />
+                    )}
+                    {stats.reliefItems.map((item) => (
+                      <ReliefLine
+                        key={item.label}
+                        label={item.label}
+                        amount={item.amount}
+                      />
+                    ))}
+                  </ul>
                 )}
-                {stats.reliefItems.map((item) => (
-                  <ReliefLine
-                    key={item.label}
-                    label={item.label}
-                    amount={item.amount}
-                  />
-                ))}
-              </ul>
+                {!isNonResident && stats.reliefItems.length === 0 && (
+                  <p className="text-muted-foreground text-sm">
+                    No other reliefs added yet.
+                  </p>
+                )}
+              </>
             )}
-            {!isNonResident && stats.reliefItems.length === 0 && (
-              <p className="text-muted-foreground text-sm">
-                No other reliefs added yet.
-              </p>
-            )}
-            {hidden && (
-              <p className="text-muted-foreground text-sm">
-                Show amounts before editing tax reliefs.
-              </p>
-            )}
-            {!isNonResident && (
+            {(hidden || !isNonResident) && (
               <Button
                 variant="outline"
                 size="sm"

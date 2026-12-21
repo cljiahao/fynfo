@@ -78,17 +78,25 @@ describe('TaxReliefsList', () => {
     expect(screen.getByText('reliefs-dialog')).toBeVisible();
   });
 
-  it('asks to reveal amounts before editing and masks values', () => {
+  it('shows only a placeholder while amounts are hidden', () => {
     state.hidden = true;
     state.canReveal.mockReturnValue(false);
     ready({ reliefItems: [{ label: 'Parent Relief', amount: 9000 }] });
     render(<TaxReliefsList records={[]} profile={profile} />);
-    expect(screen.queryByText('$9,000.00')).toBeNull();
     expect(
-      screen.getByText('Show amounts before editing tax reliefs.')
+      screen.getByText('Show amounts to see your tax reliefs.')
     ).toBeVisible();
+    expect(screen.queryByText(/Relief/)).toBeNull();
+    expect(screen.queryByText('No other reliefs added yet.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Edit tax reliefs' }));
     expect(screen.queryByText('reliefs-dialog')).toBeNull();
+  });
+
+  it('hides the residency note while amounts are hidden', () => {
+    state.hidden = true;
+    ready({ estSummary: { isNonResident: true } });
+    render(<TaxReliefsList records={[]} profile={profile} />);
+    expect(screen.queryByText(/Non-resident/)).toBeNull();
   });
 
   it('links to Profile when the profile is incomplete', () => {
