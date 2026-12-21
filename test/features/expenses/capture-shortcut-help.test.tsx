@@ -36,8 +36,20 @@ describe('CaptureShortcutHelp install link', () => {
   });
 });
 
+describe('CaptureShortcutHelp copy', () => {
+  it('has no card map step and describes autosave with Undo', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('map it to a bank');
+    expect(text).not.toContain('Settings');
+    expect(text).not.toContain('check the category and tap Save');
+    expect(text).toContain('Undo');
+    expect(container.querySelectorAll('ol > li')).toHaveLength(6);
+  });
+});
+
 describe('CaptureShortcutHelp copy link', () => {
-  const link = `${window.location.origin}${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>`;
+  const link = `${window.location.origin}${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>`;
 
   it('shows the link with the local origin and no at parameter', () => {
     render(<CaptureShortcutHelp installUrl="" />);

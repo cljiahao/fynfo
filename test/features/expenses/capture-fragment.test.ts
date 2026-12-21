@@ -196,3 +196,20 @@ describe('parseCaptureFragment without at', () => {
     expect(parseCaptureFragment(hash({ at: 'yesterday' }))).toBeNull();
   });
 });
+
+describe('parseCaptureFragment without card', () => {
+  it('parses a fragment with no card and defaults it to empty', () => {
+    const parsed = parseCaptureFragment(
+      '#amt=12.50&cur=SGD&merchant=Invented%20Cafe'
+    );
+    expect(parsed?.card).toBe('');
+    expect(parsed?.merchant).toBe('Invented Cafe');
+  });
+
+  it('still reads card from an older link', () => {
+    const parsed = parseCaptureFragment(
+      '#amt=12.50&cur=SGD&merchant=Invented%20Cafe&card=Test%20Card'
+    );
+    expect(parsed?.card).toBe('Test Card');
+  });
+});

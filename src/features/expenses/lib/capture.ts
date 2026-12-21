@@ -185,7 +185,7 @@ word only, in lowercase, no punctuation.
 Allowed: ${EXPENSE_TYPES.join(', ')}.
 Merchant: {Merchant}`;
 
-export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>`;
+export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>`;
 
 /** The pasted link carries bracketed names the owner swaps for Shortcut variables. */
 export function buildCaptureLinkTemplate(origin: string): string {

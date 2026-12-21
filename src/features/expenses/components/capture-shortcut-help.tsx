@@ -29,10 +29,6 @@ export function CaptureShortcutHelp({
       )}
       <ol className="mt-4 list-decimal space-y-3 pl-5">
         <li>
-          In Settings, add each Apple Pay card (its Wallet name) and map it to a
-          bank and a label.
-        </li>
-        <li>
           Shortcuts app, Automation, New Automation, Transaction (Wallet).
           Select the cards to include and choose Run Immediately.
         </li>
@@ -55,8 +51,11 @@ export function CaptureShortcutHelp({
         </li>
         <li>Add an Open URLs action with that text.</li>
         <li>
-          After a tap, Safari opens Fynfo. Unlock with your PIN if asked, check
-          the category and tap Save.
+          After a tap, Safari opens Fynfo. Unlock with your PIN if asked.
+          Singapore dollar taps save on their own and show Saved with an Undo
+          for a few seconds. Tap Undo if the category is wrong, then fix it in
+          Expenses. A foreign currency tap asks you to enter the amount in SGD
+          and tap Save.
         </li>
         <li>
           Known limits: automations occasionally do not fire, and a tap while
