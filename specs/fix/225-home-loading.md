@@ -152,3 +152,11 @@ Options 1 + 2a + 3. Option 1 fixes scenario A by itself, Option 2a fixes scenari
 - [x] Q2: Reserve space for the onboarding checklist while loading? — A: follow the proposal, no reserved space.
 - [x] Q3: Prod baseline before impl? — A: none taken; before/after prod timings are owner-pending after landing.
 - [ ] Q4: Accept slower RSC or switch to variant 1b? — A: unresolved; ship Option 1 as specified (awaited prefetch); variant 1b only if later measurement shows a regression (owner call).
+
+## Follow-up (2026-12-21)
+
+Prod capture timed from the PIN POST: `/api/vault` 0-0.87s; `autoScanDividends` server action 0.87-1.90s; the `router.refresh` RSC request started at exactly 1.90s and ran to 4.57s. Next serializes server actions and `router.refresh` in one router action queue, so the auto-scan started just before the reveal delayed the refresh by about 1s on every unlock.
+
+Change (owner request "Move auto-scan"): `VaultUnlockFlow` now starts `runDividendAutoScan` after `revealWhenReady()` resolves, so the refresh and `onUnlocked` finish first. The scan only uses `userId` and `queryClient`, so it is safe after the flow unmounts.
+
+Still unexplained: about 19 serial server actions fire after Home mounts (4.4-8.7s in the capture); their source is unidentified.

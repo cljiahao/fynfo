@@ -158,8 +158,8 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
         });
 
         if (res.ok) {
-          void runDividendAutoScan(userId, queryClient);
           await revealWhenReady();
+          void runDividendAutoScan(userId, queryClient);
           return;
         }
 
@@ -172,8 +172,8 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
           });
 
           if (migrateRes.ok) {
-            void runDividendAutoScan(userId, queryClient);
             await revealWhenReady();
+            void runDividendAutoScan(userId, queryClient);
             return;
           }
 

@@ -101,6 +101,25 @@ describe('unlock with dividend auto-scan', () => {
     );
   });
 
+  it('starts the scan only after the refresh and unlock callback', async () => {
+    const order: string[] = [];
+    router.refresh.mockImplementation(() => order.push('refresh'));
+    autoScanDividends.mockImplementation(async () => {
+      order.push('scan');
+      return { added: 0 };
+    });
+    const onUnlocked = await unlock();
+    onUnlocked.mockImplementation(() => order.push('unlocked'));
+    await waitFor(() => expect(autoScanDividends).toHaveBeenCalledOnce());
+    expect(order.indexOf('scan')).toBeGreaterThan(order.indexOf('refresh'));
+    expect(order.indexOf('scan')).toBeGreaterThan(order.indexOf('unlocked'));
+    await waitFor(() =>
+      expect(
+        localStorage.getItem('fynfo:divscan:last:test-user')
+      ).not.toBeNull()
+    );
+  });
+
   it('reveals the vault and shows no error when the scan rejects', async () => {
     autoScanDividends.mockRejectedValue(new Error('Dividend scan failed'));
     const onUnlocked = await unlock();
