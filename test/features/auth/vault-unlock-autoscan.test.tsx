@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { VaultLockProvider } from '@/features/auth/components/vault-lock-context';
 import { VaultUnlockFlow } from '@/features/auth/components/vault-unlock-flow';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -10,6 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deliverPayload, ServerPayloadProvider } from './server-payload';
 
 const autoScanDividends = vi.fn();
 
@@ -37,6 +37,8 @@ vi.mock('@/lib/client-crypto', () => ({
 beforeEach(() => {
   localStorage.clear();
   autoScanDividends.mockReset();
+  router.refresh.mockReset();
+  router.refresh.mockImplementation(deliverPayload);
   vi.stubGlobal(
     'fetch',
     vi
@@ -57,9 +59,9 @@ async function unlock() {
   const onUnlocked = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <VaultLockProvider initiallyUnlocked={false}>
+      <ServerPayloadProvider>
         <VaultUnlockFlow onUnlocked={onUnlocked} />
-      </VaultLockProvider>
+      </ServerPayloadProvider>
     </QueryClientProvider>
   );
   await waitFor(() =>
@@ -103,7 +105,10 @@ describe('unlock with dividend auto-scan', () => {
 
   it('starts the scan only after the refresh and unlock callback', async () => {
     const order: string[] = [];
-    router.refresh.mockImplementation(() => order.push('refresh'));
+    router.refresh.mockImplementation(() => {
+      order.push('refresh');
+      deliverPayload();
+    });
     autoScanDividends.mockImplementation(async () => {
       order.push('scan');
       return { added: 0 };

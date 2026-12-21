@@ -91,15 +91,27 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const viewsPublished = useRef<Partial<Record<ViewName, string>>>({});
   const viewsInFlight = useRef<Partial<Record<ViewName, string>>>({});
 
-  const surplus =
-    snapshots.data && settings.isSuccess && expenses.data
-      ? derivePersonalSurplus({
-          snapshots: snapshots.data,
-          settings: settings.data,
-          averageExpense: calcRecentAvgExpense(expenses.data, now, 12).average,
-          override,
-        })
-      : null;
+  // Memoised so the summary effect does not re-run on every render of the dashboard.
+  const surplus = useMemo(
+    () =>
+      snapshots.data && settings.isSuccess && expenses.data
+        ? derivePersonalSurplus({
+            snapshots: snapshots.data,
+            settings: settings.data,
+            averageExpense: calcRecentAvgExpense(expenses.data, now, 12)
+              .average,
+            override,
+          })
+        : null,
+    [
+      snapshots.data,
+      settings.isSuccess,
+      settings.data,
+      expenses.data,
+      now,
+      override,
+    ]
+  );
   // Holdings are omitted when trades failed, so a failed read never looks like "no positions".
   // Above the cap the list would not fit the stored summary, so it is left out rather than
   // failing the surplus publish.
@@ -218,6 +230,10 @@ export function usePublishSummaryOnUnlock(userId: string): void {
     ]
   );
   const cashflowKey = cashflow === null ? null : JSON.stringify(cashflow);
+
+  // Investable figures derive from salary, settings, expenses, snapshots and the household plan,
+  // so waiting for them (and trades) sends one summary instead of one per input that lands.
+  const summarySettled = tradesSettled && planningSettled && cashflowSettled;
 
   // The portfolio view waits for trades, dividends, quotes and the rate to settle; a failed
   // quote or rate read leaves those keys out rather than holding the view back.
@@ -382,9 +398,9 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   }, [userId, taxKey]);
 
   useEffect(() => {
-    if (surplus === null || !tradesSettled) return;
+    if (surplus === null || !summarySettled) return;
     const key = `${userId}:${day}:${investableKey}:${holdingsKey}`;
     if (published.current === key || inFlight.current === key) return;
     publish(key, surplus);
-  }, [userId, day, surplus, investableKey, holdingsKey, tradesSettled]);
+  }, [userId, day, surplus, investableKey, holdingsKey, summarySettled]);
 }

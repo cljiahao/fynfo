@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { VaultLockProvider } from '@/features/auth/components/vault-lock-context';
 import { VaultUnlockFlow } from '@/features/auth/components/vault-unlock-flow';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -10,6 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deliverPayload, ServerPayloadProvider } from './server-payload';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -34,14 +34,17 @@ function vaultPosts(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 describe('VaultUnlockFlow', () => {
-  beforeEach(() => router.refresh.mockClear());
+  beforeEach(() => {
+    router.refresh.mockReset();
+    router.refresh.mockImplementation(deliverPayload);
+  });
 
   function mount(onUnlocked = vi.fn()) {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <VaultLockProvider initiallyUnlocked={false}>
+        <ServerPayloadProvider>
           <VaultUnlockFlow onUnlocked={onUnlocked} />
-        </VaultLockProvider>
+        </ServerPayloadProvider>
       </QueryClientProvider>
     );
     return onUnlocked;
@@ -134,9 +137,9 @@ describe('VaultUnlockFlow', () => {
     const onUnlocked = vi.fn();
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <VaultLockProvider initiallyUnlocked={false}>
+        <ServerPayloadProvider>
           <VaultUnlockFlow onUnlocked={onUnlocked} />
-        </VaultLockProvider>
+        </ServerPayloadProvider>
       </QueryClientProvider>
     );
     expect(screen.getByRole('dialog', { name: 'Vault Locked' })).toBeTruthy();
@@ -178,9 +181,9 @@ describe('VaultUnlockFlow', () => {
       const onUnlocked = vi.fn();
       render(
         <QueryClientProvider client={client}>
-          <VaultLockProvider initiallyUnlocked={false}>
+          <ServerPayloadProvider>
             <VaultUnlockFlow onUnlocked={onUnlocked} />
-          </VaultLockProvider>
+          </ServerPayloadProvider>
         </QueryClientProvider>
       );
       await waitFor(() =>
@@ -200,6 +203,74 @@ describe('VaultUnlockFlow', () => {
       await vi.advanceTimersByTimeAsync(6000);
       expect(onUnlocked).toHaveBeenCalledOnce();
       expect(vaultPosts(fetchMock)).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  async function submitPin() {
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Unlock Vault',
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(false)
+    );
+    fireEvent.change(screen.getByLabelText('6-digit vault PIN'), {
+      target: { value: '123456' },
+    });
+    fireEvent.submit(
+      screen.getByRole('button', { name: 'Unlock Vault' }).closest('form')!
+    );
+  }
+
+  function stubVault() {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ initialized: true }),
+        })
+        .mockResolvedValue({ ok: true })
+    );
+  }
+
+  it('does not reveal on the refresh transition alone, only on the refreshed payload or the timeout', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stubVault();
+      router.refresh.mockImplementation(() => undefined);
+      const onUnlocked = mount();
+      await submitPin();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(router.refresh).toHaveBeenCalledOnce();
+      expect(onUnlocked).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(3500);
+      expect(onUnlocked).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reveals as soon as the refreshed payload reports the vault unlocked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stubVault();
+      let deliver = () => {};
+      router.refresh.mockImplementation(() => {
+        deliver = deliverPayload;
+      });
+      const onUnlocked = mount();
+      await submitPin();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(onUnlocked).not.toHaveBeenCalled();
+      deliver();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(onUnlocked).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }
@@ -249,9 +320,9 @@ it('associates PIN validation feedback with the editable field', async () => {
   );
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <VaultLockProvider initiallyUnlocked={false}>
+      <ServerPayloadProvider>
         <VaultUnlockFlow />
-      </VaultLockProvider>
+      </ServerPayloadProvider>
     </QueryClientProvider>
   );
   const input = screen.getByLabelText('6-digit vault PIN');

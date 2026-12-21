@@ -234,6 +234,14 @@ afterEach(() => {
 });
 
 describe('usePublishSummaryOnUnlock', () => {
+  beforeEach(() => {
+    household = settled({ state: 'none', goals: [] });
+    profile = settled({ birthYear: 1995 });
+    salary = settled([]);
+    snapshots = settled([{ entries: [] }]) as typeof snapshots;
+    expenses = settled([]) as typeof expenses;
+  });
+
   it('publishes the derived surplus once, even across re-renders', () => {
     const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
     rerender();
@@ -310,7 +318,7 @@ describe('usePublishSummaryOnUnlock', () => {
     expenses = { data: undefined };
     const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
     expect(mutate).not.toHaveBeenCalled();
-    expenses = { data: [] };
+    expenses = settled([]) as typeof expenses;
     rerender();
     expect(mutate).toHaveBeenCalledTimes(1);
   });
@@ -460,9 +468,44 @@ describe('usePublishSummaryOnUnlock: planning view (spec 215)', () => {
 
   it('publishes the summary independently of the view', () => {
     settleAll();
+    salary = settled([]);
     renderHook(() => usePublishSummaryOnUnlock('u1'));
     expect(mutate).toHaveBeenCalledTimes(1);
-    expect(mutateViews).toHaveBeenCalledTimes(1);
+    expect(mutateViews).toHaveBeenCalledTimes(2);
+  });
+
+  it('publishes the summary and each view once while inputs settle one after another', () => {
+    snapshots = loading as unknown as typeof snapshots;
+    settings = { isSuccess: false, data: undefined };
+    expenses = loading as unknown as typeof expenses;
+    trades = { isSuccess: false, isError: false, data: undefined };
+    household = loading;
+    profile = loading;
+    salary = loading;
+    const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    const steps: (() => void)[] = [
+      () => (snapshots = settled([{ entries: [] }]) as typeof snapshots),
+      () => (settings = settled(null) as typeof settings),
+      () => (expenses = settled([]) as typeof expenses),
+      () => (trades = { isSuccess: true, isError: false, data: [] }),
+      () => (household = settled({ state: 'none', goals: [] })),
+      () => (profile = settled({ birthYear: 1995 })),
+      () => (salary = settled([])),
+    ];
+    for (const step of steps) {
+      step();
+      rerender();
+    }
+    rerender();
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(
+      mutateViews.mock.calls.map(([input]) => Object.keys(input as object)[0])
+    ).toEqual(expect.arrayContaining(['planning', 'cashflow']));
+    expect(mutateViews).toHaveBeenCalledTimes(
+      new Set(
+        mutateViews.mock.calls.map(([input]) => Object.keys(input as object)[0])
+      ).size
+    );
   });
 });
 
@@ -558,9 +601,9 @@ describe('usePublishSummaryOnUnlock: cashflow view (spec 216)', () => {
     expect(cashflowCalls()).toHaveLength(2);
   });
 
-  it('does not build cashflow while the summary inputs alone have loaded', () => {
+  it('holds the summary and builds no cashflow until its inputs have settled', () => {
     renderHook(() => usePublishSummaryOnUnlock('u1'));
-    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).not.toHaveBeenCalled();
     expect(buildCashflowView).not.toHaveBeenCalled();
   });
 });

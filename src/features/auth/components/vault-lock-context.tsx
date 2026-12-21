@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -47,6 +48,14 @@ export function VaultLockProvider({
   const unlock = useCallback(() => {
     if (!invalidatedRef.current) setLocked(false);
   }, []);
+
+  // The unlock flow refreshes the server render; the payload that carries the new cookie state
+  // arrives as a prop flip, which is the only signal that the layout data is ready to mount.
+  const wasUnlockedRef = useRef(initiallyUnlocked);
+  useEffect(() => {
+    if (initiallyUnlocked && !wasUnlockedRef.current) unlock();
+    wasUnlockedRef.current = initiallyUnlocked;
+  }, [initiallyUnlocked, unlock]);
 
   const value = useMemo<VaultLockValue>(
     () => ({

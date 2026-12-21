@@ -26,6 +26,7 @@ import { runDividendAutoScan } from '@/features/equity';
 import { createSupabaseBrowserClient } from '@/integrations/clients/supabase';
 import { deriveKeyClient, deriveKeyLegacy } from '@/lib/client-crypto';
 import { useVaultStatus } from '../hooks/use-vault-status';
+import { useVaultLock } from './vault-lock-context';
 
 // Bound the post-unlock server refresh; Home's own skeletons cover a slow one.
 const DATA_WAIT_TIMEOUT_MS = 6000;
@@ -49,7 +50,8 @@ interface VaultUnlockFlowProps {
 export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const [isRefreshing, startRefresh] = useTransition();
+  const [, startRefresh] = useTransition();
+  const { locked } = useVaultLock();
   const refreshDoneRef = useRef<(() => void) | null>(null);
   const revealingRef = useRef(false);
   const fieldId = useId();
@@ -95,11 +97,21 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
     defaultValues: { pin: '', confirmation: '' },
   });
 
+  // The transition's pending flag ends before the refreshed payload commits, so the provider
+  // flipping to unlocked (or this flow unmounting because it did) is what ends the wait.
   useEffect(() => {
-    if (isRefreshing) return;
+    if (locked) return;
     refreshDoneRef.current?.();
     refreshDoneRef.current = null;
-  }, [isRefreshing]);
+  }, [locked]);
+
+  useEffect(
+    () => () => {
+      refreshDoneRef.current?.();
+      refreshDoneRef.current = null;
+    },
+    []
+  );
 
   // The server prefetch ran while the vault was locked and hydrated nothing.
   // Re-running it now that the DEK cookie exists lets Home mount with data
