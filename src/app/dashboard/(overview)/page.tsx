@@ -18,7 +18,7 @@ export default async function DashboardOverviewPage({
   if (target.kind === 'redirect') redirect(target.href);
   return (
     <OverviewPrefetch>
-      <DashboardOverview reviewOpen={target.reviewOpen} />
+      <DashboardOverview />
     </OverviewPrefetch>
   );
 }

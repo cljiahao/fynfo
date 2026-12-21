@@ -189,7 +189,7 @@ it('composes one tab-less scroll and hydrates all four server datasets without r
   render(<Providers>{page}</Providers>);
   expect(await screen.findByText('Salary')).toBeTruthy();
   expect(screen.getAllByText('$15,000')).toHaveLength(1);
-  expect(screen.getByText('Review last month')).toBeTruthy();
+  expect(screen.queryByText('Review last month')).toBeNull();
   expect(screen.queryByText('Investment Breakdown')).toBeNull();
   const buttons = screen.getAllByRole('button').map((b) => b.textContent);
   expect(buttons).not.toContain('Overview');
@@ -242,39 +242,6 @@ it('shows the onboarding checklist when all prefetched datasets are empty', asyn
   expect(
     await screen.findByRole('link', { name: 'Add your first snapshot' })
   ).toBeTruthy();
-});
-
-it('reviews a selected month using existing records and hides failed review totals', async () => {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, retryDelay: 0, staleTime: 300000 },
-    },
-  });
-  render(
-    <QueryClientProvider client={client}>
-      <DashboardOverview />
-    </QueryClientProvider>
-  );
-  await screen.findByText('Salary');
-  fireEvent.click(screen.getByRole('button', { name: 'Open review' }));
-  fireEvent.change(screen.getByLabelText('Month'), {
-    target: { value: '2026-01' },
-  });
-  expect(screen.getByText('Asset change from 2025-12')).toBeTruthy();
-  expect(screen.getByText('Needs both snapshots')).toBeTruthy();
-  expect(
-    screen.queryByRole('link', { name: 'Add your first snapshot' })
-  ).toBeNull();
-  api.getExpenses.mockRejectedValue(new Error('private expense details'));
-  await client.invalidateQueries({ queryKey: ['expenses'] });
-  const retry = await screen.findByRole('button', {
-    name: 'Retry monthly review',
-  });
-  expect(screen.queryByText('Recorded gross income')).toBeNull();
-  api.getExpenses.mockResolvedValue([]);
-  fireEvent.click(retry);
-  expect(await screen.findByText('Recorded gross income')).toBeTruthy();
-  expect(screen.queryByText('private expense details')).toBeNull();
 });
 
 it('shows a visible retry when planner settings fail so the freedom card is not silently missing', async () => {

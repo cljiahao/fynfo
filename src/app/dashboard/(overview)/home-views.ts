@@ -1,8 +1,6 @@
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 
-export type HomeTarget =
-  | { kind: 'home'; reviewOpen: boolean }
-  | { kind: 'redirect'; href: string };
+export type HomeTarget = { kind: 'home' } | { kind: 'redirect'; href: string };
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -16,8 +14,7 @@ export function resolveHomeTarget(params: {
   const value = first(params.view) ?? first(params.tab);
   if (value === 'investments')
     return { kind: 'redirect', href: PAGE_ROUTES.WEALTH };
-  return {
-    kind: 'home',
-    reviewOpen: value === 'review' || value === 'review-month',
-  };
+  if (value === 'review' || value === 'review-month')
+    return { kind: 'redirect', href: PAGE_ROUTES.SPENDING };
+  return { kind: 'home' };
 }

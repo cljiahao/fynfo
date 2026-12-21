@@ -13,22 +13,20 @@ describe('home tab URL mapping', () => {
     });
   });
 
-  it('opens the review sheet for the old Review month tab', () => {
-    expect(resolveHomeTarget({ view: 'review' })).toEqual({
-      kind: 'home',
-      reviewOpen: true,
-    });
-    expect(resolveHomeTarget({ tab: ['review'] })).toEqual({
-      kind: 'home',
-      reviewOpen: true,
-    });
+  it('sends the old Review month tab to Spending', () => {
+    for (const params of [
+      { view: 'review' },
+      { view: 'review-month' },
+      { tab: ['review'] },
+    ])
+      expect(resolveHomeTarget(params)).toEqual({
+        kind: 'redirect',
+        href: '/dashboard/spending',
+      });
   });
 
   it('keeps Home closed for no or unknown tab values', () => {
     for (const params of [{}, { view: 'overview' }, { tab: 'nope' }])
-      expect(resolveHomeTarget(params)).toEqual({
-        kind: 'home',
-        reviewOpen: false,
-      });
+      expect(resolveHomeTarget(params)).toEqual({ kind: 'home' });
   });
 });

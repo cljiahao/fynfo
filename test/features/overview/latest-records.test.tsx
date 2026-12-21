@@ -113,6 +113,15 @@ it('shows change lines and opens details on tap', () => {
   expect(screen.getByText(/▲ \$500 since last snapshot/)).toBeTruthy();
   expect(screen.getByText('▲ 10% vs a year ago')).toBeTruthy();
   expect(screen.getByText(/▲ \$300 vs 12-month average/)).toBeTruthy();
+  expect(screen.getByText(/▲ \$500 since last snapshot/).className).toContain(
+    'text-gain'
+  );
+  expect(screen.getByText('▲ 10% vs a year ago').className).toContain(
+    'text-gain'
+  );
+  expect(screen.getByText(/▲ \$300 vs 12-month average/).className).toContain(
+    'text-loss'
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Salary details' }));
   expect(screen.getByText('Last raise')).toBeTruthy();
   expect(screen.getByText('+10% · Apr 2026')).toBeTruthy();

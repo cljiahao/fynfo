@@ -32,6 +32,12 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  DELTA_TONE_CLASS,
+  deltaArrow,
+  deltaTone,
+  type DeltaTone,
+} from '../lib/delta-tone';
+import {
   salaryGlance,
   snapshotGlance,
   spendingGlance,
@@ -74,7 +80,7 @@ export function LatestRecords({
   retrySalary: () => void;
   retryExpenses: () => void;
 }) {
-  const { mask } = useAmountVisibility();
+  const { mask, hidden } = useAmountVisibility();
   const parts = new Intl.DateTimeFormat('en-SG', {
     timeZone: 'Asia/Singapore',
     year: 'numeric',
@@ -102,7 +108,10 @@ export function LatestRecords({
       ? spendingGlance(expenses ?? [], currentMonth)
       : undefined;
   const money = (value: number) => mask(formatSGDWhole(value));
-  const arrow = (value: number) => (value > 0 ? '▲' : '▼');
+  const arrow = (value: number) => {
+    const glyph = deltaArrow(value, hidden);
+    return glyph ? `${glyph} ` : '';
+  };
 
   const assetsLine = !assets
     ? 'No records yet'
@@ -110,7 +119,12 @@ export function LatestRecords({
       ? 'First snapshot'
       : assets.change === 0
         ? 'No change since last snapshot'
-        : `${arrow(assets.change)} ${money(Math.abs(assets.change))} since last snapshot`;
+        : `${arrow(assets.change)}${money(Math.abs(assets.change))} since last snapshot`;
+  const assetsTone: DeltaTone = deltaTone(
+    'assets',
+    assets?.change ?? 0,
+    hidden
+  );
   const assetsDetail = assets ? (
     <>
       <DetailRow label="Snapshot" value={periodLabel(assets.latest.id)} />
@@ -130,7 +144,8 @@ export function LatestRecords({
     ? 'No records yet'
     : yearPct === null || yearPct === 0
       ? `Since ${periodLabel(pay.sinceMonth)}`
-      : `${arrow(yearPct)} ${Math.abs(yearPct)}% vs a year ago`;
+      : `${arrow(yearPct)}${Math.abs(yearPct)}% vs a year ago`;
+  const payTone: DeltaTone = deltaTone('income', yearPct ?? 0, hidden);
   const payDetail = pay ? (
     <>
       <DetailRow label="Record" value={periodLabel(pay.latest.id)} />
@@ -164,7 +179,12 @@ export function LatestRecords({
           ? 'No 12-month average yet'
           : Math.round(spendDiff) === 0
             ? 'In line with 12-month average'
-            : `${arrow(spendDiff)} ${money(Math.abs(spendDiff))} vs 12-month average`;
+            : `${arrow(spendDiff)}${money(Math.abs(spendDiff))} vs 12-month average`;
+  const spendTone: DeltaTone = deltaTone(
+    'spending',
+    Math.round(spendDiff ?? 0),
+    hidden
+  );
   const spendDetail =
     spend && (spend.categories.length > 0 || spend.lastExpenseDate) ? (
       <>
@@ -195,6 +215,7 @@ export function LatestRecords({
     retry: () => void;
     value: string;
     line: string;
+    tone: DeltaTone;
     detail: ReactNode;
   }[] = [
     {
@@ -207,6 +228,7 @@ export function LatestRecords({
         ? money(calculateTotal(assets.latest.entries))
         : 'Not recorded',
       line: assetsLine,
+      tone: assetsTone,
       detail: assetsDetail,
     },
     {
@@ -217,6 +239,7 @@ export function LatestRecords({
       retry: retrySalary,
       value: pay ? money(pay.latest.recurring) : 'Not recorded',
       line: payLine,
+      tone: payTone,
       detail: payDetail,
     },
     {
@@ -232,6 +255,7 @@ export function LatestRecords({
             ? money(spending.personalSpending)
             : 'Not recorded',
       line: spendLine,
+      tone: spendTone,
       detail: spendDetail,
     },
   ];
@@ -265,6 +289,7 @@ export function LatestRecords({
                   label={record.label}
                   value={record.value}
                   line={record.line}
+                  tone={record.tone}
                   detail={record.detail}
                 />
               </>
@@ -291,11 +316,13 @@ function GlanceFigure({
   label,
   value,
   line,
+  tone,
   detail,
 }: {
   label: string;
   value: string;
   line: string;
+  tone: DeltaTone;
   detail: ReactNode;
 }) {
   const [pinned, setPinned] = useState(false);
@@ -318,7 +345,7 @@ function GlanceFigure({
       <span className="block text-2xl font-semibold break-words tabular-nums">
         {value}
       </span>
-      <span className="text-muted-foreground block text-sm">{line}</span>
+      <span className={`${DELTA_TONE_CLASS[tone]} block text-sm`}>{line}</span>
     </>
   );
   if (!detail) return <div>{body}</div>;
