@@ -24,7 +24,11 @@ export default async function DashboardLayout({
   const { userId, isVaultUnlocked } = await getVaultIdentity();
 
   return (
-    <VaultLockProvider initiallyUnlocked={isVaultUnlocked} userId={userId}>
+    <VaultLockProvider
+      initiallyUnlocked={isVaultUnlocked}
+      payloadId={crypto.randomUUID()}
+      userId={userId}
+    >
       <AuthIdentityWatcher userId={userId} />
       <IdleLockWatcher />
       <VaultGate>

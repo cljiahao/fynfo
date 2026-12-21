@@ -17,8 +17,12 @@ function Probe() {
   });
   return <p>{value.locked ? 'locked' : 'open'}</p>;
 }
-const tree = (unlocked: boolean, userId = 'u1') => (
-  <VaultLockProvider initiallyUnlocked={unlocked} userId={userId}>
+const tree = (unlocked: boolean, userId = 'u1', payloadId?: string) => (
+  <VaultLockProvider
+    initiallyUnlocked={unlocked}
+    userId={userId}
+    payloadId={payloadId}
+  >
     <Probe />
   </VaultLockProvider>
 );
@@ -64,5 +68,45 @@ describe('VaultLockProvider following the server payload', () => {
     act(() => api.invalidate());
     rerender(tree(true));
     expect(screen.getByText('locked')).toBeTruthy();
+  });
+
+  describe('with a payload stamp (client-side lock, server prop still true)', () => {
+    it('opens on a new stamp after beginUnlock', () => {
+      const { rerender } = render(tree(true, 'u1', 'a'));
+      act(() => api.lock());
+      act(() => api.beginUnlock());
+      rerender(tree(true, 'u1', 'b'));
+      expect(screen.getByText('open')).toBeTruthy();
+    });
+
+    it('stays locked until the stamp changes', () => {
+      const { rerender } = render(tree(true, 'u1', 'a'));
+      act(() => api.lock());
+      act(() => api.beginUnlock());
+      rerender(tree(true, 'u1', 'a'));
+      expect(screen.getByText('locked')).toBeTruthy();
+    });
+
+    it('ignores a new stamp that lands after the user locked again', () => {
+      const { rerender } = render(tree(true, 'u1', 'a'));
+      act(() => api.lock());
+      act(() => api.beginUnlock());
+      act(() => api.lock());
+      rerender(tree(true, 'u1', 'b'));
+      expect(screen.getByText('locked')).toBeTruthy();
+    });
+
+    it('does not open on a new stamp that reports the vault locked', () => {
+      const { rerender } = render(tree(false, 'u1', 'a'));
+      rerender(tree(false, 'u1', 'b'));
+      expect(screen.getByText('locked')).toBeTruthy();
+    });
+
+    it('never opens an invalidated identity', () => {
+      const { rerender } = render(tree(true, 'u1', 'a'));
+      act(() => api.invalidate());
+      rerender(tree(true, 'u1', 'b'));
+      expect(screen.getByText('locked')).toBeTruthy();
+    });
   });
 });

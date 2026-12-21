@@ -50,9 +50,8 @@ interface VaultUnlockFlowProps {
 export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const [isRefreshing, startRefresh] = useTransition();
-  const { locked, serverUnlocked, beginUnlock } = useVaultLock();
-  const awaitFlipRef = useRef(false);
+  const [, startRefresh] = useTransition();
+  const { locked, beginUnlock } = useVaultLock();
   const refreshDoneRef = useRef<(() => void) | null>(null);
   const revealingRef = useRef(false);
   const fieldId = useId();
@@ -98,16 +97,9 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
     defaultValues: { pin: '', confirmation: '' },
   });
 
-  // On a cold load the transition's pending flag ends before the refreshed payload commits, so
-  // the provider flipping to unlocked (or this flow unmounting because it did) ends the wait.
-  // After a client-side lock the server already reports unlocked, no flip can come, and the
-  // layout is still mounted with its cache, so the transition ending is the signal.
-  useEffect(() => {
-    if (isRefreshing || awaitFlipRef.current) return;
-    refreshDoneRef.current?.();
-    refreshDoneRef.current = null;
-  }, [isRefreshing]);
-
+  // The refresh transition ends before the refreshed payload commits (226), so the wait ends only
+  // when the provider opens the gate on a fresh payload, or on the fallback timeout. This holds
+  // after an idle lock too: the cache was cleared and the mounted layout still carries stale data.
   useEffect(() => {
     if (locked) return;
     refreshDoneRef.current?.();
@@ -129,7 +121,6 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
     if (revealingRef.current) return;
     revealingRef.current = true;
     beginUnlock();
-    awaitFlipRef.current = !serverUnlocked;
     setLoadingData(true);
     const refreshed = new Promise<void>((resolve) => {
       refreshDoneRef.current = resolve;
@@ -150,7 +141,7 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
       revealingRef.current = false;
     }
     onUnlocked?.();
-  }, [queryClient, router, onUnlocked, beginUnlock, serverUnlocked]);
+  }, [queryClient, router, onUnlocked, beginUnlock]);
 
   const getUserId = useCallback(async (): Promise<string> => {
     if (userIdRef.current) return userIdRef.current;

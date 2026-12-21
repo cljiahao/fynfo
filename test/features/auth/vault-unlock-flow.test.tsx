@@ -279,20 +279,25 @@ describe('VaultUnlockFlow', () => {
     }
   });
 
-  it('reveals promptly after a client-side lock when the server already reports unlocked', async () => {
+  function makeGrab() {
+    let lockFn = () => {};
+    function Grab() {
+      const value = useVaultLock();
+      useEffect(() => {
+        lockFn = value.lock;
+      });
+      return null;
+    }
+    return { Grab, lock: () => lockFn() };
+  }
+
+  it('after a client-side lock waits for the refreshed payload, not the refresh transition', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       stubVault();
       router.refresh.mockImplementation(() => undefined);
       const onUnlocked = vi.fn();
-      let lock = () => {};
-      function Grab() {
-        const value = useVaultLock();
-        useEffect(() => {
-          lock = value.lock;
-        });
-        return null;
-      }
+      const { Grab, lock } = makeGrab();
       render(
         <QueryClientProvider client={new QueryClient()}>
           <ServerPayloadProvider initiallyUnlocked>
@@ -303,9 +308,36 @@ describe('VaultUnlockFlow', () => {
       );
       act(() => lock());
       await submitPin();
-      await waitFor(() => expect(onUnlocked).toHaveBeenCalledOnce(), {
-        timeout: 4000,
-      });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(router.refresh).toHaveBeenCalledOnce();
+      expect(onUnlocked).not.toHaveBeenCalled();
+      deliverPayload();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(onUnlocked).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back to the timeout after a client-side lock when no payload arrives', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stubVault();
+      router.refresh.mockImplementation(() => undefined);
+      const onUnlocked = vi.fn();
+      const { Grab, lock } = makeGrab();
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ServerPayloadProvider initiallyUnlocked>
+            <Grab />
+            <VaultUnlockFlow onUnlocked={onUnlocked} />
+          </ServerPayloadProvider>
+        </QueryClientProvider>
+      );
+      act(() => lock());
+      await submitPin();
+      await vi.advanceTimersByTimeAsync(6500);
+      expect(onUnlocked).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }

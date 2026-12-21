@@ -231,19 +231,27 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   );
   const cashflowKey = cashflow === null ? null : JSON.stringify(cashflow);
 
-  // Investable figures derive from salary, settings, expenses, snapshots and the household plan,
-  // so waiting for them (and trades) sends one summary instead of one per input that lands.
-  const summarySettled = tradesSettled && planningSettled && cashflowSettled;
-
   // The portfolio view waits for trades, dividends, quotes and the rate to settle; a failed
   // quote or rate read leaves those keys out rather than holding the view back.
   const pricesSettled =
     tickers.length === 0 || prices.isSuccess || prices.isError;
+  const fxSettled = fx.isSuccess || fx.isError;
+
+  // Investable figures derive from salary, settings, expenses, snapshots and the household plan,
+  // and equity needs quotes and the rate, so waiting for them (and trades) sends one summary
+  // instead of one per input that lands.
+  const summarySettled =
+    tradesSettled &&
+    planningSettled &&
+    cashflowSettled &&
+    pricesSettled &&
+    fxSettled;
+
   const portfolioSettled =
     (trades.isSuccess || trades.isError) &&
     (dividends.isSuccess || dividends.isError) &&
     pricesSettled &&
-    (fx.isSuccess || fx.isError) &&
+    fxSettled &&
     (snapshots.isSuccess || snapshots.isError) &&
     (expenses.isSuccess || expenses.isError);
   const rate = useMemo(

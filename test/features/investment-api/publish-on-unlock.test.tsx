@@ -216,7 +216,7 @@ beforeEach(() => {
   useStockPrices.mockClear();
   dividends = loading;
   prices = loading;
-  fxQuery = { ...loading, dataUpdatedAt: 0 };
+  fxQuery = { ...settled(1.35), dataUpdatedAt: 0 };
   salary = loading;
   viewsResult = 1;
   household = loading;
@@ -255,6 +255,7 @@ describe('usePublishSummaryOnUnlock', () => {
   });
 
   it('sends only ticker, market and shares for each position', () => {
+    prices = settled({});
     trades = {
       isSuccess: true,
       isError: false,
@@ -280,6 +281,7 @@ describe('usePublishSummaryOnUnlock', () => {
   });
 
   it('omits holdings above 50 positions but still publishes the surplus', () => {
+    prices = settled({});
     trades = {
       isSuccess: true,
       isError: false,
@@ -294,6 +296,68 @@ describe('usePublishSummaryOnUnlock', () => {
       surplus: 4321,
       investable: investableFor(2000),
       holdings: undefined,
+    });
+  });
+
+  describe('holds the summary until quotes and the rate settle', () => {
+    const held = {
+      isSuccess: true,
+      isError: false,
+      data: [{ ticker: 'VWRA', shares: 2 }],
+    };
+
+    it('publishes once, with investable, after quotes and rate land', () => {
+      trades = held;
+      prices = loading;
+      fxQuery = { ...loading, dataUpdatedAt: 0 };
+      budgets = null;
+      const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+      expect(mutate).not.toHaveBeenCalled();
+      prices = settled({});
+      rerender();
+      expect(mutate).not.toHaveBeenCalled();
+      fxQuery = { ...settled(1.35), dataUpdatedAt: 1 };
+      budgets = makeBudgets(2000);
+      rerender();
+      rerender();
+      expect(mutate).toHaveBeenCalledTimes(1);
+      expect(mutate.mock.calls[0]?.[0]).toMatchObject({
+        investable: investableFor(2000),
+      });
+    });
+
+    it('publishes once without investable when the quote read fails', () => {
+      trades = held;
+      prices = loading;
+      budgets = null;
+      const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+      expect(mutate).not.toHaveBeenCalled();
+      prices = { isSuccess: false, isError: true, data: undefined };
+      rerender();
+      expect(mutate).toHaveBeenCalledTimes(1);
+      const sent = mutate.mock.calls[0]?.[0] as { investable?: unknown };
+      expect(sent.investable).toBeUndefined();
+    });
+
+    it('does not wait for quotes when there are no holdings', () => {
+      prices = loading;
+      renderHook(() => usePublishSummaryOnUnlock('u1'));
+      expect(mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('publishes once when the rate read fails', () => {
+      trades = held;
+      prices = settled({});
+      fxQuery = {
+        isSuccess: false,
+        isError: true,
+        data: undefined,
+        dataUpdatedAt: 0,
+      };
+      budgets = null;
+      const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+      rerender();
+      expect(mutate).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -373,6 +437,7 @@ describe('usePublishSummaryOnUnlock', () => {
 
   it('publishes again when the holdings change', () => {
     const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+    prices = settled({});
     trades = {
       isSuccess: true,
       isError: false,

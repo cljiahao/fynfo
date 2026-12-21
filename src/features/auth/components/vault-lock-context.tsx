@@ -17,8 +17,6 @@ interface VaultLockValue {
   invalidate: () => void;
   lock: () => void;
   unlock: () => void;
-  /** Whether the latest server payload reported the vault unlocked. */
-  serverUnlocked: boolean;
   /** Marks the start of an unlock attempt so a later payload may open the gate again. */
   beginUnlock: () => void;
 }
@@ -27,12 +25,18 @@ const VaultLockContext = createContext<VaultLockValue | null>(null);
 
 interface VaultLockProviderProps {
   initiallyUnlocked: boolean;
+  /**
+   * Changes on every server render of the layout. The cookie can be cleared client-side without
+   * a refresh, so the `initiallyUnlocked` prop alone cannot say whether a payload is fresh.
+   */
+  payloadId?: string;
   userId?: string;
   children: ReactNode;
 }
 
 export function VaultLockProvider({
   initiallyUnlocked,
+  payloadId,
   userId,
   children,
 }: VaultLockProviderProps) {
@@ -60,15 +64,25 @@ export function VaultLockProvider({
     if (!invalidatedRef.current) setLocked(false);
   }, []);
 
-  // The unlock flow refreshes the server render; the payload that carries the new cookie state
-  // arrives as a prop flip, which is the only signal that the layout data is ready to mount.
+  // The unlock flow refreshes the server render; a new payload that reports the vault unlocked is
+  // the only signal that the layout data is ready to mount. The stamp covers a client-side lock
+  // where the stale prop already read true, so no false -> true flip can arrive.
   const wasUnlockedRef = useRef(initiallyUnlocked);
+  const lastPayloadIdRef = useRef(payloadId);
   useEffect(() => {
     const flipped = initiallyUnlocked && !wasUnlockedRef.current;
+    const restamped = payloadId !== lastPayloadIdRef.current;
     wasUnlockedRef.current = initiallyUnlocked;
+    lastPayloadIdRef.current = payloadId;
     // A payload that lands after the user locked again is stale and must not reopen the vault.
-    if (flipped && !invalidated && !lockedByClientRef.current) unlock();
-  }, [initiallyUnlocked, invalidated, unlock]);
+    if (
+      initiallyUnlocked &&
+      (flipped || restamped) &&
+      !invalidated &&
+      !lockedByClientRef.current
+    )
+      unlock();
+  }, [initiallyUnlocked, payloadId, invalidated, unlock]);
 
   const value = useMemo<VaultLockValue>(
     () => ({
@@ -77,18 +91,9 @@ export function VaultLockProvider({
       invalidate,
       lock,
       unlock,
-      serverUnlocked: initiallyUnlocked,
       beginUnlock,
     }),
-    [
-      locked,
-      invalidated,
-      invalidate,
-      lock,
-      unlock,
-      initiallyUnlocked,
-      beginUnlock,
-    ]
+    [locked, invalidated, invalidate, lock, unlock, beginUnlock]
   );
 
   return (
