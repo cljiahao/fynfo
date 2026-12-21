@@ -18,15 +18,16 @@ import { ExpenseTable } from './expense-table';
 export type ExpenseAddMode = 'manual' | 'import';
 
 /**
- * One scroll: overview, then the open add panel, then Transactions. The add
- * panels stay mounted while closed so a half-typed draft survives closing.
+ * The open add panel sits above the page views so it stays reachable from any
+ * tab, and the views receive the Transactions table to place. The add panels
+ * stay mounted while closed so a half-typed draft survives closing.
  */
 export function ExpenseEntry({
-  overview,
+  renderViews = (transactions) => transactions,
   add,
   onAddChange,
 }: {
-  overview?: ReactNode;
+  renderViews?: (transactions: ReactNode) => ReactNode;
   add: ExpenseAddMode | null;
   onAddChange: (next: ExpenseAddMode | null) => void;
 }) {
@@ -65,7 +66,6 @@ export function ExpenseEntry({
   const manualOpen = add === 'manual' || !reuseAvailable;
   return (
     <>
-      {overview}
       <section
         hidden={!manualOpen}
         aria-label="Add expense"
@@ -138,20 +138,22 @@ export function ExpenseEntry({
           </Button>
         </div>
       </section>
-      <ExpenseTable
-        onReuse={
-          hidden || pendingWrites || !reuseAvailable
-            ? undefined
-            : (expense, origin) => {
-                if (add === 'manual')
-                  quickAdd.current?.requestReuse(expense, origin);
-                else {
-                  pendingReuse.current = [expense, origin];
-                  onAddChange('manual');
+      {renderViews(
+        <ExpenseTable
+          onReuse={
+            hidden || pendingWrites || !reuseAvailable
+              ? undefined
+              : (expense, origin) => {
+                  if (add === 'manual')
+                    quickAdd.current?.requestReuse(expense, origin);
+                  else {
+                    pendingReuse.current = [expense, origin];
+                    onAddChange('manual');
+                  }
                 }
-              }
-        }
-      />
+          }
+        />
+      )}
     </>
   );
 }

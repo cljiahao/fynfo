@@ -15,6 +15,6 @@ export function resolveHomeTarget(params: {
   if (value === 'investments')
     return { kind: 'redirect', href: PAGE_ROUTES.WEALTH };
   if (value === 'review' || value === 'review-month')
-    return { kind: 'redirect', href: PAGE_ROUTES.SPENDING };
+    return { kind: 'redirect', href: `${PAGE_ROUTES.SPENDING}?review=1` };
   return { kind: 'home' };
 }

@@ -6,5 +6,7 @@ export { ExpenseTypeSelect } from './expense-type-select';
 export { OwedSummary } from './owed-summary';
 export { SplitDialog } from './split-dialog';
 
+export { ApplePaySetup } from './apple-pay-setup';
 export { CaptureConfirm } from './capture-confirm';
+export { CaptureQueueBanner } from './capture-queue-banner';
 export { ExpenseAnomalyReview } from './expense-anomaly-review';

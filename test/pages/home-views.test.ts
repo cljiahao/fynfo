@@ -21,7 +21,7 @@ describe('home tab URL mapping', () => {
     ])
       expect(resolveHomeTarget(params)).toEqual({
         kind: 'redirect',
-        href: '/dashboard/spending',
+        href: '/dashboard/spending?review=1',
       });
   });
 

@@ -388,7 +388,18 @@ function Entry({
   overview?: ReactNode;
 }) {
   const [add, setAdd] = useState<ExpenseAddMode | null>(initial);
-  return <ExpenseEntry add={add} onAddChange={setAdd} overview={overview} />;
+  return (
+    <ExpenseEntry
+      add={add}
+      onAddChange={setAdd}
+      renderViews={(transactions) => (
+        <>
+          {overview}
+          {transactions}
+        </>
+      )}
+    />
+  );
 }
 
 it('shows overview and Transactions in one scroll and keeps a closed draft', () => {

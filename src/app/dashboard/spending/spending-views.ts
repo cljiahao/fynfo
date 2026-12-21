@@ -4,6 +4,12 @@ import { PAGE_ROUTES } from '@/lib/constants/routes';
 export const SPENDING_ADD_MANUAL = 'manual';
 export const SPENDING_ADD_IMPORT = 'import';
 
+export const SPENDING_VIEWS = ['overview', 'transactions', 'rules'] as const;
+export type SpendingView = (typeof SPENDING_VIEWS)[number];
+export const DEFAULT_SPENDING_VIEW: SpendingView = 'overview';
+
+export const SPENDING_REVIEW_PARAM = 'review';
+
 export function parseSpendingAdd(
   value: string | null | undefined
 ): ExpenseAddMode | null {
@@ -12,9 +18,29 @@ export function parseSpendingAdd(
   return null;
 }
 
-/** Builds the Spending page URL; the add param appears only when a panel is requested. */
+/** Unknown or missing values fall back to Overview so stale links still land. */
+export function parseSpendingView(
+  value: string | null | undefined
+): SpendingView {
+  return SPENDING_VIEWS.find((view) => view === value) ?? DEFAULT_SPENDING_VIEW;
+}
+
+/** Builds the Spending page URL; only params that differ from the defaults appear. */
 export function spendingHref({
   add,
-}: { add?: ExpenseAddMode | null } = {}): string {
-  return add ? `${PAGE_ROUTES.SPENDING}?add=${add}` : PAGE_ROUTES.SPENDING;
+  view,
+  review = false,
+}: {
+  add?: ExpenseAddMode | null;
+  view?: SpendingView;
+  review?: boolean;
+} = {}): string {
+  const query = [
+    view && view !== DEFAULT_SPENDING_VIEW ? `view=${view}` : null,
+    add ? `add=${add}` : null,
+    review ? `${SPENDING_REVIEW_PARAM}=1` : null,
+  ].filter((part) => part !== null);
+  return query.length
+    ? `${PAGE_ROUTES.SPENDING}?${query.join('&')}`
+    : PAGE_ROUTES.SPENDING;
 }

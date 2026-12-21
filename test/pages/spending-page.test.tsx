@@ -28,25 +28,31 @@ vi.mock('@/features/expenses', () => ({
     isError: false,
     refetch: vi.fn(),
   }),
+  buildPersonGroups: () => [{}],
   ExpenseChart: () => <p>expense-chart</p>,
   OwedSummary: () => <p>owed-summary</p>,
+  CaptureQueueBanner: () => null,
+  ApplePaySetup: () => <p>apple-pay-setup</p>,
   ExpenseEntry: ({
     add,
-    overview,
+    renderViews,
     onAddChange,
   }: {
     add: string | null;
-    overview: React.ReactNode;
+    renderViews: (transactions: React.ReactNode) => React.ReactNode;
     onAddChange: (next: null) => void;
   }) => (
     <div>
-      {overview}
       <p>add-mode {add ?? 'none'}</p>
       <button onClick={() => onAddChange(null)}>close-add</button>
-      <p>transactions-list</p>
+      {renderViews(<p>transactions-list</p>)}
     </div>
   ),
 }));
+vi.mock('@/features/merchant-rules', () => ({
+  MerchantRulesPanel: () => <p>merchant-rules</p>,
+}));
+vi.mock('@/features/review', () => ({ ReviewMonthSheet: () => null }));
 
 afterEach(() => {
   cleanup();
@@ -55,15 +61,17 @@ afterEach(() => {
 });
 
 describe('spending page', () => {
-  it('composes chart, owed summary and transactions without tabs', () => {
+  it('composes chart and owed summary in Overview with Transactions and Rules tabs', () => {
     nav.query = '';
     render(<SpendingPage />);
     expect(screen.getByRole('heading', { name: 'Spending' })).toBeVisible();
     expect(screen.getByText('expense-chart')).toBeVisible();
     expect(screen.getByText('owed-summary')).toBeVisible();
-    expect(screen.getByText('transactions-list')).toBeVisible();
+    expect(screen.queryByText('transactions-list')).toBeNull();
     expect(screen.getByText('add-mode none')).toBeVisible();
-    expect(screen.queryByRole('tab')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent)
+    ).toEqual(['Overview']);
   });
 
   it.each([
@@ -76,15 +84,12 @@ describe('spending page', () => {
     expect(screen.getByText(`add-mode ${mode}`)).toBeVisible();
   });
 
-  it('offers Manual, Import statement and Apple Pay in one Add expense menu', async () => {
+  it('offers only Manual and Import statement in the Add expense menu', async () => {
     nav.query = '';
     render(<SpendingPage />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Add expense/ }));
-    expect(screen.getByRole('menuitem', { name: 'Apple Pay' })).toHaveAttribute(
-      'href',
-      '/dashboard/expenses/capture'
-    );
+    expect(screen.queryByRole('menuitem', { name: 'Apple Pay' })).toBeNull();
     await user.click(screen.getByRole('menuitem', { name: 'Manual' }));
     expect(nav.push).toHaveBeenCalledWith('/dashboard/spending?add=manual');
     await user.click(screen.getByRole('button', { name: /Add expense/ }));
