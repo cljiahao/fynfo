@@ -56,6 +56,16 @@ describe('SpendingView', () => {
     expect(screen.getByText('chart')).toBeVisible();
     expect(screen.queryByText('review sheet')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Review month' }));
+    expect(nav.replace).toHaveBeenCalledWith('/dashboard/spending?review=1', {
+      scroll: false,
+    });
+  });
+
+  it('opens the sheet when ?review=1 arrives while already mounted', () => {
+    const { rerender } = render(<SpendingView />);
+    expect(screen.queryByText('review sheet')).toBeNull();
+    nav.params = new URLSearchParams('review=1');
+    rerender(<SpendingView />);
     expect(screen.getByText('review sheet')).toBeInTheDocument();
   });
 

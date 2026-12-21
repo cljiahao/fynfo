@@ -24,7 +24,6 @@ import { ReviewMonthSheet } from '@/features/review';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ClipboardCheck, Plus } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
 import { ExpensesSkeleton } from '../expenses/expenses-skeleton';
 import {
   parseSpendingAdd,
@@ -39,9 +38,7 @@ export function SpendingView() {
   const params = useSearchParams();
   const add = parseSpendingAdd(params.get('add'));
   const view = parseSpendingView(params.get('view'));
-  const [reviewOpen, setReviewOpen] = useState(
-    params.get(SPENDING_REVIEW_PARAM) === '1'
-  );
+  const reviewOpen = params.get(SPENDING_REVIEW_PARAM) === '1';
   const { data: expenses, isLoading, isError, refetch } = useExpenses();
 
   if (isLoading) return <ExpensesSkeleton />;
@@ -54,11 +51,10 @@ export function SpendingView() {
   };
   const changeView = (next: SpendingViewId) =>
     router.replace(spendingHref({ add, view: next }), { scroll: false });
-  const changeReview = (next: boolean) => {
-    setReviewOpen(next);
-    if (!next && params.get(SPENDING_REVIEW_PARAM))
-      router.replace(spendingHref({ add, view }), { scroll: false });
-  };
+  const changeReview = (next: boolean) =>
+    router.replace(spendingHref({ add, view, review: next }), {
+      scroll: false,
+    });
   const hasOwed = buildPersonGroups(expenses ?? []).length > 0;
 
   return (

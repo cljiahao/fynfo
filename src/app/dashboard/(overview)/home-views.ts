@@ -1,4 +1,5 @@
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { spendingHref } from '../spending/spending-views';
 
 export type HomeTarget = { kind: 'home' } | { kind: 'redirect'; href: string };
 
@@ -15,6 +16,6 @@ export function resolveHomeTarget(params: {
   if (value === 'investments')
     return { kind: 'redirect', href: PAGE_ROUTES.WEALTH };
   if (value === 'review' || value === 'review-month')
-    return { kind: 'redirect', href: `${PAGE_ROUTES.SPENDING}?review=1` };
+    return { kind: 'redirect', href: spendingHref({ review: true }) };
   return { kind: 'home' };
 }
