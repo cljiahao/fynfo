@@ -38,6 +38,27 @@ describe('VaultLockProvider following the server payload', () => {
     expect(screen.getByText('locked')).toBeTruthy();
   });
 
+  it('ignores a payload that lands after the user locked again', () => {
+    const { rerender } = render(tree(false));
+    act(() => api.lock());
+    rerender(tree(true));
+    expect(screen.getByText('locked')).toBeTruthy();
+  });
+
+  it('follows a payload again once a new unlock attempt has begun', () => {
+    const { rerender } = render(tree(false));
+    act(() => api.lock());
+    act(() => api.beginUnlock());
+    rerender(tree(true));
+    expect(screen.getByText('open')).toBeTruthy();
+  });
+
+  it('does not unlock when the payload belongs to a different user', () => {
+    const { rerender } = render(tree(false, 'u1'));
+    rerender(tree(true, 'u2'));
+    expect(screen.getByText('locked')).toBeTruthy();
+  });
+
   it('does not unlock an invalidated session', () => {
     const { rerender } = render(tree(false));
     act(() => api.invalidate());

@@ -17,6 +17,10 @@ interface VaultLockValue {
   invalidate: () => void;
   lock: () => void;
   unlock: () => void;
+  /** Whether the latest server payload reported the vault unlocked. */
+  serverUnlocked: boolean;
+  /** Marks the start of an unlock attempt so a later payload may open the gate again. */
+  beginUnlock: () => void;
 }
 
 const VaultLockContext = createContext<VaultLockValue | null>(null);
@@ -44,7 +48,14 @@ export function VaultLockProvider({
     setLocked(true);
   }, []);
 
-  const lock = useCallback(() => setLocked(true), []);
+  const lockedByClientRef = useRef(false);
+  const lock = useCallback(() => {
+    lockedByClientRef.current = true;
+    setLocked(true);
+  }, []);
+  const beginUnlock = useCallback(() => {
+    lockedByClientRef.current = false;
+  }, []);
   const unlock = useCallback(() => {
     if (!invalidatedRef.current) setLocked(false);
   }, []);
@@ -53,9 +64,11 @@ export function VaultLockProvider({
   // arrives as a prop flip, which is the only signal that the layout data is ready to mount.
   const wasUnlockedRef = useRef(initiallyUnlocked);
   useEffect(() => {
-    if (initiallyUnlocked && !wasUnlockedRef.current) unlock();
+    const flipped = initiallyUnlocked && !wasUnlockedRef.current;
     wasUnlockedRef.current = initiallyUnlocked;
-  }, [initiallyUnlocked, unlock]);
+    // A payload that lands after the user locked again is stale and must not reopen the vault.
+    if (flipped && !invalidated && !lockedByClientRef.current) unlock();
+  }, [initiallyUnlocked, invalidated, unlock]);
 
   const value = useMemo<VaultLockValue>(
     () => ({
@@ -64,8 +77,18 @@ export function VaultLockProvider({
       invalidate,
       lock,
       unlock,
+      serverUnlocked: initiallyUnlocked,
+      beginUnlock,
     }),
-    [locked, invalidated, invalidate, lock, unlock]
+    [
+      locked,
+      invalidated,
+      invalidate,
+      lock,
+      unlock,
+      initiallyUnlocked,
+      beginUnlock,
+    ]
   );
 
   return (

@@ -474,6 +474,20 @@ describe('usePublishSummaryOnUnlock: planning view (spec 215)', () => {
     expect(mutateViews).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['household', () => (household = loading)],
+    ['profile', () => (profile = loading)],
+    ['salary', () => (salary = loading)],
+  ])(
+    'holds the summary while %s is still pending, without throwing',
+    (_n, apply) => {
+      apply();
+      const { rerender } = renderHook(() => usePublishSummaryOnUnlock('u1'));
+      rerender();
+      expect(mutate).not.toHaveBeenCalled();
+    }
+  );
+
   it('publishes the summary and each view once while inputs settle one after another', () => {
     snapshots = loading as unknown as typeof snapshots;
     settings = { isSuccess: false, data: undefined };

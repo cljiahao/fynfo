@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
+import { useVaultLock } from '@/features/auth/components/vault-lock-context';
 import { VaultUnlockFlow } from '@/features/auth/components/vault-unlock-flow';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliverPayload, ServerPayloadProvider } from './server-payload';
 
@@ -271,6 +274,38 @@ describe('VaultUnlockFlow', () => {
       deliver();
       await vi.advanceTimersByTimeAsync(10);
       expect(onUnlocked).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reveals promptly after a client-side lock when the server already reports unlocked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stubVault();
+      router.refresh.mockImplementation(() => undefined);
+      const onUnlocked = vi.fn();
+      let lock = () => {};
+      function Grab() {
+        const value = useVaultLock();
+        useEffect(() => {
+          lock = value.lock;
+        });
+        return null;
+      }
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ServerPayloadProvider initiallyUnlocked>
+            <Grab />
+            <VaultUnlockFlow onUnlocked={onUnlocked} />
+          </ServerPayloadProvider>
+        </QueryClientProvider>
+      );
+      act(() => lock());
+      await submitPin();
+      await waitFor(() => expect(onUnlocked).toHaveBeenCalledOnce(), {
+        timeout: 4000,
+      });
     } finally {
       vi.useRealTimers();
     }
