@@ -11,7 +11,7 @@ beforeEach(() => redirect.mockClear());
 it.each([
   [ProfilePage, '/dashboard/settings'],
   [ApiCallersPage, '/dashboard/settings?section=advanced'],
-  [InvestmentsPage, '/dashboard/settings?section=advanced'],
+  [InvestmentsPage, '/dashboard/wealth?view=journal'],
 ])('redirects to %#', (page, target) => {
   page();
   expect(redirect).toHaveBeenCalledWith(target);

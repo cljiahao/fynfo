@@ -40,6 +40,7 @@ import {
   TradeTable,
   useTrades,
 } from '@/features/equity';
+import { JournalTab } from '@/features/investment-api';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -52,6 +53,7 @@ const VIEW_LABELS: Record<(typeof WEALTH_VIEWS)[number], string> = {
   holdings: 'Holdings & trades',
   dividends: 'Dividends',
   history: 'History',
+  journal: 'Journal',
 };
 
 export function WealthView() {
@@ -183,6 +185,11 @@ export function WealthView() {
             id: 'history',
             label: VIEW_LABELS.history,
             content: <SnapshotTable snapshots={snapshots ?? []} />,
+          },
+          {
+            id: 'journal',
+            label: VIEW_LABELS.journal,
+            content: <JournalTab />,
           },
         ]}
       />

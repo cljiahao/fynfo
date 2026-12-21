@@ -1,0 +1,66 @@
+'use client';
+
+import { useAmountVisibility } from '@/features/privacy';
+import type { JournalField, JournalNode } from '../lib/format-journal-payload';
+
+function NodeValue({ node }: { node: JournalNode }) {
+  const { mask } = useAmountVisibility();
+  switch (node.kind) {
+    case 'text':
+      return <span className="break-words">{node.text}</span>;
+    case 'number':
+      return <span className="tabular-nums">{mask(node.text)}</span>;
+    case 'list':
+      return node.items.length === 0 ? (
+        <span className="text-muted-foreground">None</span>
+      ) : (
+        <ul className="list-disc space-y-1 pl-4">
+          {node.items.map((item, i) => (
+            <li key={i}>
+              <NodeValue node={item} />
+            </li>
+          ))}
+        </ul>
+      );
+    case 'group':
+      return <FieldList fields={node.fields} nested />;
+  }
+}
+
+export function FieldList({
+  fields,
+  nested = false,
+}: {
+  fields: readonly JournalField[];
+  nested?: boolean;
+}) {
+  if (fields.length === 0) {
+    return <span className="text-muted-foreground">No details</span>;
+  }
+  return (
+    <dl
+      className={
+        nested
+          ? 'space-y-1 border-l pl-3'
+          : 'grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(8rem,12rem)_1fr]'
+      }
+    >
+      {fields.map((field, i) => (
+        <div
+          key={`${field.label}-${i}`}
+          className={nested ? 'flex flex-wrap gap-x-2' : 'contents'}
+        >
+          <dt className="text-muted-foreground">{field.label}</dt>
+          <dd>
+            <NodeValue node={field.value} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function JournalPayload({ node }: { node: JournalNode }) {
+  if (node.kind === 'group') return <FieldList fields={node.fields} />;
+  return <NodeValue node={node} />;
+}

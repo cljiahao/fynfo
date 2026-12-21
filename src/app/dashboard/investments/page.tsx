@@ -1,6 +1,6 @@
-import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { redirect } from 'next/navigation';
+import { wealthHref } from '../wealth/wealth-views';
 
 export default function InvestmentsPage() {
-  redirect(`${PAGE_ROUTES.SETTINGS}?section=advanced`);
+  redirect(wealthHref('journal'));
 }

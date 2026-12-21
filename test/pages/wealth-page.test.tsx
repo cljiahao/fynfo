@@ -32,6 +32,9 @@ vi.mock('@/features/equity', () => ({
   TradeFormDialog: ({ open }: { open: boolean }) =>
     open ? <p>trade-dialog</p> : null,
 }));
+vi.mock('@/features/investment-api', () => ({
+  JournalTab: () => <p>journal-tab</p>,
+}));
 vi.mock('@/app/dashboard/wealth/monthly-plan', () => ({
   MonthlyPlan: () => <p>monthly-plan-body</p>,
 }));
@@ -61,6 +64,7 @@ describe('wealth page', () => {
     ],
     ['dividends', 'Dividends', ['distributions']],
     ['history', 'History', ['snapshot-table']],
+    ['journal', 'Journal', ['journal-tab']],
   ])('renders the %s tab', (view, label, texts) => {
     nav.query = `view=${view}`;
     render(<WealthPage />);

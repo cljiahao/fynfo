@@ -39,12 +39,13 @@ describe('TimelineList', () => {
     expect(first.getAllByRole('listitem')).toHaveLength(2);
     expect(first.getByText('acciaux')).toBeInTheDocument();
     expect(first.getByText('Verdict')).toBeInTheDocument();
-    expect(within(days[1]!).getByText('{"note":"buy"}')).toBeInTheDocument();
+    expect(within(days[1]!).getByText('Note')).toBeInTheDocument();
+    expect(within(days[1]!).getByText('buy')).toBeInTheDocument();
   });
 
   it('shows "could not open" with no detail for an unopenable event', () => {
     render(<TimelineList events={[{ ...base, id: 'x', payload: null }]} />);
-    expect(screen.getByText('could not open')).toBeInTheDocument();
+    expect(screen.getByText(/Could not open this event/)).toBeInTheDocument();
     expect(screen.getByText('ballast')).toBeInTheDocument();
   });
 });

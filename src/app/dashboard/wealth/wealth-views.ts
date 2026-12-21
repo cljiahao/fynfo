@@ -5,6 +5,7 @@ export const WEALTH_VIEWS = [
   'holdings',
   'dividends',
   'history',
+  'journal',
 ] as const;
 
 export type WealthView = (typeof WEALTH_VIEWS)[number];

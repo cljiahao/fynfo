@@ -1,4 +1,8 @@
+'use client';
+
 import { groupByDate, type TimelineEvent } from '../actions/journal-group';
+import { formatJournalPayload } from '../lib/format-journal-payload';
+import { JournalPayload } from './journal-fields';
 
 const EVENT_LABELS: Record<TimelineEvent['eventType'], string> = {
   plan: 'Plan',
@@ -39,11 +43,16 @@ export function TimelineList({ events }: Props) {
                   </time>
                 </div>
                 {event.payload === null ? (
-                  <p className="text-muted-foreground mt-2">could not open</p>
+                  <p className="text-muted-foreground mt-2">
+                    Could not open this event. It may be sealed with a key this
+                    vault does not hold.
+                  </p>
                 ) : (
-                  <pre className="mt-2 text-xs break-words whitespace-pre-wrap">
-                    {event.payload}
-                  </pre>
+                  <div className="mt-3">
+                    <JournalPayload
+                      node={formatJournalPayload(event.payload)}
+                    />
+                  </div>
                 )}
               </li>
             ))}
