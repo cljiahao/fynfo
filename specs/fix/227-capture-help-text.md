@@ -2,10 +2,10 @@
 id: 227
 slug: capture-help-text
 area: fix
-status: draft
+status: approved
 author: Claude (Sonnet 5.5)
 created: 2026-12-21
-approved:
+approved: 2026-12-21
 shipped:
 impl_pr:
 supersedes:
@@ -90,5 +90,5 @@ Decision: drop `card=` from the template only. Existing Shortcuts that still sen
 
 ## Open questions
 
-- [ ] Q: Is the owner happy to accept the same-minute, same-merchant, same-amount, two-card id collision from dropping `card=` in new Shortcuts? If not, keep `card=` in the template and only fix steps 1 and 6. — Owner: Clarence — A:
-- [ ] Q: Foreign currency wording in step 5: confirm against the live form before finalising. — Owner: implementer — A:
+- [x] Q: Is the owner happy to accept the same-minute, same-merchant, same-amount, two-card id collision from dropping `card=` in new Shortcuts? If not, keep `card=` in the template and only fix steps 1 and 6. — Owner: Clarence — A: Drop card= from the template; collision accepted (Clarence, 2026-12-22).
+- [x] Q: Foreign currency wording in step 5: confirm against the live form before finalising. — Owner: implementer — A: Confirmed against capture-confirm.tsx:343-346; the form shows "Foreign-currency purchase (...). Enter the SGD amount charged", so step 5 says to enter the SGD amount and tap Save.
