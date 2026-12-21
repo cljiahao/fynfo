@@ -2,10 +2,10 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/widgets';
 import {
-  FreedomCard,
-  FreedomCardSkeleton,
+  FreedomSummaryLine,
   usePlannerSettings,
   usePlannerValues,
   useSnapshots,
@@ -15,7 +15,6 @@ import { OnboardingChecklist } from '@/features/onboarding';
 import { LatestRecords, OverviewReadProvider } from '@/features/overview';
 import { useSalaryRecords } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
-import Link from 'next/link';
 import { incomeHref } from '../income/income-views';
 import { spendingHref } from '../spending/spending-views';
 import { HomeAddMenu } from './home-add-menu';
@@ -142,21 +141,16 @@ function DashboardOverviewContent() {
 
       {plannerValues === null &&
         !(assetsError || salaryError || expensesError || settings.isError) && (
-          <FreedomCardSkeleton />
+          <Skeleton
+            role="status"
+            aria-label="Loading financial freedom"
+            className="h-12 rounded-xl"
+          />
         )}
 
       {plannerValues !== null && (
-        <FreedomCard planner={plannerValues} snapshot={latest} />
+        <FreedomSummaryLine planner={plannerValues} snapshot={latest} />
       )}
-
-      <p className="text-sm">
-        <Link
-          href={PAGE_ROUTES.PLAN}
-          className="font-medium underline underline-offset-4"
-        >
-          Open your plan
-        </Link>
-      </p>
     </div>
   );
 }

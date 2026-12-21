@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { MonthlyPlan } from '@/app/dashboard/wealth/monthly-plan';
+import { MonthlyPlan } from '@/app/dashboard/plan/monthly-plan';
 import type { SnapshotData } from '@/features/assets';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {

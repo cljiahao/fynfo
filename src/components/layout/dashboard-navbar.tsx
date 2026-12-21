@@ -27,6 +27,7 @@ const NAV_ITEMS = [
   { label: 'Spending', href: PAGE_ROUTES.SPENDING, exact: false },
   { label: 'Wealth', href: PAGE_ROUTES.WEALTH, exact: false },
   { label: 'Income', href: PAGE_ROUTES.INCOME, exact: false },
+  { label: 'Plan', href: PAGE_ROUTES.PLAN, exact: false },
 ] as const;
 
 type NavItem = { label: string; href: string; exact: boolean };

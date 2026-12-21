@@ -20,7 +20,7 @@ import { useCallback, useState } from 'react';
 /**
  * The planner pieces share state (the planner publishes figures that the
  * investment breakdown and allocation consume), so they mount together and
- * only once the "Monthly plan" disclosure is opened.
+ * only once the Monthly plan tab is first shown.
  */
 export function MonthlyPlan({
   snapshot,

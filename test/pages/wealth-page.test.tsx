@@ -35,9 +35,6 @@ vi.mock('@/features/equity', () => ({
 vi.mock('@/features/investment-api', () => ({
   JournalTab: () => <p>journal-tab</p>,
 }));
-vi.mock('@/app/dashboard/wealth/monthly-plan', () => ({
-  MonthlyPlan: () => <p>monthly-plan-body</p>,
-}));
 
 afterEach(cleanup);
 
@@ -45,15 +42,12 @@ const pressed = (name: string) =>
   screen.getByRole('button', { name }).getAttribute('aria-pressed');
 
 describe('wealth page', () => {
-  it('opens Overview by default with the Monthly plan collapsed', () => {
+  it('opens Overview by default without a Monthly plan section', () => {
     nav.query = '';
     render(<WealthPage />);
     expect(pressed('Overview')).toBe('true');
     expect(screen.getByText('line-chart')).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Monthly plan' })
-    ).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('monthly-plan-body')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Monthly plan' })).toBeNull();
   });
 
   it.each([

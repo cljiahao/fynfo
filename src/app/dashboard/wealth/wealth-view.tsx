@@ -1,12 +1,6 @@
 'use client';
 
 import { DashboardError } from '@/components/layout/dashboard-error';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -44,7 +38,6 @@ import { JournalTab } from '@/features/investment-api';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { MonthlyPlan } from './monthly-plan';
 import { WealthSkeleton } from './wealth-skeleton';
 import { parseWealthView, WEALTH_VIEWS, wealthHref } from './wealth-views';
 
@@ -151,14 +144,6 @@ export function WealthView() {
                   </div>
                   <CategoryBreakdown snapshot={latest} />
                 </div>
-                <Accordion type="single" collapsible>
-                  <AccordionItem value="monthly-plan">
-                    <AccordionTrigger>Monthly plan</AccordionTrigger>
-                    <AccordionContent>
-                      <MonthlyPlan snapshot={latest} assetsReady />
-                    </AccordionContent>
-                  </AccordionItem>
-                </Accordion>
               </>
             ),
           },

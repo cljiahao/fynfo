@@ -76,13 +76,13 @@ it('opens an explicit personal record search rather than duplicating navigation 
     await screen.findByRole('textbox', { name: 'Search your records' })
   ).toBeInTheDocument();
 });
-it('shows exactly Home, Spending, Wealth and Income without a household', async () => {
+it('shows exactly Home, Spending, Wealth, Income and Plan without a household', async () => {
   mountNavbar();
   const names = screen
     .getAllByRole('link')
     .map((link) => link.textContent)
     .filter((text) => text !== 'Fynfo');
-  expect(names).toEqual(['Home', 'Spending', 'Wealth', 'Income']);
+  expect(names).toEqual(['Home', 'Spending', 'Wealth', 'Income', 'Plan']);
   await Promise.resolve();
   expect(screen.queryByRole('link', { name: 'Household' })).toBeNull();
 });
@@ -98,6 +98,7 @@ it.each([
   ['/dashboard/spending/capture', 'Spending'],
   ['/dashboard/wealth', 'Wealth'],
   ['/dashboard/income', 'Income'],
+  ['/dashboard/plan', 'Plan'],
 ])('marks %s as %s in desktop and mobile navigation', async (path, name) => {
   route.pathname = path;
   mountNavbar();

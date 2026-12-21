@@ -2,6 +2,7 @@ export { AssetLineChart } from './asset-bar-chart';
 export { CategoryBreakdown } from './category-breakdown';
 export { FreedomCard } from './freedom-card';
 export { FreedomCardSkeleton } from './freedom-card-skeleton';
+export { FreedomSummaryLine } from './freedom-summary-line';
 export { InvestmentAllocation } from './investment-allocation';
 export { InvestmentBreakdown } from './investment-breakdown';
 export type { MarketBudgets } from './investment-breakdown';
