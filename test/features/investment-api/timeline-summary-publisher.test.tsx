@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { HydrationReady, PageHydrationProvider } from '@/lib/page-hydration';
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 
 let pathname = '/dashboard';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
@@ -13,12 +21,22 @@ vi.mock('@/features/investment-api/hooks/use-publish-on-unlock', () => ({
 const { TimelineSummaryPublisher } =
   await import('@/features/investment-api/components/timeline-summary-publisher');
 
+const markNames = () =>
+  mark.mock.calls
+    .filter(([name]) => name === 'fynfo:publisher-release')
+    .map(([, options]) => options?.detail);
+
+let mark: MockInstance<typeof performance.mark>;
+
 beforeEach(() => {
   usePublish.mockClear();
   vi.useFakeTimers();
+  mark = vi.spyOn(performance, 'mark');
 });
 afterEach(() => {
   cleanup();
+  mark.mockRestore();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -54,13 +72,35 @@ describe('TimelineSummaryPublisher', () => {
       </PageHydrationProvider>
     );
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(3900);
+      await vi.advanceTimersByTimeAsync(9900);
     });
     expect(usePublish).not.toHaveBeenCalled();
+    expect(markNames()).toEqual([]);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200);
     });
     expect(usePublish).toHaveBeenCalledWith('u1');
+    expect(markNames()).toEqual(['fallback']);
+  });
+
+  it('releases on the signal when animation frames never run', async () => {
+    pathname = '/dashboard';
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    render(
+      <PageHydrationProvider>
+        <TimelineSummaryPublisher userId="u1" />
+        <HydrationReady />
+      </PageHydrationProvider>
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+    expect(usePublish).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(usePublish).toHaveBeenCalledWith('u1');
+    expect(markNames()).toEqual(['signal']);
   });
 
   it('waits for a new signal after the provider remounts on re-lock', async () => {
@@ -102,11 +142,13 @@ describe('TimelineSummaryPublisher', () => {
     pathname = '/dashboard';
     rerender(ui('u3'));
     expect(usePublish).toHaveBeenLastCalledWith('u3');
+    expect(markNames()).toEqual(['signal']);
   });
 
   it('starts immediately on other routes', () => {
     pathname = '/dashboard/wealth';
     render(<TimelineSummaryPublisher userId="u1" />);
     expect(usePublish).toHaveBeenCalledWith('u1');
+    expect(markNames()).toEqual([]);
   });
 });

@@ -6,17 +6,26 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { usePublishSummaryOnUnlock } from '../hooks/use-publish-on-unlock';
 
+/**
+ * A hidden or fully covered window suspends animation frames but not timers, so the paint wait
+ * needs a timer of its own.
+ */
+const PAINT_DEADLINE_MS = 200;
+
 /** True once the browser has had a chance to paint what the first commit rendered. */
 function useAfterFirstPaint(): boolean {
   const [painted, setPainted] = useState(false);
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = () => setPainted(true);
+    let afterFrame: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => {
-      timer = setTimeout(() => setPainted(true), 0);
+      afterFrame = setTimeout(done, 0);
     });
+    const deadline = setTimeout(done, PAINT_DEADLINE_MS);
     return () => {
       cancelAnimationFrame(frame);
-      clearTimeout(timer);
+      clearTimeout(afterFrame);
+      clearTimeout(deadline);
     };
   }, []);
   return painted;
@@ -28,10 +37,14 @@ function SummaryPublisher({ userId }: { userId: string }) {
 }
 
 /**
- * Longest the publisher waits for Home's prefetched payload; a failed or slow prefetch must not
- * starve the summary, and it stays under the unlock reveal fallback.
+ * Longest the publisher waits for Home's prefetched payload; a page segment that never arrives
+ * must not starve the summary. Long enough to outlast a cold start, because releasing early
+ * fetches again what is about to hydrate.
  */
-const HYDRATION_FALLBACK_MS = 4000;
+const HYDRATION_FALLBACK_MS = 10_000;
+
+/** How the Home gate opened, so a timing capture can tell the two apart. */
+type GateRelease = 'signal' | 'fallback';
 
 /**
  * Renders nothing; mounted once inside the unlocked dashboard so the summary stays fresh.
@@ -44,16 +57,28 @@ export function TimelineSummaryPublisher({ userId }: { userId: string }) {
   const painted = useAfterFirstPaint();
   const hydrated = usePageHydrated();
   const gated = onHome && !(painted && hydrated);
-  const [released, setReleased] = useState(false);
+  // 'ungated' covers starting or moving off Home, where there is no gate to report on.
+  const [released, setReleased] = useState<GateRelease | 'ungated' | null>(
+    null
+  );
 
   // Latched so leaving and re-entering Home never unmounts a publisher that already started.
-  if (!gated && !released) setReleased(true);
+  if (!gated && !released) setReleased(onHome ? 'signal' : 'ungated');
 
   useEffect(() => {
     if (!gated) return;
-    const timer = setTimeout(() => setReleased(true), HYDRATION_FALLBACK_MS);
+    const timer = setTimeout(
+      () => setReleased((current) => current ?? 'fallback'),
+      HYDRATION_FALLBACK_MS
+    );
     return () => clearTimeout(timer);
   }, [gated]);
+
+  useEffect(() => {
+    if (!released || released === 'ungated') return;
+    if (typeof performance.mark !== 'function') return;
+    performance.mark('fynfo:publisher-release', { detail: released });
+  }, [released]);
 
   if (gated && !released) return null;
   return <SummaryPublisher userId={userId} />;
