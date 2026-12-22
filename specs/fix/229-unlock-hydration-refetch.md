@@ -2,12 +2,12 @@
 id: 229
 slug: unlock-hydration-refetch
 area: fix
-status: approved
+status: shipped
 author: Claude (Sonnet 5.5)
 created: 2026-12-22
 approved: 2026-12-22
-shipped:
-impl_pr:
+shipped: 2026-12-22
+impl_pr: 'direct to main, 46f5b51'
 supersedes:
 constitution_satisfies:
   - '§2.1'
