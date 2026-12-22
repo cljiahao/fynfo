@@ -2,10 +2,10 @@
 id: 231
 slug: hydration-signal-fallback
 area: fix
-status: draft
+status: approved
 author: Claude (Sonnet 5.6)
 created: 2026-12-23
-approved:
+approved: 2026-12-23
 shipped:
 impl_pr:
 supersedes:
@@ -68,6 +68,16 @@ Code reading cannot separate these. The probe below does, without a code change.
 ### F4. The 4.0s target cannot be met by fixing the signal
 
 Run 1 shows Home at 4.1s, already past the target, and the publish chain takes 1.7-1.9s after it starts. A correct release would end near 6s on the reload path and 4.5s on the re-lock path.
+
+## Probe results (2026-12-23, prod `f93aa5f`, Chrome visible)
+
+Times are seconds from the probe's t=0.
+
+**Run 1, lock then reload.** PIN POST 0, `getHousehold` 2.86, Home visible 4.31, `getDividends` 4.31, `fetchExchangeRate` 4.54, `getTrades` 4.68 (publisher released 0.37s after Home, no fallback), then `getProfile`, `getTaxReliefs`, `publishInvestmentViews` x4, `fetchStockPrices`, `publishInvestmentSummary` 6.46, last body end 6.68. No frame gaps; visibility stayed visible (the window blurred at 0.51 but was not hidden). No hydrated-key refetch.
+
+**Run 2, idle re-lock** (`Date.now` faked only to trigger the lock, restored before the PIN). `getHousehold` 1.14, Home visible 2.13, `getTrades` 2.46 (0.33s after Home), `publishInvestmentSummary` 4.02, last body end 4.35. No refetch.
+
+**Conclusion.** H1 is supported: the fallback in capture #6 came from a hidden or covered window. F1 is confirmed: the run 2 refetch there was the faked clock. H2 and H3 were not observed. Option B is kept as hardening for hidden or backgrounded windows (for example switching apps on iPhone right after unlock) and to make future captures conclusive through the performance mark.
 
 ## Constitution check
 
@@ -161,7 +171,7 @@ No migration, dependency, server action or encryption path.
 
 ## Acceptance
 
-- [ ] Probe output for both paths is recorded in this spec before implementation
+- [x] Probe output for both paths is recorded in this spec before implementation
 - [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
 - [ ] Unit: with `requestAnimationFrame` never firing and the signal given, the publisher starts within 250ms
 - [ ] Unit: with no signal it starts only after the new fallback; off Home it starts at once; a re-lock waits for a new signal
@@ -180,7 +190,7 @@ No migration, dependency, server action or encryption path.
 
 ## Open questions
 
-- [ ] Q: Run the probe on prod for both paths? — Owner: Clarence — A:
-- [ ] Q: Was the Chrome window covered or in the background after the PIN in capture #6? — Owner: Clarence — A:
-- [ ] Q: Replace the "last action ends by 4.0s" target, which Home at 4.1s already exceeds (F4), with "publisher starts within 0.5s of Home visible"? Home's own reload-path latency would be a separate spec. — Owner: Clarence — A:
-- [ ] Q: Is a 10s fallback acceptable? — Owner: Clarence — A:
+- [x] Q: Run the probe on prod for both paths? — Owner: Clarence — A: Yes, results above.
+- [x] Q: Was the Chrome window covered or in the background after the PIN in capture #6? — Owner: Clarence — A: Yes, most likely.
+- [x] Q: Replace the "last action ends by 4.0s" target, which Home at 4.1s already exceeds (F4), with "publisher starts within 0.5s of Home visible"? Home's own reload-path latency would be a separate spec. — Owner: Clarence — A: Replaced (accepted with option B): the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once.
+- [x] Q: Is a 10s fallback acceptable? — Owner: Clarence — A: Yes, option B approved as written.
