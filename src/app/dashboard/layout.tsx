@@ -9,6 +9,7 @@ import { TimelineSummaryPublisher } from '@/features/investment-api';
 import { AmountVisibilityProvider } from '@/features/privacy';
 import { requireUserId } from '@/lib/auth-guard';
 import { getVaultDekSession } from '@/lib/keystore';
+import { PageHydrationProvider } from '@/lib/page-hydration';
 
 async function getVaultIdentity() {
   const userId = await requireUserId();
@@ -33,12 +34,14 @@ export default async function DashboardLayout({
       <IdleLockWatcher />
       <VaultGate>
         <AmountVisibilityProvider>
-          <TimelineSummaryPublisher userId={userId} />
-          <div className="flex min-h-screen flex-col">
-            <DashboardNavbar userMenu={<UserMenu />} />
-            <main className="flex flex-1 flex-col">{children}</main>
-            <SiteFooter />
-          </div>
+          <PageHydrationProvider>
+            <TimelineSummaryPublisher userId={userId} />
+            <div className="flex min-h-screen flex-col">
+              <DashboardNavbar userMenu={<UserMenu />} />
+              <main className="flex flex-1 flex-col">{children}</main>
+              <SiteFooter />
+            </div>
+          </PageHydrationProvider>
         </AmountVisibilityProvider>
       </VaultGate>
     </VaultLockProvider>

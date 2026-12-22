@@ -10,6 +10,7 @@ import {
   HOUSEHOLD_PLAN_KEY,
 } from '@/features/household';
 import { getSalaryRecords, SALARY_KEY } from '@/features/salary';
+import { HydrationReady } from '@/lib/page-hydration';
 import {
   dehydrate,
   HydrationBoundary,
@@ -43,6 +44,7 @@ export async function OverviewPrefetch({ children }: { children: ReactNode }) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
+      <HydrationReady />
       {children}
     </HydrationBoundary>
   );

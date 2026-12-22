@@ -1,5 +1,6 @@
 import DashboardOverviewPage from '@/app/dashboard/(overview)/page';
 import { OverviewPrefetch } from '@/features/overview';
+import { HydrationReady } from '@/lib/page-hydration';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
@@ -80,7 +81,12 @@ it('starts all reads eagerly and waits for the slowest before hydration', async 
   expect(settled).toBe(false);
   resolveExpenses([]);
   const hydrated = await prefetch;
-  expect(hydrated.props.children).toBe('overview');
+  expect(hydrated.props.children).toContain('overview');
+  expect(
+    hydrated.props.children.some(
+      (child: { type?: unknown }) => child?.type === HydrationReady
+    )
+  ).toBe(true);
   expect(hydrated.props.state.queries).toHaveLength(5);
 });
 
