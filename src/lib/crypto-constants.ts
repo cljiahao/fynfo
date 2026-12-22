@@ -18,3 +18,6 @@ export const BACKUP_ITERATIONS = V2_ITERATIONS;
 export const BACKUP_MAX_ITERATIONS = 10_000_000;
 export const BACKUP_SALT_BYTES = 16;
 export const BACKUP_IV_BYTES = 12;
+
+// AES-GCM AAD prefix for the capture private key wrapped under the DEK.
+export const CAPTURE_KEY_WRAP_LABEL = 'fynfo-capture-key-v1';

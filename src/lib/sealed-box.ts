@@ -203,6 +203,11 @@ export function open(recipientPrivate: Uint8Array, envelope: string): Buffer {
   }
 }
 
+/** Raw X25519 public key belonging to a raw private key. */
+export function publicKeyFromPrivate(privateKey: Uint8Array): Buffer {
+  return rawPublic(crypto.createPublicKey(privateKeyObject(privateKey)));
+}
+
 export function generateJournalKeyPair(): JournalKeyPair {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('x25519');
   return {

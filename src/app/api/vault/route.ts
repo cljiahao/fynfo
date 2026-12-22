@@ -5,22 +5,21 @@ import {
 } from '@/integrations/services/security-rpc';
 import { createSupabaseServerClient } from '@/integrations/services/supabase';
 import { sealCookie } from '@/lib/cookie-seal';
-import { DecryptionError, decryptPayload, encryptPayload } from '@/lib/crypto';
+import { encryptPayload } from '@/lib/crypto';
 import { AppError, handleApiError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { readBoundedJson, rejectUnsafeRequest } from '@/lib/request-guard';
 import { withLogging } from '@/lib/utils/with-logging';
+import { canaryOpens, VAULT_CANARY } from '@/lib/vault-canary';
 import {
   VAULT_COOKIE_BASE_OPTS,
   VAULT_COOKIE_MAX_AGE,
   VAULT_DEK_COOKIE,
 } from '@/lib/vault-cookie';
-import crypto from 'crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-const VAULT_CANARY = 'fynfo_vault_ok';
 const VAULT_BODY_MAX_BYTES = 2048;
 // A forgotten PIN must stay recoverable, so reset requires a fresh sign-in
 // instead of the PIN: a stolen long-lived session cannot wipe the vault.
@@ -51,29 +50,6 @@ const COOKIE_OPTS = {
   ...VAULT_COOKIE_BASE_OPTS,
   maxAge: VAULT_COOKIE_MAX_AGE,
 };
-
-// Constant-time string compare on equal-length buffers (defense-in-depth;
-// GCM already authenticates the canary).
-function safeEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a, 'utf8');
-  const bb = Buffer.from(b, 'utf8');
-  if (ab.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ab, bb);
-}
-
-async function verifyCanary(ciphertext: string, dek: Buffer): Promise<void> {
-  try {
-    const decrypted = decryptPayload(ciphertext, dek);
-    if (!safeEqual(decrypted, VAULT_CANARY)) {
-      throw new AppError('VAULT_REJECTED', 'Incorrect PIN');
-    }
-  } catch (err) {
-    if (err instanceof DecryptionError) {
-      throw new AppError('VAULT_REJECTED', 'Incorrect PIN');
-    }
-    throw err;
-  }
-}
 
 const TOO_MANY = { error: 'Too many attempts. Try again later.' };
 
@@ -266,16 +242,11 @@ export const POST = withLogging('api.vault.unlock', async (req: Request) => {
       canary = winner.vault_check_v2;
     }
 
-    try {
-      await verifyCanary(canary, dek);
-    } catch (err) {
-      if (err instanceof AppError && err.code === 'VAULT_REJECTED') {
-        const nowLocked = await finishVaultUnlock(user.id, attemptId, false);
-        return nowLocked
-          ? NextResponse.json(TOO_MANY, { status: 429 })
-          : NextResponse.json({ error: 'Incorrect PIN' }, { status: 401 });
-      }
-      throw err;
+    if (!canaryOpens(canary, dek)) {
+      const nowLocked = await finishVaultUnlock(user.id, attemptId, false);
+      return nowLocked
+        ? NextResponse.json(TOO_MANY, { status: 429 })
+        : NextResponse.json({ error: 'Incorrect PIN' }, { status: 401 });
     }
 
     await finishVaultUnlock(user.id, attemptId, true);
