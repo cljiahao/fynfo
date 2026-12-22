@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -23,9 +24,11 @@ const PageHydrationContext = createContext<PageHydrationValue | null>(null);
  */
 export function PageHydrationProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
+  // Stable identity keeps HydrationReady's effect from re-running once the flag flips.
+  const markHydrated = useCallback(() => setHydrated(true), []);
   const value = useMemo(
-    () => ({ hydrated, markHydrated: () => setHydrated(true) }),
-    [hydrated]
+    () => ({ hydrated, markHydrated }),
+    [hydrated, markHydrated]
   );
   return (
     <PageHydrationContext.Provider value={value}>
