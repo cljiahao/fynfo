@@ -88,4 +88,15 @@ describe('PageViews', () => {
     fireEvent.click(screen.getByRole('button', { name: 'B' }));
     expect(onValueChange).toHaveBeenCalledWith('b');
   });
+
+  it('keeps tabs in one horizontally scrollable row', () => {
+    setup();
+    const group = screen.getByRole('group', { name: 'Views' });
+    expect(group).toHaveClass('flex-nowrap', 'overflow-x-auto');
+    expect(group).not.toHaveClass('flex-wrap');
+    expect(screen.getByRole('button', { name: 'A' })).toHaveClass(
+      'shrink-0',
+      'whitespace-nowrap'
+    );
+  });
 });

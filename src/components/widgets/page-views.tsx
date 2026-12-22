@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 
 /**
  * Mounts a panel only once its tab is first shown, so hidden tabs never run
@@ -28,18 +28,24 @@ export function PageViews({
   // panel in the same pass instead of flashing an empty shell first.
   if (!visited.has(selected)) setVisited(new Set(visited).add(selected));
   const id = useId();
+  useEffect(() => {
+    document
+      .getElementById(`${id}-${selected}-button`)
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [id, selected]);
   return (
     <div className="space-y-6">
       <div
         role="group"
         aria-label={label}
-        className="flex flex-wrap gap-1 border-b pb-3"
+        className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto border-b px-1 pt-1 pb-3"
       >
         {views.map((view) => (
           <Button
             key={view.id}
             id={`${id}-${view.id}-button`}
             type="button"
+            className="shrink-0 whitespace-nowrap"
             variant={selected === view.id ? 'secondary' : 'ghost'}
             aria-pressed={selected === view.id}
             aria-controls={`${id}-${view.id}`}
