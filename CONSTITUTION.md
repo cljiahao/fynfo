@@ -1,7 +1,7 @@
 # Fynfo Constitution
 
-**Version:** 7.0.0
-**Effective:** 2026-12-02
+**Version:** 8.0.0
+**Effective:** 2026-12-23
 **Owner:** Clarence (cljiahao27@gmail.com)
 **Status:** Living document. Amendments tracked in git history.
 
@@ -38,19 +38,21 @@ It MAY have a public marketing storefront, anonymous non-PII operational telemet
 
 All monetary amounts, tickers, salary figures, account identifiers MUST be AES-256-GCM encrypted via `encryptPayload` before reaching Supabase. Decryption only in-process after `getVaultDekSession()` returns the DEK from the HttpOnly cookie.
 
-**Sealed-box carve-out:** ciphertext produced by an authenticated sealed-box construction (ephemeral X25519, HKDF-SHA256, AES-256-GCM) counts as zero-knowledge when it is sealed to exactly one of: (a) a caller's X25519 **public** key, registered by the owner for that caller; or (b) the per-user **journal public key**, whose private key is stored only wrapped under the user's DEK (same pattern as `K_h`, §5.1a). The server MUST NEVER hold an opening key: no caller private key, and no unwrapped journal private key outside an unlocked session's process memory. Sealing is performed only inside an unlocked session, never by the `/api/v1/*` surface. Authorized by `specs/governance/203-investment-api-carve-out.md`.
+**Sealed-box carve-out:** ciphertext produced by an authenticated sealed-box construction (ephemeral X25519, HKDF-SHA256, AES-256-GCM) counts as zero-knowledge when it is sealed to exactly one of: (a) a caller's X25519 **public** key, registered by the owner for that caller; (b) the per-user **journal public key**; or (c) the per-user **capture public key**. The private keys for (b) and (c) are stored only wrapped under the user's DEK (same pattern as `K_h`, §5.1a). The server MUST NEVER hold an opening key: no caller private key, and no unwrapped journal or capture private key outside an unlocked session's process memory. Sealing to (a) or (b) is performed only inside an unlocked session, never by the `/api/v1/*` surface. Sealing to (c) MAY also be performed by `/api/capture` (§2.2) on the single capture carried by that request. Authorized by `specs/governance/203-investment-api-carve-out.md` and `specs/governance/232-capture-write-key-carve-out.md`.
 
 **Why:** Supabase operators must not be able to read financial data. PIN-derived DEK never persisted to disk.
 
 ### §2.2 `HARD` Server actions are the only mutation surface
 
-Mutations live in `src/features/<name>/actions/`. No `/api/` route handlers for mutations. API routes reserved for: NextAuth callbacks (none currently), `/api/vault` (DEK lifecycle), `/api/health`, `/api/track` (anonymous operational telemetry — see telemetry carve-out below), and `/api/v1/*` (investment API — see investment API carve-out below).
+Mutations live in `src/features/<name>/actions/`. No `/api/` route handlers for mutations. API routes reserved for: NextAuth callbacks (none currently), `/api/vault` (DEK lifecycle), `/api/health`, `/api/track` (anonymous operational telemetry — see telemetry carve-out below), `/api/v1/*` (investment API — see investment API carve-out below), and `/api/capture` (expense capture — see capture carve-out below).
 
 **Why:** Single mutation pattern = single auth+vault gate to audit.
 
 **Telemetry carve-out:** `/api/track` may write ONLY to non-financial, non-PII operational telemetry tables (no `user_id`, no plaintext or ciphertext financial payload, no identifiers). It validates input at the boundary (Zod) and is the single auditable ingestion gate. This is the only sanctioned anonymous write path.
 
-**Investment API carve-out:** `/api/v1/*` is the only non-session route family that may mutate, and only for (a) append-only inserts into the investment journal (no UPDATE or DELETE grant, enforced by trigger) and (b) its own nonce, audit-log and rate-limit bookkeeping. It never writes any other table, never reads or writes plaintext financial data, and authenticates every request with an Ed25519 signature from a registered caller key (§2.3 exception 4). Inputs are validated with Zod at the boundary and every failure returns one opaque response. Authorized by `specs/governance/203-investment-api-carve-out.md`.
+**Investment API carve-out:** `/api/v1/*` is a non-session route family that may mutate, only for (a) append-only inserts into the investment journal (no UPDATE or DELETE grant, enforced by trigger) and (b) its own nonce, audit-log and rate-limit bookkeeping. It never writes any other table, never reads or writes plaintext financial data, and authenticates every request with an Ed25519 signature from a registered caller key (§2.3 exception 4). Inputs are validated with Zod at the boundary and every failure returns one opaque response. Authorized by `specs/governance/203-investment-api-carve-out.md`.
+
+**Capture carve-out:** `/api/capture` is a non-session route that accepts `POST` only. It may only (a) append one sealed (§2.1) expense capture to the key owner's capture inbox, optionally marked for review, and (b) update its own bookkeeping (key last-used time, rate-limit buckets, expiry pruning of that user's inbox). It never returns stored data, never updates or removes an existing capture except by expiry, never writes any other table, never reads financial data and never accepts, derives or sets a PIN, DEK or vault cookie. It authenticates every request with a capture key (§5.1c) and validates input with Zod under a size cap. Response bodies are opaque: one body for success and one for every failure, so failures differ only by status code. Turning a queued capture into an expense happens only in a server action under §2.3. Authorized by `specs/governance/232-capture-write-key-carve-out.md`.
 
 ### §2.3 `HARD` Every server action calls `requireUserId()` then `getVaultDekSession()` before DB access
 
@@ -69,7 +71,11 @@ One scoped machine-caller exception (no user session, still zero-knowledge, no v
 
 4. `/api/v1/*` callers (the §2.2 investment API) authenticate by signing each request with a scoped Ed25519 caller key whose public half is registered with fynfo (the server holds no reusable credential), with no user session and no vault. Data access is only through `SECURITY DEFINER` RPCs whose `EXECUTE` is granted to `service_role` alone (revoked from `public`, `anon`, `authenticated`); tables carry no direct caller grants. Each caller sees only the scopes granted to its key, and receives only ciphertext sealed under §2.1 plus non-financial metadata (caller, event type, timestamps). Authorized by `specs/governance/203-investment-api-carve-out.md`.
 
-Outside these four, public actions still don't exist.
+One scoped write-only device exception (no user session, no vault):
+
+5. `/api/capture` (the §2.2 capture carve-out) authenticates with a capture key (§5.1c). Its data access is only through `SECURITY DEFINER` RPCs whose `EXECUTE` is granted to `service_role` alone (revoked from `public`, `anon`, `authenticated`). Authentication returns the key id and the capture public key, nothing else about the account. The capture tables grant `authenticated` no write: server actions change them through RPCs of the same kind, after `requireUserId()` and `getVaultDekSession()`. Authorized by `specs/governance/232-capture-write-key-carve-out.md`.
+
+Outside these five, public actions still don't exist.
 
 **Why:** Defense-in-depth. RLS is the floor, not the ceiling. Missing either call = data leak class bug.
 
@@ -176,6 +182,8 @@ Initial page load under 200KB JS gzipped per route. New dependency >50KB require
 **§5.1a `HARD` Household key (`K_h`) invariant.** A per-household random AES-256 key `K_h` encrypts all household data. It is stored only **wrapped** (AES-256-GCM under each member's DEK) at rest, lives unwrapped only in the HttpOnly cookie `fynfo_household_kh` + process memory, and is never persisted raw nor sent to Supabase. No new PIN: `K_h` is unwrapped with the member's existing DEK. The one-time invite secret that bootstraps a new member's wrapped copy is high-entropy, hashed at rest, expiring, and consumed on accept. **Membership change:** adding a member wraps the current `K_h` under that member's DEK. Removing a member, or a member leaving, MUST be accompanied by `K_h` rotation (new `K_h`, all household ciphertext re-encrypted, remaining members re-wrapped) under its own spec; until that spec ships, no leave or remove action exists.
 
 **§5.1b `HARD` Recovery key invariant.** A client-generated recovery key may wrap the DEK. Only the wrapped blob is stored; the recovery key is shown once, never stored or logged server-side, and the server MUST NEVER hold an unwrapping key. The wrap is AEAD and binds the Supabase user id as associated data, so a blob cannot be replayed onto another account. The blob is readable and writable only through `auth.uid()`-scoped RPCs, never by direct table access, and every fetch is rate limited. The recovery key is never accepted via URL or query string. Losing both the PIN and the recovery key still loses the data; no server-side escrow or override exists.
+
+**§5.1c `HARD` Capture key invariant.** A capture key is a random secret of at least 256 bits that only permits appending a capture (§2.2). It is shown once, stored only as a SHA-256 hash, accepted only in a request header (never a URL or query string), never logged, and created, rotated and revoked only from an unlocked session, except that a vault reset or account deletion may destroy it. Revocation is one-way. It MUST NEVER read data, unlock the vault, derive or wrap any key, or be accepted by any other route or action. The matching capture private key is stored only wrapped under the user's DEK.
 
 ### §5.2 `HARD` RLS is mandatory on every table
 
@@ -309,3 +317,4 @@ edit; uncertainty alone does not prohibit read-only investigation.
 | 4.1.1   | 2026-10-24 | §1.1, §1.2, §6.1, §6.2 clarification: deployment wording matches reality (Vercel deploys `main`; no Raspberry Pi, Docker image or Watchtower). No rule loosened. Approved by Clarence in `specs/governance/153-deployment-wording-vercel.md`.                                                                                                                                                                                                                                                                      |
 | 5.0.0   | 2026-11-25 | §1.1, §1.2, §5.1a: households may hold up to four adult accounts (dependents are labels only, never accounts); membership change requires `K_h` rotation under its own spec. HARD rules changed, so MAJOR. Approved by Clarence in `specs/governance/197-household-up-to-four.md`.                                                                                                                                                                                                                                 |
 | 6.0.0   | 2026-11-28 | §2.1 sealed-box carve-out (ciphertext sealed to a caller public key or the per-user journal public key; server never holds an opening key); §2.2 `/api/v1/*` as the only non-session mutating route, limited to append-only journal inserts and its own nonce/audit/rate-limit bookkeeping; §2.3 fourth exception (Ed25519-signed callers, data only via `service_role` SECURITY DEFINER RPCs). HARD rules changed, so MAJOR. Approved by Clarence in `specs/governance/203-investment-api-carve-out.md`.          |
+| 8.0.0   | 2026-12-23 | §2.1 adds the per-user capture public key as a sealed-box recipient that `/api/capture` may seal to; §2.2 adds `/api/capture`, append-only and write-only; §2.3 fifth exception (bearer capture key, `service_role` SECURITY DEFINER RPCs); new §5.1c capture key invariant. HARD rules changed, so MAJOR. Approved by Clarence in `specs/governance/232-capture-write-key-carve-out.md`.                                                                                                                          |

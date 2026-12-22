@@ -67,6 +67,7 @@ Personal wealth management dashboard: Next.js 16 App Router, React 19 Server Com
 - `src/lib/crypto-constants.ts` keeps server field-encryption and client derivation in lock-step; change both sides together.
 - `src/lib/keystore.ts` `getVaultDekSession()` only reads the cookie. `src/app/api/vault/route.ts` verifies the DEK against the vault canary (rate-limited) and sets the cookie.
 - `src/proxy.ts` is the Next.js 16 proxy (session refresh and route protection), not deprecated middleware.
+- `/api/capture` is a write-only machine route (spec 232): a capture key can append a sealed expense capture and nothing else. `src/proxy.ts` passes it and `/api/v1/*` through without a session; each route guard owns authentication.
 - Page and API paths live in `src/lib/constants/routes.ts` (`PAGE_ROUTES`, `API_ROUTES`); link with the constants, never hard-coded hrefs.
 - Env names are in `.env.example`. `SESSION_SECRET` is a 32-byte secret (`openssl rand -base64 32`). `ADMIN_EMAILS` is comma-separated; unset means the admin page 404s for everyone (fails closed).
 
