@@ -41,6 +41,9 @@ function HouseholdRow() {
   const household = useHousehold();
   const hasHousehold = Boolean(household.data);
 
+  // Until the query settles, no data is indistinguishable from no household.
+  if (household.isPending || household.isError) return null;
+
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
