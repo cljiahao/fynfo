@@ -23,7 +23,7 @@ constitution_overrides:
 
 ## Problem
 
-Spec 227 shipped (dcd8b59..e3aba20) and the Home IA revision (228a-f) landed. Prod capture #5 (2026-12-22, t=0 at the PIN POST) shows the five keys that `OverviewPrefetch` hydrates (snapshots, salary, planner settings, expenses, household plan input) are fetched again from the client on both unlock paths, as serial server actions. Capture #4 (after 226, before 227 and 228) showed no refetch on the reload path.
+Spec 230 shipped (dcd8b59..e3aba20) and the Home IA revision (228a-f) landed. Prod capture #5 (2026-12-22, t=0 at the PIN POST) shows the five keys that `OverviewPrefetch` hydrates (snapshots, salary, planner settings, expenses, household plan input) are fetched again from the client on both unlock paths, as serial server actions. Capture #4 (after 226, before 230 and 228) showed no refetch on the reload path.
 
 - Run 1 (lock via POST, reload, PIN): `POST /api/vault` 0-1.31, `GET /api/vault` 1.31-1.57, RSC `/dashboard` fetch 1.31-1.50 (headers only, body streams later), PIN screen gone 1.67, Home "At a glance" 2.73. From 1.67, 17 serial server actions: getHousehold, getSnapshots (1.97-2.45), getPlannerSettings, getExpenses, getSalaryRecords, getHouseholdPlanInput, getTrades, fetchExchangeRate, getProfile, getDividends, getTaxReliefs, publishInvestmentViews, fetchStockPrices, views x3, publishInvestmentSummary (once). Last ends 5.23s (target 4.0s).
 - Run 2 (idle auto-lock, no reload, PIN): POST 0-0.66, `GET /api/vault` 0.66-0.87, two RSC `/dashboard` fetches (0.67-0.79 and 0.88-1.04), gate opened 0.87, Home 1.68, same 17 actions in the same order, last ends 4.41s.
@@ -40,7 +40,7 @@ Confidence: high that the mechanism below is what fires the duplicate fetches (c
 4. Hydration cannot stop a fetch already issued. In the installed `@tanstack/query-core` 5.97.0, `hydrate()` does `setState` on an existing query when the dehydrated `dataUpdatedAt` is newer (`hydration.js:97-107`), so the data lands, but the in-flight `queryFn` call is already a network POST. `HydrationBoundary` also hydrates existing queries in an effect, after commit (`react-query` `HydrationBoundary.js:47-49`), which is later still. This refines the 226 note ("hydrate skips fetching queries"): it does not skip, it just cannot cancel.
 5. Home's own observers are not the cause. `DashboardOverview` renders inside the boundary, and new queries are built during render (`HydrationBoundary.js:39`), so Home sees data with `staleTime` 5 min (`src/components/layout/providers.tsx:16`). Hypotheses (c) and (e) are rejected: keys come from the same constants and `git diff f666c57 origin/main` shows `overview-prefetch.tsx` unchanged.
 
-Why capture #4 was clean and #5 is not is unverified. Likely the page chunk used to arrive together with, or just after, the gate-open commit; 227 (gate opens on layout stamp alone) and 228 (heavier Home, more server work per prefetch) moved the race. The race is a property of the design, not of those commits.
+Why capture #4 was clean and #5 is not is unverified. Likely the page chunk used to arrive together with, or just after, the gate-open commit; 230 (gate opens on layout stamp alone) and 228 (heavier Home, more server work per prefetch) moved the race. The race is a property of the design, not of those commits.
 
 The second RSC fetch in run 2 (0.88-1.04, right after the gate opened at 0.87) is unexplained. Nothing in `src/` besides `vault-unlock-flow.tsx:128` and `email-login-form.tsx:57` calls `router.refresh`, and no action calls `revalidatePath`. The likeliest cause is a `next/link` prefetch from the navbar, which mounts at gate-open. Unverified; it carries `Next-Router-Prefetch: 1` if so.
 
@@ -71,9 +71,9 @@ Options:
 **D. Open the gate from the page segment.** Emit the stamp from a client component inside the boundary, so the gate opens only when Home's payload is present.
 
 - Pros: also removes the 1s PIN-screen hold on Home being a visual wait inside the skeleton.
-- Cons: two stamp sources (layout for other routes, page for Home); the 6s fallback must stay; larger change to the 227 unlock contract.
+- Cons: two stamp sources (layout for other routes, page for Home); the 6s fallback must stay; larger change to the 230 unlock contract.
 
-Recommendation: B. It is the smallest change that matches the root cause (an observer outside the boundary mounting before the boundary), leaves 226/227 behavior intact, and the fallback bounds its failure mode. Pair it with probing the second RSC fetch (below), which may be a separate cheap fix.
+Recommendation: B. It is the smallest change that matches the root cause (an observer outside the boundary mounting before the boundary), leaves 226/230 behavior intact, and the fallback bounds its failure mode. Pair it with probing the second RSC fetch (below), which may be a separate cheap fix.
 
 Files for B (indicative): `src/features/overview/components/overview-prefetch.tsx` (render the signal inside the boundary), a new small client component plus context in `src/features/overview/` or `src/features/investment-api/`, `src/features/investment-api/components/timeline-summary-publisher.tsx` (wait for the signal on Home), `src/app/dashboard/layout.tsx` (provider placement, only if the context lives there). No migration, no new dependency, no encryption path touched.
 
@@ -82,7 +82,7 @@ Files for B (indicative): `src/features/overview/components/overview-prefetch.ts
 - Serial execution of server actions (a Next.js property) and reordering the publish chain.
 - Making `getTrades`, `getProfile`, `getDividends` and the other non-hydrated reads server-prefetched.
 - The 6s reveal fallback timer itself, except confirming it is not reached.
-- The idle-lock stamp logic from 227.
+- The idle-lock stamp logic from 230.
 
 ## Acceptance
 

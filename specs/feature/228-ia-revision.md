@@ -248,9 +248,9 @@ Nav: **Home**, **Spending**, **Wealth**, **Income**, **Plan** (pending Open ques
 
 All slices are UI and routing only. No migration in the default path, no dependency, no change to encrypted payloads or to who can call which action. Moved components keep their actions, hooks and tests (import updates only).
 
-### Off-limits until spec 227 lands
+### Off-limits until spec 230 lands
 
-No slice may touch `src/features/auth/components/vault-unlock-flow.tsx`, `src/features/auth/components/vault-lock-context.tsx`, `src/features/auth/hooks/use-idle-lock.ts`, `src/features/investment-api/hooks/use-publish-on-unlock.ts` or `src/app/dashboard/layout.tsx`. The Wealth journal tab imports from the `investment-api` barrel but must not edit `use-publish-on-unlock.ts` or the barrel's export of it; if the barrel has to change, the slice lands after 227. Slices that touch the dashboard shell or navbar wait for 227 only if they need `layout.tsx`.
+No slice may touch `src/features/auth/components/vault-unlock-flow.tsx`, `src/features/auth/components/vault-lock-context.tsx`, `src/features/auth/hooks/use-idle-lock.ts`, `src/features/investment-api/hooks/use-publish-on-unlock.ts` or `src/app/dashboard/layout.tsx`. The Wealth journal tab imports from the `investment-api` barrel but must not edit `use-publish-on-unlock.ts` or the barrel's export of it; if the barrel has to change, the slice lands after 230. Slices that touch the dashboard shell or navbar wait for 230 only if they need `layout.tsx`.
 
 ### Slices
 
@@ -282,7 +282,7 @@ Notes on file ownership: 228c owns the merchant-rules feature files and 228g own
 
 ## Out of scope
 
-- Any change to encryption, PIN, DEK, `K_h`, recovery key, vault unlock or idle-lock flows (spec 227 owns those files).
+- Any change to encryption, PIN, DEK, `K_h`, recovery key, vault unlock or idle-lock flows (spec 230 owns those files).
 - Capture flow, OCR, import logic and dedup (specs 221, 223, 214); the capture route and its queue UI.
 - New dependencies, new design tokens or colors, typography.
 - A migration or a plaintext display-name column (only if the owner picks Open question 5 B or C, under a separate approval).
@@ -299,7 +299,7 @@ Notes on file ownership: 228c owns the merchant-rules feature files and 228g own
 - [ ] Existing reliefs are visible on Income > Tax & CPF without pressing Edit.
 - [ ] The journal renders as formatted cards on Wealth > Journal; no `<pre>` JSON.
 - [ ] No Card in the changed pages has the doubled top padding.
-- [ ] No file listed under "Off-limits until spec 227 lands" is modified.
+- [ ] No file listed under "Off-limits until spec 230 lands" is modified.
 - [ ] No new `any`, `console.log`, `eslint-disable`, dependency or migration.
 - [ ] Manual owner check at 375px and desktop as in the test plan.
 - [ ] Spec hash matches at impl PR time.

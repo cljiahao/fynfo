@@ -1,5 +1,5 @@
 ---
-id: 227
+id: 230
 slug: idle-relock-refetch
 area: fix
 status: shipped
@@ -19,7 +19,9 @@ constitution_satisfies:
 constitution_overrides:
 ---
 
-# Spec 227: Idle re-lock refetch and duplicate summary publish
+# Spec 230: Idle re-lock refetch and duplicate summary publish
+
+Shipped under the number 227 (commits dcd8b59..e3aba20 on main); renumbered to 230 because 227 was already taken by `227-capture-help-text`.
 
 ## Problem
 
