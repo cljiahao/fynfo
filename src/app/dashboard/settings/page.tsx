@@ -1,16 +1,16 @@
 import { PageHeader, SectionHeader } from '@/components/widgets';
+import { createSupabaseServerClient } from '@/integrations/services/supabase';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { AdvancedSection } from './_sections/advanced-section';
 import { HelpSection } from './_sections/help-section';
-import { HouseholdSection } from './_sections/household-section';
-import { PlannerSection } from './_sections/planner-section';
 import { DataSection, ProfileSection } from './_sections/profile-section';
-import { SpendingRulesSection } from './_sections/spending-rules-section';
-import { TaxReliefsSection } from './_sections/tax-reliefs-section';
+import { retiredSectionHref } from './redirects';
 import {
   resolveSection,
+  retiredSection,
   SETTINGS_SECTIONS,
   type SettingsSectionKey,
 } from './sections';
@@ -18,28 +18,17 @@ import {
 export const dynamic = 'force-dynamic';
 
 const SECTION_DESCRIPTIONS: Record<SettingsSectionKey, string> = {
-  profile: 'Your personal details for accurate tax and CPF calculations.',
-  'spending-rules': 'Merchant rules for imported statements.',
-  planner: 'Savings targets, giving and the freedom projection.',
-  'tax-reliefs': 'Deductions that feed your tax estimate.',
-  household: 'Create or join a household and set your display name.',
+  profile:
+    'Your name and personal details for accurate tax and CPF calculations.',
   data: 'Export your data or back it up with a passphrase.',
-  advanced: 'API callers and the investment journal.',
+  advanced: 'API callers for the investment API.',
   help: 'Questions and answers.',
 };
 
-function renderSection(key: SettingsSectionKey) {
+function renderSection(key: SettingsSectionKey, accountName: string | null) {
   switch (key) {
     case 'profile':
-      return <ProfileSection />;
-    case 'spending-rules':
-      return <SpendingRulesSection />;
-    case 'planner':
-      return <PlannerSection />;
-    case 'tax-reliefs':
-      return <TaxReliefsSection />;
-    case 'household':
-      return <HouseholdSection />;
+      return <ProfileSection accountName={accountName} />;
     case 'data':
       return <DataSection />;
     case 'advanced':
@@ -49,12 +38,34 @@ function renderSection(key: SettingsSectionKey) {
   }
 }
 
+async function loadAccountName(): Promise<string | null> {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data } = await supabase.auth.getUser();
+    const user = data.user;
+    if (!user) return null;
+    const full = user.user_metadata?.full_name;
+    const name =
+      typeof full === 'string' && full.trim()
+        ? full
+        : (user.email?.split('@')[0] ?? '');
+    return name.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const active = resolveSection((await searchParams).section);
+  const params = await searchParams;
+  const retired = retiredSection(params.section);
+  if (retired) redirect(retiredSectionHref(retired, params));
+
+  const active = resolveSection(params.section);
+  const accountName = active === 'profile' ? await loadAccountName() : null;
   const current = SETTINGS_SECTIONS.find((section) => section.key === active);
 
   return (
@@ -91,7 +102,7 @@ export default async function SettingsPage({
             title={current?.label ?? ''}
             description={SECTION_DESCRIPTIONS[active]}
           />
-          {renderSection(active)}
+          {renderSection(active, accountName)}
         </section>
       </div>
     </div>

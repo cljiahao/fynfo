@@ -9,10 +9,10 @@ import {
   useSnapshots,
 } from '@/features/assets';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { PlannerSection } from '../settings/_sections/planner-section';
 import { MonthlyPlan } from './monthly-plan';
 import { PlanSkeleton } from './plan-skeleton';
 import { parsePlanView, PLAN_VIEWS, planHref } from './plan-views';
+import { PlannerSection } from './planner-section';
 
 const VIEW_LABELS: Record<(typeof PLAN_VIEWS)[number], string> = {
   monthly: 'Monthly plan',

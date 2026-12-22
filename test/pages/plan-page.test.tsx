@@ -24,7 +24,7 @@ vi.mock('@/features/assets', () => ({
 vi.mock('@/app/dashboard/plan/monthly-plan', () => ({
   MonthlyPlan: () => <p>monthly-plan-body</p>,
 }));
-vi.mock('@/app/dashboard/settings/_sections/planner-section', () => ({
+vi.mock('@/app/dashboard/plan/planner-section', () => ({
   PlannerSection: () => <p>assumptions-form</p>,
 }));
 

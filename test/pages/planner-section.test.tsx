@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { PlannerSection } from '@/app/dashboard/settings/_sections/planner-section';
-import { TaxReliefsSection } from '@/app/dashboard/settings/_sections/tax-reliefs-section';
+import { PlannerSection } from '@/app/dashboard/plan/planner-section';
 import {
   act,
   cleanup,
@@ -207,22 +206,4 @@ it('shows the error only when nothing loaded', () => {
   h.settings = { data: undefined, isError: true, isPending: false };
   render(<PlannerSection />);
   expect(screen.getByRole('alert')).toBeTruthy();
-});
-
-it('offers tax reliefs when the profile is complete but there are no records', () => {
-  h.stats = {
-    profileState: 'ready',
-    reliefState: 'ready',
-    estSummary: null,
-    taxProfile: { residencyStatus: 'resident' },
-  };
-  render(<TaxReliefsSection />);
-  expect(screen.getByRole('button', { name: 'Edit tax reliefs' })).toBeTruthy();
-  expect(screen.queryByText(/Complete your profile/)).toBeNull();
-});
-
-it('asks for the profile only when it is incomplete', () => {
-  h.stats = { profileState: 'incomplete', reliefState: 'ready' };
-  render(<TaxReliefsSection />);
-  expect(screen.getByText(/Complete your profile/)).toBeTruthy();
 });
