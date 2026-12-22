@@ -2,12 +2,12 @@
 id: '228'
 slug: ia-revision
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-21
 approved: 2026-12-21
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # link to impl PR, set on shipped
+shipped: 2026-12-22
+impl_pr: 'direct to main, 50c3337, 886acef, dee1819, 05c703b, 29036fe, 74705ef, 7fd9363, 638b8f7, f205ff4, f9e9b98, 7d9279e, 5d01283'
 supersedes: # none; partially reverses decisions of spec 222 (see "What this reverses in 222")
 constitution_satisfies:
   - '§1.1'
