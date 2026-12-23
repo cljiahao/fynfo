@@ -2,12 +2,12 @@
 id: 231
 slug: hydration-signal-fallback
 area: fix
-status: approved
+status: shipped
 author: Claude (Sonnet 5.6)
 created: 2026-12-23
 approved: 2026-12-23
-shipped:
-impl_pr:
+shipped: 2026-12-23
+impl_pr: 'direct to main, 941e316'
 supersedes:
 constitution_satisfies:
   - '§2.1'
@@ -172,9 +172,9 @@ No migration, dependency, server action or encryption path.
 ## Acceptance
 
 - [x] Probe output for both paths is recorded in this spec before implementation
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
-- [ ] Unit: with `requestAnimationFrame` never firing and the signal given, the publisher starts within 250ms
-- [ ] Unit: with no signal it starts only after the new fallback; off Home it starts at once; a re-lock waits for a new signal
+- [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
+- [x] Unit: with `requestAnimationFrame` never firing and the signal given, the publisher starts within 250ms
+- [x] Unit: with no signal it starts only after the new fallback; off Home it starts at once; a re-lock waits for a new signal
 - [ ] Recapture, reload path: none of the five hydrated keys is called from the client; the publisher's first action starts within 0.5s of Home visible, or directly behind the action already running
 - [ ] Recapture, idle re-lock path, `Date.now` restored before the PIN and window kept visible: same two conditions
 - [ ] `publishInvestmentSummary` runs once per unlock on both paths; no 6s reveal wait
