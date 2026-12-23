@@ -93,7 +93,7 @@ function HeldRow({ entry, busy, failed, onAdd, onDiscard }: HeldRowProps) {
 interface SavedTapsProps {
   label: string;
   entries: CaptureFiledEntry[];
-  busy: string | null;
+  busy: ReadonlySet<string>;
   errorId: string | null;
   onRemove: (id: string) => void;
 }
@@ -147,7 +147,7 @@ function SavedTaps({
                   variant="ghost"
                   size="sm"
                   aria-label={`Remove ${entry.merchant}`}
-                  disabled={busy === entry.id}
+                  disabled={busy.has(entry.id)}
                   onClick={() => onRemove(entry.id)}
                 >
                   Remove
@@ -203,7 +203,7 @@ export function CaptureInbox() {
                   <HeldRow
                     key={entry.id}
                     entry={entry}
-                    busy={busy === entry.id}
+                    busy={busy.has(entry.id)}
                     failed={errorId === entry.id}
                     onAdd={(sgdAmount) => void add(entry.id, sgdAmount)}
                     onDiscard={() => void discard(entry.id)}

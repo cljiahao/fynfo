@@ -2,7 +2,11 @@
 import { CaptureInbox } from '@/features/expenses/components/capture-inbox';
 import { EXPENSE_KEY } from '@/features/expenses/constants';
 import { HydrationReady, PageHydrationProvider } from '@/lib/page-hydration';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -289,12 +293,11 @@ describe('CaptureInbox', () => {
     await click('2 taps saved');
     await click('Remove Shop a');
     expect(actions.remove).toHaveBeenCalledWith('a');
-    expect(client.getQueryData(EXPENSE_KEY)).toEqual([{ id: 'b' }]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: EXPENSE_KEY });
     expect(screen.queryByText('Shop a')).toBeNull();
     await click('Remove Shop b');
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
-    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: EXPENSE_KEY });
   });
 
   it('keeps a saved tap and says so when Remove fails', async () => {
@@ -303,21 +306,93 @@ describe('CaptureInbox', () => {
     actions.remove.mockRejectedValue(new Error('nope'));
     render(tree(false));
     await wait();
+    invalidate.mockClear();
     await click('1 tap saved');
     await click('Remove Shop a');
+    expect(invalidate).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('Try again.');
     expect(screen.getByText('Shop a')).toBeTruthy();
     expect(client.getQueryData(EXPENSE_KEY)).toEqual([{ id: 'a' }]);
   });
 
-  it('leaves no empty expense list behind when none was loaded', async () => {
+  it('never holds an empty expense list while a Remove is pending', async () => {
     actions.run.mockResolvedValue(result({ filed: [tap('a')] }));
-    actions.remove.mockResolvedValue(undefined);
+    actions.remove.mockReturnValue(new Promise(() => {}));
     render(tree(false));
     await wait();
     await click('1 tap saved');
     await click('Remove Shop a');
+    expect(actions.remove).toHaveBeenCalledWith('a');
     expect(client.getQueryData(EXPENSE_KEY)).toBeUndefined();
+    expect(client.getQueryState(EXPENSE_KEY)?.status).not.toBe('success');
+  });
+
+  it.each([
+    ['the first load', false],
+    ['a refetch', true],
+  ])('refetches after a Remove during %s', async (_name, loaded) => {
+    const pending: ((rows: { id: string }[]) => void)[] = [];
+    const read = vi.fn(
+      () =>
+        new Promise<{ id: string }[]>((resolve) => {
+          pending.push(resolve);
+        })
+    );
+    if (loaded) client.setQueryData(EXPENSE_KEY, []);
+    function Observer() {
+      useQuery({ queryKey: EXPENSE_KEY, queryFn: read });
+      return null;
+    }
+    actions.run.mockResolvedValue(result({ filed: [tap('a'), tap('b')] }));
+    actions.remove.mockResolvedValue(undefined);
+    render(
+      <>
+        {tree(false)}
+        <QueryClientProvider client={client}>
+          <Observer />
+        </QueryClientProvider>
+      </>
+    );
+    await wait();
+    const before = pending.length;
+    expect(before).toBeGreaterThan(0);
+    await click('2 taps saved');
+    await click('Remove Shop a');
+    expect(pending).toHaveLength(before + 1);
+    await act(async () => {
+      pending[before]!([{ id: 'b' }]);
+      for (const stale of pending.slice(0, before)) {
+        stale([{ id: 'a' }, { id: 'b' }]);
+      }
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(client.getQueryData(EXPENSE_KEY)).toEqual([{ id: 'b' }]);
+  });
+
+  it('keeps each row disabled until its own action ends', async () => {
+    const finish: Record<string, () => void> = {};
+    actions.run.mockResolvedValue(result({ filed: [tap('a'), tap('b')] }));
+    actions.remove.mockImplementation(
+      (id: string) =>
+        new Promise<void>((resolve) => {
+          finish[id] = resolve;
+        })
+    );
+    render(tree(false));
+    await wait();
+    await click('2 taps saved');
+    await click('Remove Shop a');
+    await click('Remove Shop b');
+    const button = (name: string) =>
+      screen.getByRole<HTMLButtonElement>('button', { name });
+    expect(button('Remove Shop a').disabled).toBe(true);
+    expect(button('Remove Shop b').disabled).toBe(true);
+    await act(async () => {
+      finish.a!();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByText('Shop a')).toBeNull();
+    expect(button('Remove Shop b').disabled).toBe(true);
   });
 
   it('keeps the list across later runs', async () => {

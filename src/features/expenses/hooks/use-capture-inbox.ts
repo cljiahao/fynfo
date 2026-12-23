@@ -16,9 +16,9 @@ import {
   discardCaptureInboxEntry,
   runCaptureInbox,
 } from '../actions/capture-inbox-actions';
+import { deleteExpense } from '../actions/expense-actions';
 import { EXPENSE_KEY } from '../constants';
 import type { CaptureFiledEntry, CaptureHeldEntry } from '../lib/capture-inbox';
-import { useDeleteExpense } from './use-expenses';
 
 /** Animation frames stop in a hidden window, so the paint wait needs a timer too. */
 const PAINT_DEADLINE_MS = 200;
@@ -63,12 +63,11 @@ function useStartGate(): boolean {
 export function useCaptureInbox() {
   const queryClient = useQueryClient();
   const ready = useStartGate();
-  const { mutateAsync: deleteExpense } = useDeleteExpense();
   // Never persisted: the list is what this unlock saved.
   const [filed, setFiled] = useState<CaptureFiledEntry[]>([]);
   const [held, setHeld] = useState<CaptureHeldEntry[]>([]);
   const [wasReset, setWasReset] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [errorId, setErrorId] = useState<string | null>(null);
   const running = useRef(false);
   const mounted = useRef(false);
@@ -134,14 +133,14 @@ export function useCaptureInbox() {
     setHeld((entries) => entries.filter((entry) => entry.id !== id));
 
   const act = async (id: string, action: () => Promise<void>) => {
-    setBusy(id);
+    setBusy((ids) => new Set(ids).add(id));
     setErrorId(null);
     try {
       await action();
     } catch {
       setErrorId(id);
     } finally {
-      setBusy(null);
+      setBusy((ids) => new Set([...ids].filter((other) => other !== id)));
     }
   };
 
@@ -174,20 +173,17 @@ export function useCaptureInbox() {
       dropHeld(id);
     });
 
+  // Not the optimistic delete mutation: on a page that never loaded expenses it
+  // holds an empty list as fetched, which the summary publisher would publish.
   const remove = (id: string) =>
     act(id, async () => {
-      const cached = queryClient.getQueryData(EXPENSE_KEY) !== undefined;
-      const fetching = queryClient.isFetching({ queryKey: EXPENSE_KEY }) > 0;
-      try {
-        await deleteExpense(id);
-        setFiled((entries) => entries.filter((entry) => entry.id !== id));
-      } finally {
-        // The optimistic delete seeds an empty list on a page that never loaded
-        // expenses, and cancels a refetch in flight; neither may pass as current.
-        if (!cached) {
-          void queryClient.resetQueries({ queryKey: EXPENSE_KEY });
-        } else if (fetching) refreshExpenses();
-      }
+      await deleteExpense(id);
+      setFiled((entries) => entries.filter((entry) => entry.id !== id));
+      // A first load still in flight is reused by an invalidation, not restarted.
+      await queryClient.cancelQueries({ queryKey: EXPENSE_KEY });
+      refreshExpenses();
+      // The row may have gained a split since it was filed.
+      void queryClient.invalidateQueries({ queryKey: ['expense-people'] });
     });
 
   return { held, filed, wasReset, busy, errorId, add, discard, remove };
