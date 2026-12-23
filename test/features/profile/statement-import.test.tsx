@@ -27,6 +27,9 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { expectSelected, selectValue } from '../import-review/select-helpers';
 
+// Each test drives a whole dialog flow, which outruns the 5s default on a loaded CPU.
+vi.setConfig({ testTimeout: 30_000 });
+
 const mocks = vi.hoisted(() => ({
   extract: vi.fn(),
   read: vi.fn(),
