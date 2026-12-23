@@ -469,7 +469,14 @@ function LifetimeControls() {
       >
         Lock owner
       </button>
-      <button onClick={owner.unlock}>Unlock owner</button>
+      <button
+        onClick={() => {
+          owner.beginUnlock();
+          owner.unlock();
+        }}
+      >
+        Unlock owner
+      </button>
     </>
   );
 }
