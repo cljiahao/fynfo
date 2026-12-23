@@ -1,0 +1,416 @@
+import {
+  addCaptureInboxEntry,
+  discardCaptureInboxEntry,
+  runCaptureInbox,
+} from '@/features/expenses/actions/capture-inbox-actions';
+import { deriveCaptureId } from '@/features/expenses/lib/capture-id';
+import type { ExpenseData } from '@/features/expenses/types';
+import type { CaptureExpenseRow } from '@/integrations/services/capture-rpc';
+import { sealCapturePayload } from '@/lib/capture-ingest';
+import { wrapCapturePrivateKey } from '@/lib/capture-keypair';
+import { decryptPayload, encryptPayload } from '@/lib/crypto';
+import { generateJournalKeyPair } from '@/lib/sealed-box';
+import { VAULT_CANARY } from '@/lib/vault-canary';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const dek = Buffer.alloc(32, 7);
+const USER = 'synthetic-owner';
+
+const mocks = vi.hoisted(() => ({
+  context: vi.fn(),
+  expenses: vi.fn(),
+  cookieDelete: vi.fn(),
+  hold: vi.fn(),
+  file: vi.fn(),
+  discard: vi.fn(),
+  reset: vi.fn(),
+}));
+vi.mock('@/lib/action-guard', () => ({ requireActionContext: mocks.context }));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ delete: mocks.cookieDelete }),
+}));
+vi.mock('@/features/expenses/actions/expense-actions', () => ({
+  getExpenses: mocks.expenses,
+}));
+vi.mock('@/integrations/services/capture-rpc', () => ({
+  holdCapture: mocks.hold,
+  fileCapture: mocks.file,
+  discardCapture: mocks.discard,
+  resetCaptureKeypair: mocks.reset,
+  createCaptureKeypair: vi.fn(),
+}));
+
+type Row = { id: string; sealed: string; held_reason: string | null };
+
+const pair = generateJournalKeyPair();
+const publicKeyBase64 = pair.publicKey.toString('base64');
+let inbox: Row[];
+let history: ExpenseData[];
+let filed: CaptureExpenseRow[];
+let canaryKey: Buffer;
+let publicKey: string;
+
+const rowId = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+interface Tap {
+  amountCents?: number;
+  cur?: string;
+  merchant?: string;
+  at?: string;
+  cat?: string;
+}
+
+function tapRow(n: number, tap: Tap = {}, held: string | null = null): Row {
+  const sealed = sealCapturePayload(publicKeyBase64, {
+    v: 1,
+    amountCents: 1230,
+    cur: 'SGD',
+    merchant: 'Invented Cafe',
+    at: '2026-12-13T10:15:00+08:00',
+    ...tap,
+  });
+  return { id: rowId(n), sealed: sealed!, held_reason: held };
+}
+
+const saved = (over: Partial<ExpenseData> = {}): ExpenseData => ({
+  id: 'saved-1',
+  date: '2026-12-13T00:00:00.000Z',
+  type: 'other',
+  item: 'Statement line',
+  info: '',
+  amount: 12.3,
+  splitType: 'self',
+  splits: [],
+  ...over,
+});
+
+async function fakeClient() {
+  const canary = await encryptPayload(VAULT_CANARY, canaryKey);
+  const wrapped = wrapCapturePrivateKey(pair.privateKey, dek, USER);
+  return {
+    from(table: string) {
+      let wanted: string | undefined;
+      const builder = {
+        select: () => builder,
+        order: () => builder,
+        eq: (column: string, value: string) => {
+          if (column === 'id' && table === 'expense_capture_inbox') {
+            wanted = value;
+          }
+          return builder;
+        },
+        maybeSingle: async () => ({
+          data:
+            table === 'users_profile'
+              ? { vault_check_v2: canary }
+              : { public_key: publicKey, wrapped_private_key: wrapped },
+          error: null,
+        }),
+        then: (resolve: (value: unknown) => unknown) =>
+          resolve({
+            data: inbox.filter((row) => !wanted || row.id === wanted),
+            error: null,
+          }),
+      };
+      return builder;
+    },
+  };
+}
+
+const changed = () =>
+  mocks.hold.mock.calls.length +
+  mocks.file.mock.calls.length +
+  mocks.discard.mock.calls.length;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  inbox = [];
+  history = [];
+  filed = [];
+  canaryKey = dek;
+  publicKey = publicKeyBase64;
+  mocks.context.mockImplementation(async () => ({
+    userId: USER,
+    dek,
+    supabase: await fakeClient(),
+  }));
+  mocks.expenses.mockImplementation(async () => [...history]);
+  mocks.hold.mockImplementation(async (_user, id, reason) => {
+    const row = inbox.find((entry) => entry.id === id);
+    if (!row) return false;
+    row.held_reason = reason;
+    return true;
+  });
+  mocks.file.mockImplementation(async (_user, id, expense, { allowHeld }) => {
+    const row = inbox.find((entry) => entry.id === id);
+    if (!row) return 'gone';
+    if (row.held_reason && !allowHeld) return 'held';
+    if (filed.some((done) => done.id === expense.id)) {
+      row.held_reason = 'possible-duplicate';
+      return 'duplicate';
+    }
+    filed.push(expense);
+    inbox = inbox.filter((entry) => entry.id !== id);
+    return 'filed';
+  });
+  mocks.discard.mockImplementation(async (_user, id) => {
+    inbox = inbox.filter((entry) => entry.id !== id);
+    return true;
+  });
+  mocks.reset.mockResolvedValue(true);
+});
+
+const linkId = (amountCents = 1230, at = '2026-12-13T10:15:00+08:00') =>
+  deriveCaptureId(dek, {
+    amountCents,
+    merchant: 'Invented Cafe',
+    card: '',
+    at,
+  });
+
+describe('runCaptureInbox', () => {
+  it('files with the link-flow id and the capture marker', async () => {
+    inbox = [tapRow(1, { cat: 'food_drink' })];
+    const result = await runCaptureInbox();
+    expect(result).toMatchObject({ filed: 1, held: [], hasMore: false });
+    const [row] = filed;
+    expect(row!.id).toBe(linkId());
+    expect(row!.date).toBe('2026-12-13T00:00:00.000Z');
+    expect(row!.type).toBe('food_drink');
+    expect(decryptPayload(row!.item, dek)).toBe('Invented Cafe');
+    expect(decryptPayload(row!.amount, dek)).toBe('12.3');
+    expect(JSON.parse(decryptPayload(row!.capture, dek))).toEqual({
+      v: 1,
+      at: '2026-12-13T10:15:00+08:00',
+      sgd: true,
+    });
+    expect(mocks.file.mock.calls[0]![3]).toEqual({ allowHeld: false });
+  });
+
+  it('suggests the category from history, else other', async () => {
+    history = [saved({ item: 'invented cafe', type: 'transport', amount: 99 })];
+    inbox = [tapRow(1), tapRow(2, { merchant: 'New Place', amountCents: 5 })];
+    await runCaptureInbox();
+    expect(filed.map((row) => row.type)).toEqual(['transport', 'other']);
+  });
+
+  it('checks the key on an empty inbox and reads no history', async () => {
+    publicKey = generateJournalKeyPair().publicKey.toString('base64');
+    expect(await runCaptureInbox()).toMatchObject({ reset: true, held: [] });
+    expect(mocks.reset).toHaveBeenCalledWith(USER, publicKey);
+    expect(mocks.expenses).not.toHaveBeenCalled();
+  });
+
+  it('returns held rows without reading history', async () => {
+    inbox = [tapRow(1, {}, 'possible-duplicate')];
+    const result = await runCaptureInbox();
+    expect(result.held).toEqual([
+      {
+        id: rowId(1),
+        reason: 'possible-duplicate',
+        tap: {
+          merchant: 'Invented Cafe',
+          amountCents: 1230,
+          currency: 'SGD',
+          at: '2026-12-13T10:15:00+08:00',
+        },
+      },
+    ]);
+    expect(mocks.expenses).not.toHaveBeenCalled();
+  });
+
+  it('files newer taps past held rows, and held stays held', async () => {
+    inbox = [
+      tapRow(1, {}, 'possible-duplicate'),
+      tapRow(2, { merchant: 'Elsewhere', amountCents: 400 }),
+    ];
+    const result = await runCaptureInbox();
+    expect(result.filed).toBe(1);
+    // Nothing left that resembles it; it still waits for the owner.
+    expect(result.held.map((entry) => entry.id)).toEqual([rowId(1)]);
+    expect(inbox.map((row) => row.id)).toEqual([rowId(1)]);
+  });
+
+  it('holds foreign and unreadable rows', async () => {
+    inbox = [
+      tapRow(1, { cur: 'USD' }),
+      { id: rowId(2), sealed: 'garbage', held_reason: null },
+    ];
+    const result = await runCaptureInbox();
+    expect(result.newlyHeld).toBe(2);
+    expect(result.held.map((entry) => entry.reason)).toEqual([
+      'needs-amount',
+      'unreadable',
+    ]);
+    expect(filed).toEqual([]);
+  });
+
+  it.each([
+    ['the same id', saved({ id: linkId(), amount: 99 })],
+    [
+      'a capture within 10 minutes',
+      saved({
+        item: 'INVENTED cafe',
+        capture: {
+          v: 1,
+          card: '',
+          at: '2026-12-13T10:25:00+08:00',
+          sgd: true,
+        },
+      }),
+    ],
+    ['an imported row 7 days later', saved({ date: '2026-12-20' })],
+    ['a manual row 7 days earlier', saved({ date: '2026-12-06' })],
+  ])('holds %s as a possible duplicate', async (_name, existing) => {
+    history = [existing];
+    inbox = [tapRow(1)];
+    const result = await runCaptureInbox();
+    expect(result.held[0]?.reason).toBe('possible-duplicate');
+    expect(filed).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a capture 11 minutes apart',
+      saved({
+        item: 'Invented Cafe',
+        capture: {
+          v: 1,
+          card: '',
+          at: '2026-12-13T10:26:00+08:00',
+          sgd: true,
+        },
+      }),
+    ],
+    [
+      'a capture at another merchant',
+      saved({
+        capture: {
+          v: 1,
+          card: '',
+          at: '2026-12-13T10:15:00+08:00',
+          sgd: true,
+        },
+      }),
+    ],
+    ['a saved row 8 days away', saved({ date: '2026-12-21' })],
+    ['a refund', saved({ kind: 'refund' })],
+  ])('files past %s', async (_name, existing) => {
+    history = [existing];
+    inbox = [tapRow(1)];
+    expect((await runCaptureInbox()).filed).toBe(1);
+  });
+
+  it('applies the duplicate rules within one run', async () => {
+    inbox = [tapRow(1), tapRow(2, { at: '2026-12-13T10:20:00+08:00' })];
+    const result = await runCaptureInbox();
+    expect(result).toMatchObject({ filed: 1, newlyHeld: 1 });
+    expect(result.held[0]?.id).toBe(rowId(2));
+  });
+
+  it('files each row once across concurrent runs', async () => {
+    inbox = [tapRow(1)];
+    const results = await Promise.all([runCaptureInbox(), runCaptureInbox()]);
+    expect(filed).toHaveLength(1);
+    expect(results[0]!.filed + results[1]!.filed).toBe(1);
+  });
+
+  it('reports what was filed when a later row fails', async () => {
+    inbox = [tapRow(1), tapRow(2, { merchant: 'Elsewhere', amountCents: 4 })];
+    const real = mocks.file.getMockImplementation()!;
+    mocks.file
+      .mockImplementationOnce(real)
+      .mockRejectedValueOnce(new Error('Capture service unavailable'));
+    const result = await runCaptureInbox();
+    expect(result).toMatchObject({ filed: 1, failed: true });
+    expect(inbox.map((row) => row.id)).toEqual([rowId(2)]);
+  });
+
+  it('takes 50 unheld rows a call and reports more', async () => {
+    inbox = Array.from({ length: 51 }, (_, i) =>
+      tapRow(i + 1, { merchant: `Shop ${i}`, amountCents: i + 1 })
+    );
+    expect(await runCaptureInbox()).toMatchObject({
+      filed: 50,
+      hasMore: true,
+    });
+    expect(await runCaptureInbox()).toMatchObject({
+      filed: 1,
+      hasMore: false,
+    });
+  });
+});
+
+describe('addCaptureInboxEntry', () => {
+  it('files a held duplicate under a distinct id', async () => {
+    inbox = [tapRow(1, {}, 'possible-duplicate')];
+    history = [saved({ id: linkId() })];
+    expect(await addCaptureInboxEntry(rowId(1))).toBe('filed');
+    expect(filed[0]!.id).not.toBe(linkId());
+    expect(mocks.file.mock.calls[0]![3]).toEqual({ allowHeld: true });
+  });
+
+  it('files a foreign tap with the entered SGD amount', async () => {
+    inbox = [tapRow(1, { cur: 'USD' }, 'needs-amount')];
+    expect(await addCaptureInboxEntry(rowId(1), '16.50')).toBe('filed');
+    expect(filed[0]!.id).toBe(linkId(1650));
+    expect(decryptPayload(filed[0]!.amount, dek)).toBe('16.5');
+    expect(JSON.parse(decryptPayload(filed[0]!.capture, dek)).sgd).toBe(false);
+  });
+
+  it('asks for the amount of a foreign tap', async () => {
+    inbox = [tapRow(1, { cur: 'USD' }, 'needs-amount')];
+    expect(await addCaptureInboxEntry(rowId(1))).toBe('needs-amount');
+    expect(await addCaptureInboxEntry(rowId(1), '-1')).toBe('needs-amount');
+    expect(filed).toEqual([]);
+  });
+
+  it('holds a foreign tap that duplicates a saved expense', async () => {
+    inbox = [tapRow(1, { cur: 'USD' }, 'needs-amount')];
+    history = [saved()];
+    expect(await addCaptureInboxEntry(rowId(1), '12.30')).toBe('duplicate');
+    expect(inbox[0]!.held_reason).toBe('possible-duplicate');
+    expect(filed).toEqual([]);
+  });
+
+  it('reports a row another tab removed', async () => {
+    expect(await addCaptureInboxEntry(rowId(9))).toBe('gone');
+  });
+});
+
+describe('stale DEK', () => {
+  beforeEach(() => {
+    // The vault was reset and set up again elsewhere.
+    canaryKey = Buffer.alloc(32, 9);
+  });
+
+  it.each([
+    ['file', () => [tapRow(1)], () => runCaptureInbox()],
+    ['hold', () => [tapRow(1, { cur: 'USD' })], () => runCaptureInbox()],
+    [
+      'add',
+      () => [tapRow(1, {}, 'possible-duplicate')],
+      () => addCaptureInboxEntry(rowId(1)),
+    ],
+    [
+      'discard',
+      () => [tapRow(1, {}, 'possible-duplicate')],
+      () => discardCaptureInboxEntry(rowId(1)),
+    ],
+  ])('%s changes nothing and deletes the cookie', async (_n, rows, act) => {
+    inbox = rows();
+    await expect(act()).rejects.toMatchObject({ code: 'VAULT_LOCKED' });
+    expect(changed()).toBe(0);
+    expect(mocks.cookieDelete).toHaveBeenCalled();
+  });
+});
+
+describe('discardCaptureInboxEntry', () => {
+  it('removes the row', async () => {
+    inbox = [tapRow(1, {}, 'unreadable')];
+    await discardCaptureInboxEntry(rowId(1));
+    expect(mocks.discard).toHaveBeenCalledWith(USER, rowId(1));
+    expect(inbox).toEqual([]);
+  });
+});

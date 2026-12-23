@@ -8,5 +8,6 @@ export { SplitDialog } from './split-dialog';
 
 export { ApplePaySetup } from './apple-pay-setup';
 export { CaptureConfirm } from './capture-confirm';
+export { CaptureInbox } from './capture-inbox';
 export { CaptureQueueBanner } from './capture-queue-banner';
 export { ExpenseAnomalyReview } from './expense-anomaly-review';

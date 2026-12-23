@@ -1,3 +1,10 @@
+import {
+  captureAmountSchema,
+  captureAtSchema,
+  captureCurrencySchema,
+  captureMerchantSchema,
+  withinCaptureWindow,
+} from '@/lib/capture-fields';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { z } from 'zod';
 import { EXPENSE_TYPES, EXPENSE_TYPE_LABELS } from '../constants';
@@ -17,20 +24,6 @@ export type ExpenseCaptureMarkerInput = z.input<
 >;
 
 export const CAPTURE_FRAGMENT_MAX_LENGTH = 2048;
-const AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/;
-const MS_PER_DAY = 86_400_000;
-const FUTURE_LIMIT_MS = MS_PER_DAY;
-const PAST_LIMIT_MS = 400 * MS_PER_DAY;
-
-function withinCaptureWindow(value: string): boolean {
-  const delta = Date.parse(value) - Date.now();
-  return delta <= FUTURE_LIMIT_MS && delta >= -PAST_LIMIT_MS;
-}
-
-/** Older links and form-style encoders turn the `+` of `+08:00` into a space. */
-function restoreOffsetPlus(value: string): string {
-  return value.trim().replace(/ (\d{2}:\d{2})$/, '+$1');
-}
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -42,11 +35,6 @@ export function captureTimestamp(now: Date = new Date()): string {
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
   return `${date}T${time}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
-}
-
-function amountToCents(value: string): number {
-  const [whole = '0', fraction = ''] = value.split('.');
-  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
 
 /** `&`, `/`, `-`, spaces and underscores are one separator; "and" is dropped. */
@@ -75,39 +63,18 @@ export function resolveCaptureCategory(
 
 export const captureFragmentSchema = z
   .strictObject({
-    amt: z
-      .string()
-      .regex(AMOUNT_PATTERN)
-      .transform(amountToCents)
-      .refine((cents) => cents > 0),
+    amt: captureAmountSchema,
     // A missing code means the Shortcut could not read one; treat it as SGD
     // rather than refusing the capture.
-    cur: z.preprocess(
-      (value) =>
-        typeof value === 'string' && value.trim() === '' ? undefined : value,
-      z
-        .string()
-        .transform((value) => value.trim().toUpperCase())
-        .pipe(z.string().regex(/^[A-Z]{3}$/))
-        .optional()
-    ),
-    merchant: z.string().trim().min(1).max(256),
+    cur: captureCurrencySchema,
+    merchant: captureMerchantSchema,
     // Still sent by older Shortcuts; kept only as an input to the capture id.
     card: z.string().trim().max(128).default(''),
     cat: z
       .string()
       .optional()
       .transform((value): ExpenseType | null => resolveCaptureCategory(value)),
-    at: z.preprocess(
-      (value) =>
-        typeof value === 'string' && value.trim() === '' ? undefined : value,
-      z
-        .string()
-        .transform(restoreOffsetPlus)
-        .pipe(z.iso.datetime({ offset: true }))
-        .refine(withinCaptureWindow)
-        .optional()
-    ),
+    at: captureAtSchema,
   })
   .transform(({ amt, cur, at, ...rest }) => ({
     ...rest,

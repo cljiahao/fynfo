@@ -5,6 +5,7 @@ import {
   IdleLockWatcher,
   VaultLockProvider,
 } from '@/features/auth';
+import { CaptureInbox } from '@/features/expenses';
 import { TimelineSummaryPublisher } from '@/features/investment-api';
 import { AmountVisibilityProvider } from '@/features/privacy';
 import { requireUserId } from '@/lib/auth-guard';
@@ -38,7 +39,10 @@ export default async function DashboardLayout({
             <TimelineSummaryPublisher userId={userId} />
             <div className="flex min-h-screen flex-col">
               <DashboardNavbar userMenu={<UserMenu />} />
-              <main className="flex flex-1 flex-col">{children}</main>
+              <main className="flex flex-1 flex-col">
+                <CaptureInbox />
+                {children}
+              </main>
               <SiteFooter />
             </div>
           </PageHydrationProvider>
