@@ -97,7 +97,7 @@ Files for B (indicative): `src/features/overview/components/overview-prefetch.ts
 
 Acceptance bookkeeping, 2026-12-23 (spec 234). Gates: CI succeeded on `f93aa5f` (format, lint, typecheck, tests, build). Summary published once per unlock on both paths in the prod probe of 2026-12-23 (prod `f93aa5f`).
 
-Unticked: both prod capture items (no client refetch confirmed; the 4.0s target was not met; approved spec 231 (not yet landed) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); "reveal does not wait for the 6s fallback" (not reported separately); the spec hash was not verified.
+Unticked: both prod capture items (no client refetch confirmed; the 4.0s target was not met; approved spec 231 (shipped, impl 941e316) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); "reveal does not wait for the 6s fallback" (not reported separately); the spec hash was not verified.
 
 ## Risk & reversibility
 

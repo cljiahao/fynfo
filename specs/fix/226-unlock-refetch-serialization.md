@@ -149,7 +149,7 @@ Rationale: R1a fixes the primary cause with no new request and no `SOFT` overrid
 
 Acceptance bookkeeping, 2026-12-23 (spec 234). Gates: CI succeeded on `f93aa5f` (format, lint, typecheck, tests, build).
 
-Unticked: prod recapture (prod `f93aa5f`, 2026-12-23: no client refetch and one summary publish confirmed; views count not reported; layout shift owner-pending; the 4.0s target was not met; approved spec 231 (not yet landed) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); "no non-Home read before Home text" (only the publisher's timing was reported); the spec hash was not verified.
+Unticked: prod recapture (prod `f93aa5f`, 2026-12-23: no client refetch and one summary publish confirmed; views count not reported; layout shift owner-pending; the 4.0s target was not met; approved spec 231 (shipped, impl 941e316) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); "no non-Home read before Home text" (only the publisher's timing was reported); the spec hash was not verified.
 
 ## Risk & reversibility
 
