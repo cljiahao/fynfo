@@ -123,11 +123,15 @@ Written before the fix; T1 and T3 must fail on current `main`.
 ## Acceptance
 
 - [ ] T1-T4 added; T1 and T3 shown failing before the fix.
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green; existing 226 tests pass (the one re-expressed in T1 aside).
+- [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green; existing 226 tests pass (the one re-expressed in T1 aside).
 - [ ] Prod recapture, idle re-lock, same method as 226 F3: none of the five hydrated keys is fetched client-side; the last server-action POST ends at or before 4.0s from t=0; PIN screen gone and Home shown no later than in the 2026-12-21 capture (1.20s and 2.36s); reveal is bounded by the payload commit, well under the 6s fallback.
 - [ ] Prod recapture, reload path and idle path: `publishInvestmentSummary` runs exactly once per unlock; `publishInvestmentViews` stays at one per view.
 - [ ] No regression for sign-out, identity invalidation, rejected PIN or the fallback timeout.
 - [ ] Spec hash matches at impl PR time.
+
+Acceptance bookkeeping, 2026-12-23 (spec 234). Gates: CI succeeded on `f93aa5f` (format, lint, typecheck, tests, build).
+
+Unticked: T1-T4 (tests exist, but T1 and T3 failing before the fix was not verified); idle recapture (prod `f93aa5f`, 2026-12-23: no client refetch confirmed; Home at 2.13s is within 2.36s; PIN-screen time not reported; the 4.0s target was not met; approved spec 231 (not yet landed) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); summary once per unlock is confirmed but the views count was not reported; sign-out regression (the reveal fallback could undo a client lock, fixed by spec 234); the spec hash was not verified.
 
 ## Risk & reversibility
 

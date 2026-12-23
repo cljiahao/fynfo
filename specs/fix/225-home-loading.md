@@ -132,13 +132,17 @@ Options 1 + 2a + 3. Option 1 fixes scenario A by itself, Option 2a fixes scenari
 
 ## Acceptance
 
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
-- [ ] Test: `OverviewPrefetch` hydrates the household plan key with the five keys, and a failed household read leaves only that key unhydrated
-- [ ] Test: `VaultUnlockFlow` calls `router.refresh()` after a successful verify and mounts only after it completes or the timeout elapses; the failed-PIN path does not refresh
-- [ ] Test: Home loading states render skeletons with role `status` and the `Loading <source>` label; the freedom-card placeholder is shown while values are null and no read has failed, and replaced (not stacked) by the card or the error card
+- [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
+- [x] Test: `OverviewPrefetch` hydrates the household plan key with the five keys, and a failed household read leaves only that key unhydrated
+- [x] Test: `VaultUnlockFlow` calls `router.refresh()` after a successful verify and mounts only after it completes or the timeout elapses; the failed-PIN path does not refresh
+- [x] Test: Home loading states render skeletons with role `status` and the `Loading <source>` label; the freedom-card placeholder is shown while values are null and no read has failed, and replaced (not stacked) by the card or the error card
 - [ ] Before/after timings recorded in this spec by the owner or a measuring agent, with an unlocked vault: scenario A (reload Home) document duration, number of client server-action POSTs after paint (expect 1 before, 0 after), time to freedom card; scenario B (unlock to Home) time from `/api/vault` response to freedom card and to the last "Loading" placeholder gone (expect two serial POSTs before, none after)
 - [ ] Manual: no visible layout shift between loading and loaded Home at 375px and desktop; `loading.tsx` matches the loaded layout; no regression with a household member account, a locked household, and no household
 - [ ] Spec hash matches at impl time
+
+Acceptance bookkeeping, 2026-12-23 (spec 234). Gates: CI succeeded on `f93aa5f` (format, lint, typecheck, tests, build). Spec 228 replaced the Home freedom card with a summary line, so the Home loading test covers the placeholder being replaced by that line or by the error card.
+
+Unticked: before/after timings (owner-pending; no "before" baseline exists); 375px and desktop layout shift and the household member, locked and no-household checks (owner-pending); the spec hash was not verified. Q4 stays open.
 
 ## Risk & reversibility
 

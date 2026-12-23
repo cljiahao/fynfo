@@ -86,14 +86,18 @@ Files for B (indicative): `src/features/overview/components/overview-prefetch.ts
 
 ## Acceptance
 
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
-- [ ] Unit (jsdom): an observer mounted under the layout before a `HydrationBoundary` state lands starts a fetch (documents the mechanism); with the new gating, a publisher stub does not call the `queryFn` of the five keys when the boundary hydrates within the fallback window
-- [ ] Unit: the publisher mounts after the fallback when the signal never arrives, and immediately off Home
+- [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
+- [x] Unit (jsdom): an observer mounted under the layout before a `HydrationBoundary` state lands starts a fetch (documents the mechanism); with the new gating, a publisher stub does not call the `queryFn` of the five keys when the boundary hydrates within the fallback window
+- [x] Unit: the publisher mounts after the fallback when the signal never arrives, and immediately off Home
 - [ ] Prod capture, reload path: none of getSnapshots, getSalaryRecords, getPlannerSettings, getExpenses, getHouseholdPlanInput is called as a client server action; last POST ends at or before 4.0s from the PIN POST
 - [ ] Prod capture, idle re-lock path: same two conditions
-- [ ] `publishInvestmentSummary` runs once per unlock on both paths
+- [x] `publishInvestmentSummary` runs once per unlock on both paths
 - [ ] The reveal does not wait for the 6s fallback on either path (PIN screen gone before 6s, no "Loading your dashboard" beyond the first RSC body)
 - [ ] Spec hash matches at impl PR time
+
+Acceptance bookkeeping, 2026-12-23 (spec 234). Gates: CI succeeded on `f93aa5f` (format, lint, typecheck, tests, build). Summary published once per unlock on both paths in the prod probe of 2026-12-23 (prod `f93aa5f`).
+
+Unticked: both prod capture items (no client refetch confirmed; the 4.0s target was not met; approved spec 231 (not yet landed) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); "reveal does not wait for the 6s fallback" (not reported separately); the spec hash was not verified.
 
 ## Risk & reversibility
 

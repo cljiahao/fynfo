@@ -139,13 +139,17 @@ Rationale: R1a fixes the primary cause with no new request and no `SOFT` overrid
 
 ## Acceptance
 
-- [ ] Unit or dev test, first task: the reveal does not call `onUnlocked` before the refreshed payload commits (a simulated `isRefreshing` flip with no payload must not unlock; the `initiallyUnlocked` flip must), and the timeout fallback still unlocks.
-- [ ] Unit test: gated publisher queries do not start until the gate opens, start immediately on non-Home routes.
-- [ ] Unit test: `publishInvestmentViews` and `publishInvestmentSummary` are each called at most once per unlock for a given settled input set, and a result with 0 published does not loop.
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green.
+- [x] Unit or dev test, first task: the reveal does not call `onUnlocked` before the refreshed payload commits (a simulated `isRefreshing` flip with no payload must not unlock; the `initiallyUnlocked` flip must), and the timeout fallback still unlocks.
+- [x] Unit test: gated publisher queries do not start until the gate opens, start immediately on non-Home routes.
+- [x] Unit test: `publishInvestmentViews` and `publishInvestmentSummary` are each called at most once per unlock for a given settled input set, and a result with 0 published does not loop.
+- [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green.
 - [ ] Prod recapture (owner, same method as F3): no client fetch of the five hydrated keys (snapshots, salary, planner-settings, expenses, plan-input); Home still shown at or before the current time (about 1.75s in the probe capture) with no layout shift regression from 225; `publishInvestmentViews` and `publishInvestmentSummary` at most once each; the last server-action POST ends at or before 4.0s from t=0 (target, to be confirmed by the first open question).
 - [ ] Recapture shows no non-Home read started before Home text appears.
 - [ ] Spec hash matches at impl PR time.
+
+Acceptance bookkeeping, 2026-12-23 (spec 234). Gates: CI succeeded on `f93aa5f` (format, lint, typecheck, tests, build).
+
+Unticked: prod recapture (prod `f93aa5f`, 2026-12-23: no client refetch and one summary publish confirmed; views count not reported; layout shift owner-pending; the 4.0s target was not met; approved spec 231 (not yet landed) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); "no non-Home read before Home text" (only the publisher's timing was reported); the spec hash was not verified.
 
 ## Risk & reversibility
 
