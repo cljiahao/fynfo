@@ -145,12 +145,17 @@ No migration, no dependency, no encryption change. Vault unlock flow touched (F2
 
 ## Acceptance
 
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
-- [ ] T1-T5 added or kept as above; the new regression tests fail on `main`
-- [ ] `loading.tsx` has one `h-12` block after the glance grid and the `PageHeader` layout
-- [ ] Specs 225, 226, 229, 230 carry the bookkeeping in F5
+- [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
+- [x] T1-T5 added or kept as above; the new regression tests fail on `main`
+- [x] `loading.tsx` has one `h-12` block after the glance grid and the `PageHeader` layout
+- [x] Specs 225, 226, 229, 230 carry the bookkeeping in F5
 - [ ] Manual (owner): no visible jump from route skeleton to Home at 375px and desktop
 - [ ] Spec hash matches at impl PR time
+
+Implementation notes, 2026-12-23:
+
+- The check for a lock since the attempt started is `watchForLock()`, a separate provider function, because `beginUnlock()` clears the client-lock guard and must run only after the PIN is accepted.
+- `test/features/overview/overview-read-provider.test.tsx` also changed: its harness called `unlock()` after `lock()`, so it now calls `beginUnlock()` first.
 
 ## Risk & reversibility
 
