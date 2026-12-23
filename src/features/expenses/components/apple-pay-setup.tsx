@@ -10,10 +10,12 @@ export function ApplePaySetup() {
       <SectionHeader
         id="apple-pay-setup"
         title="Apple Pay capture"
-        description="A Shortcut sends each Apple Pay tap here so you confirm it before it is saved."
+        description="A Shortcut saves each Apple Pay tap in the background, and Fynfo files it when you next unlock."
         action={
           <Button asChild variant="outline" size="sm">
-            <Link href={PAGE_ROUTES.EXPENSE_CAPTURE}>Open capture page</Link>
+            <Link href={`${PAGE_ROUTES.SETTINGS}?section=advanced`}>
+              Capture key
+            </Link>
           </Button>
         }
       />

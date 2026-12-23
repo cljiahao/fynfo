@@ -1,3 +1,5 @@
+import { PAGE_ROUTES } from '@/lib/constants/routes';
+import Link from 'next/link';
 import { CAPTURE_SHORTCUT_INSTALL_URL } from '../constants';
 import { CAPTURE_SHORTCUT_PROMPT, isCaptureInstallUrl } from '../lib/capture';
 import { CaptureCopyLink } from './capture-copy-link';
@@ -23,48 +25,92 @@ export function CaptureShortcutHelp({
           >
             Install Shortcut
           </a>{' '}
-          then edit the Fynfo address in its first Text action. The steps below
+          then paste your capture key once into its Authorization header, after{' '}
+          <code>Bearer </code>. The link never contains a key. The steps below
           are the manual alternative.
         </p>
       )}
       <ol className="mt-4 list-decimal space-y-3 pl-5">
         <li>
+          Create a key in{' '}
+          <Link
+            href={`${PAGE_ROUTES.SETTINGS}?section=advanced`}
+            className="text-primary underline underline-offset-4"
+          >
+            Settings, Advanced
+          </Link>{' '}
+          and copy it. It is shown only once.
+        </li>
+        <li>
           Shortcuts app, Automation, New Automation, Transaction (Wallet).
           Select the cards to include and choose Run Immediately.
         </li>
         <li>
+          Add Get Contents of URL with{' '}
+          <code className="break-all">
+            {'https://<your Fynfo address>'}/api/capture
+          </code>
+          . Method POST. Header <code>Authorization</code> ={' '}
+          <code>{'Bearer <your capture key>'}</code>.
+        </li>
+        <li>
+          Request Body JSON with three Text fields: <code>amt</code> = Amount,{' '}
+          <code>cur</code> = Currency, <code>merchant</code> = Merchant.
+        </li>
+        <li>
           Optional: add the Use Model action (on-device) with this prompt,
           inserting the Transaction&apos;s Merchant variable where{' '}
-          {'{Merchant}'} is. Output: text. Without it, Fynfo uses the category
-          of your past expenses at the same merchant. If you add it, append{' '}
-          <code>&amp;cat=</code> and the result to the link below.
+          {'{Merchant}'} is, and send its text as a fourth field{' '}
+          <code>cat</code>.
           <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
             {CAPTURE_SHORTCUT_PROMPT}
           </pre>
         </li>
         <li>
-          Add one Text action and paste your link. Replace each{' '}
-          <code>&lt;...&gt;</code> part with the matching Transaction variable.
-          No URL Encode or date action is needed; a link with{' '}
-          <code>&amp;at=</code> still works.
-          <CaptureCopyLink />
-        </li>
-        <li>Add an Open URLs action with that text.</li>
-        <li>
-          After a tap, Safari opens Fynfo. Unlock with your PIN if asked.
-          Singapore dollar taps save on their own and show Saved with an Undo
-          for a few seconds. Tap Undo if the category is wrong, then fix it in
-          Expenses. A foreign currency tap asks you to enter the amount in SGD
-          and tap Save.
+          Add Get Dictionary Value for the key <code>result</code> from Contents
+          of URL.
         </li>
         <li>
-          Known limits: automations occasionally do not fire, and a tap while
-          offline opens a page that cannot load. If the page loads but the save
-          fails, the capture waits under Pending captures on this device. The
-          statement import stays the source of truth, so a missed tap is just a
-          normal review row.
+          Add If that value is not <code>ok</code> (or has no value), then Show
+          Notification &quot;Fynfo did not save this tap&quot;. Remove any old
+          Open URLs action.
         </li>
       </ol>
+      <p className="text-muted-foreground mt-4">
+        A saved tap is silent and is filed the next time you unlock Fynfo. An
+        offline tap is not retried, so the statement import stays the source of
+        truth.
+      </p>
+      <details className="mt-4">
+        <summary className="cursor-pointer font-medium">
+          Old link method (fallback)
+        </summary>
+        <p className="text-muted-foreground mt-2">
+          Use this only if the background Shortcut does not work. Do not run
+          both automations.
+        </p>
+        <ol className="mt-3 list-decimal space-y-3 pl-5">
+          <li>
+            Add one Text action and paste your link. Replace each{' '}
+            <code>&lt;...&gt;</code> part with the matching Transaction
+            variable. If you use the category prompt, append{' '}
+            <code>&amp;cat=</code> and its result.
+            <CaptureCopyLink />
+          </li>
+          <li>Add an Open URLs action with that text.</li>
+          <li>
+            After a tap, Safari opens Fynfo. Unlock with your PIN if asked.
+            Singapore dollar taps save on their own with an Undo; a foreign
+            currency tap asks for the SGD amount.
+          </li>
+        </ol>
+        <Link
+          href={PAGE_ROUTES.EXPENSE_CAPTURE}
+          className="text-primary mt-3 inline-block underline underline-offset-4"
+        >
+          Open capture page
+        </Link>
+      </details>
     </details>
   );
 }

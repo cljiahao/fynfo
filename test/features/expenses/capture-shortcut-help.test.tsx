@@ -37,18 +37,31 @@ describe('CaptureShortcutHelp install link', () => {
 });
 
 describe('CaptureShortcutHelp copy', () => {
-  it('has no card map step and describes autosave with Undo', () => {
-    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+  it('shows the background steps and the key pasted after install', () => {
+    const url = 'https://www.icloud.com/shortcuts/abc123';
+    const { container } = render(<CaptureShortcutHelp installUrl={url} />);
     const text = container.textContent ?? '';
-    expect(text).not.toContain('map it to a bank');
-    expect(text).not.toContain('Settings');
-    expect(text).not.toContain('check the category and tap Save');
-    expect(text).toContain('Undo');
-    expect(container.querySelectorAll('ol > li')).toHaveLength(6);
+    expect(text).toContain('paste your capture key once');
+    expect(text).toContain('The link never contains a key');
+    expect(text).toContain('/api/capture');
+    expect(text).toContain('Bearer <your capture key>');
+    expect(text).toContain('Fynfo did not save this tap');
+    expect(container.querySelector('ol')?.children).toHaveLength(7);
+  });
+
+  it('never shows a real key', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    expect(container.innerHTML).not.toMatch(/fynfo_cap_/);
+  });
+
+  it('keeps the link flow as a fallback', () => {
+    render(<CaptureShortcutHelp installUrl="" />);
+    expect(screen.getByText('Old link method (fallback)')).toBeTruthy();
+    expect(screen.getByText(/Do not run both/)).toBeTruthy();
   });
 });
 
-describe('CaptureShortcutHelp copy link', () => {
+describe('CaptureShortcutHelp link copy', () => {
   const link = `${window.location.origin}${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>`;
 
   it('shows the link with the local origin and no at parameter', () => {

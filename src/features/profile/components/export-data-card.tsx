@@ -31,7 +31,8 @@ export function ExportDataCard() {
         <CardDescription>
           Download your personal records as an encrypted backup file. You choose
           the passphrase; if you lose it, the backup cannot be read and Fynfo
-          cannot recover it. Household data is not included.
+          cannot recover it. Household data is not included, and neither are
+          capture keys or unfiled Apple Pay taps.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
