@@ -124,20 +124,48 @@ const tests = {
         assert.equal(writes, 'f', `${role} writes ${table}`);
       }
     }
-    const open = await sql(`SELECT count(*) FROM pg_proc
-      WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'capture\\_%'
-        AND (has_function_privilege('anon', oid, 'EXECUTE')
-          OR has_function_privilege('authenticated', oid, 'EXECUTE')
-          OR NOT prosecdef OR proconfig IS DISTINCT FROM ARRAY['search_path=""'])`);
-    assert.equal(open, '0');
+    const rpcs = [
+      'capture_authenticate',
+      'capture_ingest',
+      'capture_create_keypair',
+      'capture_create_key',
+      'capture_revoke_key',
+      'capture_discard',
+      'capture_discard_by_key',
+      'capture_hold',
+      'capture_file',
+      'capture_reset_keypair',
+    ];
+    const internal = ['capture_canary_matches', 'capture_purge_on_vault_reset'];
+    const grants = await sql(`SELECT proname || ' '
+        || has_function_privilege('service_role', oid, 'EXECUTE') || ' '
+        || has_function_privilege('anon', oid, 'EXECUTE') || ' '
+        || has_function_privilege('authenticated', oid, 'EXECUTE') || ' '
+        || (prosecdef AND proconfig IS NOT DISTINCT FROM ARRAY['search_path=""'])
+      FROM pg_proc
+      WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'capture\\_%'`);
+    assert.deepEqual(
+      grants.split('\n').sort(),
+      [
+        ...rpcs.map((rpc) => `${rpc} true false false true`),
+        ...internal.map((fn) => `${fn} false false false true`),
+      ].sort()
+    );
 
+    // Another user's rows exist in all three tables, so "own rows only" can fail.
     const other = await newUser();
+    assert.equal(await ingest(await newKey(other)), 'stored');
+    assert.equal(await ingest(await newKey(user)), 'stored');
     const asUser = (query) => `SET ROLE authenticated;
       SELECT set_config('request.jwt.claim.sub', '${user}', false); ${query}`;
-    const seen = await sql(
-      asUser(`SELECT count(*) FROM public.expense_capture_keypairs;`)
-    );
-    assert.equal(seen.split('\n').at(-1), '1', `own rows only (${other})`);
+    for (const table of ['keypairs', 'keys', 'inbox']) {
+      const seen = await sql(
+        asUser(`SELECT DISTINCT user_id FROM public.expense_capture_${table};`)
+      );
+      // The first line is set_config's own output.
+      assert.deepEqual(seen.split('\n').slice(1), [user], table);
+      assert.equal(await count(table, other), 1, table);
+    }
     await rejects(
       asUser(`SELECT key_hash FROM public.expense_capture_keys;`),
       /permission denied/
