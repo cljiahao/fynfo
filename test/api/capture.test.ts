@@ -162,6 +162,17 @@ describe('POST /api/capture', () => {
     expect(boundary.authenticate).not.toHaveBeenCalled();
   });
 
+  it('gives each client address its own bucket', async () => {
+    for (const address of ['203.0.113.1', '203.0.113.2']) {
+      await POST(request(tap, { 'x-vercel-forwarded-for': address }));
+    }
+    const buckets = boundary.limit.mock.calls
+      .map(([name]) => String(name))
+      .filter((name) => name.startsWith('capture:ip:'));
+    expect(buckets).toHaveLength(2);
+    expect(buckets[0]).not.toBe(buckets[1]);
+  });
+
   it.each([
     ['capture:key-minute:key-1', 20, 60],
     ['capture:key-day:key-1', 200, 86_400],
@@ -200,11 +211,32 @@ describe('POST /api/capture', () => {
     expect(boundary.limit).not.toHaveBeenCalled();
   });
 
-  it('rejects an undeclared oversize body with 413', async () => {
-    await expectReply(
-      await POST(request(`{"amt":"${'1'.repeat(2100)}"}`)),
-      413
+  it('stops reading an undeclared oversize body and cancels it', async () => {
+    const cancel = vi.fn();
+    let chunks = 0;
+    // Finite only so that a missing cap fails the test instead of hanging it.
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunks += 1;
+        if (chunks > 1000) controller.close();
+        else controller.enqueue(new Uint8Array(512).fill(32));
+      },
+      cancel,
+    });
+    const response = await POST(
+      new Request('http://localhost/api/capture', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${KEY}`,
+        },
+        body,
+        duplex: 'half',
+      } as RequestInit)
     );
+    await expectReply(response, 413);
+    expect(cancel).toHaveBeenCalled();
+    expect(chunks).toBeLessThan(10);
     expect(boundary.ingest).not.toHaveBeenCalled();
   });
 
