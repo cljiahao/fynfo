@@ -19,6 +19,8 @@ interface VaultLockValue {
   unlock: () => void;
   /** Marks the start of an unlock attempt so a later payload may open the gate again. */
   beginUnlock: () => void;
+  /** Returns a check for whether `lock()` has been called since this call. */
+  watchForLock: () => () => boolean;
 }
 
 const VaultLockContext = createContext<VaultLockValue | null>(null);
@@ -53,15 +55,24 @@ export function VaultLockProvider({
   }, []);
 
   const lockedByClientRef = useRef(false);
+  const lockCountRef = useRef(0);
   const lock = useCallback(() => {
+    lockCountRef.current += 1;
     lockedByClientRef.current = true;
     setLocked(true);
   }, []);
   const beginUnlock = useCallback(() => {
     lockedByClientRef.current = false;
   }, []);
+  // Separate from beginUnlock because an attempt must be watched from submit, while the
+  // client-lock guard may only clear once the PIN is accepted.
+  const watchForLock = useCallback(() => {
+    const seen = lockCountRef.current;
+    return () => lockCountRef.current !== seen;
+  }, []);
   const unlock = useCallback(() => {
-    if (!invalidatedRef.current) setLocked(false);
+    // The reveal's fallback timeout can fire after the user locked or logged out.
+    if (!invalidatedRef.current && !lockedByClientRef.current) setLocked(false);
   }, []);
 
   // The unlock flow refreshes the server render; a new payload that reports the vault unlocked is
@@ -92,8 +103,9 @@ export function VaultLockProvider({
       lock,
       unlock,
       beginUnlock,
+      watchForLock,
     }),
-    [locked, invalidated, invalidate, lock, unlock, beginUnlock]
+    [locked, invalidated, invalidate, lock, unlock, beginUnlock, watchForLock]
   );
 
   return (

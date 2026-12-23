@@ -51,7 +51,7 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const [, startRefresh] = useTransition();
-  const { locked, beginUnlock } = useVaultLock();
+  const { locked, beginUnlock, watchForLock } = useVaultLock();
   const refreshDoneRef = useRef<(() => void) | null>(null);
   const revealingRef = useRef(false);
   const fieldId = useId();
@@ -139,6 +139,7 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
     } finally {
       clearTimeout(timer);
       revealingRef.current = false;
+      setLoadingData(false);
     }
     onUnlocked?.();
   }, [queryClient, router, onUnlocked, beginUnlock]);
@@ -158,6 +159,7 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
         setError('confirmation', { message: 'PINs do not match.' });
         return;
       }
+      const lockedSinceSubmit = watchForLock();
       try {
         const userId = await getUserId();
 
@@ -172,6 +174,7 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
         });
 
         if (res.ok) {
+          if (lockedSinceSubmit()) return;
           await revealWhenReady();
           void runDividendAutoScan(userId, queryClient);
           return;
@@ -186,6 +189,7 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
           });
 
           if (migrateRes.ok) {
+            if (lockedSinceSubmit()) return;
             await revealWhenReady();
             void runDividendAutoScan(userId, queryClient);
             return;
@@ -223,7 +227,15 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
         toast.error(message);
       }
     },
-    [getUserId, queryClient, revealWhenReady, resetField, setError, vaultState]
+    [
+      getUserId,
+      queryClient,
+      revealWhenReady,
+      resetField,
+      setError,
+      vaultState,
+      watchForLock,
+    ]
   );
 
   return (

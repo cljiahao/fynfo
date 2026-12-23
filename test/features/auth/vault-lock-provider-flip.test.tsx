@@ -70,6 +70,16 @@ describe('VaultLockProvider following the server payload', () => {
     expect(screen.getByText('locked')).toBeTruthy();
   });
 
+  it('refuses unlock() after a client lock until a new attempt begins', () => {
+    render(tree(false));
+    act(() => api.lock());
+    act(() => api.unlock());
+    expect(screen.getByText('locked')).toBeTruthy();
+    act(() => api.beginUnlock());
+    act(() => api.unlock());
+    expect(screen.getByText('open')).toBeTruthy();
+  });
+
   describe('with a payload stamp (client-side lock, server prop still true)', () => {
     it('opens on a new stamp after beginUnlock', () => {
       const { rerender } = render(tree(true, 'u1', 'a'));

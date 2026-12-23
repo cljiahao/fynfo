@@ -244,6 +244,30 @@ it('shows the onboarding checklist when all prefetched datasets are empty', asyn
   ).toBeTruthy();
 });
 
+it('shows the freedom placeholder while a planner input is pending, then the summary line', async () => {
+  let resolveSettings!: (value: null) => void;
+  api.getPlannerSettings.mockReturnValue(
+    new Promise<null>((resolve) => {
+      resolveSettings = resolve;
+    })
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DashboardOverview />
+    </QueryClientProvider>
+  );
+  expect(
+    screen.getByRole('status', { name: 'Loading financial freedom' })
+  ).toBeTruthy();
+  resolveSettings(null);
+  expect(
+    await screen.findByRole('link', { name: /Open your plan/ })
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('status', { name: 'Loading financial freedom' })
+  ).toBeNull();
+});
+
 it('shows a visible retry when planner settings fail so the freedom card is not silently missing', async () => {
   api.getPlannerSettings
     .mockRejectedValueOnce(new Error('private settings detail'))
@@ -259,6 +283,9 @@ it('shows a visible retry when planner settings fail so the freedom card is not 
   expect(
     await screen.findByText('Freedom projection unavailable')
   ).toBeTruthy();
+  expect(
+    screen.queryByRole('status', { name: 'Loading financial freedom' })
+  ).toBeNull();
   expect(screen.queryByText('private settings detail')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() =>

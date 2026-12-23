@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliverPayload, ServerPayloadProvider } from './server-payload';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+const crypto = vi.hoisted(() => ({ deriveKeyClient: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/integrations/clients/supabase', () => ({
   createSupabaseBrowserClient: () => ({
@@ -22,7 +23,7 @@ vi.mock('@/integrations/clients/supabase', () => ({
   }),
 }));
 vi.mock('@/lib/client-crypto', () => ({
-  deriveKeyClient: async () => 'test-derived-key',
+  deriveKeyClient: crypto.deriveKeyClient,
   deriveKeyLegacy: vi.fn(),
 }));
 afterEach(() => {
@@ -40,6 +41,8 @@ describe('VaultUnlockFlow', () => {
   beforeEach(() => {
     router.refresh.mockReset();
     router.refresh.mockImplementation(deliverPayload);
+    crypto.deriveKeyClient.mockReset();
+    crypto.deriveKeyClient.mockResolvedValue('test-derived-key');
   });
 
   function mount(onUnlocked = vi.fn()) {
@@ -341,6 +344,143 @@ describe('VaultUnlockFlow', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // The sixth digit submits by itself; a second explicit submit would run a parallel attempt.
+  async function typePin() {
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Unlock Vault',
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(false)
+    );
+    fireEvent.change(screen.getByLabelText('6-digit vault PIN'), {
+      target: { value: '123456' },
+    });
+  }
+
+  // Mirrors VaultGate: the flow stays mounted until the provider really opens.
+  function mountGated() {
+    const onUnlocked = vi.fn();
+    let lockFn = () => {};
+    function Gate() {
+      const { locked, lock, unlock } = useVaultLock();
+      useEffect(() => {
+        lockFn = lock;
+      });
+      return locked ? (
+        <VaultUnlockFlow
+          onUnlocked={() => {
+            onUnlocked();
+            unlock();
+          }}
+        />
+      ) : (
+        <p>Dashboard open</p>
+      );
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ServerPayloadProvider>
+          <Gate />
+        </ServerPayloadProvider>
+      </QueryClientProvider>
+    );
+    return { onUnlocked, lock: () => act(() => lockFn()) };
+  }
+
+  it('stays locked when the client locks during the reveal, and a later PIN starts afresh', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // The reveal refetches the vault status, so every response needs a body.
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({ initialized: true }),
+        })
+      );
+      router.refresh.mockImplementation(() => undefined);
+      const { onUnlocked, lock } = mountGated();
+      await typePin();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(screen.getByText('Loading your dashboard…')).toBeTruthy();
+      lock();
+      await act(() => vi.advanceTimersByTimeAsync(6500));
+      expect(onUnlocked).toHaveBeenCalledOnce();
+      expect(screen.queryByText('Dashboard open')).toBeNull();
+
+      // The field keeps its digits, so this is the form's own submit button.
+      crypto.deriveKeyClient.mockReturnValue(new Promise(() => {}));
+      await submitPin();
+      expect(await screen.findByText('Unlocking your vault…')).toBeTruthy();
+      expect(screen.queryByText('Loading your dashboard…')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['key derivation', 'the PIN check'])(
+    'does not reveal when the client locks during %s, and the next PIN opens',
+    async (stage) => {
+      let release = () => {};
+      const held = <T,>(value: T) =>
+        new Promise<T>((resolve) => {
+          release = () => resolve(value);
+        });
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ initialized: true }),
+        })
+        .mockResolvedValue({ ok: true });
+      if (stage === 'key derivation')
+        crypto.deriveKeyClient.mockReturnValueOnce(held('test-derived-key'));
+      else fetchMock.mockReturnValueOnce(held({ ok: true }));
+      vi.stubGlobal('fetch', fetchMock);
+      const { onUnlocked, lock } = mountGated();
+      await typePin();
+      await waitFor(() =>
+        stage === 'key derivation'
+          ? expect(crypto.deriveKeyClient).toHaveBeenCalled()
+          : expect(vaultPosts(fetchMock)).toHaveLength(1)
+      );
+      lock();
+      await act(async () => release());
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Unlock Vault' })
+        ).toBeTruthy()
+      );
+      expect(router.refresh).not.toHaveBeenCalled();
+      expect(onUnlocked).not.toHaveBeenCalled();
+
+      await submitPin();
+      expect(await screen.findByText('Dashboard open')).toBeTruthy();
+    }
+  );
+
+  it('keeps ignoring payloads after a client lock when the next PIN is rejected', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ initialized: true }),
+        })
+        .mockResolvedValue({ ok: false, status: 401 })
+    );
+    const { lock } = mountGated();
+    lock();
+    await typePin();
+    await screen.findByText('Incorrect PIN. Please try again.');
+    deliverPayload();
+    expect(screen.queryByText('Dashboard open')).toBeNull();
   });
 
   it('does not refresh the server render after a rejected PIN', async () => {

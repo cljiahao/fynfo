@@ -1,8 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// Reserves the collapsed FreedomCard footprint so the review card below does
-// not jump when the projection arrives.
+// Reserves the collapsed FreedomCard footprint on the Plan page while the
+// projection loads.
 export function FreedomCardSkeleton() {
   return (
     <Card role="status" aria-label="Loading financial freedom">
