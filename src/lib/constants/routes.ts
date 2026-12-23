@@ -18,4 +18,5 @@ export const API_ROUTES = {
   HEALTH: '/api/health',
   VAULT: '/api/vault',
   TRACK: '/api/track',
+  CAPTURE: '/api/capture',
 } as const;

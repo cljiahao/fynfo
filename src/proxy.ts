@@ -65,7 +65,12 @@ async function handle(req: NextRequest) {
       )
     );
   }
-  if (PUBLIC_API_PATHS.has(pathname) || isInvestApiRoute(pathname)) {
+  if (
+    PUBLIC_API_PATHS.has(pathname) ||
+    isInvestApiRoute(pathname) ||
+    // Authenticated by a capture key, never a session. Exact match: nothing below it is open.
+    pathname === API_ROUTES.CAPTURE
+  ) {
     return NextResponse.next({ request: req });
   }
   // Skip the redundant auth/refresh pass on self-guarded server actions.

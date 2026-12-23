@@ -216,3 +216,26 @@ describe('proxy CSP', () => {
     expect(response.headers.get('content-security-policy')).toBeNull();
   });
 });
+
+describe('capture ingest bypass', () => {
+  it('passes a cookie-less POST to the exact path without a session lookup', async () => {
+    const response = await proxy(
+      new NextRequest('https://fynfo.example/api/capture', { method: 'POST' })
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '/api/capture/',
+    '/api/capture/keys',
+    '/api/captured',
+    '/api/capture-inbox',
+  ])('keeps %s behind the session check', async (path) => {
+    const response = await proxy(
+      new NextRequest(`https://fynfo.example${path}`, { method: 'POST' })
+    );
+    expect(response.status).toBe(401);
+  });
+});
