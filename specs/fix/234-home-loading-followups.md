@@ -155,6 +155,7 @@ No migration, no dependency, no encryption change. Vault unlock flow touched (F2
 Implementation notes, 2026-12-23:
 
 - The check for a lock since the attempt started is `watchForLock()`, a separate provider function, because `beginUnlock()` clears the client-lock guard and must run only after the PIN is accepted.
+- The check also runs before each `/api/vault` POST (verify and 409 migration), so a lock during derivation sends none; a POST sets the DEK cookie. A request already in flight stays out of scope.
 - `test/features/overview/overview-read-provider.test.tsx` also changed: its harness called `unlock()` after `lock()`, so it now calls `beginUnlock()` first.
 
 ## Risk & reversibility

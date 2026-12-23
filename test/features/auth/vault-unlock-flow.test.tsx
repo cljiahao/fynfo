@@ -15,7 +15,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliverPayload, ServerPayloadProvider } from './server-payload';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
-const crypto = vi.hoisted(() => ({ deriveKeyClient: vi.fn() }));
+const crypto = vi.hoisted(() => ({
+  deriveKeyClient: vi.fn(),
+  deriveKeyLegacy: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/integrations/clients/supabase', () => ({
   createSupabaseBrowserClient: () => ({
@@ -24,7 +27,7 @@ vi.mock('@/integrations/clients/supabase', () => ({
 }));
 vi.mock('@/lib/client-crypto', () => ({
   deriveKeyClient: crypto.deriveKeyClient,
-  deriveKeyLegacy: vi.fn(),
+  deriveKeyLegacy: crypto.deriveKeyLegacy,
 }));
 afterEach(() => {
   cleanup();
@@ -43,6 +46,8 @@ describe('VaultUnlockFlow', () => {
     router.refresh.mockImplementation(deliverPayload);
     crypto.deriveKeyClient.mockReset();
     crypto.deriveKeyClient.mockResolvedValue('test-derived-key');
+    crypto.deriveKeyLegacy.mockReset();
+    crypto.deriveKeyLegacy.mockResolvedValue('test-legacy-key');
   });
 
   function mount(onUnlocked = vi.fn()) {
@@ -362,6 +367,17 @@ describe('VaultUnlockFlow', () => {
     });
   }
 
+  function holdable() {
+    let resolveHeld = () => {};
+    return {
+      held: <T,>(value: T) =>
+        new Promise<T>((resolve) => {
+          resolveHeld = () => resolve(value);
+        }),
+      release: () => resolveHeld(),
+    };
+  }
+
   // Mirrors VaultGate: the flow stays mounted until the provider really opens.
   function mountGated() {
     const onUnlocked = vi.fn();
@@ -426,11 +442,7 @@ describe('VaultUnlockFlow', () => {
   it.each(['key derivation', 'the PIN check'])(
     'does not reveal when the client locks during %s, and the next PIN opens',
     async (stage) => {
-      let release = () => {};
-      const held = <T,>(value: T) =>
-        new Promise<T>((resolve) => {
-          release = () => resolve(value);
-        });
+      const { held, release } = holdable();
       const fetchMock = vi
         .fn()
         .mockResolvedValueOnce({
@@ -458,9 +470,51 @@ describe('VaultUnlockFlow', () => {
       );
       expect(router.refresh).not.toHaveBeenCalled();
       expect(onUnlocked).not.toHaveBeenCalled();
+      expect(vaultPosts(fetchMock)).toHaveLength(
+        stage === 'key derivation' ? 0 : 1
+      );
 
       await submitPin();
       expect(await screen.findByText('Dashboard open')).toBeTruthy();
+    }
+  );
+
+  it.each(['legacy key derivation', 'the migration POST'])(
+    'stays locked when the client locks during %s',
+    async (stage) => {
+      const { held, release } = holdable();
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ initialized: true }),
+        })
+        .mockResolvedValueOnce({ ok: false, status: 409 });
+      if (stage === 'the migration POST')
+        fetchMock.mockReturnValueOnce(held({ ok: true }));
+      else crypto.deriveKeyLegacy.mockReturnValueOnce(held('test-legacy-key'));
+      fetchMock.mockResolvedValue({ ok: true });
+      vi.stubGlobal('fetch', fetchMock);
+      const { onUnlocked, lock } = mountGated();
+      await typePin();
+      await waitFor(() =>
+        stage === 'the migration POST'
+          ? expect(vaultPosts(fetchMock)).toHaveLength(2)
+          : expect(crypto.deriveKeyLegacy).toHaveBeenCalled()
+      );
+      lock();
+      await act(async () => release());
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Unlock Vault' })
+        ).toBeTruthy()
+      );
+      expect(vaultPosts(fetchMock)).toHaveLength(
+        stage === 'the migration POST' ? 2 : 1
+      );
+      expect(router.refresh).not.toHaveBeenCalled();
+      expect(onUnlocked).not.toHaveBeenCalled();
+      expect(screen.queryByText('Dashboard open')).toBeNull();
     }
   );
 

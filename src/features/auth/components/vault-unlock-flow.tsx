@@ -167,6 +167,8 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
           deriveKeyClient(values.pin, userId));
         derivingRef.current = null;
 
+        // A POST sets the DEK cookie, which would undo a lock or logout made meanwhile.
+        if (lockedSinceSubmit()) return;
         const res = await fetch('/api/vault', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -182,6 +184,7 @@ export function VaultUnlockFlow({ onUnlocked }: VaultUnlockFlowProps) {
 
         if (res.status === 409) {
           const legacyKey = await deriveKeyLegacy(values.pin);
+          if (lockedSinceSubmit()) return;
           const migrateRes = await fetch('/api/vault', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
