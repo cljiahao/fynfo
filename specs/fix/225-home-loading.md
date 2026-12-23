@@ -142,7 +142,9 @@ Options 1 + 2a + 3. Option 1 fixes scenario A by itself, Option 2a fixes scenari
 
 Acceptance bookkeeping, 2026-12-23 (spec 234). Gates: CI succeeded on `f93aa5f` (format, lint, typecheck, tests, build). Spec 228 replaced the Home freedom card with a summary line, so the Home loading test covers the placeholder being replaced by that line or by the error card.
 
-Unticked: before/after timings (owner-pending; no "before" baseline exists); 375px and desktop layout shift and the household member, locked and no-household checks (owner-pending); the spec hash was not verified. Q4 stays open.
+Unticked: before/after timings (no "before" baseline exists; scenario A was not measured); 375px layout, the owner's visual check, `loading.tsx` against the loaded layout on prod, and the household member, locked and no-household checks (owner-pending); the spec hash was not verified. Q4 stays open.
+
+Prod recapture, 2026-12-23 and 2026-12-24 (`834c8de`, desktop; record in spec 231): scenario B "after" only, from the PIN POST: Home shown at 2.33s to 3.25s, no client overview or household-plan read, freedom card placeholder never seen, layout shift 0.0016 to 0.0027.
 
 ## Risk & reversibility
 

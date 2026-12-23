@@ -152,6 +152,8 @@ No migration, no dependency, no encryption change. Vault unlock flow touched (F2
 - [ ] Manual (owner): no visible jump from route skeleton to Home at 375px and desktop
 - [ ] Spec hash matches at impl PR time
 
+Prod recapture, 2026-12-23 and 2026-12-24 (`834c8de`, desktop; record in spec 231): layout shift 0.0016 to 0.0027. The manual item stays unticked (owner-pending): the owner's visual check and 375px were not done.
+
 Implementation notes, 2026-12-23:
 
 - The check for a lock since the attempt started is `watchForLock()`, a separate provider function, because `beginUnlock()` clears the client-lock guard and must run only after the PIN is accepted.

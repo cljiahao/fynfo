@@ -79,6 +79,40 @@ Times are seconds from the probe's t=0.
 
 **Conclusion.** H1 is supported: the fallback in capture #6 came from a hidden or covered window. F1 is confirmed: the run 2 refetch there was the faked clock. H2 and H3 were not observed. Option B is kept as hardening for hidden or backgrounded windows (for example switching apps on iPhone right after unlock) and to make future captures conclusive through the performance mark.
 
+## Prod recapture (2026-12-23 and 2026-12-24, prod `834c8de`)
+
+Owner's Chrome, 1920px wide desktop window, page visible throughout, fetch and `PerformanceObserver` probe. Seconds from t=0 at the PIN POST. Timings only.
+
+Runs: 1 = lock then reload (2026-12-23). 2 = idle re-lock without reload, idle time simulated by advancing `Date.now`, restored before the PIN (2026-12-24). 3 = fresh open of a locked vault (2026-12-24).
+
+| Event                                     | Run 1     | Run 2     | Run 3 |
+| ----------------------------------------- | --------- | --------- | ----- |
+| PIN screen gone                           | 1.57      | 1.32      | 2.03  |
+| Home and "Open your plan" shown           | 2.80      | 2.33      | 3.25  |
+| `fynfo:publisher-release` (`signal`)      | 2.80      | 2.33      | 3.25  |
+| First publisher action (`getTrades`)      | 3.15      | 2.70      | 3.63  |
+| `publishInvestmentViews` calls            | 4         | 4         | 4     |
+| `publishInvestmentSummary` (once) elapsed | 5.15-5.46 | 4.30-4.51 | -     |
+| Last action end                           | 5.46      | 4.51      | 5.50  |
+
+Server actions, serial, start times (ranges are start to end):
+
+- Run 1: `getHousehold` 1.57-2.08, `getDividends` 2.80, `fetchExchangeRate` 2.97, `getTrades` 3.15, `getProfile` 3.34, `getTaxReliefs` 3.49, `runCaptureInbox` 3.78, `publishInvestmentViews` 3.95/4.42/4.67/4.89, `fetchStockPrices` 4.22, `publishInvestmentSummary` 5.15.
+- Run 2: `getHousehold` 1.33-1.74, `getDividends` 2.33, `fetchExchangeRate` 2.57, `getTrades` 2.70, `getProfile` 2.90, `getTaxReliefs` 3.12, `runCaptureInbox` 3.28, `publishInvestmentViews` 3.41/3.73/3.90/4.06, `fetchStockPrices` 3.59, `publishInvestmentSummary` 4.30.
+- Run 3: `publishInvestmentViews` four times, `publishInvestmentSummary` once.
+
+In all three runs:
+
+- None of `getSnapshots`, `getSalaryRecords`, `getPlannerSettings`, `getExpenses`, `getHouseholdPlanInput` or `getOverviewReads` was called as a client action.
+- The publisher released by signal; neither its timeout fallback nor the 6s reveal fallback fired.
+- One full RSC `/dashboard` request after the PIN (other RSC requests were navigation prefetches). The freedom card placeholder was never seen.
+
+Layout shift: 0.0016 after the PIN (run 1), 0.0027 before any input (runs 2 and 3).
+
+The first publisher action started 0.35s, 0.37s and 0.38s after Home. The last action end did not meet the earlier 4.0s target in any run; the open question below replaced it.
+
+Not checked: 375px, the owner's visual check, household member, no-household and locked households, sign-out and rejected PIN, any "before" baseline.
+
 ## Constitution check
 
 - Satisfies: `§2.1` and `§5.1` (no change to encryption or DEK handling), `§2.3` (no server action change), `§2.4` (no data fetching moves into pages), `§2.7` (named exports), `§4.1` (gates).
@@ -175,10 +209,10 @@ No migration, dependency, server action or encryption path.
 - [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green
 - [x] Unit: with `requestAnimationFrame` never firing and the signal given, the publisher starts within 250ms
 - [x] Unit: with no signal it starts only after the new fallback; off Home it starts at once; a re-lock waits for a new signal
-- [ ] Recapture, reload path: none of the five hydrated keys is called from the client; the publisher's first action starts within 0.5s of Home visible, or directly behind the action already running
-- [ ] Recapture, idle re-lock path, `Date.now` restored before the PIN and window kept visible: same two conditions
-- [ ] `publishInvestmentSummary` runs once per unlock on both paths; no 6s reveal wait
-- [ ] Last action end is recorded for both paths against the target chosen in the open questions
+- [x] Recapture, reload path: none of the five hydrated keys is called from the client; the publisher's first action starts within 0.5s of Home visible, or directly behind the action already running
+- [x] Recapture, idle re-lock path, `Date.now` restored before the PIN and window kept visible: same two conditions
+- [x] `publishInvestmentSummary` runs once per unlock on both paths; no 6s reveal wait
+- [x] Last action end is recorded for both paths against the target chosen in the open questions
 - [ ] Spec hash matches at impl PR time
 
 ## Risk & reversibility

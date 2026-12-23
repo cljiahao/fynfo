@@ -92,12 +92,14 @@ Files for B (indicative): `src/features/overview/components/overview-prefetch.ts
 - [ ] Prod capture, reload path: none of getSnapshots, getSalaryRecords, getPlannerSettings, getExpenses, getHouseholdPlanInput is called as a client server action; last POST ends at or before 4.0s from the PIN POST
 - [ ] Prod capture, idle re-lock path: same two conditions
 - [x] `publishInvestmentSummary` runs once per unlock on both paths
-- [ ] The reveal does not wait for the 6s fallback on either path (PIN screen gone before 6s, no "Loading your dashboard" beyond the first RSC body)
+- [x] The reveal does not wait for the 6s fallback on either path (PIN screen gone before 6s, no "Loading your dashboard" beyond the first RSC body)
 - [ ] Spec hash matches at impl PR time
 
 Acceptance bookkeeping, 2026-12-23 (spec 234). Gates: CI succeeded on `f93aa5f` (format, lint, typecheck, tests, build). Summary published once per unlock on both paths in the prod probe of 2026-12-23 (prod `f93aa5f`).
 
-Unticked: both prod capture items (no client refetch confirmed; the 4.0s target was not met; approved spec 231 (shipped, impl 941e316) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); "reveal does not wait for the 6s fallback" (not reported separately); the spec hash was not verified.
+Prod recapture, 2026-12-23 and 2026-12-24 (`834c8de`, record in spec 231): on both paths the PIN screen was gone at 1.32s to 2.03s and the 6s fallback did not fire.
+
+Unticked: both prod capture items (no hydrated key was fetched client-side on either path, but the last action ended at 5.46s (reload) and 4.51s (idle re-lock), not by 4.0s; approved spec 231 (shipped, impl 941e316) replaces this target: "the publisher's first action starts within 0.5s of Home visible on both paths, no hydrated-key refetch, summary published once."); the spec hash was not verified.
 
 ## Risk & reversibility
 
