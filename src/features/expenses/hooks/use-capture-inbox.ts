@@ -17,7 +17,8 @@ import {
   runCaptureInbox,
 } from '../actions/capture-inbox-actions';
 import { EXPENSE_KEY } from '../constants';
-import type { CaptureHeldEntry } from '../lib/capture-inbox';
+import type { CaptureFiledEntry, CaptureHeldEntry } from '../lib/capture-inbox';
+import { useDeleteExpense } from './use-expenses';
 
 /** Animation frames stop in a hidden window, so the paint wait needs a timer too. */
 const PAINT_DEADLINE_MS = 200;
@@ -62,6 +63,9 @@ function useStartGate(): boolean {
 export function useCaptureInbox() {
   const queryClient = useQueryClient();
   const ready = useStartGate();
+  const { mutateAsync: deleteExpense } = useDeleteExpense();
+  // Never persisted: the list is what this unlock saved.
+  const [filed, setFiled] = useState<CaptureFiledEntry[]>([]);
   const [held, setHeld] = useState<CaptureHeldEntry[]>([]);
   const [wasReset, setWasReset] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -87,26 +91,27 @@ export function useCaptureInbox() {
     if (running.current) return;
     running.current = true;
     lastRun.current = Date.now();
-    let filed = 0;
+    let saved = 0;
     try {
       let again = true;
       while (again && mounted.current) {
         const result = await runCaptureInbox();
-        filed += result.filed;
+        saved += result.filed.length;
         if (!mounted.current) break;
+        setFiled((entries) => [...entries, ...result.filed]);
         setHeld(result.held);
         if (result.reset) setWasReset(true);
         again =
           result.hasMore &&
           !result.failed &&
-          result.filed + result.newlyHeld > 0;
+          result.filed.length + result.newlyHeld > 0;
       }
     } catch {
       // A locked vault or a lost connection: the taps wait for the next run.
     } finally {
       running.current = false;
       // Once, after the last batch; a lock clears the cache, so nothing to refresh then.
-      if (filed > 0 && mounted.current) refreshExpenses();
+      if (saved > 0 && mounted.current) refreshExpenses();
     }
   }, [refreshExpenses]);
 
@@ -125,7 +130,7 @@ export function useCaptureInbox() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [ready]);
 
-  const remove = (id: string) =>
+  const dropHeld = (id: string) =>
     setHeld((entries) => entries.filter((entry) => entry.id !== id));
 
   const act = async (id: string, action: () => Promise<void>) => {
@@ -143,15 +148,18 @@ export function useCaptureInbox() {
   const add = (id: string, sgdAmount?: string) =>
     act(id, async () => {
       const outcome = await addCaptureInboxEntry(id, sgdAmount);
-      if (outcome === 'reset') {
+      if (outcome.status === 'reset') {
         // The server deleted the whole inbox with the keys.
         setHeld([]);
         setWasReset(true);
         return;
       }
-      if (outcome === 'filed') refreshExpenses();
-      if (outcome === 'filed' || outcome === 'gone') remove(id);
-      else if (outcome === 'duplicate') {
+      if (outcome.status === 'filed') {
+        refreshExpenses();
+        setFiled((entries) => [...entries, outcome.entry]);
+      }
+      if (outcome.status === 'filed' || outcome.status === 'gone') dropHeld(id);
+      else if (outcome.status === 'duplicate') {
         setHeld((entries) =>
           entries.map((entry) =>
             entry.id === id ? { ...entry, reason: 'possible-duplicate' } : entry
@@ -163,8 +171,24 @@ export function useCaptureInbox() {
   const discard = (id: string) =>
     act(id, async () => {
       await discardCaptureInboxEntry(id);
-      remove(id);
+      dropHeld(id);
     });
 
-  return { held, wasReset, busy, errorId, add, discard };
+  const remove = (id: string) =>
+    act(id, async () => {
+      const cached = queryClient.getQueryData(EXPENSE_KEY) !== undefined;
+      const fetching = queryClient.isFetching({ queryKey: EXPENSE_KEY }) > 0;
+      try {
+        await deleteExpense(id);
+        setFiled((entries) => entries.filter((entry) => entry.id !== id));
+      } finally {
+        // The optimistic delete seeds an empty list on a page that never loaded
+        // expenses, and cancels a refetch in flight; neither may pass as current.
+        if (!cached) {
+          void queryClient.resetQueries({ queryKey: EXPENSE_KEY });
+        } else if (fetching) refreshExpenses();
+      }
+    });
+
+  return { held, filed, wasReset, busy, errorId, add, discard, remove };
 }

@@ -25,6 +25,7 @@ import { resolveCaptureCategory } from '../lib/capture';
 import { deriveCaptureId } from '../lib/capture-id';
 import {
   isPossibleDuplicate,
+  type CaptureFiledEntry,
   type CaptureHeldEntry,
   type CaptureHeldReason,
 } from '../lib/capture-inbox';
@@ -37,7 +38,7 @@ const BATCH_SIZE = 50;
 export interface CaptureInboxResult {
   /** True when capture failed its key check and was reset; the owner must be told. */
   reset: boolean;
-  filed: number;
+  filed: CaptureFiledEntry[];
   newlyHeld: number;
   held: CaptureHeldEntry[];
   hasMore: boolean;
@@ -46,12 +47,10 @@ export interface CaptureInboxResult {
 }
 
 export type CaptureAddOutcome =
-  | 'filed'
-  | 'duplicate'
-  | 'gone'
-  | 'reset'
-  | 'needs-amount'
-  | 'unreadable';
+  | { status: 'filed'; entry: CaptureFiledEntry }
+  | {
+      status: 'duplicate' | 'gone' | 'reset' | 'needs-amount' | 'unreadable';
+    };
 
 type InboxRow = {
   id: string;
@@ -64,7 +63,7 @@ const SGD_AMOUNT = captureAmountSchema.optional();
 
 const idle: CaptureInboxResult = {
   reset: false,
-  filed: 0,
+  filed: [],
   newlyHeld: 0,
   held: [],
   hasMore: false,
@@ -173,7 +172,14 @@ async function fileTap(
     splits: [],
     capture: { ...marker, card: '' },
   };
-  return { outcome, saved };
+  const entry: CaptureFiledEntry = {
+    id,
+    merchant: payload.merchant,
+    amountCents,
+    date,
+    category: type,
+  };
+  return { outcome, saved, entry };
 }
 
 const derivedId = (dek: Buffer, payload: CapturePayload, amountCents: number) =>
@@ -209,7 +215,7 @@ export async function runCaptureInbox(): Promise<CaptureInboxResult> {
   if (pending.length === 0) return { ...idle, held };
 
   await checkVaultDek(supabase, userId, dek);
-  let filed = 0;
+  const filed: CaptureFiledEntry[] = [];
   let newlyHeld = 0;
   let failed = false;
 
@@ -241,14 +247,14 @@ export async function runCaptureInbox(): Promise<CaptureInboxResult> {
         await hold(row, 'possible-duplicate', payload);
         continue;
       }
-      const { outcome, saved } = await fileTap(
+      const { outcome, saved, entry } = await fileTap(
         { userId, dek },
         row.id,
         payload,
         { id, amountCents, history, allowHeld: false }
       );
       if (outcome === 'filed') {
-        filed += 1;
+        filed.push(entry);
         history.push(saved);
       } else if (outcome === 'duplicate') {
         // The RPC already marked the row held.
@@ -282,21 +288,21 @@ export async function addCaptureInboxEntry(
 ): Promise<CaptureAddOutcome> {
   const rowId = parseOrThrow(INBOX_ID, inboxId, 'capture.inbox.id');
   const entered = SGD_AMOUNT.safeParse(sgdAmount);
-  if (!entered.success) return 'needs-amount';
+  if (!entered.success) return { status: 'needs-amount' };
 
   const { userId, dek, supabase } = await requireActionContext();
   await checkVaultDek(supabase, userId, dek);
   const keypair = await checkCaptureKeypair(supabase, userId, dek);
-  if (keypair.status === 'reset') return 'reset';
-  if (keypair.status !== 'ok') return 'gone';
+  if (keypair.status === 'reset') return { status: 'reset' };
+  if (keypair.status !== 'ok') return { status: 'gone' };
 
   const [row] = await readInbox(supabase, userId, rowId);
-  if (!row) return 'gone';
+  if (!row) return { status: 'gone' };
   const payload = readPayload(keypair.privateKey, row.sealed);
-  if (!payload) return 'unreadable';
+  if (!payload) return { status: 'unreadable' };
   const foreign = payload.cur !== 'SGD';
   const amountCents = foreign ? entered.data : payload.amountCents;
-  if (amountCents === undefined) return 'needs-amount';
+  if (amountCents === undefined) return { status: 'needs-amount' };
 
   const history = await getExpenses();
   let id: string;
@@ -307,20 +313,20 @@ export async function addCaptureInboxEntry(
     id = derivedId(dek, payload, amountCents);
     const { merchant, at } = payload;
     if (isPossibleDuplicate({ id, amountCents, merchant, at }, history)) {
-      return (await holdCapture(userId, rowId, 'possible-duplicate'))
-        ? 'duplicate'
-        : 'gone';
+      const marked = await holdCapture(userId, rowId, 'possible-duplicate');
+      return { status: marked ? 'duplicate' : 'gone' };
     }
   }
 
-  const { outcome } = await fileTap({ userId, dek }, rowId, payload, {
+  const { outcome, entry } = await fileTap({ userId, dek }, rowId, payload, {
     id,
     amountCents,
     history,
     allowHeld: true,
   });
+  if (outcome === 'filed') return { status: outcome, entry };
   // `held` cannot happen with allowHeld set.
-  return outcome === 'held' ? 'gone' : outcome;
+  return { status: outcome === 'held' ? 'gone' : outcome };
 }
 
 export async function discardCaptureInboxEntry(inboxId: string): Promise<void> {

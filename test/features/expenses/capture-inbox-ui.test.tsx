@@ -14,13 +14,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let pathname = '/dashboard/spending';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+let amountsHidden = false;
 vi.mock('@/features/privacy', () => ({
-  useAmountVisibility: () => ({ mask: (value: string) => value }),
+  useAmountVisibility: () => ({
+    mask: (value: string) => (amountsHidden ? 'Hidden' : value),
+  }),
 }));
 const actions = vi.hoisted(() => ({
   run: vi.fn(),
   add: vi.fn(),
   discard: vi.fn(),
+  remove: vi.fn(),
+}));
+vi.mock('@/features/expenses/actions/expense-actions', () => ({
+  deleteExpense: actions.remove,
 }));
 vi.mock('@/features/expenses/actions/capture-inbox-actions', () => ({
   runCaptureInbox: actions.run,
@@ -30,7 +37,7 @@ vi.mock('@/features/expenses/actions/capture-inbox-actions', () => ({
 
 const result = (over: object = {}) => ({
   reset: false,
-  filed: 0,
+  filed: [],
   newlyHeld: 0,
   held: [],
   hasMore: false,
@@ -47,6 +54,16 @@ const held = (id: string, currency = 'SGD') => ({
     at: '2026-12-13T10:15:00+08:00',
   },
 });
+
+const tap = (id: string) => ({
+  id,
+  merchant: `Shop ${id}`,
+  amountCents: 1230,
+  date: '2026-12-13T00:00:00.000Z',
+  category: 'food_drink',
+});
+const taps = (count: number) =>
+  Array.from({ length: count }, (_, i) => tap(`t${i}`));
 
 let client: QueryClient;
 let invalidate: ReturnType<typeof vi.spyOn>;
@@ -71,6 +88,7 @@ const click = (name: string) =>
 
 beforeEach(() => {
   pathname = '/dashboard/spending';
+  amountsHidden = false;
   vi.resetAllMocks();
   vi.useFakeTimers();
   client = new QueryClient();
@@ -112,17 +130,21 @@ describe('CaptureInbox', () => {
 
   it('loops while there is more, then invalidates once', async () => {
     actions.run
-      .mockResolvedValueOnce(result({ filed: 50, hasMore: true }))
-      .mockResolvedValueOnce(result({ filed: 3 }));
+      .mockResolvedValueOnce(result({ filed: taps(50), hasMore: true }))
+      .mockResolvedValueOnce(result({ filed: [tap('x'), tap('y'), tap('z')] }));
     render(tree(false));
     await wait();
     expect(actions.run).toHaveBeenCalledTimes(2);
     expect(invalidate.mock.calls).toEqual([[{ queryKey: EXPENSE_KEY }]]);
+    expect(screen.getByRole('button', { name: '53 taps saved' })).toBeTruthy();
   });
 
   it.each([
     ['no progress', result({ hasMore: true })],
-    ['a failed batch', result({ hasMore: true, filed: 1, failed: true })],
+    [
+      'a failed batch',
+      result({ hasMore: true, filed: [tap('a')], failed: true }),
+    ],
   ])('ends the loop on %s', async (_name, value) => {
     actions.run.mockResolvedValue(value);
     render(tree(false));
@@ -132,13 +154,13 @@ describe('CaptureInbox', () => {
 
   it('ends the loop on an error and still refreshes what was filed', async () => {
     actions.run
-      .mockResolvedValueOnce(result({ filed: 50, hasMore: true }))
+      .mockResolvedValueOnce(result({ filed: taps(50), hasMore: true }))
       .mockRejectedValueOnce(new Error('Vault is locked'));
-    const { container } = render(tree(false));
+    render(tree(false));
     await wait();
     expect(actions.run).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toBe('');
+    expect(screen.getByRole('status').textContent).toBe('50 taps saved');
   });
 
   it('runs again when the tab returns, at most once a minute', async () => {
@@ -157,7 +179,7 @@ describe('CaptureInbox', () => {
 
   it('adds and discards held taps', async () => {
     actions.run.mockResolvedValue(result({ held: [held('a'), held('b')] }));
-    actions.add.mockResolvedValue('filed');
+    actions.add.mockResolvedValue({ status: 'filed', entry: tap('a') });
     actions.discard.mockResolvedValue(undefined);
     render(tree(false));
     await wait();
@@ -166,16 +188,17 @@ describe('CaptureInbox', () => {
     });
     expect(actions.add).toHaveBeenCalledWith('a', undefined);
     expect(screen.queryByText('Shop a')).toBeNull();
+    expect(screen.getByRole('button', { name: '1 tap saved' })).toBeTruthy();
     expect(invalidate).toHaveBeenCalledTimes(1);
     await click('Discard');
     expect(actions.discard).toHaveBeenCalledWith('b');
-    expect(screen.queryByLabelText('Taps to review')).toBeNull();
+    expect(screen.queryByText('Shop b')).toBeNull();
     expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
   it('sends the SGD amount for a foreign tap', async () => {
     actions.run.mockResolvedValue(result({ held: [held('a', 'USD')] }));
-    actions.add.mockResolvedValue('duplicate');
+    actions.add.mockResolvedValue({ status: 'duplicate' });
     render(tree(false));
     await wait();
     fireEvent.change(screen.getByLabelText('SGD amount for Shop a'), {
@@ -198,7 +221,7 @@ describe('CaptureInbox', () => {
 
   it('warns and clears held taps when Add finds capture was reset', async () => {
     actions.run.mockResolvedValue(result({ held: [held('a'), held('b')] }));
-    actions.add.mockResolvedValue('reset');
+    actions.add.mockResolvedValue({ status: 'reset' });
     render(tree(false));
     await wait();
     await act(async () => {
@@ -213,5 +236,100 @@ describe('CaptureInbox', () => {
     render(tree(false));
     await wait();
     expect(screen.getByRole('alert').textContent).toContain('was reset');
+  });
+
+  it('says how many taps were saved, collapsed until opened', async () => {
+    actions.run.mockResolvedValue(result({ filed: [tap('a')] }));
+    render(tree(false));
+    await wait();
+    const line = screen.getByRole('button', { name: '1 tap saved' });
+    expect(line.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('status').textContent).toBe('1 tap saved');
+    expect(screen.queryByText('Shop a')).toBeNull();
+    await click('1 tap saved');
+    expect(line.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Shop a')).toBeTruthy();
+    expect(screen.getByText(/12\.30 · 13 Dec · Food & Drink/)).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'View in Spending' })
+        .getAttribute('href')
+    ).toBe('/dashboard/spending');
+  });
+
+  it('masks amounts while they are hidden', async () => {
+    amountsHidden = true;
+    actions.run.mockResolvedValue(result({ filed: [tap('a'), tap('b')] }));
+    const { container } = render(tree(false));
+    await wait();
+    await click('2 taps saved');
+    expect(screen.getAllByText(/^Hidden · 13 Dec/)).toHaveLength(2);
+    expect(container.textContent).not.toContain('12.30');
+  });
+
+  it('shares one card with the held taps', async () => {
+    actions.run.mockResolvedValue(
+      result({ filed: [tap('a')], held: [held('b')] })
+    );
+    render(tree(false));
+    await wait();
+    const card = screen.getByRole('region', { name: 'Captured taps' });
+    expect(card.textContent).toContain('1 tap saved');
+    expect(card.textContent).toContain('Shop b');
+    expect(screen.getAllByRole('region')).toHaveLength(1);
+  });
+
+  it('removes a saved tap and drops the line with the last one', async () => {
+    client.setQueryData(EXPENSE_KEY, [{ id: 'a' }, { id: 'b' }]);
+    actions.run.mockResolvedValue(result({ filed: [tap('a'), tap('b')] }));
+    actions.remove.mockResolvedValue(undefined);
+    render(tree(false));
+    await wait();
+    invalidate.mockClear();
+    await click('2 taps saved');
+    await click('Remove Shop a');
+    expect(actions.remove).toHaveBeenCalledWith('a');
+    expect(client.getQueryData(EXPENSE_KEY)).toEqual([{ id: 'b' }]);
+    expect(screen.queryByText('Shop a')).toBeNull();
+    await click('Remove Shop b');
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: EXPENSE_KEY });
+  });
+
+  it('keeps a saved tap and says so when Remove fails', async () => {
+    client.setQueryData(EXPENSE_KEY, [{ id: 'a' }]);
+    actions.run.mockResolvedValue(result({ filed: [tap('a')] }));
+    actions.remove.mockRejectedValue(new Error('nope'));
+    render(tree(false));
+    await wait();
+    await click('1 tap saved');
+    await click('Remove Shop a');
+    expect(screen.getByRole('alert').textContent).toBe('Try again.');
+    expect(screen.getByText('Shop a')).toBeTruthy();
+    expect(client.getQueryData(EXPENSE_KEY)).toEqual([{ id: 'a' }]);
+  });
+
+  it('leaves no empty expense list behind when none was loaded', async () => {
+    actions.run.mockResolvedValue(result({ filed: [tap('a')] }));
+    actions.remove.mockResolvedValue(undefined);
+    render(tree(false));
+    await wait();
+    await click('1 tap saved');
+    await click('Remove Shop a');
+    expect(client.getQueryData(EXPENSE_KEY)).toBeUndefined();
+  });
+
+  it('keeps the list across later runs', async () => {
+    actions.run
+      .mockResolvedValueOnce(result({ filed: [tap('a')] }))
+      .mockResolvedValueOnce(result({ filed: [tap('b')] }));
+    render(tree(false));
+    await wait();
+    await wait(60_000);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.getByRole('button', { name: '2 taps saved' })).toBeTruthy();
   });
 });

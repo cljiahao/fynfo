@@ -173,7 +173,16 @@ describe('runCaptureInbox', () => {
   it('files with the link-flow id and the capture marker', async () => {
     inbox = [tapRow(1, { cat: 'food_drink' })];
     const result = await runCaptureInbox();
-    expect(result).toMatchObject({ filed: 1, held: [], hasMore: false });
+    expect(result).toMatchObject({ held: [], hasMore: false });
+    expect(result.filed).toEqual([
+      {
+        id: linkId(),
+        merchant: 'Invented Cafe',
+        amountCents: 1230,
+        date: '2026-12-13T00:00:00.000Z',
+        category: 'food_drink',
+      },
+    ]);
     const [row] = filed;
     expect(row!.id).toBe(linkId());
     expect(row!.date).toBe('2026-12-13T00:00:00.000Z');
@@ -226,7 +235,7 @@ describe('runCaptureInbox', () => {
       tapRow(2, { merchant: 'Elsewhere', amountCents: 400 }),
     ];
     const result = await runCaptureInbox();
-    expect(result.filed).toBe(1);
+    expect(result.filed).toHaveLength(1);
     // Nothing left that resembles it; it still waits for the owner.
     expect(result.held.map((entry) => entry.id)).toEqual([rowId(1)]);
     expect(inbox.map((row) => row.id)).toEqual([rowId(1)]);
@@ -299,13 +308,14 @@ describe('runCaptureInbox', () => {
   ])('files past %s', async (_name, existing) => {
     history = [existing];
     inbox = [tapRow(1)];
-    expect((await runCaptureInbox()).filed).toBe(1);
+    expect((await runCaptureInbox()).filed).toHaveLength(1);
   });
 
   it('applies the duplicate rules within one run', async () => {
     inbox = [tapRow(1), tapRow(2, { at: '2026-12-13T10:20:00+08:00' })];
     const result = await runCaptureInbox();
-    expect(result).toMatchObject({ filed: 1, newlyHeld: 1 });
+    expect(result.filed).toHaveLength(1);
+    expect(result.newlyHeld).toBe(1);
     expect(result.held[0]?.id).toBe(rowId(2));
   });
 
@@ -313,7 +323,7 @@ describe('runCaptureInbox', () => {
     inbox = [tapRow(1)];
     const results = await Promise.all([runCaptureInbox(), runCaptureInbox()]);
     expect(filed).toHaveLength(1);
-    expect(results[0]!.filed + results[1]!.filed).toBe(1);
+    expect(results.flatMap((result) => result.filed)).toHaveLength(1);
   });
 
   it('holds the second of a near pair when another run filed the first', async () => {
@@ -335,7 +345,7 @@ describe('runCaptureInbox', () => {
     inbox = [tapRow(1, {}, 'possible-duplicate'), tapRow(2)];
     mocks.expenses.mockRejectedValue(new Error('Expense read failed'));
     const result = await runCaptureInbox();
-    expect(result).toMatchObject({ failed: true, filed: 0 });
+    expect(result).toMatchObject({ failed: true, filed: [] });
     expect(result.held.map((entry) => entry.id)).toEqual([rowId(1)]);
     expect(changed()).toBe(0);
   });
@@ -347,7 +357,8 @@ describe('runCaptureInbox', () => {
       .mockImplementationOnce(real)
       .mockRejectedValueOnce(new Error('Capture service unavailable'));
     const result = await runCaptureInbox();
-    expect(result).toMatchObject({ filed: 1, failed: true });
+    expect(result.failed).toBe(true);
+    expect(result.filed).toHaveLength(1);
     expect(inbox.map((row) => row.id)).toEqual([rowId(2)]);
   });
 
@@ -355,14 +366,12 @@ describe('runCaptureInbox', () => {
     inbox = Array.from({ length: 51 }, (_, i) =>
       tapRow(i + 1, { merchant: `Shop ${i}`, amountCents: i + 1 })
     );
-    expect(await runCaptureInbox()).toMatchObject({
-      filed: 50,
-      hasMore: true,
-    });
-    expect(await runCaptureInbox()).toMatchObject({
-      filed: 1,
-      hasMore: false,
-    });
+    const first = await runCaptureInbox();
+    expect(first.hasMore).toBe(true);
+    expect(first.filed).toHaveLength(50);
+    const second = await runCaptureInbox();
+    expect(second.hasMore).toBe(false);
+    expect(second.filed).toHaveLength(1);
   });
 });
 
@@ -370,14 +379,25 @@ describe('addCaptureInboxEntry', () => {
   it('files a held duplicate under a distinct id', async () => {
     inbox = [tapRow(1, {}, 'possible-duplicate')];
     history = [saved({ id: linkId() })];
-    expect(await addCaptureInboxEntry(rowId(1))).toBe('filed');
+    const added = await addCaptureInboxEntry(rowId(1));
+    expect(added).toMatchObject({
+      status: 'filed',
+      entry: {
+        merchant: 'Invented Cafe',
+        amountCents: 1230,
+        category: 'other',
+      },
+    });
     expect(filed[0]!.id).not.toBe(linkId());
     expect(mocks.file.mock.calls[0]![3]).toEqual({ allowHeld: true });
   });
 
   it('files a foreign tap with the entered SGD amount', async () => {
     inbox = [tapRow(1, { cur: 'USD' }, 'needs-amount')];
-    expect(await addCaptureInboxEntry(rowId(1), '16.50')).toBe('filed');
+    expect(await addCaptureInboxEntry(rowId(1), '16.50')).toMatchObject({
+      status: 'filed',
+      entry: { amountCents: 1650 },
+    });
     expect(filed[0]!.id).toBe(linkId(1650));
     expect(decryptPayload(filed[0]!.amount, dek)).toBe('16.5');
     expect(JSON.parse(decryptPayload(filed[0]!.capture, dek)).sgd).toBe(false);
@@ -385,15 +405,21 @@ describe('addCaptureInboxEntry', () => {
 
   it('asks for the amount of a foreign tap', async () => {
     inbox = [tapRow(1, { cur: 'USD' }, 'needs-amount')];
-    expect(await addCaptureInboxEntry(rowId(1))).toBe('needs-amount');
-    expect(await addCaptureInboxEntry(rowId(1), '-1')).toBe('needs-amount');
+    expect(await addCaptureInboxEntry(rowId(1))).toEqual({
+      status: 'needs-amount',
+    });
+    expect(await addCaptureInboxEntry(rowId(1), '-1')).toEqual({
+      status: 'needs-amount',
+    });
     expect(filed).toEqual([]);
   });
 
   it('holds a foreign tap that duplicates a saved expense', async () => {
     inbox = [tapRow(1, { cur: 'USD' }, 'needs-amount')];
     history = [saved()];
-    expect(await addCaptureInboxEntry(rowId(1), '12.30')).toBe('duplicate');
+    expect(await addCaptureInboxEntry(rowId(1), '12.30')).toEqual({
+      status: 'duplicate',
+    });
     expect(inbox[0]!.held_reason).toBe('possible-duplicate');
     expect(filed).toEqual([]);
   });
@@ -401,13 +427,13 @@ describe('addCaptureInboxEntry', () => {
   it('reports a reset when the key check fails', async () => {
     inbox = [tapRow(1, {}, 'possible-duplicate')];
     publicKey = generateJournalKeyPair().publicKey.toString('base64');
-    expect(await addCaptureInboxEntry(rowId(1))).toBe('reset');
+    expect(await addCaptureInboxEntry(rowId(1))).toEqual({ status: 'reset' });
     expect(mocks.reset).toHaveBeenCalledWith(USER, publicKey);
     expect(filed).toEqual([]);
   });
 
   it('reports a row another tab removed', async () => {
-    expect(await addCaptureInboxEntry(rowId(9))).toBe('gone');
+    expect(await addCaptureInboxEntry(rowId(9))).toEqual({ status: 'gone' });
   });
 });
 

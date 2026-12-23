@@ -1,4 +1,4 @@
-import type { ExpenseData } from '../types';
+import type { ExpenseData, ExpenseType } from '../types';
 import { normalizeMerchant } from './merchant-category';
 
 export type CaptureHeldReason =
@@ -16,6 +16,15 @@ export interface CaptureHeldEntry {
     currency: string;
     at: string;
   };
+}
+
+/** A tap saved as an expense in this session; `amountCents` is SGD. */
+export interface CaptureFiledEntry {
+  id: string;
+  merchant: string;
+  amountCents: number;
+  date: string;
+  category: ExpenseType;
 }
 
 const RECAPTURE_WINDOW_MS = 10 * 60_000;
