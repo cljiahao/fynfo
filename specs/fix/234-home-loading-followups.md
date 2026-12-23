@@ -2,12 +2,12 @@
 id: 234
 slug: home-loading-followups
 area: fix
-status: approved
+status: shipped
 author: Claude (Sonnet 5.6)
 created: 2026-12-23
 approved: 2026-12-23
-shipped:
-impl_pr:
+shipped: 2026-12-23
+impl_pr: direct to main, dfcd8ad
 supersedes:
 constitution_satisfies:
   - '§2.1'
