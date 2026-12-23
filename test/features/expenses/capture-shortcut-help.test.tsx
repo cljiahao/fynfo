@@ -49,6 +49,18 @@ describe('CaptureShortcutHelp copy', () => {
     expect(container.querySelector('ol')?.children).toHaveLength(7);
   });
 
+  it('lists the steps in the order Shortcuts runs them', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    const text = container.textContent ?? '';
+    const positions = [
+      'Use Model',
+      'Get Contents of URL',
+      'Get Dictionary Value',
+    ].map((step) => text.indexOf(step));
+    expect(positions[0]).toBeGreaterThan(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
   it('never shows a real key', () => {
     const { container } = render(<CaptureShortcutHelp installUrl="" />);
     expect(container.innerHTML).not.toMatch(/fynfo_cap_/);

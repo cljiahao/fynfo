@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  countPendingCaptures,
   createCaptureKeyAction,
   listCaptureKeys,
   revokeCaptureKeyAction,
@@ -9,6 +10,16 @@ import {
 import type { RevokeCaptureKeyInput } from '../schemas/capture-keys-schemas';
 
 const CAPTURE_KEYS_KEY = ['capture-keys'] as const;
+const PENDING_COUNT_KEY = ['capture-pending-count'] as const;
+
+export function usePendingCaptureCount() {
+  return useQuery({
+    queryKey: PENDING_COUNT_KEY,
+    queryFn: () => countPendingCaptures(),
+    // Taps arrive from outside this session, so a cached count goes stale unseen.
+    staleTime: 0,
+  });
+}
 
 export function useCaptureKeys() {
   return useQuery({
@@ -33,6 +44,9 @@ export function useRevokeCaptureKey() {
   return useMutation({
     mutationFn: (input: RevokeCaptureKeyInput) => revokeCaptureKeyAction(input),
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: CAPTURE_KEYS_KEY }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: CAPTURE_KEYS_KEY }),
+        queryClient.invalidateQueries({ queryKey: PENDING_COUNT_KEY }),
+      ]),
   });
 }

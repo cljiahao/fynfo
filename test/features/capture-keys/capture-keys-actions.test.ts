@@ -1,4 +1,5 @@
 import {
+  countPendingCaptures,
   createCaptureKeyAction,
   listCaptureKeys,
   revokeCaptureKeyAction,
@@ -188,6 +189,28 @@ describe('create', () => {
     });
   });
 
+  it.each([
+    ['throws', () => Promise.reject(new Error('db detail'))],
+    ['is stale', () => Promise.resolve({ status: 'stale' })],
+  ])(
+    'still reports the reset when the key create %s',
+    async (_name, create) => {
+      h.keypair = {
+        public_key: generateJournalKeyPair().publicKey.toString('base64'),
+        wrapped_private_key: wrapCapturePrivateKey(
+          generateJournalKeyPair().privateKey,
+          DEK,
+          USER
+        ),
+      };
+      h.rpc.createCaptureKey.mockImplementation(create);
+      await expect(createCaptureKeyAction()).resolves.toMatchObject({
+        ok: false,
+        reset: true,
+      });
+    }
+  );
+
   it('refuses a third active key', async () => {
     h.rpc.createCaptureKey.mockResolvedValue({ status: 'limit' });
     await expect(createCaptureKeyAction()).resolves.toMatchObject({
@@ -215,14 +238,25 @@ describe('revoke', () => {
     );
   });
 
+  it('retries a failed discard once', async () => {
+    h.rpc.discardCapturesByKey.mockRejectedValueOnce(new Error('db detail'));
+    await expect(
+      revokeCaptureKeyAction({ keyId: KEY_ID, discardPending: true })
+    ).resolves.toEqual({ ok: true, discarded: 3 });
+    expect(h.rpc.discardCapturesByKey).toHaveBeenCalledTimes(2);
+  });
+
   it('says the key is revoked when only the discard fails', async () => {
     h.rpc.discardCapturesByKey.mockRejectedValue(new Error('db detail'));
     await expect(
       revokeCaptureKeyAction({ keyId: KEY_ID, discardPending: true })
     ).resolves.toEqual({
       ok: false,
-      message: 'Key revoked, but its unfiled taps could not be removed.',
+      message: expect.stringMatching(
+        /filed at your next unlock; remove them in Spending/
+      ),
     });
+    expect(h.rpc.discardCapturesByKey).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a malformed id', async () => {
@@ -230,5 +264,17 @@ describe('revoke', () => {
       revokeCaptureKeyAction({ keyId: 'x', discardPending: false })
     ).resolves.toMatchObject({ ok: false });
     expectNoMutation();
+  });
+});
+
+describe('pending count', () => {
+  it('counts only the rows, and only for this user', async () => {
+    const eq = vi.fn().mockResolvedValue({ count: 4, error: null });
+    const select = vi.fn(() => ({ eq }));
+    h.from.mockReturnValue({ select });
+    await expect(countPendingCaptures()).resolves.toBe(4);
+    expect(h.from).toHaveBeenCalledWith('expense_capture_inbox');
+    expect(select).toHaveBeenCalledWith('id', { count: 'exact', head: true });
+    expect(eq).toHaveBeenCalledWith('user_id', USER);
   });
 });

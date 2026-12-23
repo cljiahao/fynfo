@@ -1,5 +1,6 @@
 'use client';
 
+import { usePendingCaptureCount } from '@/features/capture-keys';
 import { useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ export function ExportDataCard() {
   const { exportData, isExporting } = useExportData();
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const { data: pendingTaps = 0 } = usePendingCaptureCount();
 
   return (
     <Card>
@@ -31,8 +33,7 @@ export function ExportDataCard() {
         <CardDescription>
           Download your personal records as an encrypted backup file. You choose
           the passphrase; if you lose it, the backup cannot be read and Fynfo
-          cannot recover it. Household data is not included, and neither are
-          capture keys or unfiled Apple Pay taps.
+          cannot recover it. Household data is not included.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -40,6 +41,14 @@ export function ExportDataCard() {
           Do not edit records while exporting; changes made mid-export may
           appear inconsistently in the file.
         </p>
+        {pendingTaps > 0 && (
+          <p role="status" className="text-sm font-medium">
+            {pendingTaps === 1
+              ? '1 unfiled Apple Pay tap is'
+              : `${pendingTaps} unfiled Apple Pay taps are`}{' '}
+            not included in a backup. Capture keys are not exported either.
+          </p>
+        )}
         <Button
           onClick={() => setDialogOpen(true)}
           disabled={hidden || isExporting}

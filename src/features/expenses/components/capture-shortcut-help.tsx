@@ -1,4 +1,4 @@
-import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { API_ROUTES, PAGE_ROUTES } from '@/lib/constants/routes';
 import Link from 'next/link';
 import { CAPTURE_SHORTCUT_INSTALL_URL } from '../constants';
 import { CAPTURE_SHORTCUT_PROMPT, isCaptureInstallUrl } from '../lib/capture';
@@ -46,25 +46,26 @@ export function CaptureShortcutHelp({
           Select the cards to include and choose Run Immediately.
         </li>
         <li>
+          Optional: add the Use Model action (on-device) with this prompt,
+          inserting the Transaction&apos;s Merchant variable where{' '}
+          {'{Merchant}'} is. Output: text.
+          <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
+            {CAPTURE_SHORTCUT_PROMPT}
+          </pre>
+        </li>
+        <li>
           Add Get Contents of URL with{' '}
           <code className="break-all">
-            {'https://<your Fynfo address>'}/api/capture
+            {'https://<your Fynfo address>'}
+            {API_ROUTES.CAPTURE}
           </code>
           . Method POST. Header <code>Authorization</code> ={' '}
           <code>{'Bearer <your capture key>'}</code>.
         </li>
         <li>
           Request Body JSON with three Text fields: <code>amt</code> = Amount,{' '}
-          <code>cur</code> = Currency, <code>merchant</code> = Merchant.
-        </li>
-        <li>
-          Optional: add the Use Model action (on-device) with this prompt,
-          inserting the Transaction&apos;s Merchant variable where{' '}
-          {'{Merchant}'} is, and send its text as a fourth field{' '}
-          <code>cat</code>.
-          <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
-            {CAPTURE_SHORTCUT_PROMPT}
-          </pre>
+          <code>cur</code> = Currency, <code>merchant</code> = Merchant. If you
+          added Use Model, add a fourth field <code>cat</code> with its text.
         </li>
         <li>
           Add Get Dictionary Value for the key <code>result</code> from Contents
