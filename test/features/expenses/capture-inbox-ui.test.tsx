@@ -196,6 +196,18 @@ describe('CaptureInbox', () => {
     expect(screen.getByText('Shop a')).toBeTruthy();
   });
 
+  it('warns and clears held taps when Add finds capture was reset', async () => {
+    actions.run.mockResolvedValue(result({ held: [held('a'), held('b')] }));
+    actions.add.mockResolvedValue('reset');
+    render(tree(false));
+    await wait();
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]!);
+    });
+    expect(screen.getByRole('alert').textContent).toContain('was reset');
+    expect(screen.queryByText('Shop b')).toBeNull();
+  });
+
   it('warns after capture was reset', async () => {
     actions.run.mockResolvedValue(result({ reset: true }));
     render(tree(false));

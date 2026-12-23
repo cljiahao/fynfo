@@ -316,6 +316,30 @@ describe('runCaptureInbox', () => {
     expect(results[0]!.filed + results[1]!.filed).toBe(1);
   });
 
+  it('holds the second of a near pair when another run filed the first', async () => {
+    inbox = [tapRow(1), tapRow(2, { at: '2026-12-13T10:20:00+08:00' })];
+    const hold = mocks.hold.getMockImplementation()!;
+    // A slow hold lets the second run reach the later tap before the first marks it.
+    mocks.hold.mockImplementation(async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return hold(...args);
+    });
+    await Promise.all([runCaptureInbox(), runCaptureInbox()]);
+    expect(filed).toHaveLength(1);
+    expect(inbox).toMatchObject([
+      { id: rowId(2), held_reason: 'possible-duplicate' },
+    ]);
+  });
+
+  it('keeps the held rows when history cannot be read', async () => {
+    inbox = [tapRow(1, {}, 'possible-duplicate'), tapRow(2)];
+    mocks.expenses.mockRejectedValue(new Error('Expense read failed'));
+    const result = await runCaptureInbox();
+    expect(result).toMatchObject({ failed: true, filed: 0 });
+    expect(result.held.map((entry) => entry.id)).toEqual([rowId(1)]);
+    expect(changed()).toBe(0);
+  });
+
   it('reports what was filed when a later row fails', async () => {
     inbox = [tapRow(1), tapRow(2, { merchant: 'Elsewhere', amountCents: 4 })];
     const real = mocks.file.getMockImplementation()!;
@@ -371,6 +395,14 @@ describe('addCaptureInboxEntry', () => {
     history = [saved()];
     expect(await addCaptureInboxEntry(rowId(1), '12.30')).toBe('duplicate');
     expect(inbox[0]!.held_reason).toBe('possible-duplicate');
+    expect(filed).toEqual([]);
+  });
+
+  it('reports a reset when the key check fails', async () => {
+    inbox = [tapRow(1, {}, 'possible-duplicate')];
+    publicKey = generateJournalKeyPair().publicKey.toString('base64');
+    expect(await addCaptureInboxEntry(rowId(1))).toBe('reset');
+    expect(mocks.reset).toHaveBeenCalledWith(USER, publicKey);
     expect(filed).toEqual([]);
   });
 

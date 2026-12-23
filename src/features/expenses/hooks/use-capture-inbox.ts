@@ -143,6 +143,12 @@ export function useCaptureInbox() {
   const add = (id: string, sgdAmount?: string) =>
     act(id, async () => {
       const outcome = await addCaptureInboxEntry(id, sgdAmount);
+      if (outcome === 'reset') {
+        // The server deleted the whole inbox with the keys.
+        setHeld([]);
+        setWasReset(true);
+        return;
+      }
       if (outcome === 'filed') refreshExpenses();
       if (outcome === 'filed' || outcome === 'gone') remove(id);
       else if (outcome === 'duplicate') {

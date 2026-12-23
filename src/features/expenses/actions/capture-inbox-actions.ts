@@ -49,6 +49,7 @@ export type CaptureAddOutcome =
   | 'filed'
   | 'duplicate'
   | 'gone'
+  | 'reset'
   | 'needs-amount'
   | 'unreadable';
 
@@ -208,7 +209,6 @@ export async function runCaptureInbox(): Promise<CaptureInboxResult> {
   if (pending.length === 0) return { ...idle, held };
 
   await checkVaultDek(supabase, userId, dek);
-  const history = [...(await getExpenses())];
   let filed = 0;
   let newlyHeld = 0;
   let failed = false;
@@ -224,6 +224,7 @@ export async function runCaptureInbox(): Promise<CaptureInboxResult> {
   };
 
   try {
+    const history = [...(await getExpenses())];
     for (const row of pending.slice(0, BATCH_SIZE)) {
       const payload = readPayload(keypair.privateKey, row.sealed);
       if (!payload) {
@@ -253,6 +254,9 @@ export async function runCaptureInbox(): Promise<CaptureInboxResult> {
         // The RPC already marked the row held.
         newlyHeld += 1;
         held.push(heldEntry(row.id, 'possible-duplicate', payload));
+      } else if (outcome === 'gone') {
+        // Another run probably filed it, so later near matches must still be held.
+        history.push(saved);
       }
     }
   } catch {
@@ -283,6 +287,7 @@ export async function addCaptureInboxEntry(
   const { userId, dek, supabase } = await requireActionContext();
   await checkVaultDek(supabase, userId, dek);
   const keypair = await checkCaptureKeypair(supabase, userId, dek);
+  if (keypair.status === 'reset') return 'reset';
   if (keypair.status !== 'ok') return 'gone';
 
   const [row] = await readInbox(supabase, userId, rowId);
