@@ -111,7 +111,7 @@ Layout shift: 0.0016 after the PIN (run 1), 0.0027 before any input (runs 2 and 
 
 The first publisher action started 0.35s, 0.37s and 0.38s after Home. The last action end did not meet the earlier 4.0s target in any run; the open question below replaced it.
 
-Not checked: 375px, the owner's visual check, household member, no-household and locked households, sign-out and rejected PIN, any "before" baseline.
+Not checked: 375px (the owner's by-eye check on his phone and PC was "Yes, both steady", 2026-12-24; not a measurement), household member, no-household and locked households, sign-out and rejected PIN, any "before" baseline.
 
 ## Constitution check
 

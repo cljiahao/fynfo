@@ -149,10 +149,10 @@ No migration, no dependency, no encryption change. Vault unlock flow touched (F2
 - [x] T1-T5 added or kept as above; the new regression tests fail on `main`
 - [x] `loading.tsx` has one `h-12` block after the glance grid and the `PageHeader` layout
 - [x] Specs 225, 226, 229, 230 carry the bookkeeping in F5
-- [ ] Manual (owner): no visible jump from route skeleton to Home at 375px and desktop
+- [x] Manual (owner): no visible jump from route skeleton to Home at 375px and desktop
 - [ ] Spec hash matches at impl PR time
 
-Prod recapture, 2026-12-23 and 2026-12-24 (`834c8de`, desktop; record in spec 231): layout shift 0.0016 to 0.0027. The manual item stays unticked (owner-pending): the owner's visual check and 375px were not done.
+Prod recapture, 2026-12-23 and 2026-12-24 (`834c8de`, desktop; record in spec 231): layout shift 0.0016 to 0.0027. Manual item, 2026-12-24: the owner was asked "Does Home stay still while loading on your phone and PC?" (prod) and answered "Yes, both steady". That was a by-eye check on his phone and PC only. No 375px measurement was made and the phone's width is not known, so no layout shift figure is claimed for 375px.
 
 Implementation notes, 2026-12-23:
 
