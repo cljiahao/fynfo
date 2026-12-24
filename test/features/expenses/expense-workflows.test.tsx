@@ -16,6 +16,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -98,7 +99,7 @@ describe('expense table real cache workflows', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     resolve([]);
     expect(await screen.findByText('No expenses yet')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Add Row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     expect(screen.queryByText('No expenses yet')).not.toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('Cancel edit'));
     expect(screen.getByText('No expenses yet')).toBeInTheDocument();
@@ -108,29 +109,40 @@ describe('expense table real cache workflows', () => {
     mount(<ExpenseTable />);
     await screen.findByDisplayValue('Cafe');
     await userEvent.type(
-      screen.getByPlaceholderText(/Search item/),
+      screen.getByRole('textbox', { name: 'Search expenses' }),
       'shopping'
     );
     expect(screen.getByDisplayValue('Store')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('Cafe')).not.toBeInTheDocument();
-    await userEvent.clear(screen.getByPlaceholderText(/Search item/));
-    fireEvent.click(screen.getByRole('columnheader', { name: 'Amount' }));
+    await userEvent.clear(
+      screen.getByRole('textbox', { name: 'Search expenses' })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Amount' }));
     expect(
       screen
         .getAllByPlaceholderText('Brand')
         .map((e) => (e as HTMLInputElement).value)
     ).toEqual(['Store', 'Cafe']);
-    fireEvent.click(screen.getByRole('columnheader', { name: 'Amount' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Amount' }));
     expect(
       screen
         .getAllByPlaceholderText('Brand')
         .map((e) => (e as HTMLInputElement).value)
     ).toEqual(['Cafe', 'Store']);
-    await userEvent.click(screen.getAllByRole('combobox')[1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('combobox', {
+        name: 'Split',
+      })
+    );
     await userEvent.click(screen.getByRole('option', { name: 'Shared' }));
+    await userEvent.keyboard('{Escape}');
     expect(screen.getByDisplayValue('Cafe')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('Store')).not.toBeInTheDocument();
-    await userEvent.type(screen.getByPlaceholderText(/Search item/), 'absent');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Search expenses' }),
+      'absent'
+    );
     expect(
       screen.getByText('No expenses match your filters.')
     ).toBeInTheDocument();
@@ -139,7 +151,7 @@ describe('expense table real cache workflows', () => {
     actions.getExpenses.mockResolvedValue([]);
     const client = mount(<ExpenseTable />);
     await screen.findByText('No expenses yet');
-    await userEvent.click(screen.getByRole('button', { name: 'Add Row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     await userEvent.type(screen.getByPlaceholderText('Brand'), 'Dinner');
     fireEvent.change(screen.getByRole('spinbutton'), {
       target: { value: '40' },
