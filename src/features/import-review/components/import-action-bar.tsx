@@ -75,18 +75,12 @@ export function ImportActionBar({
     status =
       'A selected row cannot be saved yet. Fix the details marked on it, or deselect it.';
     action = { label: 'Fix selected rows', run: () => {}, disabled: true };
-  } else if (save.pendingCount > 0) {
-    const need = save.pendingCount === 1 ? 'needs' : 'need';
-    status = !save.recheck
-      ? 'Not checked for duplicates yet.'
-      : save.awaitingAmend === save.pendingCount
-        ? `Edit the ${plural(save.awaitingAmend, 'row')} you marked for editing, then recheck.`
-        : `${plural(save.pendingCount, 'row')} ${need} a recheck.`;
+  } else if (save.awaitingAmend > 0) {
+    status = `Edit the ${plural(save.awaitingAmend, 'row')} you marked for editing before saving.`;
     action = {
-      label: save.recheck
-        ? `Recheck ${plural(save.pendingCount, 'row')}`
-        : `Check ${save.pendingCount} for duplicates`,
-      run: () => void save.compare(),
+      label: `Save ${plural(selected, 'expense')}`,
+      run: () => {},
+      disabled: true,
     };
   } else {
     status = save.duplicateCount
@@ -132,11 +126,21 @@ export function ImportActionBar({
             </Button>
           </PopoverTrigger>
           <PopoverContent className="text-sm">
-            Select purchases, check them for duplicates, then save. Repayments
-            are hidden here. Refunds can be reviewed but are not added as
-            expenses. Larger selections are saved in automatic groups.
+            Purchases are checked for duplicates automatically. Repayments are
+            hidden here. Refunds can be reviewed but are not added as expenses.
+            Larger selections are saved in automatic groups.
           </PopoverContent>
         </Popover>
+        {save.checkState === 'failed' && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={hidden || save.busy}
+            onClick={() => void save.compare()}
+          >
+            Retry duplicate check
+          </Button>
+        )}
         {selected > 0 && (
           <Button
             type="button"

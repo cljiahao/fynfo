@@ -134,7 +134,7 @@ describe('getRowReadiness', () => {
     expect(readiness({ row }).status).toBe('ready');
   });
 
-  it('needs him when two rules disagree, even with a hand-set category', () => {
+  it('lets a hand-set category settle two rules that disagree', () => {
     const rule: MerchantMatch = {
       status: 'conflict',
       tier: 'exact',
@@ -144,7 +144,15 @@ describe('getRowReadiness', () => {
       category: 'shopping',
       manualMerchant: { description: false, category: true },
     });
-    expect(readiness({ row, rule })).toMatchObject(needs('rule-conflict'));
+    expect(readiness({ row, rule })).toEqual({
+      status: 'ready',
+      category: row.category,
+    });
+  });
+
+  it('passes a scanned line the owner has compared', () => {
+    const row = line({ confidence: 40 });
+    expect(readiness({ row, confirmed: true }).status).toBe('ready');
   });
 
   it('needs him for a new merchant or mixed categories', () => {

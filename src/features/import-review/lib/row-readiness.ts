@@ -42,6 +42,7 @@ export function getRowReadiness({
   rule,
   history,
   reconciliation,
+  confirmed = false,
 }: {
   row: StatementCandidate;
   period: StatementPeriod;
@@ -49,6 +50,8 @@ export function getRowReadiness({
   rule: MerchantMatch;
   history: CategoryHistoryResult;
   reconciliation: StatementReconciliation;
+  /** The owner compared this scanned line with the statement image. */
+  confirmed?: boolean;
 }): RowReadiness {
   if (row.classification !== 'expense' || row.sourceCredit || row.isSummary)
     return needsYou('not-purchase');
@@ -69,11 +72,13 @@ export function getRowReadiness({
       categoryOnly: false,
       suggestedCategory: null,
     };
-  if (!isScanVerified(row, reconciliation)) return needsYou('scanned');
+  if (!confirmed && !isScanVerified(row, reconciliation))
+    return needsYou('scanned');
   if (duplicate) return needsYou('duplicate');
-  if (rule.status === 'conflict') return needsYou('rule-conflict');
+  // A hand-set category is the owner's answer to two rules that disagree.
   if (row.manualMerchant.category)
     return { status: 'ready', category: row.category as ExpenseType };
+  if (rule.status === 'conflict') return needsYou('rule-conflict');
   if (rule.status === 'suggestion' && rule.suggestion.category !== null)
     return { status: 'ready', category: rule.suggestion.category };
   if (history.status === 'known')

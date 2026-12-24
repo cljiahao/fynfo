@@ -56,12 +56,10 @@ import {
   STATEMENT_LIMITS,
   STATEMENT_ROWS_PER_PAGE,
 } from '../constants';
-import { useStatementSave } from '../hooks/use-statement-save';
+import { useImportReadiness } from '../hooks/use-import-readiness';
 import { transferPairHints } from '../lib/import-selection';
 import type { LocalStatementPdf } from '../lib/local-pdf';
-import { applyRulesToStatement } from '../lib/merchant-rules';
 import { detectStatementBank } from '../lib/statement-bank-detect';
-import { reconcileStatement } from '../lib/statement-guards';
 import {
   getStatementReview,
   parseStatementLines,
@@ -188,14 +186,14 @@ function StatementReviewBody({
   const [ruleDraft, setRuleDraft] = useState<MerchantRule | null>(null);
   // Rows stay empty until a bank resolves, so the fallback is never saved.
   const bank = resolvedBank ?? 'uob';
-  const save = useStatementSave(rows, bank, { from, to });
-  useEffect(() => {
-    if (hidden || !canReveal() || save.busy || merchant.stage !== 'ready')
-      return;
-    const next = applyRulesToStatement(rows, bank, merchant.rules, save.locked);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- audit 152 §Phase 3 lint suppressions: intentional sync with the privacy or rulebook signal
-    if (next !== rows) setRows(next);
-  }, [rows, bank, merchant.rules, merchant.stage, hidden, canReveal, save]);
+  const save = useImportReadiness({
+    rows,
+    setRows,
+    bank,
+    period: { from, to },
+    totalBlocks,
+    rulebook: merchant,
+  });
 
   function allowDiscard() {
     if (!save.allowDiscard()) return false;
@@ -698,7 +696,7 @@ function StatementReviewBody({
     currentRowPage * STATEMENT_ROWS_PER_PAGE,
     (currentRowPage + 1) * STATEMENT_ROWS_PER_PAGE
   );
-  const reconciliation = reconcileStatement(rows, totalBlocks);
+  const reconciliation = save.totalCheck;
   const selectAllBlocked =
     reconciliation.scanned && reconciliation.status === 'mismatch';
   const eligibleRows = filteredRows.filter(
