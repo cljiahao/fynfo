@@ -16,6 +16,7 @@ const nav = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
 }));
+const load = vi.hoisted(() => ({ isError: false }));
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.query),
@@ -25,7 +26,7 @@ vi.mock('@/features/expenses', () => ({
   useExpenses: () => ({
     data: [],
     isLoading: false,
-    isError: false,
+    isError: load.isError,
     refetch: vi.fn(),
   }),
   buildPersonGroups: () => [{}],
@@ -59,6 +60,7 @@ vi.mock('@/features/review', () => ({ ReviewMonthSheet: () => null }));
 
 afterEach(() => {
   cleanup();
+  load.isError = false;
   nav.push.mockClear();
   nav.replace.mockClear();
 });
@@ -110,6 +112,26 @@ describe('spending page', () => {
     const sheet = screen.getByRole('dialog', { name: 'Apple Pay setup' });
     expect(sheet).toHaveTextContent('capture-keys');
     expect(sheet).toHaveTextContent('apple-pay-setup');
+  });
+
+  it('keeps the sheet mounted when expenses fail to load', () => {
+    nav.query = 'setup=apple-pay';
+    const { rerender } = render(<SpendingPage />);
+    const sheet = screen.getByRole('dialog', { name: 'Apple Pay setup' });
+    load.isError = true;
+    rerender(<SpendingPage />);
+    expect(screen.queryByText('expense-chart')).toBeNull();
+    expect(sheet).toBeInTheDocument();
+  });
+
+  it('returns focus to Add expense when the sheet closes', async () => {
+    nav.query = 'setup=apple-pay';
+    const { rerender } = render(<SpendingPage />);
+    nav.query = '';
+    rerender(<SpendingPage />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Add expense/ })).toHaveFocus()
+    );
   });
 
   it('does not push another history entry for the mode already open', async () => {

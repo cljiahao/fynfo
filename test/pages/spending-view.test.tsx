@@ -29,9 +29,16 @@ vi.mock('@/features/expenses', () => ({
   CaptureQueueBanner: () => <p>banner</p>,
   ExpenseEntry: ({
     renderViews,
+    onAddChange,
   }: {
     renderViews: (transactions: ReactNode) => ReactNode;
-  }) => <>{renderViews(<p>table</p>)}</>,
+    onAddChange: (next: null) => void;
+  }) => (
+    <>
+      <button onClick={() => onAddChange(null)}>close-add</button>
+      {renderViews(<p>table</p>)}
+    </>
+  ),
 }));
 vi.mock('@/features/merchant-rules', () => ({
   MerchantRulesPanel: () => <p>rules panel</p>,
@@ -104,6 +111,35 @@ describe('SpendingView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Transactions' }));
     expect(nav.replace).toHaveBeenCalledWith(
       '/dashboard/spending?view=transactions&setup=apple-pay',
+      { scroll: false }
+    );
+  });
+
+  it('keeps setup when the add panel opens or closes', async () => {
+    nav.params = new URLSearchParams('setup=apple-pay');
+    const { rerender } = render(<SpendingView />);
+    await userEvent.click(screen.getByRole('button', { name: /Add expense/ }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Manual' })
+    );
+    expect(nav.push).toHaveBeenCalledWith(
+      '/dashboard/spending?add=manual&setup=apple-pay'
+    );
+    nav.params = new URLSearchParams('add=manual&setup=apple-pay');
+    rerender(<SpendingView />);
+    await userEvent.click(screen.getByRole('button', { name: 'close-add' }));
+    expect(nav.replace).toHaveBeenCalledWith(
+      '/dashboard/spending?setup=apple-pay',
+      { scroll: false }
+    );
+  });
+
+  it('keeps setup when the monthly review opens', async () => {
+    nav.params = new URLSearchParams('setup=apple-pay');
+    render(<SpendingView />);
+    await userEvent.click(screen.getByRole('button', { name: 'Review month' }));
+    expect(nav.replace).toHaveBeenCalledWith(
+      '/dashboard/spending?review=1&setup=apple-pay',
       { scroll: false }
     );
   });

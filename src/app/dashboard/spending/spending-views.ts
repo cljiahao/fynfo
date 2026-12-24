@@ -1,5 +1,9 @@
 import type { ExpenseAddMode } from '@/features/expenses';
-import { PAGE_ROUTES } from '@/lib/constants/routes';
+import {
+  PAGE_ROUTES,
+  SPENDING_SETUP_APPLE_PAY,
+  SPENDING_SETUP_PARAM,
+} from '@/lib/constants/routes';
 
 export const SPENDING_ADD_MANUAL = 'manual';
 export const SPENDING_ADD_IMPORT = 'import';
@@ -9,8 +13,7 @@ export type SpendingView = (typeof SPENDING_VIEWS)[number];
 export const DEFAULT_SPENDING_VIEW: SpendingView = 'overview';
 
 export const SPENDING_REVIEW_PARAM = 'review';
-export const SPENDING_SETUP_PARAM = 'setup';
-export const SPENDING_SETUP_APPLE_PAY = 'apple-pay';
+export const ADD_EXPENSE_BUTTON_ID = 'add-expense';
 export type SpendingSetup = typeof SPENDING_SETUP_APPLE_PAY;
 
 export function parseSpendingSetup(

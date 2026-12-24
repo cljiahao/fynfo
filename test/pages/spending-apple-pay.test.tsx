@@ -63,7 +63,6 @@ const sheet = () => screen.queryByRole('dialog', { name: 'Apple Pay setup' });
 
 async function tryToDismiss(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard('{Escape}');
-  await user.click(screen.getByRole('button', { name: 'Close' }));
   await user.click(
     document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]')!
   );
@@ -95,10 +94,12 @@ describe('Apple Pay setup sheet', () => {
     renderSheet();
     await user.click(await screen.findByRole('button', { name: 'Create key' }));
     await screen.findByTestId('capture-key-secret');
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
     await tryToDismiss(user);
     expect(nav.replace).not.toHaveBeenCalled();
     expect(screen.getByTestId('capture-key-secret')).toHaveTextContent(SECRET);
     await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(nav.replace).toHaveBeenCalledWith('/dashboard/spending', {
       scroll: false,

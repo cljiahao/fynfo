@@ -32,6 +32,9 @@ export function useCreateCaptureKey() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => createCaptureKeyAction(),
+    // Offline must fail rather than pause: a pending request keeps the setup
+    // sheet from closing.
+    networkMode: 'always',
     // The result carries the secret, which must not linger in the mutation cache.
     gcTime: 0,
     onSettled: () =>

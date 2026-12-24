@@ -1,8 +1,8 @@
 import {
-  SPENDING_SETUP_APPLE_PAY,
-  spendingHref,
-} from '@/app/dashboard/spending/spending-views';
-import { API_ROUTES, PAGE_ROUTES } from '@/lib/constants/routes';
+  API_ROUTES,
+  APPLE_PAY_SETUP_HREF,
+  PAGE_ROUTES,
+} from '@/lib/constants/routes';
 import Link from 'next/link';
 import { CAPTURE_SHORTCUT_INSTALL_URL } from '../constants';
 import { CAPTURE_SHORTCUT_PROMPT, isCaptureInstallUrl } from '../lib/capture';
@@ -49,7 +49,7 @@ export function CaptureShortcutHelp({
             <>
               Create a key in{' '}
               <Link
-                href={spendingHref({ setup: SPENDING_SETUP_APPLE_PAY })}
+                href={APPLE_PAY_SETUP_HREF}
                 className="text-primary underline underline-offset-4"
               >
                 Apple Pay setup

@@ -89,6 +89,8 @@ Origin: owner, 2026-12-24. Apple Pay capture appears on both Spending and Settin
 - The menu item is always there, also when a key exists, because it is also how a lost phone's key is revoked. Its label becomes `Apple Pay setup`. Existing keys and Revoke show at the top of the sheet, under the intro sentence and above the steps.
 - Links that pointed to Settings point to the sheet: `capture-shortcut-help.tsx` (on the capture confirm page) and the "capture was reset" banner in `capture-inbox.tsx`. The `Capture key` link in `apple-pay-setup.tsx` goes. Inside the sheet the key step says to use the key card above.
 - No change to keys, `/api/capture` or the inbox logic.
+- Accepted limit: Back to another route, reload and tab close can still lose a key that was not copied.
+- Also touched: `src/lib/constants/routes.ts` (setup param and href) and `src/features/capture-keys/hooks/use-capture-keys.ts` (creating a key fails when offline).
 
 ### Replaces
 

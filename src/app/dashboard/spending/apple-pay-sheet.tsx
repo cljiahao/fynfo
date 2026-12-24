@@ -11,14 +11,15 @@ import {
 } from '@/components/ui/sheet';
 import { CaptureKeysManager } from '@/features/capture-keys';
 import { ApplePaySetup } from '@/features/expenses';
+import { SPENDING_SETUP_PARAM } from '@/lib/constants/routes';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import {
+  ADD_EXPENSE_BUTTON_ID,
   parseSpendingAdd,
   parseSpendingSetup,
   parseSpendingView,
   SPENDING_REVIEW_PARAM,
-  SPENDING_SETUP_PARAM,
   spendingHref,
 } from './spending-views';
 
@@ -40,10 +41,22 @@ export function ApplePaySheet() {
     );
   };
 
+  // The sheet opens from a menu item that no longer exists when it closes.
+  const restoreFocus = (event: Event) => {
+    const button = document.getElementById(ADD_EXPENSE_BUTTON_ID);
+    if (!button) return;
+    event.preventDefault();
+    button.focus();
+  };
+
   return (
     // Browser Back drops the URL param, so a held secret keeps the sheet open.
     <Sheet open={setup !== null || secretHeld} onOpenChange={changeOpen}>
-      <SheetContent className="w-full overflow-y-auto p-4 sm:max-w-2xl">
+      <SheetContent
+        className="w-full overflow-y-auto p-4 sm:max-w-2xl"
+        showCloseButton={!secretHeld}
+        onCloseAutoFocus={restoreFocus}
+      >
         <SheetHeader>
           <SheetTitle>Apple Pay setup</SheetTitle>
           <SheetDescription>

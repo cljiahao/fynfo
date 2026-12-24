@@ -20,17 +20,20 @@ import {
 } from '@/features/expenses';
 import { MerchantRulesPanel } from '@/features/merchant-rules';
 import { ReviewMonthSheet } from '@/features/review';
+import {
+  SPENDING_SETUP_APPLE_PAY,
+  SPENDING_SETUP_PARAM,
+} from '@/lib/constants/routes';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ClipboardCheck, Plus } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ExpensesSkeleton } from '../expenses/expenses-skeleton';
 import {
+  ADD_EXPENSE_BUTTON_ID,
   parseSpendingAdd,
   parseSpendingSetup,
   parseSpendingView,
   SPENDING_REVIEW_PARAM,
-  SPENDING_SETUP_APPLE_PAY,
-  SPENDING_SETUP_PARAM,
   spendingHref,
   type SpendingView as SpendingViewId,
 } from './spending-views';
@@ -70,7 +73,7 @@ export function SpendingView() {
         action={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button>
+              <Button id={ADD_EXPENSE_BUTTON_ID}>
                 <Plus className="mr-2 size-4" />
                 Add expense
                 <ChevronDown className="ml-2 size-4" />

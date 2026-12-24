@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { CaptureKeysManager } from '@/features/capture-keys';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -33,7 +37,10 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ ok: true, discarded: 1 });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  onlineManager.setOnline(true);
+});
 
 function renderManager(
   onSecretHeldChange?: (held: boolean) => void,
@@ -88,6 +95,19 @@ it('holds while the request runs and releases when it fails', async () => {
   settle({ ok: false, message: 'Nope', reset: false });
   await screen.findByText('Nope');
   await waitFor(() => expect(held).toHaveBeenLastCalledWith(false));
+});
+
+it('fails and releases the hold instead of waiting while offline', async () => {
+  actions.createCaptureKeyAction.mockRejectedValue(new Error('offline'));
+  const held = vi.fn();
+  renderManager(held);
+  const create = await screen.findByRole('button', { name: 'Create key' });
+  onlineManager.setOnline(false);
+  fireEvent.click(create);
+  await screen.findByText('Something went wrong. Please try again.');
+  expect(actions.createCaptureKeyAction).toHaveBeenCalled();
+  await waitFor(() => expect(create.hasAttribute('disabled')).toBe(false));
+  expect(held.mock.calls.at(-1)?.[0] ?? false).toBe(false);
 });
 
 it('keeps a new secret on screen when the key list fails to reload', async () => {

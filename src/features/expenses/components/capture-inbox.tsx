@@ -1,13 +1,9 @@
 'use client';
 
-import {
-  SPENDING_SETUP_APPLE_PAY,
-  spendingHref,
-} from '@/app/dashboard/spending/spending-views';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAmountVisibility } from '@/features/privacy';
-import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { APPLE_PAY_SETUP_HREF, PAGE_ROUTES } from '@/lib/constants/routes';
 import { formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
 import { parseISO } from 'date-fns/parseISO';
@@ -195,10 +191,7 @@ export function CaptureInbox() {
               <p role="alert" className="py-2 text-sm">
                 Background capture was reset for your safety. Create a new key
                 in{' '}
-                <Link
-                  href={spendingHref({ setup: SPENDING_SETUP_APPLE_PAY })}
-                  className="underline"
-                >
+                <Link href={APPLE_PAY_SETUP_HREF} className="underline">
                   Apple Pay setup
                 </Link>{' '}
                 and paste it into your Shortcut.
