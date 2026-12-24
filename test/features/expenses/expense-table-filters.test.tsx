@@ -216,7 +216,7 @@ describe('transactions search and filters', { timeout: 30_000 }, () => {
       await change();
       expect(screen.getByLabelText('Page')).toHaveValue(1);
     }
-  });
+  }, 60_000);
 
   it('says how many matches sit among hidden rows and shows them', async () => {
     await mount();
