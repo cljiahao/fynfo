@@ -3,7 +3,7 @@
 import {
   calcRecentAvgExpense,
   derivePersonalSurplus,
-  useExpensesOverride,
+  useExpensesOverrideAtMount,
   useInvestableBudgets,
   usePlannerSettings,
   useSnapshots,
@@ -76,7 +76,7 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const expenses = useExpenses();
   const budgets = useInvestableBudgets();
   const trades = useTrades();
-  const { override } = useExpensesOverride();
+  const override = useExpensesOverrideAtMount();
   const [now] = useState(() => new Date());
   const day = useToday();
   const { mutate } = usePublishSummary();

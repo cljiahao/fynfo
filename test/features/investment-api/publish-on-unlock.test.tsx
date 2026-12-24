@@ -48,11 +48,19 @@ const investableFor = (deployableCash: number) => ({
   },
 });
 
-vi.mock('@/features/assets', () => ({
+vi.mock('@/features/assets', async () => ({
   calcRecentAvgExpense: () => ({ average: 1000 }),
-  derivePersonalSurplus: ({ snapshots: s }: { snapshots: unknown[] }) =>
-    s.length > 0 ? 4321 : null,
-  useExpensesOverride: () => ({ override: null }),
+  derivePersonalSurplus: ({
+    snapshots: s,
+    override,
+  }: {
+    snapshots: unknown[];
+    override: number | null;
+  }) => (s.length > 0 ? 4321 - (override ?? 0) : null),
+  // The real store, so a change to the figure is seen exactly as in the app.
+  useExpensesOverrideAtMount: (
+    await import('@/features/assets/hooks/use-expenses-override')
+  ).useExpensesOverrideAtMount,
   useInvestableBudgets: () => budgets,
   usePlannerSettings: () => settings,
   useSnapshots: () => snapshots,
@@ -385,6 +393,24 @@ describe('usePublishSummaryOnUnlock', () => {
     expenses = settled([]) as typeof expenses;
     rerender();
     expect(mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not publish when the expenses figure changes, only on the next mount', async () => {
+    const { useExpensesOverride } =
+      await import('@/features/assets/hooks/use-expenses-override');
+    const field = renderHook(() => useExpensesOverride());
+    const first = renderHook(() => usePublishSummaryOnUnlock('user-1'));
+    expect(mutate).toHaveBeenCalledTimes(1);
+
+    act(() => field.result.current.setOverride(100));
+    first.rerender();
+    expect(mutate).toHaveBeenCalledTimes(1);
+
+    first.unmount();
+    renderHook(() => usePublishSummaryOnUnlock('user-1'));
+    expect(mutate).toHaveBeenCalledTimes(2);
+    expect(mutate.mock.calls[1]?.[0]).toMatchObject({ surplus: 4221 });
+    act(() => field.result.current.setOverride(null));
   });
 
   it('publishes again after a lock and re-unlock remounts it', () => {

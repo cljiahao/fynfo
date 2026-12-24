@@ -31,7 +31,7 @@ async function openAndType(raw: string) {
       <PlannerSettingsSheet values={values} onChange={onChange} />
     </AmountVisibilityProvider>
   );
-  await userEvent.click(screen.getByText('Adjust settings'));
+  await userEvent.click(screen.getByText('Edit plan settings'));
   const input = await screen.findByLabelText(/buffer/i);
   fireEvent.change(input, { target: { value: raw } });
   return onChange;
@@ -62,7 +62,7 @@ describe('PlannerSettingsSheet coverage fields', () => {
         <PlannerSettingsSheet values={values} onChange={onChange} />
       </AmountVisibilityProvider>
     );
-    await userEvent.click(screen.getByText('Adjust settings'));
+    await userEvent.click(screen.getByText('Edit plan settings'));
     return onChange;
   }
 

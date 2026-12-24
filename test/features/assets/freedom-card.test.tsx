@@ -27,6 +27,7 @@ const api = vi.hoisted(() => ({
   getExpenses: vi.fn(),
   getPlannerSettings: vi.fn(),
   upsertPlannerSettings: vi.fn(),
+  saveFreedomAssumptions: vi.fn(),
   getScenarios: vi.fn(),
   getHouseholdPlanInput: vi.fn(),
 }));
@@ -39,6 +40,7 @@ vi.mock('@/features/expenses/actions/expense-actions', () => ({
 vi.mock('@/features/assets/actions/planner-actions', () => ({
   getPlannerSettings: api.getPlannerSettings,
   upsertPlannerSettings: api.upsertPlannerSettings,
+  saveFreedomAssumptions: api.saveFreedomAssumptions,
 }));
 vi.mock('@/features/assets/actions/scenario-actions', () => ({
   getScenarios: api.getScenarios,
@@ -156,8 +158,81 @@ describe('FreedomCard states', () => {
       await screen.findByText(/Add your return and withdrawal assumptions/)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Add assumptions' })
+      await screen.findByRole('button', { name: 'Save assumptions' })
     ).toBeInTheDocument();
+  });
+
+  it('opens with the assumptions, what each changes, and where the rest are set', async () => {
+    renderCard(plannerValues(), 100_000);
+    expect(await screen.findByDisplayValue('3.5')).toHaveAccessibleDescription(
+      'A higher rate means a smaller portfolio is enough.'
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Your assumptions' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('A higher return brings your date closer.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Shows whether your pace gets you there by then.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The two dividend settings are edited in your plan settings.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /settings/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /detail/ })).toBeNull();
+  });
+
+  it('blanks the assumptions while hidden and brings the draft back', async () => {
+    function Show() {
+      const { showAmounts } = useAmountVisibility();
+      return <button onClick={showAmounts}>Show amounts</button>;
+    }
+    api.getPlannerSettings.mockResolvedValue({
+      ...WITH_ASSUMPTIONS,
+      freedomTargetYear: 2060,
+    });
+    render(
+      wrap(
+        <>
+          <Show />
+          <FreedomCard
+            planner={plannerValues({ savingsAmt: 800 })}
+            snapshot={SNAPSHOT}
+          />
+        </>
+      )
+    );
+    const rate = await screen.findByLabelText(/^Withdrawal rate/);
+    const year = screen.getByLabelText(/^Target year/);
+    fireEvent.change(rate, { target: { value: '4.2' } });
+    expect(screen.getByText(/target year of 2060/)).toBeInTheDocument();
+    expect(screen.getByText(/Savings rate \d+%/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+    expect(screen.getByLabelText(/^Real return/)).toHaveValue(null);
+    expect(rate).toHaveValue(null);
+    expect(year).toHaveValue(null);
+    expect(screen.queryByText(/target year of 2060/)).toBeNull();
+    expect(screen.queryByText(/Savings rate \d+%/)).toBeNull();
+    fireEvent.submit(rate.closest('form') as HTMLFormElement);
+    expect(api.saveFreedomAssumptions).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show amounts' }));
+    expect(screen.getByLabelText(/^Real return/)).toHaveValue(4);
+    expect(rate).toHaveValue(4.2);
+    expect(year).toHaveValue(2060);
+    expect(screen.getByText(/target year of 2060/)).toBeInTheDocument();
+  });
+
+  it('holds the form back until the saved values have arrived', () => {
+    api.getPlannerSettings.mockReturnValue(new Promise(() => {}));
+    render(wrap(<FreedomCard planner={plannerValues()} snapshot={SNAPSHOT} />));
+    expect(
+      screen.queryByRole('button', { name: 'Save assumptions' })
+    ).toBeNull();
   });
 
   it('asks for expenses when there is no living cost', async () => {
@@ -188,7 +263,6 @@ describe('FreedomCard states', () => {
         'Your portfolio already covers your living costs at your assumptions.'
       )
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Show detail' }));
     const row = screen.getByText('Base case').closest('div') as HTMLElement;
     expect(row).toHaveTextContent(format(new Date(), 'MMM yyyy'));
   });
@@ -243,10 +317,11 @@ describe('FreedomCard levers', () => {
     });
 
   async function openLevers() {
-    fireEvent.click(await screen.findByRole('button', { name: 'Show detail' }));
+    const heading = await screen.findByRole('heading', {
+      name: 'What could move it',
+    });
     const showAll = screen.queryByRole('button', { name: 'Show all' });
     if (showAll) fireEvent.click(showAll);
-    const heading = screen.getByRole('heading', { name: 'What could move it' });
     return heading.parentElement as HTMLElement;
   }
 
@@ -287,7 +362,6 @@ describe('FreedomCard layout at 375px', () => {
       plannerValues({ householdIncluded: true, expenseDriftPct: 20 }),
       100_000
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Show detail' }));
     const table = await screen.findByRole('table');
     expect(table.closest('.overflow-x-auto')).not.toBeNull();
 
@@ -345,7 +419,6 @@ describe('household unavailable', () => {
     await waitFor(() => expect(published.last?.expenses).toBe(1000));
     const summary = (await screen.findByText(/\d+% of the way\. On track for/))
       .textContent;
-    fireEvent.click(screen.getByRole('button', { name: 'Show detail' }));
     expect(
       await screen.findByText('Household goals not included.')
     ).toBeInTheDocument();

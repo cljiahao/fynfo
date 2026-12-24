@@ -1,9 +1,15 @@
 'use server';
 
-import { requireDbContext } from '@/lib/action-guard';
+import { requireActionContext, requireDbContext } from '@/lib/action-guard';
 import { throwIfSupabaseError } from '@/lib/errors';
 import { parseOrThrow } from '@/lib/validation/parse-or-throw';
 import { randomUUID } from 'crypto';
+import { z } from 'zod';
+import {
+  DEFAULT_EMERGENCY_MONTHS,
+  DEFAULT_WAR_CHEST_MONTHS,
+} from '../constants';
+import type { FreedomAssumptions } from '../hooks/use-freedom-inputs';
 import { plannerSettingsSchema } from '../schemas';
 import type { PlannerSettingsData } from '../types';
 
@@ -21,6 +27,13 @@ const COVERAGE_COLUMNS = `${FREEDOM_COLUMNS}, insurance_pct, dividend_spend_thre
 function isMissingColumn(error: { code?: string } | null): boolean {
   return error?.code === '42703';
 }
+
+const freedomAssumptionsSchema = z.object({
+  realReturnPct: plannerSettingsSchema.shape.freedomRealReturnPct.unwrap(),
+  withdrawalRatePct:
+    plannerSettingsSchema.shape.freedomWithdrawalRatePct.unwrap(),
+  targetYear: plannerSettingsSchema.shape.freedomTargetYear.unwrap(),
+});
 
 interface PlannerRow {
   emergency_months: number;
@@ -178,4 +191,56 @@ export async function upsertPlannerSettings(
   }
 
   throwIfSupabaseError(error, 'planner write');
+}
+
+/**
+ * Writes the freedom columns and nothing else, so a save made from a cached copy
+ * of the settings cannot undo a planner change. False means the columns do not
+ * exist yet and nothing was stored.
+ */
+export async function saveFreedomAssumptions(
+  input: FreedomAssumptions
+): Promise<boolean> {
+  const data = parseOrThrow(
+    freedomAssumptionsSchema,
+    input,
+    'planner.freedom.input'
+  );
+  const { userId, supabase } = await requireActionContext();
+
+  const columns = {
+    freedom_real_return_pct: data.realReturnPct,
+    freedom_withdrawal_rate_pct: data.withdrawalRatePct,
+    freedom_target_year: data.targetYear,
+  };
+  const update = () =>
+    supabase
+      .from('planner_settings')
+      .update(columns)
+      .eq('user_id', userId)
+      .select('id');
+
+  const updated = await update();
+  let error = updated.error;
+  if (!error && !updated.data?.length) {
+    // The same figures as DEFAULT_PLANNER_SETTINGS, whose module would pull the
+    // household and salary features into this action.
+    ({ error } = await supabase.from('planner_settings').insert({
+      id: randomUUID(),
+      user_id: userId,
+      emergency_months: DEFAULT_EMERGENCY_MONTHS,
+      war_chest_months: DEFAULT_WAR_CHEST_MONTHS,
+      tithe_enabled: true,
+      tithe_pct: 10,
+      allowance_enabled: false,
+      allowance_pct: 5,
+      ...columns,
+    }));
+    // A planner autosave created the row between the two calls.
+    if (error?.code === '23505') ({ error } = await update());
+  }
+
+  if (isMissingColumn(error)) return false;
+  throwIfSupabaseError(error, 'planner write');
+  return true;
 }

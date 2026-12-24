@@ -187,7 +187,7 @@ it('recalculates monthly ratios and complementary cash splits through the contai
   );
 });
 
-it('hides an investment breakdown for a zero monthly budget', () => {
+it('shows only the message for a zero monthly budget', () => {
   mount(
     <InvestmentBreakdown
       investmentAmount={0}
@@ -195,7 +195,8 @@ it('hides an investment breakdown for a zero monthly budget', () => {
       warChestGoal={0}
     />
   );
-  expect(screen.queryByText('Investment Breakdown')).toBeNull();
+  expect(screen.getByText('Nothing to invest this month')).toBeInTheDocument();
+  expect(screen.queryByRole('spinbutton')).toBeNull();
 });
 
 it('uses salary and expenses to calculate goals and saves changed optional deductions after debounce', async () => {
@@ -221,7 +222,7 @@ it('uses salary and expenses to calculate goals and saves changed optional deduc
   expect(screen.getByTestId('planner-state-line')).toHaveTextContent(
     /Investing \$2,400/
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Adjust settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit plan settings' }));
   expect(
     screen.getByRole('spinbutton', { name: 'Tithe percentage' })
   ).toHaveValue(10);

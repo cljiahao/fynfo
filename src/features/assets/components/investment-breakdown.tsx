@@ -2,6 +2,7 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -35,6 +36,8 @@ interface InvestmentBreakdownProps {
   householdEarmark?: number;
   snapshot?: SnapshotData;
   onBudgetsChange?: (budgets: MarketBudgets | null) => void;
+  /** Offered when there is nothing to invest. */
+  onOpenPlan?: () => void;
 }
 
 export function InvestmentBreakdown({
@@ -44,6 +47,7 @@ export function InvestmentBreakdown({
   householdEarmark = 0,
   snapshot,
   onBudgetsChange,
+  onOpenPlan,
 }: InvestmentBreakdownProps) {
   const { mask, canReveal } = useAmountVisibility();
   const [ratios, setRatios] = useState(loadRatios);
@@ -107,7 +111,29 @@ export function InvestmentBreakdown({
     onBudgetsChange?.(estimatesReady ? budgets : null);
   }, [budgets, estimatesReady, onBudgetsChange]);
 
-  if (investmentAmount <= 0) return null;
+  // Callers render this only once their figures exist, so zero is a real result.
+  if (investmentAmount <= 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Investment Breakdown</CardTitle>
+          <CardDescription>Nothing to invest this month</CardDescription>
+        </CardHeader>
+        {onOpenPlan && (
+          <CardContent>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onOpenPlan}
+            >
+              Open monthly plan
+            </Button>
+          </CardContent>
+        )}
+      </Card>
+    );
+  }
 
   const hasUndeployed = sgAvailable > 0 || usAvailable > 0;
 

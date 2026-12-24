@@ -62,14 +62,15 @@ export function PlannerSettingsSheet({
     <Sheet>
       <SheetTrigger asChild>
         <Button type="button" variant="outline" size="sm">
-          Adjust settings
+          Edit plan settings
         </Button>
       </SheetTrigger>
       <SheetContent className="w-full overflow-y-auto p-4 sm:max-w-md">
         <SheetHeader className="p-0">
           <SheetTitle>Planner settings</SheetTitle>
           <SheetDescription>
-            These change your allocation estimate and save automatically.
+            These decide how your take-home is split and how much is left to
+            invest.
           </SheetDescription>
         </SheetHeader>
 

@@ -16,12 +16,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
   getPlannerSettings: vi.fn(),
-  upsertPlannerSettings: vi.fn(),
+  saveFreedomAssumptions: vi.fn(),
   snapshots: [] as unknown[],
 }));
 vi.mock('@/features/assets/actions/planner-actions', () => ({
   getPlannerSettings: api.getPlannerSettings,
-  upsertPlannerSettings: api.upsertPlannerSettings,
+  saveFreedomAssumptions: api.saveFreedomAssumptions,
 }));
 vi.mock('@/features/assets/hooks/use-snapshots', () => ({
   useSnapshots: () => ({ data: api.snapshots }),
@@ -45,7 +45,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  api.upsertPlannerSettings.mockResolvedValue(undefined);
+  api.saveFreedomAssumptions.mockResolvedValue(false);
   api.snapshots = [
     {
       id: '2026-10',
