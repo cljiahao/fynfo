@@ -144,3 +144,14 @@ export const STATEMENT_ZOOM_LEVELS = [
 ] as const;
 export const IMPORT_ABOUT_TEXT =
   'Self expenses in SGD only. Selected purchases are saved in automatic groups. Each expense saves its Item / Brand and an optional description you write; the statement text is not stored. Duplicate warnings do not guarantee prevention across imports.';
+export const STATEMENT_DUPLICATE_ISSUE =
+  'Possible duplicate: compare the source rows.';
+/** A line that fails a parser check shows that issue's own text instead. */
+export const NEEDS_YOU_REASON_LABELS = {
+  'not-purchase': 'Not sure this is a purchase',
+  scanned: 'Scanned line, please compare',
+  duplicate: 'Possible duplicate',
+  'rule-conflict': 'Two rules disagree',
+  'new-merchant': 'New merchant',
+  'mixed-history': 'Mixed past categories',
+} as const;

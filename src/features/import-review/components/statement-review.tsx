@@ -699,7 +699,8 @@ function StatementReviewBody({
     (currentRowPage + 1) * STATEMENT_ROWS_PER_PAGE
   );
   const reconciliation = reconcileStatement(rows, totalBlocks);
-  const selectAllBlocked = reconciliation.status === 'mismatch';
+  const selectAllBlocked =
+    reconciliation.scanned && reconciliation.status === 'mismatch';
   const eligibleRows = filteredRows.filter(
     (row) =>
       !save.needsConfirmation(row) &&

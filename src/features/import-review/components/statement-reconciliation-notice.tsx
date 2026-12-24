@@ -18,10 +18,7 @@ export function StatementReconciliationNotice({
   onGoToRow: (rowId: string) => void;
 }) {
   const { hidden } = useAmountVisibility();
-  if (
-    reconciliation.status === 'not_ocr' ||
-    reconciliation.status === 'matched'
-  )
+  if (!reconciliation.scanned || reconciliation.status === 'matched')
     return null;
   if (reconciliation.status === 'unchecked')
     return (

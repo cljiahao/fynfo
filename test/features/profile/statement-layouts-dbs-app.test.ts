@@ -224,7 +224,9 @@ describe('DBS/POSB app history day totals', () => {
     expect(blocks.map((block) => block.totalCents)).toEqual([
       975, -20056, 123456,
     ]);
-    expect(reconcileStatement(rows, blocks)).toEqual({ status: 'matched' });
+    expect(reconcileStatement(rows, blocks)).toMatchObject({
+      status: 'matched',
+    });
   });
 
   it('flags a misread amount without blocking the rows', () => {
@@ -252,7 +254,7 @@ describe('DBS/POSB app history day totals', () => {
     expect(blocks.map((block) => block.totalCents)).toEqual([425]);
     expect(
       reconcileStatement(parseStatementLines(lost, 'dbs-app', period), blocks)
-    ).toEqual({ status: 'matched' });
+    ).toMatchObject({ status: 'matched' });
   });
 
   it('skips an unsigned band that has a credit row', () => {

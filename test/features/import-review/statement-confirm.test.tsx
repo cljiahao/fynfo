@@ -146,7 +146,11 @@ describe('reconciliation notice', () => {
     render(
       withPrivacy(
         <StatementReconciliationNotice
-          reconciliation={{ status: 'unchecked' }}
+          reconciliation={{
+            status: 'unchecked',
+            scanned: true,
+            matchedRowIds: new Set(),
+          }}
           rowNumber={() => 1}
           onGoToRow={() => {}}
         />
@@ -164,6 +168,8 @@ describe('reconciliation notice', () => {
         <StatementReconciliationNotice
           reconciliation={{
             status: 'mismatch',
+            scanned: true,
+            matchedRowIds: new Set(),
             mismatches: [
               {
                 totalCents: 3000,
@@ -185,21 +191,22 @@ describe('reconciliation notice', () => {
     expect(onGoToRow).toHaveBeenCalledWith('r16');
   });
 
-  it.each([{ status: 'matched' as const }, { status: 'not_ocr' as const }])(
-    'renders nothing for $status',
-    (reconciliation) => {
-      const { container } = render(
-        withPrivacy(
-          <StatementReconciliationNotice
-            reconciliation={reconciliation}
-            rowNumber={() => 1}
-            onGoToRow={() => {}}
-          />
-        )
-      );
-      expect(container.textContent).toBe('');
-    }
-  );
+  it.each([
+    { status: 'matched' as const, scanned: true },
+    { status: 'unchecked' as const, scanned: false },
+  ])('renders nothing for $status, scanned $scanned', (result) => {
+    const reconciliation = { ...result, matchedRowIds: new Set<string>() };
+    const { container } = render(
+      withPrivacy(
+        <StatementReconciliationNotice
+          reconciliation={reconciliation}
+          rowNumber={() => 1}
+          onGoToRow={() => {}}
+        />
+      )
+    );
+    expect(container.textContent).toBe('');
+  });
 });
 
 describe('action bar with a blocked select all', () => {
