@@ -111,6 +111,9 @@ export function ExpenseTable({
   const draftIds = new Set(newRows.map((row) => row.id));
   const persisted = (expenses ?? []).filter((row) => !draftIds.has(row.id));
   const placed = persisted.map((row) => pinned[row.id]?.row ?? row);
+  // Rows render live values: one that remounts mid-save copies them into its
+  // draft for good.
+  const live = new Map(persisted.map((row) => [row.id, row]));
   // A hidden search must not narrow the rows, or the result would reveal a match.
   const applied = hidden ? { ...filters, searchQuery: '' } : filters;
   const filtered = filterExpenses(placed, applied);
@@ -285,20 +288,23 @@ export function ExpenseTable({
                 onCancel={() => cancelNewRow(row.id)}
               />
             ))}
-            {paginated.map((expense) => (
-              <EditableRow
-                key={expense.id}
-                row={{
-                  ...expense,
-                  date: format(new Date(expense.date), 'yyyy-MM-dd'),
-                }}
-                isNew={false}
-                peopleSuggestions={people ?? []}
-                onSave={handleSave}
-                onDelete={handleDelete}
-                onReuse={onReuse}
-              />
-            ))}
+            {paginated.map(({ id }) => {
+              const expense = live.get(id)!;
+              return (
+                <EditableRow
+                  key={id}
+                  row={{
+                    ...expense,
+                    date: format(new Date(expense.date), 'yyyy-MM-dd'),
+                  }}
+                  isNew={false}
+                  peopleSuggestions={people ?? []}
+                  onSave={handleSave}
+                  onDelete={handleDelete}
+                  onReuse={onReuse}
+                />
+              );
+            })}
             {filtered.length === 0 &&
               (newRows.length === 0 || hiddenMatches > 0) && (
                 <TableRow className="hover:bg-transparent max-md:block">

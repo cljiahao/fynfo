@@ -142,7 +142,10 @@ export function ExpenseTableToolbar({
         </Select>
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="h-9 text-xs">
+            <Button
+              variant="outline"
+              className="h-9 min-w-0 gap-1 text-xs has-[>svg]:px-2 md:gap-2 md:has-[>svg]:px-3"
+            >
               <ListFilter className="size-4" />
               Filters
               {popoverCount > 0 && (

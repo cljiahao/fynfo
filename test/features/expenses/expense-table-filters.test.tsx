@@ -262,6 +262,26 @@ describe('saving a row as a hidden kind', { timeout: 30_000 }, () => {
     expect(items()).toEqual(['Moved', 'Noodles', 'Payoff', 'Return']);
   });
 
+  it('shows the saved values when the row remounts during the save', async () => {
+    let finish!: () => void;
+    actions.upsertExpense.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      })
+    );
+    await mount();
+    fireEvent.change(screen.getByDisplayValue('Noodles'), {
+      target: { value: 'Ramen' },
+    });
+    fireEvent.keyDown(screen.getByDisplayValue('Ramen'), { key: 'Enter' });
+    await waitFor(() => expect(actions.upsertExpense).toHaveBeenCalled());
+    fireEvent.change(search(), { target: { value: 'absent' } });
+    expect(items()).toEqual([]);
+    fireEvent.change(search(), { target: { value: '' } });
+    await act(async () => finish());
+    expect(items()).toEqual(['Ramen', 'Return']);
+  });
+
   it('keeps the row and its typed values when the save fails', async () => {
     let fail!: (error: Error) => void;
     actions.upsertExpense.mockReturnValue(
