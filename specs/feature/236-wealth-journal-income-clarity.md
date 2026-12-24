@@ -13,6 +13,7 @@ constitution_satisfies:
   - '§1.1'
   - '§2.1'
   - '§2.2'
+  - '§2.3'
   - '§2.4'
   - '§2.6'
   - '§2.7'
@@ -86,6 +87,37 @@ What atlas should send (proposal only; atlas is another repository and needs its
 - The breakdown in each column stays and is where reliefs are read.
 - The total is reliefs before the statutory cap. When the estimate is unavailable but profile and reliefs have loaded, the line still shows with Edit and reads `Total unavailable`; `SalarySummary` offers no way to edit in that case today, and the removed card did.
 - Loading, error, incomplete-profile and unsupported states come from `SalarySummary`, which already has them. For a non-resident the line says no personal reliefs apply and has no Edit button. While amounts are hidden the total is masked and Edit does nothing, as now.
+
+## Amendment 1 (approved 2026-12-24)
+
+Origin: owner, 2026-12-24. NSman relief belongs with the tax reliefs, not on the Settings main tab. (owner approved 2026-12-24)
+
+### 236b: NSman moves into the reliefs dialog
+
+- The NSman checkbox leaves Settings > Profile and becomes an editable row in `TaxReliefsDialog`, replacing the read-only `NSMan Relief` line. Earned income relief stays automatic from birth year. Birth year and tax residency stay in Settings > Profile. The setting is moved, not deleted: `is_nsman` stays on the profile because the tax estimate, the investment view and backup/restore read it.
+- Two narrow saves on `users_profile`, so neither form can overwrite the other: the profile form writes only `birth_year` and `residency_status`, a new action writes only `is_nsman`. Both keep the Zod check and the signed-in user check the profile save has today (`requireDbContext`, §2.2). Open, not covered by this approval: whether to add a vault check. The profile save has none today (these columns are not encrypted), and this amendment adds none. No migration. Backup and restore keep the field.
+- The new save refreshes the profile query, so the estimate follows.
+- The dialog's total follows the checkbox at once. Confirm saves only what changed. If either save fails the dialog stays open with the entered values and an error, and Confirm can be retried. While amounts are hidden the checkbox is disabled and nothing saves.
+- Non-residents see no reliefs in the dialog, as today, so no NSman row either.
+- The FAQ in `src/features/marketing/constants.ts` stops saying NSman status comes from the profile.
+
+### Replaces
+
+- In 236b, "opens the existing dialog": the dialog gains the NSman row and the save behaviour above.
+- In Constitution check, "`§2.2` (no new mutation)": there is one new server action.
+- In Risk & reversibility, "display only" for 236b: it now writes `is_nsman`. There is still no schema change, and a revert needs no data change.
+
+### Files added to 236b
+
+`src/features/salary/components/tax-reliefs-dialog.tsx`, `src/features/profile/{components/profile-form.tsx,actions/profile-actions.ts,hooks/*,schemas.ts,types.ts,index.ts}`, `src/features/marketing/constants.ts`, `test/features/profile/**`, `test/features/privacy/profile-salary-submit-visibility.test.tsx`, `test/features/salary/tax-reliefs-dialog.test.tsx`, `test/features/query-refresh.test.tsx`.
+
+### Acceptance added
+
+- [ ] Tests: saving the profile form leaves `is_nsman` untouched, and saving NSman leaves birth year and residency untouched, in both orders
+- [ ] Tests: a failed save keeps the dialog open
+- [ ] Tests: hidden amounts block the NSman save
+- [ ] Tests: restore still round-trips `is_nsman`
+- [ ] Settings shows no NSman control
 
 ## Files
 

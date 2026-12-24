@@ -79,6 +79,38 @@ Owner review, 2026-12-24. The Overview gives a six-row list as much width as a t
 - Create and edit replace the list in place, as today, and closing the editor returns to the same page, filters and sort. A dialog was rejected: the recovery buttons for conflicts and unconfirmed saves would sit behind it.
 - Pure filter and sort logic goes in `src/features/merchant-rules/lib/rule-table.ts`.
 
+## Amendment 1 (approved 2026-12-24)
+
+Origin: owner, 2026-12-24. Apple Pay capture appears on both Spending and Settings. (owner approved 2026-12-24)
+
+### 235a: Apple Pay has one home
+
+- The sheet at `/dashboard/spending?setup=apple-pay` is the only place to create, see and revoke capture keys. The Apple Pay key card leaves Settings > Advanced, which keeps API callers only.
+- The menu item is always there, also when a key exists, because it is also how a lost phone's key is revoked. Its label becomes `Apple Pay setup`. Existing keys and Revoke show at the top of the sheet, under the intro sentence and above the steps.
+- Links that pointed to Settings point to the sheet: `capture-shortcut-help.tsx` (on the capture confirm page) and the "capture was reset" banner in `capture-inbox.tsx`. The `Capture key` link in `apple-pay-setup.tsx` goes. Inside the sheet the key step says to use the key card above.
+- No change to keys, `/api/capture` or the inbox logic.
+
+### Replaces
+
+- "Settings > Advanced keeps the key card, because that is where a key is revoked."
+- The menu item name `Set up Apple Pay`, in the menu bullet and in Acceptance.
+- "whether the key step points to Settings (confirm page)": on the confirm page it points to the sheet.
+- "Settings does not use it" (the key-showing callback): Settings no longer renders `CaptureKeysManager`.
+- "The captured-expenses banner and the saved-taps note do not change": the "capture was reset" banner changes its link and wording to the sheet.
+- In Out of scope, "capture keys, the capture inbox" only as far as the placement and links above.
+- In spec 233, "Create, rotate and revoke in Settings, Advanced" and "Settings shows last used": superseded by this spec, noted in spec 233 as part of 235a.
+
+### Files added to 235a
+
+`src/app/dashboard/settings/_sections/advanced-section.tsx`, `src/features/expenses/components/capture-inbox.tsx`, `test/features/expenses/capture-inbox-ui.test.tsx`, `specs/feature/233-background-apple-pay-capture.md` (the superseded note only). No settings test names capture (`test/pages/settings-page.test.tsx` mocks the Advanced section), and the Advanced section description already reads "API callers for the investment API.".
+
+### Acceptance added
+
+- [ ] Settings has no Apple Pay card
+- [ ] The confirm page link and the reset banner link both open the sheet
+- [ ] An existing key can be revoked from the sheet
+- [ ] The one-time key guard still holds
+
 ## Files
 
 | Slice | Owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
