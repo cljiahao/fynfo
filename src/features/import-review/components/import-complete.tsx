@@ -5,7 +5,7 @@ import { DialogClose } from '@/components/ui/dialog';
 import { useAmountVisibility } from '@/features/privacy';
 import { CircleCheck } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { STATEMENT_BANKS } from '../constants';
+import { IMPORT_REVIEW_COPY, STATEMENT_BANKS } from '../constants';
 import type { useStatementSave } from '../hooks/use-statement-save';
 import type { StatementBank, StatementPeriod } from '../types';
 import { UnmatchedCaptures } from './unmatched-captures';
@@ -15,6 +15,9 @@ interface ImportCompleteProps {
   bank: StatementBank;
   period: StatementPeriod;
   remaining: number;
+  /** Lines that still need the owner and were left out of this save. */
+  notImported: number;
+  onBack: () => void;
   onAnother: () => void;
 }
 
@@ -23,6 +26,8 @@ export function ImportComplete({
   bank,
   period,
   remaining,
+  notImported,
+  onBack,
   onAnother,
 }: ImportCompleteProps) {
   const { mask } = useAmountVisibility();
@@ -48,6 +53,11 @@ export function ImportComplete({
           SGD {mask(save.savedTotal.toFixed(2))} from your {bankLabel}{' '}
           statement, {period.from} to {period.to}.
         </p>
+        {notImported > 0 && (
+          <p className="text-warning-strong text-sm">
+            {IMPORT_REVIEW_COPY.wereNotImported(notImported)}
+          </p>
+        )}
         {save.autoMatched.length > 0 && (
           <p className="text-muted-foreground text-sm">
             {save.autoMatched.length} row
@@ -71,10 +81,20 @@ export function ImportComplete({
         <Button type="button" variant="outline" onClick={onAnother}>
           Import another statement
         </Button>
-        {remaining > 0 && (
-          <Button type="button" variant="ghost" onClick={save.dismissComplete}>
-            Back to {remaining} unsaved row{remaining === 1 ? '' : 's'}
+        {notImported > 0 ? (
+          <Button type="button" variant="ghost" onClick={onBack}>
+            Back to {notImported === 1 ? 'that line' : 'those lines'}
           </Button>
+        ) : (
+          remaining > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={save.dismissComplete}
+            >
+              Back to {remaining} unsaved row{remaining === 1 ? '' : 's'}
+            </Button>
+          )
         )}
       </div>
     </section>

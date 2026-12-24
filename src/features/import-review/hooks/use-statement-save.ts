@@ -541,6 +541,9 @@ export function useStatementSave(
       }
       return null;
     } finally {
+      // A discarded read must not leave the check looking as if it still runs.
+      if (source === 'check' && operation.current === op && !valid(op, epoch))
+        setCheckState('idle');
       finish(op);
     }
   }
@@ -615,28 +618,29 @@ export function useStatementSave(
       ...add.filter((key) => !current.includes(key)),
     ]);
   }
-  /** A category chosen for a whole group is a new decision by the owner. */
+  /** A category chosen for a whole group is the owner's decision, so it ticks
+   * the rows itself; a total that differs or a failed read cannot stop it. Rows
+   * over the batch limit stay untouched for the automatic tick to pick up. */
   function acceptGroup(keys: string[]) {
+    if (running.current || !privacy.canReveal()) return;
     for (const key of keys) autoTicked.current.delete(key);
-    const unticked = liveRows.filter(
-      (row) =>
-        keys.includes(row.id) &&
-        touched.has(row.id) &&
-        !selection.includes(row.id) &&
-        !attemptsRef.current[row.id] &&
-        resolutions[row.id] !== 'skip' &&
-        !needsConfirmation(row) &&
-        inputById.get(row.id)
-    );
-    if (unticked.length)
-      setSelection((current) =>
-        [
-          ...current,
-          ...unticked
-            .map((row) => row.id)
-            .filter((key) => !current.includes(key)),
-        ].slice(0, IMPORT_SAVE_LIMIT)
-      );
+    const add = liveRows
+      .filter(
+        (row) =>
+          keys.includes(row.id) &&
+          !selection.includes(row.id) &&
+          !attemptsRef.current[row.id] &&
+          resolutions[row.id] !== 'skip' &&
+          !needsConfirmation(row) &&
+          inputById.get(row.id)
+      )
+      .slice(0, Math.max(0, IMPORT_SAVE_LIMIT - selection.length))
+      .map((row) => row.id);
+    touch(...add, ...keys.filter((key) => selection.includes(key)));
+    setSelection((current) => [
+      ...current,
+      ...add.filter((key) => !current.includes(key)),
+    ]);
   }
   function cancelCheck() {
     if (activity !== 'check') return;

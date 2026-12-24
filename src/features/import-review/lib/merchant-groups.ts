@@ -4,12 +4,14 @@ import { merchantKey } from './merchant-key';
 /** One decision per merchant: collects the lines whose only open question is
  * the category, in statement order. */
 export function groupByMerchant(
-  entries: readonly { row: StatementCandidate; readiness: RowReadiness }[]
+  entries: readonly { row: StatementCandidate; readiness: RowReadiness }[],
+  keyOf: (row: StatementCandidate) => string = (row) =>
+    merchantKey(row.description)
 ): MerchantGroup[] {
   const groups = new Map<string, MerchantGroup>();
   for (const { row, readiness } of entries) {
     if (readiness.status !== 'needs-you' || !readiness.categoryOnly) continue;
-    const key = merchantKey(row.description);
+    const key = keyOf(row);
     const group = groups.get(key) ?? {
       key,
       merchant: row.description,
@@ -21,9 +23,9 @@ export function groupByMerchant(
     groups.set(key, group);
     group.rowIds.push(row.id);
     group.count += 1;
-    group.totalCents += Math.round(
-      Number(row.amount.replaceAll(',', '')) * 100
-    );
+    // A line can be half typed while its card is held in place.
+    group.totalCents +=
+      Math.round(Number(row.amount.replaceAll(',', '')) * 100) || 0;
     group.suggestedCategory ??= readiness.suggestedCategory;
   }
   return [...groups.values()];

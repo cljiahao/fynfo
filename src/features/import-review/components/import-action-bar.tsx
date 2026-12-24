@@ -9,6 +9,7 @@ import {
 import { IMPORT_SAVE_LIMIT } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
 import { Info } from 'lucide-react';
+import { IMPORT_REVIEW_COPY } from '../constants';
 import type { useStatementSave } from '../hooks/use-statement-save';
 
 type SaveReview = ReturnType<typeof useStatementSave>;
@@ -22,6 +23,13 @@ interface ImportActionBarProps {
   onSelectAll: () => void;
   /** OCR rows whose total does not reconcile: no bulk selection. */
   selectAllBlocked?: boolean;
+  /** The list shows only the lines that need the owner. */
+  byException?: boolean;
+  checking?: boolean;
+  /** Lines that still need the owner and are not ticked. */
+  notImported?: number;
+  /** Ready lines that did not fit in the batch. */
+  leftOut?: number;
 }
 
 /** One primary action for the current step, with the reason beside it. */
@@ -30,6 +38,10 @@ export function ImportActionBar({
   eligibleCount,
   onSelectAll,
   selectAllBlocked = false,
+  byException = false,
+  checking = false,
+  notImported = 0,
+  leftOut = 0,
 }: ImportActionBarProps) {
   const { hidden } = useAmountVisibility();
   const attempts = Object.values(save.attempts);
@@ -54,6 +66,12 @@ export function ImportActionBar({
       label: `Continue saving ${notStarted}`,
       run: save.continueBatch,
     };
+  } else if (selected === 0 && checking) {
+    status = IMPORT_REVIEW_COPY.checkingStatus;
+    action = { label: 'Save expenses', run: () => {}, disabled: true };
+  } else if (selected === 0 && byException && eligibleCount === 0) {
+    status = IMPORT_REVIEW_COPY.decideFirst;
+    action = { label: 'Save expenses', run: () => {}, disabled: true };
   } else if (selected === 0) {
     status = selectAllBlocked
       ? 'Parsed rows do not match the statement total. Select rows one at a time after checking them.'
@@ -107,6 +125,16 @@ export function ImportActionBar({
         >
           {hidden ? 'Show amounts to continue.' : status}
         </p>
+        {!hidden && notImported > 0 && (
+          <p className="text-warning-strong text-sm">
+            {IMPORT_REVIEW_COPY.notImported(notImported)}
+          </p>
+        )}
+        {!hidden && leftOut > 0 && (
+          <p className="text-muted-foreground text-sm">
+            {IMPORT_REVIEW_COPY.leftOut(leftOut)}
+          </p>
+        )}
         {!hidden && save.message && (
           <p role="status" className="text-muted-foreground text-xs">
             {save.message}

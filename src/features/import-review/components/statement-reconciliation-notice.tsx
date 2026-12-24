@@ -2,12 +2,13 @@
 
 import { Button } from '@/components/ui/button';
 import { useAmountVisibility } from '@/features/privacy';
+import { IMPORT_REVIEW_COPY } from '../constants';
 import type { StatementReconciliation } from '../lib/statement-guards';
 
-const sgd = (cents: number) => `SGD ${(Math.abs(cents) / 100).toFixed(2)}`;
+const amount = (cents: number) => (Math.abs(cents) / 100).toFixed(2);
+const sgd = (cents: number) => `SGD ${amount(cents)}`;
 
-/** Shown for scanned statements only: OCR can misread a digit, so the parsed
- * rows are checked against the statement's own total when it has one. */
+/** One line saying how the parsed lines compare with the bank's printed total. */
 export function StatementReconciliationNotice({
   reconciliation,
   rowNumber,
@@ -17,27 +18,31 @@ export function StatementReconciliationNotice({
   rowNumber: (rowId: string) => number;
   onGoToRow: (rowId: string) => void;
 }) {
-  const { hidden } = useAmountVisibility();
-  if (!reconciliation.scanned || reconciliation.status === 'matched')
-    return null;
-  if (reconciliation.status === 'unchecked')
+  const { hidden, mask } = useAmountVisibility();
+  if (reconciliation.status !== 'mismatch')
     return (
-      <p
-        role="status"
-        className="text-muted-foreground border-b px-3 py-2 text-sm"
-      >
-        Total not checked: this statement layout has no total to compare, so
-        check each amount against the statement.
+      <p role="status" className="text-muted-foreground shrink-0 px-3 text-sm">
+        {reconciliation.status === 'matched'
+          ? IMPORT_REVIEW_COPY.totalMatches
+          : IMPORT_REVIEW_COPY.totalMissing}
       </p>
     );
+  const difference = reconciliation.mismatches.reduce(
+    (sum, mismatch) => sum + Math.abs(mismatch.differenceCents),
+    0
+  );
   return (
     <div
       role="alert"
-      className="border-warning bg-warning-subtle text-warning-strong space-y-1 rounded-md border p-3 text-sm"
+      className="border-warning bg-warning-subtle text-warning-strong max-h-28 shrink-0 space-y-1 overflow-y-auto rounded-md border p-3 text-sm"
     >
       <p className="font-medium">
-        Parsed rows do not add up to the statement total. Select all is off;
-        compare each row with the statement.
+        {IMPORT_REVIEW_COPY.totalDiffers(mask(amount(difference)))}
+      </p>
+      <p>
+        {reconciliation.scanned
+          ? IMPORT_REVIEW_COPY.scannedMismatch
+          : IMPORT_REVIEW_COPY.textMismatch}
       </p>
       {!hidden && (
         <ul className="tabular-nums">

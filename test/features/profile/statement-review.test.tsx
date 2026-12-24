@@ -15,7 +15,11 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { expectSelected, selectValue } from '../import-review/select-helpers';
+import {
+  expectSelected,
+  selectValue,
+  showEveryLine,
+} from '../import-review/select-helpers';
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn(),
@@ -143,8 +147,13 @@ async function setup(
   });
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
 }
+/** `setup`, then every line's card once the automatic check has finished. */
+async function review(...args: Parameters<typeof setup>) {
+  await setup(...args);
+  await showEveryLine();
+}
 it('keeps secondary information closed until requested without hiding editable fields or blockers', async () => {
-  await setup();
+  await review();
   expect(await screen.findByText(/1 expense suggestions/)).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Change statement' })
@@ -174,7 +183,7 @@ it('keeps secondary information closed until requested without hiding editable f
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 it('reviews editable drafts, keeps provenance, navigates source pages and clears locally', async () => {
-  await setup();
+  await review();
   expect(await screen.findByText(/1 expense suggestions/)).toBeVisible();
   expect(screen.getByLabelText('SGD billed amount')).toHaveValue('12.30');
   fireEvent.change(screen.getByLabelText('Item / Brand'), {
@@ -212,7 +221,7 @@ it('follows the focused draft to its source page while keeping secondary details
     { page: 1, line: 2, text: '31 DEC FIRST MARKET SGD 12.30' },
     { page: 2, line: 1, text: '01 JAN SECOND MARKET SGD 20.00' },
   ]);
-  await setup();
+  await review();
   const descriptions = await screen.findAllByLabelText('Item / Brand');
   expect(
     screen.getAllByRole('button', { name: /View source page/ })
@@ -250,7 +259,7 @@ it('opens the first transaction page when a statement begins with a cover page',
     { page: 1, line: 1, text: 'UOB' },
     { page: 2, line: 1, text: '31 DEC FIRST MARKET SGD 12.30' },
   ]);
-  await setup();
+  await review();
   await screen.findByLabelText('Item / Brand');
   await waitFor(() =>
     expect(mocks.render).toHaveBeenLastCalledWith(
@@ -264,7 +273,7 @@ it('opens the first transaction page when a statement begins with a cover page',
   ).toBeInTheDocument();
 });
 it('updates classification counts, preserves the suggestion and restores it without changing other edits', async () => {
-  await setup();
+  await review();
   expect(await screen.findByText(/1 expense suggestions/)).toBeVisible();
   await selectValue(screen.getByLabelText('Show transactions'), 'all');
   screen.getByText('Description and details').closest('details')!.open = true;
@@ -308,7 +317,7 @@ it('keeps source credit blockers after expense overrides and prevents summary cl
     { page: 1, line: 2, text: '31 DEC CARD PAYMENT SGD 100.00 CR' },
     { page: 1, line: 3, text: '31 DEC TOTAL BALANCE SGD 100.00' },
   ]);
-  await setup();
+  await review();
   expect(
     await screen.findByText(/1 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
@@ -345,7 +354,7 @@ it('keeps source credit blockers after expense overrides and prevents summary cl
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 it('shows invalid edited expense fields as needing review and recovers when corrected', async () => {
-  await setup();
+  await review();
   expect(await screen.findByText(/1 expense suggestions/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('SGD billed amount'), {
     target: { value: '-12.30' },
@@ -370,7 +379,7 @@ it('shows invalid edited expense fields as needing review and recovers when corr
   ).toBeVisible();
 });
 it('preserves classification through Hide/Show, rejects hidden changes and clears on owner teardown', async () => {
-  await setup();
+  await review();
   expect(await screen.findByText(/1 expense suggestions/)).toBeVisible();
   await selectValue(screen.getByLabelText('Show transactions'), 'all');
   const classification = screen.getByLabelText('Classification');
@@ -395,7 +404,7 @@ it('preserves classification through Hide/Show, rejects hidden changes and clear
     screen.getByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
   cleanup();
-  await setup();
+  await review();
   expectSelected(await screen.findByLabelText('Classification'), 'Expense');
 });
 it('rejects size before reading or opening a worker', async () => {
@@ -537,16 +546,14 @@ it('hides repayments, filters refunds and bulk-selects all eligible expenses acr
       '31 DEC REFUND SHOP SGD 10.00 CR',
     ].map((text, index) => ({ page: 1, line: index + 1, text }))
   );
-  await setup();
+  await review();
   await screen.findAllByLabelText('Item / Brand');
   expect(screen.queryByDisplayValue('CARD PAYMENT')).not.toBeInTheDocument();
   fireEvent.click(
     screen.getByRole('button', { name: 'Select all 7 expenses' })
   );
   expect(screen.getByText('7 selected · SGD 86.10')).toBeVisible();
-  expect(
-    screen.getByRole('button', { name: 'Check 7 for duplicates' })
-  ).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Save 7 expenses' })).toBeEnabled();
   expect(mocks.insert).not.toHaveBeenCalled();
   await selectValue(screen.getByLabelText('Show transactions'), 'refunds');
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('REFUND SHOP');
@@ -570,7 +577,7 @@ it('keeps other credits blocked until the reviewer picks a saveable kind', async
       text,
     }))
   );
-  await setup();
+  await review();
   expect(
     await screen.findByText(/0 expense suggestions, 0 unresolved, 1 excluded/)
   ).toBeVisible();
@@ -596,7 +603,7 @@ it('hints at a probable own-account transfer for an equal opposite amount within
       '31 DEC SHOP F SGD 61.00 CR',
     ].map((text, index) => ({ page: 1, line: index + 1, text }))
   );
-  await setup();
+  await review();
   await screen.findByText(/source rows:/);
   await selectValue(screen.getByLabelText('Show transactions'), 'all');
   expect(
@@ -606,7 +613,7 @@ it('hints at a probable own-account transfer for an equal opposite amount within
   expect(screen.getByText(/matches row #1/)).toBeVisible();
 });
 it('previews both original values before restoring and opens row rules in a dialog', async () => {
-  await setup();
+  await review();
   await screen.findByLabelText('Item / Brand');
   fireEvent.change(screen.getByLabelText('Item / Brand'), {
     target: { value: 'My shop' },
@@ -645,7 +652,7 @@ it('pins the row pager, numbers rows across pages and focuses the first card aft
       ...Array.from({ length: 7 }, (_, i) => `31 DEC MARKET ${i} SGD 12.30`),
     ].map((text, index) => ({ page: 1, line: index + 1, text }))
   );
-  await setup();
+  await review();
   await screen.findAllByLabelText('Item / Brand');
   expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
     'Review'
@@ -694,7 +701,7 @@ it('defaults the bank to Auto-detect', () => {
 });
 it('detects the bank, parses with it and labels it as detected', async () => {
   mocks.extract.mockResolvedValue(DBS_LINES);
-  await setup(undefined, 4, true, 'auto');
+  await review(undefined, 4, true, 'auto');
   expect(await screen.findByLabelText('Item / Brand')).toHaveValue(
     'EXAMPLE MARKET'
   );
@@ -743,7 +750,7 @@ it('changes the bank from the review header without reopening the PDF', async ()
 });
 it('scopes a new merchant rule to the detected bank, never to auto', async () => {
   mocks.extract.mockResolvedValue(DBS_LINES);
-  await setup(undefined, 4, true, 'auto');
+  await review(undefined, 4, true, 'auto');
   await screen.findByText('Detected: DBS');
   fireEvent.click(screen.getByText('Description and details'));
   fireEvent.click(screen.getByRole('button', { name: 'Create rule' }));
@@ -840,7 +847,7 @@ const DBS_HEADER_LINES = [
 
 it('reads the period from the resolved bank header without typed dates', async () => {
   mocks.extract.mockResolvedValue(DBS_HEADER_LINES);
-  await setup(undefined, 4, false, 'auto');
+  await review(undefined, 4, false, 'auto');
   expect(await screen.findByText('Detected: DBS')).toBeVisible();
   expect(screen.getByLabelText('Date')).toHaveValue('2026-09-20');
   fireEvent.click(screen.getByRole('button', { name: 'Change statement' }));

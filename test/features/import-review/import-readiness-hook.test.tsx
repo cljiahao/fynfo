@@ -294,3 +294,53 @@ it('leaves a row off the needs-you list once he has ticked or skipped it', async
   expect(t.current().needsYou.map(({ row }) => row.id)).toEqual([t.late]);
   expect(t.current().readyRows.map((row) => row.id)).toEqual([t.market]);
 });
+
+it.each([
+  ['a total differs', 'mismatch'],
+  ['the read fails', 'failed'],
+])('ticks a group decision even when %s', async (_name, kind) => {
+  api.read.mockReset();
+  if (kind === 'failed') api.read.mockRejectedValue(new Error('down'));
+  else api.read.mockResolvedValue([]);
+  const rows = parseStatementLines(LINES, 'dbs', period);
+  const t = setup({
+    blocks:
+      kind === 'mismatch'
+        ? [{ totalCents: 1, rowIds: rows.map((row) => row.id) }]
+        : [],
+  });
+  await waitFor(() =>
+    expect(t.current().checkState).toBe(kind === 'failed' ? 'failed' : 'done')
+  );
+  act(() => t.current().decideGroup([t.market, t.shop], 'entertainment'));
+  expect(t.current().selection).toEqual([t.market, t.shop]);
+  expect(t.row(t.market).category).toBe('entertainment');
+});
+
+it('keeps the known category on a row flagged for another reason', async () => {
+  api.read.mockResolvedValue([
+    ...HISTORY,
+    expense('dup', 'Lookalike', 12.5, '2026-12-20'),
+  ]);
+  const t = setup();
+  await t.checked();
+  expect(t.current().readiness.get(t.market)).toMatchObject({
+    reason: 'duplicate',
+  });
+  await waitFor(() => expect(t.row(t.market).category).toBe('food_drink'));
+  expect(t.row(t.market).manualMerchant.category).toBe(false);
+});
+
+it('keeps a lookalike skipped by the check on the needs-you list', async () => {
+  api.read.mockResolvedValue([
+    ...HISTORY,
+    expense('same', 'Alpha', 12.5, '2026-12-20'),
+    expense('same2', 'Bravo', 12.5, '2026-12-20'),
+  ]);
+  const t = setup();
+  await t.checked();
+  await waitFor(() => expect(t.current().resolutionFor(t.market)).toBe('skip'));
+  expect(t.current().needsYou.map(({ row }) => row.id)).toContain(t.market);
+  act(() => t.current().resolve(t.market, 'skip'));
+  expect(t.current().needsYou.map(({ row }) => row.id)).not.toContain(t.market);
+});

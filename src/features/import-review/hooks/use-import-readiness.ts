@@ -64,23 +64,39 @@ export function useImportReadiness({
   const liveRows = rows.filter(
     (row) => !row.isSummary && !save.isRemoved(row.id)
   );
-  const readiness = new Map<string, RowReadiness>(
-    liveRows.map((row) => [
+  const readiness = new Map<string, RowReadiness>();
+  // A rule or history category holds for a row flagged for another reason too,
+  // so ticking it by hand does not save it under the import default.
+  const known = new Map<string, ExpenseType>();
+  for (const row of liveRows) {
+    const rule = matchMerchantRules(
+      row.originalDescription,
+      bank,
+      rulebook.rules
+    );
+    const past = history ? history(row) : ({ status: 'none' } as const);
+    readiness.set(
       row.id,
       getRowReadiness({
         row,
         period,
         duplicate: save.matchFor(row.id),
-        rule: matchMerchantRules(row.originalDescription, bank, rulebook.rules),
-        history: history ? history(row) : { status: 'none' },
+        rule,
+        history: past,
         reconciliation: totalCheck,
         confirmed: save.isConfirmed(row.id),
-      }),
-    ])
-  );
+      })
+    );
+    const category =
+      rule.status === 'conflict'
+        ? null
+        : ((rule.status === 'suggestion' ? rule.suggestion.category : null) ??
+          (past.status === 'known' ? past.category : null));
+    if (category) known.set(row.id, category);
+  }
 
-  /** A ready row gets its rule or history category; a row waiting only for a
-   * category goes back to the import default, so none is carried over. */
+  /** A row nothing knows a category for goes back to the import default, so
+   * none is carried over from an earlier description. */
   function categorised(row: StatementCandidate): StatementCandidate {
     const state = readiness.get(row.id);
     if (!state || row.manualMerchant.category || save.locked(row.id))
@@ -88,9 +104,11 @@ export function useImportReadiness({
     const category =
       state.status === 'ready'
         ? state.category
-        : state.categoryOnly
-          ? 'other'
-          : row.category;
+        : row.classification === 'expense'
+          ? (known.get(row.id) ?? 'other')
+          : state.categoryOnly
+            ? 'other'
+            : row.category;
     return category === row.category ? row : { ...row, category };
   }
 
@@ -131,8 +149,8 @@ export function useImportReadiness({
   const decided = (key: string) =>
     !save.isHeld(key) &&
     save.resolutionFor(key) !== 'amend' &&
-    (save.resolutionFor(key) === 'skip' ||
-      (ticked.has(key) && save.isTouched(key)));
+    save.isTouched(key) &&
+    (save.resolutionFor(key) === 'skip' || ticked.has(key));
   const needsYou: NeedsYouRow[] = open.flatMap((row) => {
     const state = readiness.get(row.id);
     return state?.status === 'needs-you' &&

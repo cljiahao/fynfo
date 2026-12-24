@@ -17,7 +17,7 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { selectValue } from '../import-review/select-helpers';
+import { selectValue, showEveryLine } from '../import-review/select-helpers';
 
 const forced = vi.hoisted(() => ({ hidden: false }));
 const paging = vi.hoisted(() => ({ rowsPerPage: 20 }));
@@ -133,6 +133,7 @@ async function setup() {
     target: { files: [file] },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
+  await showEveryLine();
   await screen.findByLabelText('Remove row #1');
 }
 

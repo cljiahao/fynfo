@@ -16,12 +16,13 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { selectValue } from '../import-review/select-helpers';
+import { selectValue, showEveryLine } from '../import-review/select-helpers';
 const pdf = vi.hoisted(() => ({
   open: vi.fn(),
   extract: vi.fn(),
   render: vi.fn(),
   destroy: vi.fn(),
+  read: vi.fn(),
 }));
 vi.mock('@/features/import-review/lib/local-pdf', () => ({
   openLocalStatementPdf: pdf.open,
@@ -33,7 +34,7 @@ vi.mock('@/features/expenses', async () => ({
   useDistinctPeople: () => ({ data: [] }),
   cardLabelsForBank: () => [],
   resolveCardLabel: () => null,
-  getExpensesInRange: vi.fn().mockResolvedValue([]),
+  getExpensesInRange: pdf.read,
   EXPENSE_TYPE_LABELS: { other: 'Other', groceries: 'Groceries' },
   EXPENSE_KEY: ['expenses'],
   IMPORT_SAVE_LIMIT: 500,
@@ -51,6 +52,7 @@ const lines: StatementLine[] = [
 ];
 beforeEach(async () => {
   vi.resetAllMocks();
+  pdf.read.mockResolvedValue([]);
   pdf.extract.mockResolvedValue(lines);
   pdf.render.mockResolvedValue(undefined);
   pdf.open.mockResolvedValue({
@@ -116,7 +118,8 @@ it('keeps actual editable drafts and labels while removing hidden canvas and sel
   fireEvent.click(screen.getByRole('button', { name: 'Review bank PDF' }));
   await selectPdf();
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
-  const amount = await screen.findByLabelText('SGD billed amount');
+  await showEveryLine();
+  const amount = screen.getByLabelText('SGD billed amount');
   const description = screen.getByLabelText('Item / Brand');
   fireEvent.change(amount, { target: { value: '98.76' } });
   fireEvent.change(description, { target: { value: 'Synthetic draft 98.76' } });
@@ -173,9 +176,8 @@ it('disposes an open PDF and rejects late extraction after Hide then Show', asyn
   expect(document.body.textContent).not.toContain('SYNTHETIC MARKET');
   pdf.extract.mockResolvedValue(lines);
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
-  expect(await screen.findByLabelText('SGD billed amount')).toHaveValue(
-    '12.30'
-  );
+  await showEveryLine();
+  expect(screen.getByLabelText('SGD billed amount')).toHaveValue('12.30');
 });
 it('cleans a late PDF opening without extracting or showing stale rows', async () => {
   let finish!: (value: {

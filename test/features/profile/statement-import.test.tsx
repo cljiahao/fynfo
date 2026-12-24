@@ -25,7 +25,11 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { expectSelected, selectValue } from '../import-review/select-helpers';
+import {
+  expectSelected,
+  selectValue,
+  showEveryLine,
+} from '../import-review/select-helpers';
 
 // Each test drives a whole dialog flow, which outruns the 5s default on a loaded CPU.
 vi.setConfig({ testTimeout: 30_000 });
@@ -126,7 +130,7 @@ function ExpenseProbe() {
     <p>{query.data?.map((row: { item: string }) => row.item).join(' / ')}</p>
   );
 }
-async function setup(client?: QueryClient) {
+async function setup(client?: QueryClient, { settle = true } = {}) {
   const content = (
     <AmountVisibilityProvider>
       <AmountVisibilityToggle />
@@ -160,15 +164,17 @@ async function setup(client?: QueryClient) {
     target: { files: [file] },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
+  if (!settle) {
+    await screen.findByText(/Checking against your saved expenses/);
+    return;
+  }
+  await showEveryLine();
   await screen.findByLabelText('Select expense from page 1, line 2');
 }
 const saveButton = () =>
   screen.queryByRole('button', { name: /^Save \d+ expenses?$/ });
 async function selectAndCheck() {
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  );
   await screen.findByRole('button', { name: 'Save 1 expense' });
 }
 function deferInsert() {
@@ -225,10 +231,8 @@ it('saves with the detected bank, never auto, after Auto-detect', async () => {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
   expect(await screen.findByText('Detected: DBS')).toBeVisible();
+  await showEveryLine();
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 4'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  );
   fireEvent.click(
     await screen.findByRole('button', { name: 'Save 1 expense' })
   );
@@ -273,12 +277,9 @@ it('offers one primary action per step and closes on Done after a confirmed save
   expect(window.confirm).not.toHaveBeenCalled();
 });
 it('flags a saved expense of another kind, keeps it selected and never blocks Save', async () => {
-  await setup();
   mocks.read.mockResolvedValue([savedMatch]);
+  await setup();
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  );
   expect(await screen.findByText('Already saved')).toBeVisible();
   expect(
     screen.getByText('2026-10-01 · invented market · SGD 12.30')
@@ -288,18 +289,19 @@ it('flags a saved expense of another kind, keeps it selected and never blocks Sa
   fireEvent.change(screen.getByLabelText('SGD billed amount'), {
     target: { value: '12.40' },
   });
-  expect(saveButton()).not.toBeInTheDocument();
   expect(screen.getByText('Changed · recheck')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Recheck 1 row' })).toBeEnabled();
+  expect(mocks.insert).not.toHaveBeenCalled();
+  // Save reads again before sending a changed row, and stops on a new match.
+  mocks.read.mockResolvedValue([{ ...savedMatch, id: 'new', amount: 12.4 }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Save 1 expense' }));
+  expect(await screen.findByText(/Nothing was saved/)).toBeVisible();
+  expect(mocks.read).toHaveBeenCalledTimes(2);
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 it('skips a flagged row reversibly and rechecks a row marked needs amend', async () => {
-  await setup();
   mocks.read.mockResolvedValue([savedMatch]);
+  await setup();
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  );
   fireEvent.click(
     await screen.findByRole('button', { name: "Don't save this row" })
   );
@@ -313,18 +315,21 @@ it('skips a flagged row reversibly and rechecks a row marked needs amend', async
   ).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(screen.getByRole('button', { name: 'Edit this row' }));
   expect(screen.getByLabelText('Item / Brand')).toHaveFocus();
-  expect(saveButton()).not.toBeInTheDocument();
+  expect(saveButton()).toBeDisabled();
   expect(
-    screen.getByText('Edit the 1 row you marked for editing, then recheck.')
+    screen.getByText('Edit the 1 row you marked for editing before saving.')
   ).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Recheck 1 row' }));
-  await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Edit this row' })
-    ).toHaveAttribute('aria-pressed', 'false')
-  );
+  expect(mocks.insert).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Item / Brand'), {
+    target: { value: 'Corrected market' },
+  });
   expect(saveButton()).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save 1 expense' }));
+  await screen.findByText('1 expense saved');
+  expect(mocks.read).toHaveBeenCalledTimes(2);
+  expect(mocks.insert.mock.calls[0][0]).toMatchObject({
+    description: 'Corrected market',
+  });
 });
 it('links statement-internal duplicates and clears the partner warning on skip without a read', async () => {
   mocks.extract.mockResolvedValue(
@@ -337,9 +342,6 @@ it('links statement-internal duplicates and clears the partner warning on skip w
   await setup();
   fireEvent.click(
     screen.getByRole('button', { name: 'Select all 2 expenses' })
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 2 for duplicates' })
   );
   const partner = await screen.findByRole('button', {
     name: 'Row #2 (page 1 · line 3)',
@@ -377,35 +379,33 @@ it('keeps Save available for the other rows while one is flagged', async () => {
       '01 OCT INVENTED MARKET 12.30',
     ].map((text, index) => ({ page: 1, line: index + 1, text }))
   );
-  await setup();
   mocks.read.mockResolvedValue([savedMatch]);
+  await setup();
   fireEvent.click(
     screen.getByRole('button', { name: 'Select all 2 expenses' })
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 2 for duplicates' })
   );
   expect(
     await screen.findByRole('button', { name: 'Save 2 expenses' })
   ).toBeEnabled();
 });
-it('failed duplicate read blocks saving and retains editable selected draft', async () => {
-  await setup();
+it('a failed read of saved expenses blocks saving and keeps the selected draft editable', async () => {
   mocks.read.mockRejectedValue(new Error('private details'));
+  await setup();
+  expect(screen.getByRole('button', { name: /Retry/ })).toBeEnabled();
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  );
-  await screen.findByText(/Expenses could not be checked/);
-  expect(saveButton()).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Save 1 expense' }));
+  await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
   expect(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  ).toBeEnabled();
+    await screen.findByText(/Expenses could not be checked/)
+  ).toBeVisible();
+  expect(mocks.insert).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Item / Brand')).toBeEnabled();
+  expect(
+    screen.getByLabelText('Select expense from page 1, line 2')
+  ).toBeChecked();
   expect(screen.queryByText('private details')).not.toBeInTheDocument();
 });
-it('blocks the dialog behind a progress overlay while checking and lets the check be cancelled', async () => {
-  await setup();
+it('reports the automatic check quietly and lets it be cancelled', async () => {
   let finish!: (value: unknown[]) => void;
   mocks.read.mockImplementation(
     () =>
@@ -413,25 +413,19 @@ it('blocks the dialog behind a progress overlay while checking and lets the chec
         finish = resolve;
       })
   );
-  fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  );
-  const overlay = screen.getByRole('alertdialog', {
-    name: 'Checking for duplicates',
-  });
-  expect(overlay).toHaveFocus();
-  expect(overlay).toHaveAttribute('aria-busy', 'true');
-  expect(
-    screen.getByRole('button', { name: 'Close', hidden: true })
-  ).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel check' }));
+  await setup(undefined, { settle: false });
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-  await act(async () => finish([]));
   expect(saveButton()).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel check' }));
+  await act(async () => finish([]));
   expect(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  ).toBeEnabled();
+    screen.queryByText(/Checking against your saved expenses/)
+  ).not.toBeInTheDocument();
+  expect(saveButton()).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Retry/ })).toBeEnabled();
+  // A cancelled check does not start itself again.
+  expect(mocks.read).toHaveBeenCalledTimes(1);
 });
 it('definite rejection permits identical retry without a new ID or changed source', async () => {
   await setup();
@@ -559,29 +553,28 @@ it('immediate hide/show invalidates pending acknowledgement even without a hidde
   ).toBeEnabled();
 });
 it('immediate hide/show during duplicate read rejects stale readiness and releases busy controls', async () => {
-  await setup();
-  let finish!: (value: unknown[]) => void;
+  const reads: ((value: unknown[]) => void)[] = [];
   mocks.read.mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      })
+    () => new Promise((resolve) => reads.push(resolve))
   );
-  fireEvent.click(screen.getByLabelText('Select expense from page 1, line 2'));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  );
+  await setup(undefined, { settle: false });
   fireEvent.click(
     screen.getByRole('button', {
       name: 'Hide then show immediately',
       hidden: true,
     })
   );
-  await act(async () => finish([]));
-  expect(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  ).toBeEnabled();
+  await act(async () => reads[0]([savedMatch]));
+  // The discarded read is replaced by a fresh one.
+  await waitFor(() => expect(reads).toHaveLength(2));
   expect(saveButton()).not.toBeInTheDocument();
+  await act(async () => reads[1]([]));
+  await showEveryLine();
+  expect(screen.queryByText('Already saved')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+  expect(
+    screen.getByLabelText('Select expense from page 1, line 2')
+  ).toBeEnabled();
 });
 it('refreshes a confirmed import after another real mutation finishes without replacing its optimistic row early', async () => {
   const client = new QueryClient({
@@ -659,9 +652,6 @@ it('pauses after an uncertain group and checks all submitted identities without 
   }));
   mocks.insert.mockRejectedValueOnce(new Error('lost ack'));
   fireEvent.click(
-    screen.getByRole('button', { name: 'Check 3 for duplicates' })
-  );
-  fireEvent.click(
     await screen.findByRole('button', { name: 'Save 3 expenses' })
   );
   await screen.findByText(/2 confirmed · 0 not saved · 1 unconfirmed/);
@@ -696,8 +686,6 @@ it('selection across pages is included and twenty-one rows save in automatic gro
   expect(screen.getByText(/20 selected/)).toBeInTheDocument();
   fireEvent.click(screen.getByLabelText('Select expense from page 1, line 22'));
   expect(screen.getByText(/21 selected/)).toBeVisible();
-  expect(screen.getByText('Check 21 for duplicates')).toBeVisible();
-  fireEvent.click(screen.getByText('Check 21 for duplicates'));
   fireEvent.click(await screen.findByText('Save 21 expenses'));
   await screen.findByText('21 expenses saved');
   expect(mocks.insert).toHaveBeenCalledTimes(21);
@@ -749,7 +737,10 @@ it('merchant rules fill drafts automatically and preserve manual edits and expli
   fireEvent.change(screen.getByLabelText('Item / Brand'), {
     target: { value: 'My merchant' },
   });
-  await selectAndCheck();
+  // A rule names its category, so the check ticks the row by itself.
+  expect(
+    screen.getByLabelText('Select expense from page 1, line 2')
+  ).toBeChecked();
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('My merchant');
   expectSelected(screen.getByLabelText('Category'), 'Groceries');
   expect(saveButton()).toBeEnabled();
@@ -760,8 +751,7 @@ it('merchant rules fill drafts automatically and preserve manual edits and expli
   fireEvent.click(screen.getByRole('button', { name: 'Restore values' }));
   expect(screen.getByLabelText('Item / Brand')).toHaveValue('INVENTED MARKET');
   expectSelected(screen.getByLabelText('Category'), 'Other');
-  expect(saveButton()).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Recheck 1 row' })).toBeEnabled();
+  expect(screen.getByText('Changed · recheck')).toBeVisible();
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 
@@ -777,9 +767,6 @@ it('saving a rule fills every matching row and invalidates checked duplicates wi
   await setup();
   fireEvent.click(
     screen.getByRole('button', { name: 'Select all 2 expenses' })
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 2 for duplicates' })
   );
   await screen.findByRole('button', { name: 'Save 2 expenses' });
   fireEvent.click(
@@ -812,8 +799,7 @@ it('saving a rule fills every matching row and invalidates checked duplicates wi
   expect(
     screen.getAllByLabelText('Category').map((trigger) => trigger.textContent)
   ).toEqual(['Groceries', 'Groceries']);
-  expect(saveButton()).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Recheck 2 rows' })).toBeEnabled();
+  expect(screen.getAllByText('Changed · recheck')).toHaveLength(2);
   expect(screen.queryByText('Source note to save')).not.toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'Apply suggestion' })
@@ -903,7 +889,7 @@ it('shows the chosen file name before extraction', async () => {
 it('reads saved expenses across the period and the match window', async () => {
   await setup();
   await selectAndCheck();
-  expect(mocks.read).toHaveBeenLastCalledWith('2026-09-24', '2026-11-07');
+  expect(mocks.read).toHaveBeenLastCalledWith('2025-10-31', '2026-11-07');
 });
 it('splits a row before saving it as a shared expense', async () => {
   await setup();
