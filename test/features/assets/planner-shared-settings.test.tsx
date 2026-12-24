@@ -6,6 +6,10 @@ import {
 } from '@/features/assets/components/salary-planner';
 import { EMPTY_PLANNER_VALUES } from '@/features/assets/lib/planner-values';
 import type { PlannerSettingsData } from '@/features/assets/types';
+import {
+  AmountVisibilityProvider,
+  useAmountVisibility,
+} from '@/features/privacy';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import {
@@ -99,14 +103,17 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-async function renderBoth() {
+async function renderBoth(controls?: React.ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
-      <SalaryPlanner />
-      <FreedomCard planner={PLANNER} snapshot={undefined} />
+      <AmountVisibilityProvider>
+        {controls}
+        <SalaryPlanner />
+        <FreedomCard planner={PLANNER} snapshot={undefined} />
+      </AmountVisibilityProvider>
     </QueryClientProvider>
   );
   await screen.findByRole('button', { name: 'Edit plan settings' });
@@ -179,6 +186,24 @@ describe('plan and freedom settings', () => {
       await screen.findByText(/Assumes 4% real return/)
     ).toBeInTheDocument();
     expectBothKept();
+  });
+
+  it('disables Retry while amounts are hidden', async () => {
+    function Hider() {
+      const { hideAmounts } = useAmountVisibility();
+      return <button onClick={hideAmounts}>Hide amounts</button>;
+    }
+    api.upsertPlannerSettings.mockRejectedValueOnce(new Error('offline'));
+    await renderBoth(<Hider />);
+    await changeWarChest();
+    const retry = await screen.findByRole(
+      'button',
+      { name: 'Retry' },
+      { timeout: 3000 }
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+    expect(retry).toBeDisabled();
   });
 
   it('says when an autosave fails, and Retry saves it', async () => {

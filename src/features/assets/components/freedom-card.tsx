@@ -167,8 +167,8 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
                   assumptions.targetYear !== null && (
                     <p className="text-sm">
                       {projection.onTrackForTarget
-                        ? `On track for your target year of ${assumptions.targetYear}.`
-                        : `Not on track for your target year of ${assumptions.targetYear} at this pace.`}
+                        ? `On track for your target year of ${mask(assumptions.targetYear)}.`
+                        : `Not on track for your target year of ${mask(assumptions.targetYear)} at this pace.`}
                     </p>
                   )}
               </section>
@@ -193,7 +193,7 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
                 <p>
                   {projection.savingsRatePct === null
                     ? 'Add a salary to see a savings rate.'
-                    : `Savings rate ${Math.round(projection.savingsRatePct)}% of take-home.`}
+                    : `Savings rate ${mask(`${Math.round(projection.savingsRatePct)}%`)} of take-home.`}
                 </p>
                 <DividendCoverageSection
                   ttmMonthlyAvg={dividendAvgMonthly}

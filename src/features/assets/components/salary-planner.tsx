@@ -186,7 +186,7 @@ function SalaryPlannerInner({
   insuranceAvg: number;
   now: Date;
 }) {
-  const { canReveal, getHideEpoch, mask } = useAmountVisibility();
+  const { hidden, canReveal, getHideEpoch, mask } = useAmountVisibility();
   const upsertSettings = useUpsertPlannerSettings();
   const mutateRef = useRef(upsertSettings.mutate);
   useEffect(() => {
@@ -549,6 +549,7 @@ function SalaryPlannerInner({
                 variant="outline"
                 size="sm"
                 onClick={retrySave}
+                disabled={hidden}
               >
                 Retry
               </Button>

@@ -27,6 +27,7 @@ const api = vi.hoisted(() => ({
   getExpenses: vi.fn(),
   getPlannerSettings: vi.fn(),
   upsertPlannerSettings: vi.fn(),
+  saveFreedomAssumptions: vi.fn(),
   getScenarios: vi.fn(),
   getHouseholdPlanInput: vi.fn(),
 }));
@@ -39,6 +40,7 @@ vi.mock('@/features/expenses/actions/expense-actions', () => ({
 vi.mock('@/features/assets/actions/planner-actions', () => ({
   getPlannerSettings: api.getPlannerSettings,
   upsertPlannerSettings: api.upsertPlannerSettings,
+  saveFreedomAssumptions: api.saveFreedomAssumptions,
 }));
 vi.mock('@/features/assets/actions/scenario-actions', () => ({
   getScenarios: api.getScenarios,
@@ -181,6 +183,48 @@ describe('FreedomCard states', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /settings/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /detail/ })).toBeNull();
+  });
+
+  it('blanks the assumptions while hidden and brings the draft back', async () => {
+    function Show() {
+      const { showAmounts } = useAmountVisibility();
+      return <button onClick={showAmounts}>Show amounts</button>;
+    }
+    api.getPlannerSettings.mockResolvedValue({
+      ...WITH_ASSUMPTIONS,
+      freedomTargetYear: 2060,
+    });
+    render(
+      wrap(
+        <>
+          <Show />
+          <FreedomCard
+            planner={plannerValues({ savingsAmt: 800 })}
+            snapshot={SNAPSHOT}
+          />
+        </>
+      )
+    );
+    const rate = await screen.findByLabelText(/^Withdrawal rate/);
+    const year = screen.getByLabelText(/^Target year/);
+    fireEvent.change(rate, { target: { value: '4.2' } });
+    expect(screen.getByText(/target year of 2060/)).toBeInTheDocument();
+    expect(screen.getByText(/Savings rate \d+%/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+    expect(screen.getByLabelText(/^Real return/)).toHaveValue(null);
+    expect(rate).toHaveValue(null);
+    expect(year).toHaveValue(null);
+    expect(screen.queryByText(/target year of 2060/)).toBeNull();
+    expect(screen.queryByText(/Savings rate \d+%/)).toBeNull();
+    fireEvent.submit(rate.closest('form') as HTMLFormElement);
+    expect(api.saveFreedomAssumptions).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show amounts' }));
+    expect(screen.getByLabelText(/^Real return/)).toHaveValue(4);
+    expect(rate).toHaveValue(4.2);
+    expect(year).toHaveValue(2060);
+    expect(screen.getByText(/target year of 2060/)).toBeInTheDocument();
   });
 
   it('holds the form back until the saved values have arrived', () => {

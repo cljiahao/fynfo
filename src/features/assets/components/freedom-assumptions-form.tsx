@@ -105,7 +105,8 @@ export function FreedomAssumptionsForm({
                 inputMode="decimal"
                 type="number"
                 step={field.step}
-                value={draft[field.key]}
+                // Blanked, not cleared: the draft returns with the amounts.
+                value={locked ? '' : draft[field.key]}
                 disabled={locked}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={
