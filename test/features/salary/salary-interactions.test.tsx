@@ -22,9 +22,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { salaryRow, savedMonth } from '../../helpers/salary-fixture';
 
 function SalarySummary(
-  props: Omit<ComponentProps<typeof SalarySummaryBase>, 'profile'>
+  props: Pick<ComponentProps<typeof SalarySummaryBase>, 'records'>
 ) {
-  return <SalarySummaryBase {...props} profile={useProfile()} />;
+  return (
+    <SalarySummaryBase
+      {...props}
+      profile={useProfile()}
+      onSaveNsman={vi.fn()}
+    />
+  );
 }
 
 function SalarySummaryCards(
@@ -387,7 +393,8 @@ describe('salary calculations and relief controls', () => {
         open
         onOpenChange={vi.fn()}
         earnedIncomeRelief={1000}
-        nsmanRelief={1500}
+        isNsman={true}
+        onSaveNsman={vi.fn()}
         isNonResident={false}
       />
     );
@@ -502,7 +509,8 @@ describe('salary calculations and relief controls', () => {
         open
         onOpenChange={close}
         earnedIncomeRelief={1000}
-        nsmanRelief={0}
+        isNsman={false}
+        onSaveNsman={vi.fn()}
         isNonResident={false}
         onConfirm={confirm}
       />
@@ -541,7 +549,8 @@ describe('salary calculations and relief controls', () => {
         open
         onOpenChange={vi.fn()}
         earnedIncomeRelief={0}
-        nsmanRelief={0}
+        isNsman={false}
+        onSaveNsman={vi.fn()}
         isNonResident
       />
     );
@@ -774,7 +783,7 @@ describe('saved relief readiness across salary displays', () => {
       });
     displays();
     await expectTax('$1,033', '$1,033.00');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reliefs' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit tax reliefs' }));
     const checkbox = await screen.findByRole('checkbox', {
       name: 'SRS Relief',
     });
@@ -785,7 +794,7 @@ describe('saved relief readiness across salary displays', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await expectTax('$1,033', '$1,033.00');
     expect(actions.upsertTaxReliefs).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reliefs' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit tax reliefs' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() =>
       expect(actions.upsertTaxReliefs).toHaveBeenCalledTimes(1)
@@ -798,5 +807,67 @@ describe('saved relief readiness across salary displays', () => {
       [{ reliefKey: 'srs', amount: 200 }]
     );
     expect(actions.getTaxReliefs).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('tax reliefs line', () => {
+  const edit = () => screen.queryByRole('button', { name: 'Edit tax reliefs' });
+  const profile = (over: Record<string, unknown> = {}) => ({
+    birthYear: 1990,
+    isNsman: true,
+    residencyStatus: 'resident',
+    ...over,
+  });
+
+  it('is the only way to open the reliefs dialog for a resident', async () => {
+    actions.getTaxReliefs.mockResolvedValue([
+      { reliefKey: 'srs', amount: 100 },
+    ]);
+    mount(<SalarySummary records={[]} />);
+    // 1,000 earned income + 1,500 NSman + 100 SRS.
+    expect(await screen.findByText('$2,600.00')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /reliefs/i })).toHaveLength(1);
+    fireEvent.click(edit()!);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
+  it('tells a non-resident that no reliefs apply', async () => {
+    actions.getProfile.mockResolvedValue(
+      profile({ residencyStatus: 'non_resident' })
+    );
+    mount(<SalarySummary records={[]} />);
+    expect(
+      await screen.findByText('No personal reliefs apply to non-residents.')
+    ).toBeTruthy();
+    expect(edit()).toBeNull();
+  });
+
+  it('waits for the reliefs before offering the line', async () => {
+    actions.getTaxReliefs.mockReturnValue(new Promise(() => {}));
+    mount(<SalarySummary records={[]} />);
+    expect(
+      await screen.findByText('Loading your saved tax reliefs…')
+    ).toBeTruthy();
+    expect(edit()).toBeNull();
+  });
+
+  it('offers retry instead of the line when the reliefs fail to load', async () => {
+    actions.getTaxReliefs.mockRejectedValue(new Error('private detail'));
+    mount(<SalarySummary records={[]} />);
+    expect(
+      await screen.findByRole('button', { name: 'Retry tax reliefs' })
+    ).toBeTruthy();
+    expect(edit()).toBeNull();
+  });
+
+  it('still allows editing when the estimate is unsupported', async () => {
+    const year = new Date().getFullYear();
+    // A negative month is outside what the CPF estimate supports.
+    mount(<SalarySummary records={[salaryRow(`${year}-01`, -5000, 0)]} />);
+    expect(await screen.findByText('Total unavailable')).toBeTruthy();
+    expect(screen.getByText('Tax and CPF estimates unavailable')).toBeTruthy();
+    fireEvent.click(edit()!);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 });

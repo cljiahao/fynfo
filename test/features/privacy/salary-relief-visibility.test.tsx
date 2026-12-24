@@ -13,9 +13,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { salaryRow } from '../../helpers/salary-fixture';
 
 function SalarySummary(
-  props: Omit<ComponentProps<typeof SalarySummaryBase>, 'profile'>
+  props: Pick<ComponentProps<typeof SalarySummaryBase>, 'records'>
 ) {
-  return <SalarySummaryBase {...props} profile={useProfile()} />;
+  return (
+    <SalarySummaryBase
+      {...props}
+      profile={useProfile()}
+      onSaveNsman={vi.fn()}
+    />
+  );
 }
 const api = vi.hoisted(() => ({
   getProfile: vi.fn(),
@@ -64,13 +70,21 @@ it('conceals selected monetary relief tiers and counts while preserving fixed as
       </AmountVisibilityProvider>
     </QueryClientProvider>
   );
-  const triggers = await screen.findAllByRole('button', {
-    name: 'Relief breakdown',
-  });
+  // Two reads resolve first, which can outlast the default wait in a full run.
+  const triggers = await screen.findAllByRole(
+    'button',
+    { name: 'Relief breakdown' },
+    { timeout: 20_000 }
+  );
   for (const trigger of triggers) fireEvent.click(trigger);
   expect(screen.getAllByText('Parent Relief — Not staying')).toHaveLength(2);
   expect(view.container.textContent).toContain('×3');
+  // 1,000 earned income + 5,500 parent + 12,000 child.
+  expect(screen.getByText('$18,500.00')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+  expect(screen.queryByText('$18,500.00')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit tax reliefs' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getAllByText('Parent Relief')).toHaveLength(2);
   expect(view.container.textContent).not.toContain('Not staying');
   expect(view.container.textContent).not.toContain('×3');

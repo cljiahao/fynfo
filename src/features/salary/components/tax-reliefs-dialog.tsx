@@ -3,6 +3,7 @@
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -10,14 +11,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { formatSGD } from '@/lib/utils/currency';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { RELIEF_CATALOG } from '../constants';
 import { useTaxReliefs, useUpsertTaxReliefs } from '../hooks/use-tax-reliefs';
+import { computeAutoReliefs } from '../lib/tax-cpf';
 import {
   buildInitialState,
   buildReliefItems,
@@ -33,16 +36,25 @@ interface TaxReliefsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   earnedIncomeRelief: number;
-  nsmanRelief: number;
+  isNsman: boolean;
+  onSaveNsman: (isNsman: boolean) => Promise<unknown>;
   isNonResident: boolean;
   onConfirm?: (items: ReliefItem[]) => void;
+}
+
+function enabledReliefs(state: ReliefStateMap): TaxReliefData[] {
+  return RELIEF_CATALOG.flatMap(({ key }) => {
+    const relief = state.get(key);
+    return relief?.enabled ? [{ reliefKey: key, amount: relief.amount }] : [];
+  });
 }
 
 function TaxReliefsDialogInner({
   open,
   onOpenChange,
   earnedIncomeRelief,
-  nsmanRelief,
+  isNsman,
+  onSaveNsman,
   isNonResident,
   onConfirm,
   initialState,
@@ -51,6 +63,15 @@ function TaxReliefsDialogInner({
   const { hidden, mask, canReveal } = useAmountVisibility();
   const upsertReliefs = useUpsertTaxReliefs(year);
   const [reliefState, setReliefState] = useState(initialState);
+  const [nsman, setNsman] = useState(isNsman);
+  const [saving, setSaving] = useState(false);
+  const nsmanId = useId();
+  // What the database holds. It advances per successful write, so a retry after
+  // one of the two saves failed sends only what is still unsaved.
+  const writtenRef = useRef({
+    reliefs: JSON.stringify(enabledReliefs(initialState)),
+    nsman: isNsman,
+  });
 
   // Notify parent of initial items on mount
   const notifiedRef = useRef<boolean | null>(null);
@@ -85,23 +106,40 @@ function TaxReliefsDialogInner({
       toast.info('Show amounts before saving tax reliefs');
       return;
     }
-    // Save to DB
-    const reliefs: TaxReliefData[] = [];
-    reliefState.forEach((v, key) => {
-      if (v.enabled) {
-        reliefs.push({ reliefKey: key, amount: v.amount });
-      }
-    });
-    try {
-      await mutateRef.current(reliefs);
-      onConfirm?.(buildReliefItems(reliefState));
-      onOpenChange(false);
-    } catch {
-      toast.error('Could not save your tax reliefs');
+    const written = writtenRef.current;
+    const reliefs = enabledReliefs(reliefState);
+    const snapshot = JSON.stringify(reliefs);
+    const writes: Promise<void>[] = [];
+    if (snapshot !== written.reliefs) {
+      writes.push(
+        mutateRef.current(reliefs).then(() => {
+          written.reliefs = snapshot;
+        })
+      );
     }
+    if (nsman !== written.nsman) {
+      writes.push(
+        onSaveNsman(nsman).then(() => {
+          written.nsman = nsman;
+        })
+      );
+    }
+    setSaving(true);
+    const results = await Promise.allSettled(writes);
+    setSaving(false);
+    if (results.some((result) => result.status === 'rejected')) {
+      toast.error('Could not save your tax reliefs');
+      return;
+    }
+    onConfirm?.(buildReliefItems(reliefState));
+    onOpenChange(false);
   };
 
   const additionalTotal = computeTotal(reliefState);
+  const nsmanRelief = computeAutoReliefs(
+    { birthYear: null, isNsman: nsman, residencyStatus: 'resident' },
+    year
+  ).nsmanRelief;
   const grandTotal = earnedIncomeRelief + nsmanRelief + additionalTotal;
 
   return (
@@ -140,15 +178,6 @@ function TaxReliefsDialogInner({
                       {mask(formatSGD(earnedIncomeRelief))}
                     </span>
                   </div>
-                  <div className="flex-between text-sm">
-                    <ReliefLabel
-                      label="NSMan Relief"
-                      description="SGD 1,500 for operationally ready NSmen. Enable in your profile if you completed National Service."
-                    />
-                    <span className="font-medium">
-                      {mask(nsmanRelief > 0 ? formatSGD(nsmanRelief) : '—')}
-                    </span>
-                  </div>
                 </div>
               </div>
 
@@ -160,6 +189,28 @@ function TaxReliefsDialogInner({
                   Additional reliefs
                 </p>
                 <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <Checkbox
+                      id={nsmanId}
+                      disabled={hidden || saving}
+                      checked={nsman}
+                      onCheckedChange={(v) => {
+                        if (canReveal()) setNsman(v === true);
+                      }}
+                    />
+                    <Label
+                      htmlFor={nsmanId}
+                      className="min-w-0 flex-1 cursor-pointer text-sm"
+                    >
+                      <ReliefLabel
+                        label="NSMan Relief"
+                        description="SGD 1,500 for male SC/PR who completed compulsory NS."
+                      />
+                    </Label>
+                    <span className="text-muted-foreground w-24 text-right text-sm tabular-nums">
+                      {mask(nsman ? formatSGD(nsmanRelief) : '—')}
+                    </span>
+                  </div>
                   {RELIEF_CATALOG.map((def) => (
                     <ReliefRow
                       key={def.key}
@@ -185,13 +236,8 @@ function TaxReliefsDialogInner({
 
               {/* Confirm */}
               <div className="flex justify-end">
-                <Button
-                  onClick={handleConfirm}
-                  disabled={hidden || upsertReliefs.isPending}
-                >
-                  {upsertReliefs.isPending && (
-                    <Spinner size="sm" className="mr-2" />
-                  )}
+                <Button onClick={handleConfirm} disabled={hidden || saving}>
+                  {saving && <Spinner size="sm" className="mr-2" />}
                   Confirm
                 </Button>
               </div>

@@ -7,8 +7,9 @@ export const profileSchema = z.object({
     .min(1940)
     .max(new Date().getFullYear())
     .nullable(),
-  isNsman: z.boolean(),
   residencyStatus: z.enum(['resident', 'non_resident']),
 });
+
+export const nsmanSchema = z.boolean();
 
 export type ProfileFormValues = z.infer<typeof profileSchema>;

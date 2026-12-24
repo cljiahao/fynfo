@@ -7,10 +7,8 @@ import { useProfile } from '@/features/profile';
 import {
   SalaryChart,
   SalaryFormDialog,
-  SalarySummary,
   SalarySummaryCards,
   SalaryTable,
-  TaxReliefsList,
   useSalaryRecords,
 } from '@/features/salary';
 import { Plus } from 'lucide-react';
@@ -18,6 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { IncomeSkeleton } from './income-skeleton';
 import { INCOME_ADD_RECORD, incomeHref, parseIncomeView } from './income-views';
+import { TaxEstimate } from './tax-estimate';
 
 export function IncomeView() {
   const router = useRouter();
@@ -80,12 +79,7 @@ export function IncomeView() {
           {
             id: 'tax',
             label: 'Tax & CPF',
-            content: (
-              <>
-                <TaxReliefsList records={records ?? []} profile={profile} />
-                <SalarySummary records={records ?? []} profile={profile} />
-              </>
-            ),
+            content: <TaxEstimate records={records ?? []} profile={profile} />,
           },
         ]}
       />

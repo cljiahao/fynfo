@@ -73,14 +73,12 @@ describe('profile workflow', () => {
     fireEvent.change(await screen.findByLabelText('Birth Year'), {
       target: { value: '1988' },
     });
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'NSman relief (SGD 1,500)' })
-    );
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText(/NSman/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
     await waitFor(() =>
       expect(actions.upsertProfile).toHaveBeenCalledWith({
         birthYear: 1988,
-        isNsman: true,
         residencyStatus: 'resident',
       })
     );
@@ -112,7 +110,6 @@ describe('profile workflow', () => {
     await waitFor(() =>
       expect(actions.upsertProfile).toHaveBeenLastCalledWith({
         birthYear: null,
-        isNsman: false,
         residencyStatus: 'resident',
       })
     );

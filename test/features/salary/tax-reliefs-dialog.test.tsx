@@ -16,6 +16,16 @@ const state = vi.hoisted(() => ({
   mutate: vi.fn(),
   mutateAsync: vi.fn(),
   toast: vi.fn(),
+  saveNsman: vi.fn(),
+  hidden: false,
+}));
+vi.mock('@/features/privacy', () => ({
+  AmountsHiddenNotice: () => null,
+  useAmountVisibility: () => ({
+    hidden: state.hidden,
+    mask: (value: string) => (state.hidden ? '••••' : value),
+    canReveal: () => !state.hidden,
+  }),
 }));
 vi.mock('@/features/salary/hooks/use-tax-reliefs', () => ({
   useTaxReliefs: () => ({
@@ -30,7 +40,18 @@ vi.mock('@/features/salary/hooks/use-tax-reliefs', () => ({
   }),
 }));
 vi.mock('@/features/salary/components/relief-row', () => ({
-  ReliefRow: () => null,
+  ReliefRow: ({
+    def,
+    onUpdate,
+  }: {
+    def: { key: string };
+    onUpdate: (update: { enabled: boolean; amount: number }) => void;
+  }) =>
+    def.key === 'parent' ? (
+      <button onClick={() => onUpdate({ enabled: true, amount: 5500 })}>
+        add-parent
+      </button>
+    ) : null,
   ReliefLabel: ({ label }: { label: string }) => <span>{label}</span>,
 }));
 vi.mock('sonner', () => ({ toast: { error: state.toast } }));
@@ -38,13 +59,26 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
   state.error = false;
+  state.hidden = false;
+  state.mutateAsync.mockResolvedValue(undefined);
+  state.saveNsman.mockResolvedValue(undefined);
 });
 const props = {
   open: true,
   earnedIncomeRelief: 1000,
-  nsmanRelief: 0,
+  isNsman: false,
+  onSaveNsman: state.saveNsman,
   isNonResident: false,
 };
+const nsmanBox = () => screen.getByRole('checkbox', { name: 'NSMan Relief' });
+const addParent = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'add-parent' }));
+const confirmButton = () => screen.getByRole('button', { name: 'Confirm' });
+async function confirmAndSettle() {
+  await act(async () => {
+    fireEvent.click(confirmButton());
+  });
+}
 it('blocks replacement after failed cached read and retries', () => {
   state.error = true;
   render(<TaxReliefsDialog {...props} onOpenChange={vi.fn()} />);
@@ -67,6 +101,7 @@ it('waits for successful save before committing totals and closing', async () =>
   );
   await act(async () => {});
   confirm.mockClear();
+  addParent();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   expect(close).not.toHaveBeenCalled();
   expect(confirm).not.toHaveBeenCalled();
@@ -83,10 +118,82 @@ it('keeps draft open and totals unchanged on rejection', async () => {
   );
   await act(async () => {});
   confirm.mockClear();
+  addParent();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   await waitFor(() =>
     expect(state.toast).toHaveBeenCalledWith('Could not save your tax reliefs')
   );
   expect(close).not.toHaveBeenCalled();
   expect(confirm).not.toHaveBeenCalled();
+});
+
+it('moves the total with the NSman checkbox before anything is saved', () => {
+  render(<TaxReliefsDialog {...props} onOpenChange={vi.fn()} />);
+  expect(screen.getAllByText('$1,000.00')).toHaveLength(2);
+  fireEvent.click(nsmanBox());
+  expect(screen.getByText('$2,500.00')).toBeTruthy();
+  fireEvent.click(nsmanBox());
+  expect(screen.queryByText('$2,500.00')).toBeNull();
+  expect(state.saveNsman).not.toHaveBeenCalled();
+});
+it.each([
+  ['nothing', false, false],
+  ['NSman', true, false],
+  ['reliefs', false, true],
+  ['both', true, true],
+])('saves only what changed: %s', async (_, tickNsman, editReliefs) => {
+  const close = vi.fn();
+  render(<TaxReliefsDialog {...props} onOpenChange={close} />);
+  if (tickNsman) fireEvent.click(nsmanBox());
+  if (editReliefs) addParent();
+  await confirmAndSettle();
+  expect(state.saveNsman.mock.calls).toEqual(tickNsman ? [[true]] : []);
+  expect(state.mutateAsync.mock.calls).toEqual(
+    editReliefs ? [[[{ reliefKey: 'parent', amount: 5500 }]]] : []
+  );
+  expect(close).toHaveBeenCalledWith(false);
+});
+it.each(['NSman', 'reliefs'])(
+  'keeps the dialog open when the %s save fails and retries only that one',
+  async (failing) => {
+    const failed = failing === 'NSman' ? state.saveNsman : state.mutateAsync;
+    const other = failing === 'NSman' ? state.mutateAsync : state.saveNsman;
+    failed.mockRejectedValueOnce(new Error('private detail'));
+    const close = vi.fn();
+    render(<TaxReliefsDialog {...props} onOpenChange={close} />);
+    fireEvent.click(nsmanBox());
+    addParent();
+    await confirmAndSettle();
+    expect(close).not.toHaveBeenCalled();
+    expect(state.toast).toHaveBeenCalledWith('Could not save your tax reliefs');
+    expect(nsmanBox().getAttribute('aria-checked')).toBe('true');
+    await confirmAndSettle();
+    expect(failed).toHaveBeenCalledTimes(2);
+    expect(other).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledWith(false);
+  }
+);
+it('sends a saved value again when it is reverted before the retry', async () => {
+  state.mutateAsync.mockRejectedValueOnce(new Error('private detail'));
+  render(<TaxReliefsDialog {...props} onOpenChange={vi.fn()} />);
+  fireEvent.click(nsmanBox());
+  addParent();
+  await confirmAndSettle();
+  fireEvent.click(nsmanBox());
+  await confirmAndSettle();
+  expect(state.saveNsman.mock.calls).toEqual([[true], [false]]);
+});
+it('disables the NSman checkbox and saves nothing while amounts are hidden', async () => {
+  state.hidden = true;
+  render(<TaxReliefsDialog {...props} onOpenChange={vi.fn()} />);
+  expect(nsmanBox()).toHaveProperty('disabled', true);
+  fireEvent.click(nsmanBox());
+  await confirmAndSettle();
+  expect(state.saveNsman).not.toHaveBeenCalled();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+it('offers non-residents no NSman row', () => {
+  render(<TaxReliefsDialog {...props} isNonResident onOpenChange={vi.fn()} />);
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.queryByText('NSMan Relief')).toBeNull();
 });
