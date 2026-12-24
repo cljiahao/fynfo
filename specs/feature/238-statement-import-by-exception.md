@@ -2,12 +2,12 @@
 id: '238'
 slug: statement-import-by-exception
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-24
 approved: 2026-12-24 # YYYY-MM-DD, set on approval
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # link to impl PR, set on shipped
+shipped: 2026-12-25
+impl_pr: 'direct to main, 690a202, 0238fc0, a429a6e, d072dcb'
 supersedes: # amends specs 139 and 154 on default selection only
 constitution_satisfies:
   - '§2.1'
