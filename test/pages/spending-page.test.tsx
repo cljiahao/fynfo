@@ -16,6 +16,7 @@ const nav = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
 }));
+const load = vi.hoisted(() => ({ isError: false }));
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.query),
@@ -25,7 +26,7 @@ vi.mock('@/features/expenses', () => ({
   useExpenses: () => ({
     data: [],
     isLoading: false,
-    isError: false,
+    isError: load.isError,
     refetch: vi.fn(),
   }),
   buildPersonGroups: () => [{}],
@@ -52,10 +53,14 @@ vi.mock('@/features/expenses', () => ({
 vi.mock('@/features/merchant-rules', () => ({
   MerchantRulesPanel: () => <p>merchant-rules</p>,
 }));
+vi.mock('@/features/capture-keys', () => ({
+  CaptureKeysManager: () => <p>capture-keys</p>,
+}));
 vi.mock('@/features/review', () => ({ ReviewMonthSheet: () => null }));
 
 afterEach(() => {
   cleanup();
+  load.isError = false;
   nav.push.mockClear();
   nav.replace.mockClear();
 });
@@ -84,12 +89,14 @@ describe('spending page', () => {
     expect(screen.getByText(`add-mode ${mode}`)).toBeVisible();
   });
 
-  it('offers only Manual and Import statement in the Add expense menu', async () => {
+  it('offers the two add modes and Apple Pay setup in the Add expense menu', async () => {
     nav.query = '';
     render(<SpendingPage />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Add expense/ }));
-    expect(screen.queryByRole('menuitem', { name: 'Apple Pay' })).toBeNull();
+    expect(
+      screen.getByRole('menuitem', { name: 'Apple Pay setup' })
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('menuitem', { name: 'Manual' }));
     expect(nav.push).toHaveBeenCalledWith('/dashboard/spending?add=manual');
     await user.click(screen.getByRole('button', { name: /Add expense/ }));
@@ -97,6 +104,34 @@ describe('spending page', () => {
       screen.getByRole('menuitem', { name: 'Import statement' })
     );
     expect(nav.push).toHaveBeenLastCalledWith('/dashboard/spending?add=import');
+  });
+
+  it('opens the Apple Pay sheet from ?setup=apple-pay', () => {
+    nav.query = 'setup=apple-pay';
+    render(<SpendingPage />);
+    const sheet = screen.getByRole('dialog', { name: 'Apple Pay setup' });
+    expect(sheet).toHaveTextContent('capture-keys');
+    expect(sheet).toHaveTextContent('apple-pay-setup');
+  });
+
+  it('keeps the sheet mounted when expenses fail to load', () => {
+    nav.query = 'setup=apple-pay';
+    const { rerender } = render(<SpendingPage />);
+    const sheet = screen.getByRole('dialog', { name: 'Apple Pay setup' });
+    load.isError = true;
+    rerender(<SpendingPage />);
+    expect(screen.queryByText('expense-chart')).toBeNull();
+    expect(sheet).toBeInTheDocument();
+  });
+
+  it('returns focus to Add expense when the sheet closes', async () => {
+    nav.query = 'setup=apple-pay';
+    const { rerender } = render(<SpendingPage />);
+    nav.query = '';
+    rerender(<SpendingPage />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Add expense/ })).toHaveFocus()
+    );
   });
 
   it('does not push another history entry for the mode already open', async () => {

@@ -73,6 +73,25 @@ describe('CaptureShortcutHelp copy', () => {
   });
 });
 
+describe('CaptureShortcutHelp placement', () => {
+  it('is collapsed and links the key step to the sheet by default', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    expect(container.querySelector('details')?.open).toBe(false);
+    expect(screen.getByText('Apple Pay setup').getAttribute('href')).toBe(
+      `${PAGE_ROUTES.SPENDING}?setup=apple-pay`
+    );
+  });
+
+  it('is open and points to the key card inside the sheet', () => {
+    const { container } = render(
+      <CaptureShortcutHelp installUrl="" defaultOpen keyCardAbove />
+    );
+    expect(container.querySelector('details')?.open).toBe(true);
+    expect(container.textContent).toContain('with the key card above');
+    expect(screen.queryByRole('link', { name: 'Apple Pay setup' })).toBeNull();
+  });
+});
+
 describe('CaptureShortcutHelp link copy', () => {
   const link = `${window.location.origin}${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>`;
 

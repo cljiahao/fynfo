@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { ConfirmDeleteDialog } from '@/components/widgets/confirm-delete-dialog';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
   useCaptureKeys,
@@ -32,8 +32,13 @@ function formatDay(iso: string): string {
   });
 }
 
-export function CaptureKeysManager() {
-  const { data: keys, isPending, isError } = useCaptureKeys();
+export function CaptureKeysManager({
+  onSecretHeldChange,
+}: {
+  /** True from the moment a key is requested until its secret is dismissed. */
+  onSecretHeldChange?: (held: boolean) => void;
+}) {
+  const { data: keys = [], isPending, isError } = useCaptureKeys();
   const create = useCreateCaptureKey();
   const revoke = useRevokeCaptureKey();
   const [issued, setIssued] = useState<{ id: string; secret: string } | null>(
@@ -43,6 +48,14 @@ export function CaptureKeysManager() {
   const [resetWarning, setResetWarning] = useState(false);
   const [target, setTarget] = useState<CaptureKeySummary | null>(null);
   const [discard, setDiscard] = useState(false);
+
+  // Includes the request: closing while it runs would also lose the secret.
+  const secretHeld = create.isPending || issued !== null;
+  useEffect(() => {
+    if (!secretHeld) return;
+    onSecretHeldChange?.(true);
+    return () => onSecretHeldChange?.(false);
+  }, [secretHeld, onSecretHeldChange]);
 
   async function createKey() {
     setError(null);
@@ -85,7 +98,8 @@ export function CaptureKeysManager() {
   }
 
   if (isPending) return <Skeleton className="h-16 w-full" />;
-  if (isError) {
+  // A failed refetch must not replace a secret that cannot be shown again.
+  if (isError && !issued) {
     return (
       <p role="alert" className="text-destructive text-sm">
         Could not load capture keys. Unlock your vault and try again.

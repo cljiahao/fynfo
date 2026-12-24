@@ -10,7 +10,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PageHeader, PageViews } from '@/components/widgets';
 import {
-  ApplePaySetup,
   buildPersonGroups,
   CaptureQueueBanner,
   ExpenseChart,
@@ -21,12 +20,18 @@ import {
 } from '@/features/expenses';
 import { MerchantRulesPanel } from '@/features/merchant-rules';
 import { ReviewMonthSheet } from '@/features/review';
+import {
+  SPENDING_SETUP_APPLE_PAY,
+  SPENDING_SETUP_PARAM,
+} from '@/lib/constants/routes';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ClipboardCheck, Plus } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ExpensesSkeleton } from '../expenses/expenses-skeleton';
 import {
+  ADD_EXPENSE_BUTTON_ID,
   parseSpendingAdd,
+  parseSpendingSetup,
   parseSpendingView,
   SPENDING_REVIEW_PARAM,
   spendingHref,
@@ -39,6 +44,7 @@ export function SpendingView() {
   const add = parseSpendingAdd(params.get('add'));
   const view = parseSpendingView(params.get('view'));
   const reviewOpen = params.get(SPENDING_REVIEW_PARAM) === '1';
+  const setup = parseSpendingSetup(params.get(SPENDING_SETUP_PARAM));
   const { data: expenses, isLoading, isError, refetch } = useExpenses();
 
   if (isLoading) return <ExpensesSkeleton />;
@@ -46,13 +52,15 @@ export function SpendingView() {
 
   const changeAdd = (next: ExpenseAddMode | null) => {
     if (next === add) return;
-    if (next) router.push(spendingHref({ add: next, view }));
-    else router.replace(spendingHref({ view }), { scroll: false });
+    if (next) router.push(spendingHref({ add: next, view, setup }));
+    else router.replace(spendingHref({ view, setup }), { scroll: false });
   };
   const changeView = (next: SpendingViewId) =>
-    router.replace(spendingHref({ add, view: next }), { scroll: false });
+    router.replace(spendingHref({ add, view: next, setup }), {
+      scroll: false,
+    });
   const changeReview = (next: boolean) =>
-    router.replace(spendingHref({ add, view, review: next }), {
+    router.replace(spendingHref({ add, view, review: next, setup }), {
       scroll: false,
     });
   const hasOwed = buildPersonGroups(expenses ?? []).length > 0;
@@ -65,7 +73,7 @@ export function SpendingView() {
         action={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button>
+              <Button id={ADD_EXPENSE_BUTTON_ID}>
                 <Plus className="mr-2 size-4" />
                 Add expense
                 <ChevronDown className="ml-2 size-4" />
@@ -77,6 +85,19 @@ export function SpendingView() {
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => changeAdd('import')}>
                 Import statement
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  router.push(
+                    spendingHref({
+                      add,
+                      view,
+                      setup: SPENDING_SETUP_APPLE_PAY,
+                    })
+                  )
+                }
+              >
+                Apple Pay setup
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -110,10 +131,14 @@ export function SpendingView() {
                     <div
                       className={cn(
                         'grid items-start gap-6',
-                        hasOwed && 'lg:grid-cols-2'
+                        hasOwed && 'lg:grid-cols-3'
                       )}
                     >
-                      <ExpenseChart expenses={expenses ?? []} />
+                      <div
+                        className={cn('min-w-0', hasOwed && 'lg:col-span-2')}
+                      >
+                        <ExpenseChart expenses={expenses ?? []} />
+                      </div>
                       <OwedSummary expenses={expenses ?? []} />
                     </div>
                   </>
@@ -127,12 +152,7 @@ export function SpendingView() {
               {
                 id: 'rules',
                 label: 'Rules',
-                content: (
-                  <>
-                    <MerchantRulesPanel />
-                    <ApplePaySetup />
-                  </>
-                ),
+                content: <MerchantRulesPanel />,
               },
             ]}
           />

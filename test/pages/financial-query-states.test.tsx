@@ -23,7 +23,11 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/features/equity', () => ({ useTrades: () => query }));
 vi.mock('@/features/salary', () => ({ useSalaryRecords: () => query }));
 vi.mock('@/features/profile', () => ({ useProfile: () => query }));
-vi.mock('@/features/expenses', () => ({ useExpenses: () => query }));
+vi.mock('@/features/expenses', () => ({
+  useExpenses: () => query,
+  ApplePaySetup: () => null,
+}));
+vi.mock('@/features/capture-keys', () => ({ CaptureKeysManager: () => null }));
 afterEach(() => {
   cleanup();
   query.refetch.mockClear();

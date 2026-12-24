@@ -14,6 +14,11 @@ export const PAGE_ROUTES = {
   SETTINGS: '/dashboard/settings',
 } as const;
 
+export const SPENDING_SETUP_PARAM = 'setup';
+export const SPENDING_SETUP_APPLE_PAY = 'apple-pay';
+export const APPLE_PAY_SETUP_HREF =
+  `${PAGE_ROUTES.SPENDING}?${SPENDING_SETUP_PARAM}=${SPENDING_SETUP_APPLE_PAY}` as const;
+
 export const API_ROUTES = {
   HEALTH: '/api/health',
   VAULT: '/api/vault',

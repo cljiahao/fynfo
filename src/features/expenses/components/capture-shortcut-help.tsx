@@ -1,4 +1,8 @@
-import { API_ROUTES, PAGE_ROUTES } from '@/lib/constants/routes';
+import {
+  API_ROUTES,
+  APPLE_PAY_SETUP_HREF,
+  PAGE_ROUTES,
+} from '@/lib/constants/routes';
 import Link from 'next/link';
 import { CAPTURE_SHORTCUT_INSTALL_URL } from '../constants';
 import { CAPTURE_SHORTCUT_PROMPT, isCaptureInstallUrl } from '../lib/capture';
@@ -6,12 +10,19 @@ import { CaptureCopyLink } from './capture-copy-link';
 
 export function CaptureShortcutHelp({
   installUrl = CAPTURE_SHORTCUT_INSTALL_URL,
+  defaultOpen = false,
+  keyCardAbove = false,
 }: {
   installUrl?: string;
+  defaultOpen?: boolean;
+  keyCardAbove?: boolean;
 }) {
   const safeInstallUrl = isCaptureInstallUrl(installUrl) ? installUrl : null;
   return (
-    <details className="bg-card max-w-2xl rounded-xl border p-5 text-sm">
+    <details
+      open={defaultOpen}
+      className="bg-card max-w-2xl rounded-xl border p-5 text-sm"
+    >
       <summary className="cursor-pointer font-medium">
         Set up the Apple Pay Shortcut
       </summary>
@@ -32,13 +43,19 @@ export function CaptureShortcutHelp({
       )}
       <ol className="mt-4 list-decimal space-y-3 pl-5">
         <li>
-          Create a key in{' '}
-          <Link
-            href={`${PAGE_ROUTES.SETTINGS}?section=advanced`}
-            className="text-primary underline underline-offset-4"
-          >
-            Settings, Advanced
-          </Link>{' '}
+          {keyCardAbove ? (
+            'Create a key with the key card above'
+          ) : (
+            <>
+              Create a key in{' '}
+              <Link
+                href={APPLE_PAY_SETUP_HREF}
+                className="text-primary underline underline-offset-4"
+              >
+                Apple Pay setup
+              </Link>
+            </>
+          )}{' '}
           and copy it. It is shown only once.
         </li>
         <li>
