@@ -2,10 +2,10 @@
 id: '237'
 slug: plan-into-home
 area: feature
-status: draft
+status: approved
 author: Claude Code
 created: 2026-12-24
-approved:
+approved: 2026-12-24
 shipped:
 impl_pr:
 supersedes: # none; reverses spec 228 Q1 (Plan as its own page) and Q3 (Monthly, Freedom, Assumptions tabs)
@@ -120,5 +120,5 @@ Home tabs: **Overview, Monthly plan, Investing, Freedom.** Navigation: Home, Spe
 
 ## Open questions
 
-- [ ] Q1: Move Plan into Home as Monthly plan, Investing and Freedom, reversing spec 228? — Owner: Clarence — Recommended: yes
-- [ ] Q2: Remove the Assumptions tab, since both groups are already edited where they are used? — Owner: Clarence — Recommended: yes
+- [x] Q1: Move Plan into Home as Monthly plan, Investing and Freedom, reversing spec 228? — Owner: Clarence — A: Recommended yes. (owner approved 2026-12-24)
+- [x] Q2: Remove the Assumptions tab, since both groups are already edited where they are used? — Owner: Clarence — A: Recommended yes. (owner approved 2026-12-24)

@@ -2,10 +2,10 @@
 id: '235'
 slug: spending-simplify
 area: feature
-status: draft
+status: approved
 author: Claude Code
 created: 2026-12-24
-approved:
+approved: 2026-12-24
 shipped:
 impl_pr:
 supersedes: # none; reverses spec 228 Q4 (Apple Pay setup under Spending > Rules)
@@ -115,5 +115,5 @@ Owner review, 2026-12-24. The Overview gives a six-row list as much width as a t
 
 ## Open questions
 
-- [ ] Q1: One shared split of two thirds to one third, instead of three quarters to one quarter? — Owner: Clarence — Recommended: yes
-- [ ] Q2: Hide transfers and repayments by default, reachable from Filters, instead of removing them? — Owner: Clarence — Recommended: yes
+- [x] Q1: One shared split of two thirds to one third, instead of three quarters to one quarter? — Owner: Clarence — A: Recommended yes. (owner approved 2026-12-24)
+- [x] Q2: Hide transfers and repayments by default, reachable from Filters, instead of removing them? — Owner: Clarence — A: Recommended yes. (owner approved 2026-12-24)

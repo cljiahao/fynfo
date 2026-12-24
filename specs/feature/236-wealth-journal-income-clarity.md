@@ -2,10 +2,10 @@
 id: '236'
 slug: wealth-journal-income-clarity
 area: feature
-status: draft
+status: approved
 author: Claude Code
 created: 2026-12-24
-approved:
+approved: 2026-12-24
 shipped:
 impl_pr:
 supersedes: # none; replaces the generic journal rendering of spec 228 and its inline reliefs card
@@ -120,5 +120,5 @@ Independent of each other.
 
 ## Open questions
 
-- [ ] Q1: Keep both under Wealth, renamed Balances and Investments, instead of splitting them into two pages? — Owner: Clarence — Recommended: yes
-- [ ] Q2: Rename Journal to Decisions and show only what to do, with the reasons one tap away? — Owner: Clarence — Recommended: yes
+- [x] Q1: Keep both under Wealth, renamed Balances and Investments, instead of splitting them into two pages? — Owner: Clarence — A: Recommended yes. (owner approved 2026-12-24)
+- [x] Q2: Rename Journal to Decisions and show only what to do, with the reasons one tap away? — Owner: Clarence — A: Recommended yes. (owner approved 2026-12-24)
