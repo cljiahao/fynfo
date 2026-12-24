@@ -111,6 +111,8 @@ Origin: owner, 2026-12-24. Apple Pay capture appears on both Spending and Settin
 - [ ] An existing key can be revoked from the sheet
 - [ ] The one-time key guard still holds
 
+Owner approved on 2026-12-24 ("Add the fix"): the inline row in `src/features/expenses/components/editable-expense-row.tsx` must not blur-save while its Kind dropdown is open; tested in `test/features/expenses/expense-editing.test.tsx`.
+
 ## Files
 
 | Slice | Owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |

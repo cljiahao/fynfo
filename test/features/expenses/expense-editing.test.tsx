@@ -15,7 +15,15 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 const notices = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: notices }));
 const row: ExpenseData = {
@@ -482,6 +490,39 @@ describe('kind selector round trips', () => {
       screen.getByRole('spinbutton', { name: 'Amount (SGD)' }),
       { key: 'Enter' }
     );
+
+  const renderWithOutside = () => {
+    const save = renderRow();
+    const outside = document.createElement('button');
+    outside.textContent = 'Outside';
+    document.body.append(outside);
+    onTestFinished(() => outside.remove());
+    return { save, outside };
+  };
+  const pastBlurSave = () =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, 500)));
+
+  it('holds the blur save while Kind is open, then saves the new value on leaving', async () => {
+    const { save, outside } = renderWithOutside();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Kind' }));
+    await pastBlurSave();
+    expect(save).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('option', { name: 'Transfer' }));
+    await pastBlurSave();
+    act(() => outside.focus());
+    await pastBlurSave();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0]?.[0].kind).toBe('transfer');
+  });
+
+  it('still saves when focus leaves from the open category list', async () => {
+    const { save, outside } = renderWithOutside();
+    act(() => screen.getByPlaceholderText('Category').focus());
+    act(() => outside.focus());
+    await pastBlurSave();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
 
   it('clears kind when a transfer is switched back to expense', async () => {
     const save = renderRow({ row: { ...row, kind: 'transfer' } });

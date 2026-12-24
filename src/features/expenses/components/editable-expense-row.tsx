@@ -81,6 +81,9 @@ export function EditableRow({
     setDateOpenState(open);
   };
   const typeOpenRef = useRef(false);
+  // Separate from typeOpenRef: the category list is still open when its input
+  // blurs, and leaving the row from there has to save.
+  const kindOpenRef = useRef(false);
   const [splitSelectOpen, setSplitSelectOpenState] = useState(false);
   const splitSelectOpenRef = useRef(false);
   const setSplitSelectOpen = (open: boolean) => {
@@ -112,6 +115,7 @@ export function EditableRow({
       e.key === 'Enter' &&
       !dateOpenRef.current &&
       !typeOpenRef.current &&
+      !kindOpenRef.current &&
       !splitSelectOpenRef.current &&
       !splitDialogOpenRef.current
     ) {
@@ -207,6 +211,7 @@ export function EditableRow({
     }
     if (
       dateOpenRef.current ||
+      kindOpenRef.current ||
       splitDialogOpenRef.current ||
       splitSelectOpenRef.current
     ) {
@@ -314,7 +319,7 @@ export function EditableRow({
             value={data.kind ?? 'expense'}
             onValueChange={(v) => handleKindChange(v as ExpenseKind)}
             onOpenChange={(open) => {
-              typeOpenRef.current = open;
+              kindOpenRef.current = open;
             }}
           >
             <SelectTrigger
