@@ -2,6 +2,7 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -10,7 +11,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { EmptyState, PaginationControls } from '@/components/widgets';
+import {
+  EmptyState,
+  PaginationControls,
+  SortableHeader,
+} from '@/components/widgets';
 import { format } from 'date-fns/format';
 import { Receipt } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -22,16 +27,20 @@ import {
   useUpsertExpense,
 } from '../hooks/use-expenses';
 import {
+  expenseMonths,
   filterExpenses,
   sortExpenses,
   type SortDir,
   type SortKey,
 } from '../lib/expense-table';
-import { generateId } from '../lib/utils';
+import { generateId, isSpendingRecord } from '../lib/utils';
 import type { ExpenseData } from '../types';
 import { EditableRow } from './editable-expense-row';
-import { ExpenseTableToolbar } from './expense-table-toolbar';
-import { SortableHeader } from './sortable-header';
+import {
+  DEFAULT_FILTERS,
+  ExpenseTableToolbar,
+  type ToolbarFilters,
+} from './expense-table-toolbar';
 
 const EMPTY_ROW: ExpenseData = {
   id: '',
@@ -49,7 +58,7 @@ export function ExpenseTable({
 }: {
   onReuse?: (expense: ExpenseData, origin: HTMLButtonElement) => void;
 }) {
-  const { canReveal } = useAmountVisibility();
+  const { hidden, canReveal } = useAmountVisibility();
   const { data: expenses, isLoading } = useExpenses();
   const { data: people } = useDistinctPeople();
   const upsert = useUpsertExpense();
@@ -64,10 +73,19 @@ export function ExpenseTable({
     };
   }, []);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<string>('all');
-  const [splitFilter, setSplitFilter] = useState<string>('all');
-  const [showNonSpending, setShowNonSpending] = useState(true);
+  const [filters, setFilters] = useState<ToolbarFilters>(DEFAULT_FILTERS);
+  // Read when a save settles, which may be after the filter has changed.
+  const showFilterRef = useRef(filters.showFilter);
+  useEffect(() => {
+    showFilterRef.current = filters.showFilter;
+  }, [filters.showFilter]);
+
+  // Saving is optimistic, so a row is filtered and sorted by its pre-save values
+  // until the save settles; unmounting it early would lose the typed values if
+  // the save failed.
+  const [pinned, setPinned] = useState<
+    Record<string, { row: ExpenseData; saves: number }>
+  >({});
 
   const [sortKey, setSortKey] = useState<SortKey>('date');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -85,37 +103,59 @@ export function ExpenseTable({
     setPage(0);
   };
 
-  // Changing a filter always resets to the first page.
-  const onSearchChange = (v: string) => {
-    setSearchQuery(v);
-    setPage(0);
-  };
-  const onTypeChange = (v: string) => {
-    setTypeFilter(v);
-    setPage(0);
-  };
-  const onSplitChange = (v: string) => {
-    setSplitFilter(v);
-    setPage(0);
-  };
-
-  const onShowNonSpendingChange = (v: boolean) => {
-    setShowNonSpending(v);
+  const changeFilters = (patch: Partial<ToolbarFilters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
     setPage(0);
   };
 
   const draftIds = new Set(newRows.map((row) => row.id));
-  const filtered = filterExpenses(
-    (expenses ?? []).filter((row) => !draftIds.has(row.id)),
-    {
-      searchQuery,
-      typeFilter,
-      splitFilter,
-      showNonSpending,
-    }
-  );
+  const persisted = (expenses ?? []).filter((row) => !draftIds.has(row.id));
+  const placed = persisted.map((row) => pinned[row.id]?.row ?? row);
+  // Rows render live values: one that remounts mid-save copies them into its
+  // draft for good.
+  const live = new Map(persisted.map((row) => [row.id, row]));
+  // A hidden search must not narrow the rows, or the result would reveal a match.
+  const applied = hidden ? { ...filters, searchQuery: '' } : filters;
+  const filtered = filterExpenses(placed, applied);
+  const hiddenMatches =
+    applied.searchQuery.trim() &&
+    applied.showFilter === 'spending' &&
+    filtered.length === 0
+      ? filterExpenses(placed, { ...applied, showFilter: 'hidden' }).length
+      : 0;
   const sorted = sortExpenses(filtered, sortKey, sortDir);
-  const paginated = sorted.slice(page * pageSize, (page + 1) * pageSize);
+  const lastPage = Math.max(Math.ceil(sorted.length / pageSize) - 1, 0);
+  const currentPage = Math.min(page, lastPage);
+  const paginated = sorted.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize
+  );
+
+  const months = expenseMonths(expenses ?? []);
+  // The selection stays listed after its last record moves or is deleted.
+  if (filters.monthFilter !== 'all' && !months.includes(filters.monthFilter))
+    months.push(filters.monthFilter);
+
+  const pin = (id: string) => {
+    const current = persisted.find((row) => row.id === id);
+    if (!current) return;
+    setPinned((prev) => ({
+      ...prev,
+      [id]: prev[id]
+        ? { ...prev[id], saves: prev[id].saves + 1 }
+        : { row: current, saves: 1 },
+    }));
+  };
+  const unpin = (id: string) => {
+    setPinned((prev) => {
+      const entry = prev[id];
+      if (!entry) return prev;
+      const next = { ...prev };
+      if (entry.saves > 1) next[id] = { ...entry, saves: entry.saves - 1 };
+      else delete next[id];
+      return next;
+    });
+  };
 
   const addRow = () => {
     if (!canReveal()) return;
@@ -130,13 +170,25 @@ export function ExpenseTable({
   const handleSave = async (data: ExpenseData) => {
     if (!canReveal()) return;
     const instance = lifetime.current;
+    pin(data.id);
     try {
       await upsert.mutateAsync(data);
       if (!instance.active) return;
       setNewRows((prev) => prev.filter((row) => row.id !== data.id));
-      toast.success('Expense saved');
+      if (!isSpendingRecord(data) && showFilterRef.current === 'spending') {
+        toast.success('Expense saved and moved out of this list', {
+          action: {
+            label: 'Show',
+            onClick: () => changeFilters({ showFilter: 'all' }),
+          },
+        });
+      } else {
+        toast.success('Expense saved');
+      }
     } catch {
       if (instance.active) toast.error('Failed to save expense');
+    } finally {
+      if (instance.active) unpin(data.id);
     }
   };
 
@@ -162,14 +214,9 @@ export function ExpenseTable({
   return (
     <div className="space-y-3">
       <ExpenseTableToolbar
-        searchQuery={searchQuery}
-        onSearchChange={onSearchChange}
-        typeFilter={typeFilter}
-        onTypeChange={onTypeChange}
-        splitFilter={splitFilter}
-        onSplitChange={onSplitChange}
-        showNonSpending={showNonSpending}
-        onShowNonSpendingChange={onShowNonSpendingChange}
+        filters={filters}
+        months={months}
+        onFiltersChange={changeFilters}
         onAddRow={addRow}
       />
 
@@ -189,15 +236,15 @@ export function ExpenseTable({
               <SortableHeader
                 label="Date"
                 sortKey="date"
-                currentKey={sortKey}
-                currentDir={sortDir}
+                activeKey={sortKey}
+                direction={sortDir}
                 onSort={toggleSort}
               />
               <SortableHeader
-                label="Type"
+                label="Category"
                 sortKey="type"
-                currentKey={sortKey}
-                currentDir={sortDir}
+                activeKey={sortKey}
+                direction={sortDir}
                 onSort={toggleSort}
               />
               <TableHead className="text-foreground h-auto px-2 py-3 text-center font-semibold">
@@ -206,8 +253,8 @@ export function ExpenseTable({
               <SortableHeader
                 label="Item"
                 sortKey="item"
-                currentKey={sortKey}
-                currentDir={sortDir}
+                activeKey={sortKey}
+                direction={sortDir}
                 onSort={toggleSort}
               />
               <TableHead className="text-foreground h-auto px-2 py-3 text-center font-semibold">
@@ -216,15 +263,15 @@ export function ExpenseTable({
               <SortableHeader
                 label="Amount"
                 sortKey="amount"
-                currentKey={sortKey}
-                currentDir={sortDir}
+                activeKey={sortKey}
+                direction={sortDir}
                 onSort={toggleSort}
               />
               <SortableHeader
                 label="Split & actions"
                 sortKey="splitType"
-                currentKey={sortKey}
-                currentDir={sortDir}
+                activeKey={sortKey}
+                direction={sortDir}
                 onSort={toggleSort}
               />
             </TableRow>
@@ -241,45 +288,65 @@ export function ExpenseTable({
                 onCancel={() => cancelNewRow(row.id)}
               />
             ))}
-            {paginated.map((expense) => (
-              <EditableRow
-                key={expense.id}
-                row={{
-                  ...expense,
-                  date: format(new Date(expense.date), 'yyyy-MM-dd'),
-                }}
-                isNew={false}
-                peopleSuggestions={people ?? []}
-                onSave={handleSave}
-                onDelete={handleDelete}
-                onReuse={onReuse}
-              />
-            ))}
-            {filtered.length === 0 && newRows.length === 0 && (
-              <TableRow className="hover:bg-transparent max-md:block">
-                <TableCell colSpan={7} className="px-3 py-10 max-md:block">
-                  {(expenses ?? []).length === 0 ? (
-                    <EmptyState
-                      icon={Receipt}
-                      title="No expenses yet"
-                      description='Click "Add Expense" to get started.'
-                      className="border-0"
-                    />
-                  ) : (
-                    <p className="text-muted-foreground text-center text-sm">
-                      No expenses match your filters.
-                    </p>
-                  )}
-                </TableCell>
-              </TableRow>
-            )}
+            {paginated.map(({ id }) => {
+              const expense = live.get(id)!;
+              return (
+                <EditableRow
+                  key={id}
+                  row={{
+                    ...expense,
+                    date: format(new Date(expense.date), 'yyyy-MM-dd'),
+                  }}
+                  isNew={false}
+                  peopleSuggestions={people ?? []}
+                  onSave={handleSave}
+                  onDelete={handleDelete}
+                  onReuse={onReuse}
+                />
+              );
+            })}
+            {filtered.length === 0 &&
+              (newRows.length === 0 || hiddenMatches > 0) && (
+                <TableRow className="hover:bg-transparent max-md:block">
+                  <TableCell colSpan={7} className="px-3 py-10 max-md:block">
+                    {(expenses ?? []).length === 0 ? (
+                      <EmptyState
+                        icon={Receipt}
+                        title="No expenses yet"
+                        description='Click "Add Expense" to get started.'
+                        className="border-0"
+                      />
+                    ) : hiddenMatches > 0 ? (
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <p className="text-muted-foreground text-sm">
+                          {hiddenMatches === 1
+                            ? '1 match is'
+                            : `${hiddenMatches} matches are`}{' '}
+                          hidden in transfers and repayments.
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => changeFilters({ showFilter: 'all' })}
+                        >
+                          Show
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground text-center text-sm">
+                        No expenses match your filters.
+                      </p>
+                    )}
+                  </TableCell>
+                </TableRow>
+              )}
           </TableBody>
         </Table>
       </div>
 
       {filtered.length > 0 && (
         <PaginationControls
-          page={page}
+          page={currentPage}
           pageSize={pageSize}
           total={sorted.length}
           itemLabel="expense"

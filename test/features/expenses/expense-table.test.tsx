@@ -49,7 +49,10 @@ describe('ExpenseTable', () => {
 
   it('filters rows by the search query', async () => {
     render(<ExpenseTable />);
-    await userEvent.type(screen.getByPlaceholderText(/search item/i), 'grab');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Search expenses' }),
+      'grab'
+    );
     expect(screen.getByDisplayValue('Grab')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('NTUC')).not.toBeInTheDocument();
   });

@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 function addDraft(label: string, amount: number) {
-  fireEvent.click(screen.getByRole('button', { name: 'Add Row' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
   const brands = screen.getAllByPlaceholderText('Brand');
   const amounts = screen.getAllByRole('spinbutton');
   const index = brands.findIndex(
@@ -204,7 +204,7 @@ it('creates the new row with the current local date after the module has loaded'
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(tomorrow);
   render(<ExpenseTable />);
-  fireEvent.click(screen.getByRole('button', { name: 'Add Row' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
   expect(
     screen.getByRole('button', { name: format(tomorrow, 'dd MMM yyyy') })
   ).toBeInTheDocument();

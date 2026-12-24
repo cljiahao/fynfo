@@ -1,42 +1,64 @@
-import { EXPENSE_TYPE_LABELS } from '../constants';
+import { EXPENSE_KIND_LABELS, EXPENSE_TYPE_LABELS } from '../constants';
 import type { ExpenseData } from '../types';
 import { isSpendingRecord } from './utils';
 
 export type SortKey = 'date' | 'type' | 'item' | 'amount' | 'splitType';
 export type SortDir = 'asc' | 'desc';
+/** `hidden` is transfers and card repayments only. */
+export type ShowFilter = 'spending' | 'hidden' | 'all';
 
 export interface ExpenseFilters {
   searchQuery: string;
   typeFilter: string;
   splitFilter: string;
-  /** Transfers and card repayments; defaults to shown. */
-  showNonSpending?: boolean;
+  /** `yyyy-MM`, or `all`. */
+  monthFilter?: string;
+  showFilter?: ShowFilter;
 }
 
-/** Apply the type / split / free-text filters. Search matches item, info, and type label. */
+// Newline-joined so a search word can never match across two fields.
+function searchText(e: ExpenseData): string {
+  return [
+    e.item,
+    e.info,
+    EXPENSE_TYPE_LABELS[e.type],
+    EXPENSE_KIND_LABELS[e.kind ?? 'expense'],
+    ...e.splits.map((s) => s.person),
+    e.amount.toFixed(2),
+  ]
+    .join('\n')
+    .toLowerCase();
+}
+
 export function filterExpenses(
   expenses: ExpenseData[],
   {
     searchQuery,
     typeFilter,
     splitFilter,
-    showNonSpending = true,
+    monthFilter = 'all',
+    showFilter = 'all',
   }: ExpenseFilters
 ): ExpenseData[] {
+  const words = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
   return expenses.filter((e) => {
-    if (!showNonSpending && !isSpendingRecord(e)) return false;
+    if (
+      showFilter !== 'all' &&
+      isSpendingRecord(e) !== (showFilter === 'spending')
+    )
+      return false;
     if (typeFilter !== 'all' && e.type !== typeFilter) return false;
     if (splitFilter !== 'all' && e.splitType !== splitFilter) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      return (
-        e.item.toLowerCase().includes(q) ||
-        e.info.toLowerCase().includes(q) ||
-        EXPENSE_TYPE_LABELS[e.type].toLowerCase().includes(q)
-      );
-    }
-    return true;
+    if (monthFilter !== 'all' && !e.date.startsWith(monthFilter)) return false;
+    if (words.length === 0) return true;
+    const text = searchText(e);
+    return words.every((word) => text.includes(word));
   });
+}
+
+/** Every month with a record, newest first. */
+export function expenseMonths(expenses: ExpenseData[]): string[] {
+  return [...new Set(expenses.map((e) => e.date.slice(0, 7)))].sort().reverse();
 }
 
 /** Stable sort by the given column/direction (does not mutate the input). */

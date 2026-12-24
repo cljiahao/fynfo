@@ -25,7 +25,7 @@ describe('filterExpenses', () => {
     row({ id: 'b', type: 'transport', item: 'Grab', info: 'airport' }),
   ];
 
-  it('hides transfers and repayments only when asked, keeping refunds', () => {
+  it('shows spending, only the hidden kinds, or everything', () => {
     const mixed = [
       row({ id: 'e' }),
       row({ id: 'r', kind: 'refund' }),
@@ -33,11 +33,10 @@ describe('filterExpenses', () => {
       row({ id: 'c', kind: 'card_repayment' }),
     ];
     expect(filterExpenses(mixed, noFilter)).toHaveLength(4);
-    expect(
-      filterExpenses(mixed, { ...noFilter, showNonSpending: false }).map(
-        (e) => e.id
-      )
-    ).toEqual(['e', 'r']);
+    const ids = (showFilter: 'spending' | 'hidden') =>
+      filterExpenses(mixed, { ...noFilter, showFilter }).map((e) => e.id);
+    expect(ids('spending')).toEqual(['e', 'r']);
+    expect(ids('hidden')).toEqual(['t', 'c']);
   });
 
   it('returns all rows with no active filters', () => {
@@ -55,6 +54,18 @@ describe('filterExpenses', () => {
         (e) => e.id
       )
     ).toEqual(['a']);
+  });
+
+  it('matches amounts without commas, and kind and category labels', () => {
+    const big = [row({ id: 'big', amount: 1112, kind: 'refund' })];
+    for (const searchQuery of ['1112.00', '12 refund', 'drink 111'])
+      expect(filterExpenses(big, { ...noFilter, searchQuery })).toHaveLength(1);
+  });
+
+  it('never matches one word across two fields', () => {
+    expect(
+      filterExpenses(list, { ...noFilter, searchQuery: 'grabairport' })
+    ).toEqual([]);
   });
 
   it('searches item, info, and the type label, case-insensitively', () => {

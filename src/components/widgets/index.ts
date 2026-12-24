@@ -11,4 +11,5 @@ export { PaginationControls } from './pagination-controls';
 export { ProgressBar } from './progress-bar';
 export { QueryContent } from './query-content';
 export { SectionHeader } from './section-header';
+export { SortableHeader, type SortDirection } from './sortable-header';
 export { StatCard } from './stat-card';
