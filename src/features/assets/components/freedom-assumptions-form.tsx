@@ -56,24 +56,28 @@ export function FreedomAssumptionsForm({
     key: keyof AssumptionDraft;
     label: string;
     hint: string;
+    effect: string;
     step: string;
   }[] = [
     {
       key: 'realReturn',
       label: 'Real return (% a year, after inflation)',
       hint: '0 to 12',
+      effect: 'A higher return brings your date closer.',
       step: '0.1',
     },
     {
       key: 'withdrawalRate',
       label: 'Withdrawal rate (% a year)',
       hint: '1 to 10',
+      effect: 'A higher rate means a smaller portfolio is enough.',
       step: '0.1',
     },
     {
       key: 'targetYear',
       label: 'Target year (optional)',
       hint: `${currentYear} to ${currentYear + 60}`,
+      effect: 'Shows whether your pace gets you there by then.',
       step: '1',
     },
   ];
@@ -105,11 +109,19 @@ export function FreedomAssumptionsForm({
                 disabled={locked}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={
-                  error ? `freedom-${field.key}-error` : undefined
+                  error
+                    ? `freedom-${field.key}-effect freedom-${field.key}-error`
+                    : `freedom-${field.key}-effect`
                 }
                 placeholder={field.hint}
                 onChange={(event) => update(field.key)(event.target.value)}
               />
+              <p
+                id={`freedom-${field.key}-effect`}
+                className="text-muted-foreground text-xs"
+              >
+                {field.effect}
+              </p>
               {error && (
                 <p
                   id={`freedom-${field.key}-error`}

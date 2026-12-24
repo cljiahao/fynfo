@@ -63,7 +63,6 @@ function RunLine({
 export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
   const { mask } = useAmountVisibility();
   const [now] = useState(() => new Date());
-  const [expanded, setExpanded] = useState(false);
   const [showAllLevers, setShowAllLevers] = useState(false);
   const dividendAvgMonthly = useDividendAvgMonthly();
   const { assumptions, save, isSaving, persisted } = useFreedomAssumptions();
@@ -89,7 +88,6 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
     [input, planner, snapshot, mask]
   );
 
-  const unset = projection.status === 'no_assumptions';
   const usable =
     projection.status === 'ok' || projection.status === 'no_portfolio';
   const money = (value: number) => mask(formatSGDWhole(value));
@@ -120,137 +118,130 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-expanded={expanded}
-          aria-controls="freedom-detail"
-          onClick={() => setExpanded((open) => !open)}
-        >
-          {unset ? 'Add assumptions' : expanded ? 'Hide detail' : 'Show detail'}
-        </Button>
-
-        {expanded && (
-          <div id="freedom-detail" className="space-y-5">
-            <section className="space-y-2">
-              <h3 className="text-sm font-medium">Assumptions</h3>
+        <div className="space-y-5">
+          <section className="space-y-2">
+            <h3 className="text-sm font-medium">Your assumptions</h3>
+            {/* The form copies its values when it mounts, so it waits for them. */}
+            {savedSettings !== undefined && (
               <FreedomAssumptionsForm
                 assumptions={assumptions}
                 currentYear={now.getFullYear()}
                 onSave={save}
                 isSaving={isSaving}
               />
-              <p className="text-muted-foreground text-xs">
-                Living cost is your planner expenses, expense buffer and
-                household budgets. Insurance, tithe and allowance are not
-                included. All figures are in today&apos;s money.
-              </p>
-            </section>
-
-            {usable && (
-              <>
-                <section className="space-y-2">
-                  <h3 className="text-sm font-medium">Dates</h3>
-                  <dl className="space-y-1">
-                    <RunLine label="Low case" run={projection.low} />
-                    <RunLine label="Base case" run={projection.base} />
-                    <RunLine label="High case" run={projection.high} />
-                  </dl>
-                  {projection.freedomNumber !== null && (
-                    <p className="text-sm">
-                      Freedom number: {money(projection.freedomNumber)}
-                    </p>
-                  )}
-                  <p className="text-sm">
-                    Invested portfolio: {money(input.portfolio)}
-                  </p>
-                  {cpfFromSnapshot(snapshot) > 0 && (
-                    <p className="text-muted-foreground text-xs">
-                      CPF (locked): {money(cpfFromSnapshot(snapshot))} (not
-                      counted)
-                    </p>
-                  )}
-                  {projection.onTrackForTarget !== null &&
-                    assumptions.targetYear !== null && (
-                      <p className="text-sm">
-                        {projection.onTrackForTarget
-                          ? `On track for your target year of ${assumptions.targetYear}.`
-                          : `Not on track for your target year of ${assumptions.targetYear} at this pace.`}
-                      </p>
-                    )}
-                </section>
-
-                <YearlyTable projection={projection} now={now} money={money} />
-
-                <section className="space-y-1 text-sm">
-                  <h3 className="text-sm font-medium">Context</h3>
-                  {planner.householdIncluded ? (
-                    projection.householdMovesMonths !== null && (
-                      <p>
-                        {projection.householdMovesMonths === 0
-                          ? 'Household goals do not move your date.'
-                          : `Household goals move your date by ${plural(Math.abs(projection.householdMovesMonths), 'month')}.`}
-                      </p>
-                    )
-                  ) : (
-                    <p className="text-muted-foreground">
-                      Household goals not included.
-                    </p>
-                  )}
-                  <p>
-                    {projection.savingsRatePct === null
-                      ? 'Add a salary to see a savings rate.'
-                      : `Savings rate ${Math.round(projection.savingsRatePct)}% of take-home.`}
-                  </p>
-                  <DividendCoverageSection
-                    ttmMonthlyAvg={dividendAvgMonthly}
-                    monthlyLivingCost={input.annualCost / 12}
-                    money={money}
-                    thresholdPct={
-                      savedSettings?.dividendSpendThresholdPct ?? undefined
-                    }
-                    sharePct={savedSettings?.dividendSpendSharePct ?? undefined}
-                  />
-                  {planner.safetyRelease && (
-                    <p className="text-muted-foreground">
-                      Once your safety goals are funded (around month{' '}
-                      {planner.safetyRelease.fromMonth}),{' '}
-                      {money(planner.safetyRelease.monthly)} a month is assumed
-                      to join your investing.
-                    </p>
-                  )}
-                </section>
-
-                {levers.length > 0 && (
-                  <section className="space-y-2">
-                    <h3 className="text-sm font-medium">What could move it</h3>
-                    <ul className="space-y-1 text-sm">
-                      {(showAllLevers
-                        ? levers
-                        : visibleFreedomLevers(levers).shown
-                      ).map((lever, index) => (
-                        <li key={`${lever.kind}-${index}`}>
-                          {formatLever(lever, mask, planner.expensesOverridden)}
-                        </li>
-                      ))}
-                    </ul>
-                    {visibleFreedomLevers(levers).rest.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setShowAllLevers((all) => !all)}
-                      >
-                        {showAllLevers ? 'Show fewer' : 'Show all'}
-                      </Button>
-                    )}
-                  </section>
-                )}
-              </>
             )}
-          </div>
-        )}
+            <p className="text-muted-foreground text-xs">
+              Living cost is your planner expenses, expense buffer and household
+              budgets. Insurance, tithe and allowance are not included. All
+              figures are in today&apos;s money.
+            </p>
+            <p className="text-muted-foreground text-xs">
+              The two dividend settings are edited in your plan settings.
+            </p>
+          </section>
+
+          {usable && (
+            <>
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">Dates</h3>
+                <dl className="space-y-1">
+                  <RunLine label="Low case" run={projection.low} />
+                  <RunLine label="Base case" run={projection.base} />
+                  <RunLine label="High case" run={projection.high} />
+                </dl>
+                {projection.freedomNumber !== null && (
+                  <p className="text-sm">
+                    Freedom number: {money(projection.freedomNumber)}
+                  </p>
+                )}
+                <p className="text-sm">
+                  Invested portfolio: {money(input.portfolio)}
+                </p>
+                {cpfFromSnapshot(snapshot) > 0 && (
+                  <p className="text-muted-foreground text-xs">
+                    CPF (locked): {money(cpfFromSnapshot(snapshot))} (not
+                    counted)
+                  </p>
+                )}
+                {projection.onTrackForTarget !== null &&
+                  assumptions.targetYear !== null && (
+                    <p className="text-sm">
+                      {projection.onTrackForTarget
+                        ? `On track for your target year of ${assumptions.targetYear}.`
+                        : `Not on track for your target year of ${assumptions.targetYear} at this pace.`}
+                    </p>
+                  )}
+              </section>
+
+              <YearlyTable projection={projection} now={now} money={money} />
+
+              <section className="space-y-1 text-sm">
+                <h3 className="text-sm font-medium">Context</h3>
+                {planner.householdIncluded ? (
+                  projection.householdMovesMonths !== null && (
+                    <p>
+                      {projection.householdMovesMonths === 0
+                        ? 'Household goals do not move your date.'
+                        : `Household goals move your date by ${plural(Math.abs(projection.householdMovesMonths), 'month')}.`}
+                    </p>
+                  )
+                ) : (
+                  <p className="text-muted-foreground">
+                    Household goals not included.
+                  </p>
+                )}
+                <p>
+                  {projection.savingsRatePct === null
+                    ? 'Add a salary to see a savings rate.'
+                    : `Savings rate ${Math.round(projection.savingsRatePct)}% of take-home.`}
+                </p>
+                <DividendCoverageSection
+                  ttmMonthlyAvg={dividendAvgMonthly}
+                  monthlyLivingCost={input.annualCost / 12}
+                  money={money}
+                  thresholdPct={
+                    savedSettings?.dividendSpendThresholdPct ?? undefined
+                  }
+                  sharePct={savedSettings?.dividendSpendSharePct ?? undefined}
+                />
+                {planner.safetyRelease && (
+                  <p className="text-muted-foreground">
+                    Once your safety goals are funded (around month{' '}
+                    {planner.safetyRelease.fromMonth}),{' '}
+                    {money(planner.safetyRelease.monthly)} a month is assumed to
+                    join your investing.
+                  </p>
+                )}
+              </section>
+
+              {levers.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-medium">What could move it</h3>
+                  <ul className="space-y-1 text-sm">
+                    {(showAllLevers
+                      ? levers
+                      : visibleFreedomLevers(levers).shown
+                    ).map((lever, index) => (
+                      <li key={`${lever.kind}-${index}`}>
+                        {formatLever(lever, mask, planner.expensesOverridden)}
+                      </li>
+                    ))}
+                  </ul>
+                  {visibleFreedomLevers(levers).rest.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowAllLevers((all) => !all)}
+                    >
+                      {showAllLevers ? 'Show fewer' : 'Show all'}
+                    </Button>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

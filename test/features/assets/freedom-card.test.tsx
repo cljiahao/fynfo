@@ -156,8 +156,39 @@ describe('FreedomCard states', () => {
       await screen.findByText(/Add your return and withdrawal assumptions/)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Add assumptions' })
+      await screen.findByRole('button', { name: 'Save assumptions' })
     ).toBeInTheDocument();
+  });
+
+  it('opens with the assumptions, what each changes, and where the rest are set', async () => {
+    renderCard(plannerValues(), 100_000);
+    expect(await screen.findByDisplayValue('3.5')).toHaveAccessibleDescription(
+      'A higher rate means a smaller portfolio is enough.'
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Your assumptions' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('A higher return brings your date closer.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Shows whether your pace gets you there by then.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The two dividend settings are edited in your plan settings.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /settings/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /detail/ })).toBeNull();
+  });
+
+  it('holds the form back until the saved values have arrived', () => {
+    api.getPlannerSettings.mockReturnValue(new Promise(() => {}));
+    render(wrap(<FreedomCard planner={plannerValues()} snapshot={SNAPSHOT} />));
+    expect(
+      screen.queryByRole('button', { name: 'Save assumptions' })
+    ).toBeNull();
   });
 
   it('asks for expenses when there is no living cost', async () => {
@@ -188,7 +219,6 @@ describe('FreedomCard states', () => {
         'Your portfolio already covers your living costs at your assumptions.'
       )
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Show detail' }));
     const row = screen.getByText('Base case').closest('div') as HTMLElement;
     expect(row).toHaveTextContent(format(new Date(), 'MMM yyyy'));
   });
@@ -243,10 +273,11 @@ describe('FreedomCard levers', () => {
     });
 
   async function openLevers() {
-    fireEvent.click(await screen.findByRole('button', { name: 'Show detail' }));
+    const heading = await screen.findByRole('heading', {
+      name: 'What could move it',
+    });
     const showAll = screen.queryByRole('button', { name: 'Show all' });
     if (showAll) fireEvent.click(showAll);
-    const heading = screen.getByRole('heading', { name: 'What could move it' });
     return heading.parentElement as HTMLElement;
   }
 
@@ -287,7 +318,6 @@ describe('FreedomCard layout at 375px', () => {
       plannerValues({ householdIncluded: true, expenseDriftPct: 20 }),
       100_000
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Show detail' }));
     const table = await screen.findByRole('table');
     expect(table.closest('.overflow-x-auto')).not.toBeNull();
 
@@ -345,7 +375,6 @@ describe('household unavailable', () => {
     await waitFor(() => expect(published.last?.expenses).toBe(1000));
     const summary = (await screen.findByText(/\d+% of the way\. On track for/))
       .textContent;
-    fireEvent.click(screen.getByRole('button', { name: 'Show detail' }));
     expect(
       await screen.findByText('Household goals not included.')
     ).toBeInTheDocument();

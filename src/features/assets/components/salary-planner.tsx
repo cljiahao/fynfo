@@ -235,6 +235,32 @@ function SalaryPlannerInner({
     []
   );
   const isFirstRender = useRef(true);
+  const autosaveData = useMemo<PlannerSettingsData>(
+    () => ({
+      emergencyMonths,
+      warChestMonths,
+      titheEnabled,
+      tithePct: tithePctInput,
+      allowanceEnabled,
+      allowancePct: allowancePctInput,
+      expenseBufferPct,
+      insurancePct,
+      dividendSpendThresholdPct,
+      dividendSpendSharePct,
+    }),
+    [
+      emergencyMonths,
+      warChestMonths,
+      titheEnabled,
+      tithePctInput,
+      allowanceEnabled,
+      allowancePctInput,
+      expenseBufferPct,
+      insurancePct,
+      dividendSpendThresholdPct,
+      dividendSpendSharePct,
+    ]
+  );
   const debouncedSave = useCallback(
     (data: PlannerSettingsData) => {
       if (!canReveal()) return;
@@ -253,31 +279,15 @@ function SalaryPlannerInner({
       isFirstRender.current = false;
       return;
     }
-    debouncedSave({
-      emergencyMonths,
-      warChestMonths,
-      titheEnabled,
-      tithePct: tithePctInput,
-      allowanceEnabled,
-      allowancePct: allowancePctInput,
-      expenseBufferPct,
-      insurancePct,
-      dividendSpendThresholdPct,
-      dividendSpendSharePct,
-    });
-  }, [
-    emergencyMonths,
-    warChestMonths,
-    titheEnabled,
-    tithePctInput,
-    allowanceEnabled,
-    allowancePctInput,
-    expenseBufferPct,
-    insurancePct,
-    dividendSpendThresholdPct,
-    dividendSpendSharePct,
-    debouncedSave,
-  ]);
+    debouncedSave(autosaveData);
+  }, [autosaveData, debouncedSave]);
+
+  // Sends what is on screen now, which may be newer than what failed.
+  const retrySave = () => {
+    if (!canReveal()) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    upsertSettings.mutate(autosaveData);
+  };
 
   const planQuery = useHouseholdPlan();
   const planInput = planQuery.data;
@@ -531,6 +541,19 @@ function SalaryPlannerInner({
               }
             />
           </div>
+          {upsertSettings.isError && (
+            <div role="alert" className="flex items-center gap-2">
+              <p className="text-destructive text-xs">Could not save</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={retrySave}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
         </div>
 
         {salary > 0 && (

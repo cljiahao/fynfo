@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { useAmountVisibility } from '@/features/privacy';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import Link from 'next/link';
@@ -22,9 +23,12 @@ import type { PlannerValues } from './salary-planner';
 export function FreedomSummaryLine({
   planner,
   snapshot,
+  onOpen,
 }: {
   planner: PlannerValues;
   snapshot: SnapshotData | undefined;
+  /** Opens the projection in place; without it the line links to the plan. */
+  onOpen?: () => void;
 }) {
   const { mask } = useAmountVisibility();
   const [now] = useState(() => new Date());
@@ -53,12 +57,23 @@ export function FreedomSummaryLine({
         <span className="font-medium">Financial freedom</span>{' '}
         <span className="text-muted-foreground">{mask(summary)}</span>
       </p>
-      <Link
-        href={PAGE_ROUTES.PLAN}
-        className="font-medium underline underline-offset-4"
-      >
-        Open your plan
-      </Link>
+      {onOpen ? (
+        <Button
+          type="button"
+          variant="link"
+          className="text-foreground h-auto p-0 font-medium underline underline-offset-4"
+          onClick={onOpen}
+        >
+          Open your plan
+        </Button>
+      ) : (
+        <Link
+          href={PAGE_ROUTES.PLAN}
+          className="font-medium underline underline-offset-4"
+        >
+          Open your plan
+        </Link>
+      )}
     </div>
   );
 }

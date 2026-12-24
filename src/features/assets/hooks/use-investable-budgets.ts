@@ -11,7 +11,7 @@ import {
   plannerFormSettings,
 } from '../lib/planner-figures';
 import { calcRecentAvgExpense } from '../lib/salary-plan';
-import { useExpensesOverride } from './use-expenses-override';
+import { useExpensesOverrideAtMount } from './use-expenses-override';
 import {
   loadCashAlloc,
   loadRatios,
@@ -31,7 +31,7 @@ export function useInvestableBudgets(): MarketBudgets | null {
   const expenses = useExpenses();
   const snapshots = useSnapshots();
   const household = useHouseholdPlan();
-  const { override } = useExpensesOverride();
+  const override = useExpensesOverrideAtMount();
   const [now] = useState(() => new Date());
   // Read once like the breakdown card does; a later edit applies on the next load.
   const [ratios] = useState(loadRatios);

@@ -91,7 +91,7 @@ function Hider() {
   return <button onClick={hideAmounts}>Hide amounts</button>;
 }
 
-function renderLine() {
+function renderLine(onOpen?: () => void) {
   api.getPlannerSettings.mockResolvedValue(WITH_ASSUMPTIONS);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -100,7 +100,11 @@ function renderLine() {
     <QueryClientProvider client={client}>
       <AmountVisibilityProvider>
         <Hider />
-        <FreedomSummaryLine planner={plannerValues()} snapshot={SNAPSHOT} />
+        <FreedomSummaryLine
+          planner={plannerValues()}
+          snapshot={SNAPSHOT}
+          onOpen={onOpen}
+        />
       </AmountVisibilityProvider>
     </QueryClientProvider>
   );
@@ -122,6 +126,15 @@ describe('FreedomSummaryLine', () => {
     expect(
       screen.getByRole('link', { name: 'Open your plan' })
     ).toHaveAttribute('href', '/dashboard/plan');
+  });
+
+  it('opens the projection in place when given a handler', async () => {
+    const onOpen = vi.fn();
+    renderLine(onOpen);
+    await screen.findByText(/On track for/);
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open your plan' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it('leaks no progress or direction while amounts are hidden', async () => {

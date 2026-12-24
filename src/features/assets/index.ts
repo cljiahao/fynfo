@@ -15,7 +15,10 @@ export {
   SNAPSHOTS_KEY,
 } from './constants';
 export * from './hooks';
-export { useExpensesOverride } from './hooks/use-expenses-override';
+export {
+  useExpensesOverride,
+  useExpensesOverrideAtMount,
+} from './hooks/use-expenses-override';
 export {
   computeExpenseDriftPct,
   useFreedomAssumptions,

@@ -7,12 +7,13 @@ import {
   useExchangeRate,
   validExchangeRate,
 } from '@/features/equity';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
+import { saveFreedomAssumptions } from '../actions/planner-actions';
 import {
-  DEFAULT_EMERGENCY_MONTHS,
-  DEFAULT_WAR_CHEST_MONTHS,
   EXPENSE_TREND_WINDOW_MONTHS,
   INVESTMENT_CATEGORIES,
+  PLANNER_KEY,
 } from '../constants';
 import {
   DEFAULT_RETURN_SPREAD_PCT,
@@ -22,10 +23,7 @@ import {
 import type { PlannerValues } from '../lib/planner-values';
 import { sumByCategory, type RecentAvgExpense } from '../lib/salary-plan';
 import type { PlannerSettingsData, SnapshotData } from '../types';
-import {
-  usePlannerSettings,
-  useUpsertPlannerSettings,
-} from './use-planner-settings';
+import { usePlannerSettings } from './use-planner-settings';
 
 export interface FreedomAssumptions {
   realReturnPct: number | null;
@@ -190,15 +188,30 @@ export function useDividendAvgMonthly(): number | null {
   }, [dividends, rate, rateError]);
 }
 
-const FALLBACK_SETTINGS: PlannerSettingsData = {
-  emergencyMonths: DEFAULT_EMERGENCY_MONTHS,
-  warChestMonths: DEFAULT_WAR_CHEST_MONTHS,
-  titheEnabled: true,
-  tithePct: 10,
-  allowanceEnabled: false,
-  allowancePct: 5,
-  expenseBufferPct: 0,
-};
+// Only the freedom fields are merged into the cached settings, so the rest of
+// the cache is never rewritten from an older copy.
+function useSaveFreedomAssumptions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (next: FreedomAssumptions) => saveFreedomAssumptions(next),
+    onSuccess: async (stored, next) => {
+      await queryClient.cancelQueries({ queryKey: PLANNER_KEY });
+      if (stored) {
+        queryClient.setQueryData<PlannerSettingsData | null>(
+          PLANNER_KEY,
+          (cached) =>
+            cached && {
+              ...cached,
+              freedomRealReturnPct: next.realReturnPct,
+              freedomWithdrawalRatePct: next.withdrawalRatePct,
+              freedomTargetYear: next.targetYear,
+            }
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: PLANNER_KEY });
+    },
+  });
+}
 
 /**
  * The owner's saved freedom assumptions plus a save that writes all three, so
@@ -210,7 +223,7 @@ const FALLBACK_SETTINGS: PlannerSettingsData = {
  */
 export function useFreedomAssumptions() {
   const { data: saved } = usePlannerSettings();
-  const upsert = useUpsertPlannerSettings();
+  const { mutateAsync, isPending } = useSaveFreedomAssumptions();
   const [session, setSession] = useState<FreedomAssumptions | null>(null);
   const fromSaved = assumptionsFromSettings(saved);
   // Once stored values are seen the columns exist, so the session copy can only
@@ -219,24 +232,18 @@ export function useFreedomAssumptions() {
   const sessionOnly = session !== null && isSet(session) && !isSet(fromSaved);
   const assumptions = sessionOnly ? session : fromSaved;
 
-  const { mutateAsync } = upsert;
   const save = useCallback(
     async (next: FreedomAssumptions) => {
-      await mutateAsync({
-        ...(saved ?? FALLBACK_SETTINGS),
-        freedomRealReturnPct: next.realReturnPct,
-        freedomWithdrawalRatePct: next.withdrawalRatePct,
-        freedomTargetYear: next.targetYear,
-      });
+      await mutateAsync(next);
       setSession(next);
     },
-    [mutateAsync, saved]
+    [mutateAsync]
   );
 
   return {
     assumptions,
     save,
-    isSaving: upsert.isPending,
+    isSaving: isPending,
     persisted: !sessionOnly,
   };
 }

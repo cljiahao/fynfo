@@ -78,7 +78,7 @@ async function mountPlanner() {
     </QueryClientProvider>
   );
   await screen.findByText('Gross Salary');
-  fireEvent.click(screen.getByRole('button', { name: 'Adjust settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit plan settings' }));
   const input = screen.getByLabelText('Emergency Fund (months)');
   vi.useFakeTimers();
   return input;

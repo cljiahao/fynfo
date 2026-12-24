@@ -326,7 +326,7 @@ describe('planner household states', () => {
     api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
     mount();
     await screen.findByText(/Net \(after CPF\)/);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan settings' }));
     await screen.findByLabelText('Emergency Fund (months)');
     expect(screen.queryByLabelText(/horizon/i)).toBeNull();
   });
