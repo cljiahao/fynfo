@@ -795,6 +795,14 @@ describe('saved relief readiness across salary displays', () => {
     await expectTax('$1,033', '$1,033.00');
     expect(actions.upsertTaxReliefs).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Edit tax reliefs' }));
+    // Closing discarded the first draft, so the amount is entered again.
+    const reopened = (
+      await screen.findByRole('checkbox', { name: 'SRS Relief' })
+    ).closest('.flex') as HTMLElement;
+    expect(within(reopened).getByRole('textbox')).toHaveValue('100');
+    fireEvent.change(within(reopened).getByRole('textbox'), {
+      target: { value: '200' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() =>
       expect(actions.upsertTaxReliefs).toHaveBeenCalledTimes(1)

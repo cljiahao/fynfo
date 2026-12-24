@@ -11,7 +11,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   error: false,
-  data: [],
+  data: [] as { reliefKey: string; amount: number }[],
   refetch: vi.fn(),
   mutate: vi.fn(),
   mutateAsync: vi.fn(),
@@ -42,15 +42,20 @@ vi.mock('@/features/salary/hooks/use-tax-reliefs', () => ({
 vi.mock('@/features/salary/components/relief-row', () => ({
   ReliefRow: ({
     def,
+    state,
     onUpdate,
   }: {
     def: { key: string };
+    state: { enabled: boolean; amount: number };
     onUpdate: (update: { enabled: boolean; amount: number }) => void;
   }) =>
     def.key === 'parent' ? (
-      <button onClick={() => onUpdate({ enabled: true, amount: 5500 })}>
-        add-parent
-      </button>
+      <>
+        <button onClick={() => onUpdate({ enabled: true, amount: 5500 })}>
+          add-parent
+        </button>
+        <output>{state.enabled ? state.amount : 'no parent'}</output>
+      </>
     ) : null,
   ReliefLabel: ({ label }: { label: string }) => <span>{label}</span>,
 }));
@@ -60,6 +65,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.error = false;
   state.hidden = false;
+  state.data = [];
   state.mutateAsync.mockResolvedValue(undefined);
   state.saveNsman.mockResolvedValue(undefined);
 });
@@ -184,10 +190,15 @@ it('sends a saved value again when it is reverted before the retry', async () =>
   expect(state.saveNsman.mock.calls).toEqual([[true], [false]]);
 });
 it('disables the NSman checkbox and saves nothing while amounts are hidden', async () => {
-  state.hidden = true;
-  render(<TaxReliefsDialog {...props} onOpenChange={vi.fn()} />);
-  expect(nsmanBox()).toHaveProperty('disabled', true);
+  const onOpenChange = vi.fn();
+  const view = render(
+    <TaxReliefsDialog {...props} onOpenChange={onOpenChange} />
+  );
   fireEvent.click(nsmanBox());
+  addParent();
+  state.hidden = true;
+  view.rerender(<TaxReliefsDialog {...props} onOpenChange={onOpenChange} />);
+  expect(nsmanBox()).toHaveProperty('disabled', true);
   await confirmAndSettle();
   expect(state.saveNsman).not.toHaveBeenCalled();
   expect(state.mutateAsync).not.toHaveBeenCalled();
@@ -196,4 +207,92 @@ it('offers non-residents no NSman row', () => {
   render(<TaxReliefsDialog {...props} isNonResident onOpenChange={vi.fn()} />);
   expect(screen.queryByRole('checkbox')).toBeNull();
   expect(screen.queryByText('NSMan Relief')).toBeNull();
+});
+
+function mountDialog() {
+  const onOpenChange = vi.fn();
+  const element = (over: { open?: boolean; isNsman?: boolean }) => (
+    <TaxReliefsDialog {...props} {...over} onOpenChange={onOpenChange} />
+  );
+  const view = render(element({}));
+  return {
+    onOpenChange,
+    update: (over: { open?: boolean; isNsman?: boolean }) =>
+      view.rerender(element(over)),
+  };
+}
+const checked = () => nsmanBox().getAttribute('aria-checked');
+const parent = () => screen.getByRole('status').textContent;
+
+it('discards everything entered when closed without Confirm', async () => {
+  const { update } = mountDialog();
+  fireEvent.click(nsmanBox());
+  addParent();
+  update({ open: false });
+  update({ open: true });
+  expect(checked()).toBe('false');
+  expect(parent()).toBe('no parent');
+  await confirmAndSettle();
+  expect(state.saveNsman).not.toHaveBeenCalled();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+it('discards the entries of a failed save once closed', async () => {
+  state.saveNsman.mockRejectedValue(new Error('private detail'));
+  const { update } = mountDialog();
+  fireEvent.click(nsmanBox());
+  await confirmAndSettle();
+  update({ open: false });
+  update({ open: true });
+  expect(checked()).toBe('false');
+});
+it('opens with values saved elsewhere while it was closed', () => {
+  const { update } = mountDialog();
+  update({ open: false });
+  state.data = [{ reliefKey: 'parent', amount: 9000 }];
+  update({ open: false, isNsman: true });
+  update({ open: true, isNsman: true });
+  expect(checked()).toBe('true');
+  expect(parent()).toBe('9000');
+});
+it('follows a newly saved value while untouched and writes nothing', async () => {
+  const { update } = mountDialog();
+  state.data = [{ reliefKey: 'parent', amount: 9000 }];
+  update({ isNsman: true });
+  expect(checked()).toBe('true');
+  expect(parent()).toBe('9000');
+  await confirmAndSettle();
+  expect(state.saveNsman).not.toHaveBeenCalled();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+it('keeps entries through a refetch and compares them with the new saved value', async () => {
+  const { update } = mountDialog();
+  fireEvent.click(nsmanBox());
+  fireEvent.click(nsmanBox());
+  addParent();
+  state.data = [{ reliefKey: 'parent', amount: 9000 }];
+  update({ isNsman: true });
+  expect(checked()).toBe('false');
+  expect(parent()).toBe('5500');
+  await confirmAndSettle();
+  expect(state.saveNsman.mock.calls).toEqual([[false]]);
+  expect(state.mutateAsync.mock.calls).toEqual([
+    [[{ reliefKey: 'parent', amount: 5500 }]],
+  ]);
+});
+it('cannot be dismissed while a save is in flight', async () => {
+  let resolveSave: () => void = () => {};
+  state.saveNsman.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        resolveSave = resolve;
+      })
+  );
+  const { onOpenChange } = mountDialog();
+  fireEvent.click(nsmanBox());
+  await confirmAndSettle();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  expect(onOpenChange).not.toHaveBeenCalled();
+  await act(async () => resolveSave());
+  expect(onOpenChange.mock.calls).toEqual([[false]]);
 });
