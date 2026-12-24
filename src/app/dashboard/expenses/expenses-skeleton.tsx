@@ -23,8 +23,8 @@ export function ExpensesSkeleton() {
         <Skeleton className="h-10 w-40" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Skeleton className="h-[300px] rounded-xl" />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Skeleton className="h-[300px] rounded-xl lg:col-span-2" />
         <Skeleton className="h-[300px] rounded-xl" />
       </div>
 

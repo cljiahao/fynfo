@@ -35,10 +35,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function renderManager() {
+function renderManager(
+  onSecretHeldChange?: (held: boolean) => void,
+  client = new QueryClient()
+) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <CaptureKeysManager />
+    <QueryClientProvider client={client}>
+      <CaptureKeysManager onSecretHeldChange={onSecretHeldChange} />
     </QueryClientProvider>
   );
 }
@@ -59,6 +62,47 @@ it('shows a new secret once, copies it and hides it on Done', async () => {
   expect(writeText).toHaveBeenCalledWith(SECRET);
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(screen.queryByText(SECRET)).toBeNull();
+});
+
+it('reports the secret as held from the request until Done', async () => {
+  const held = vi.fn();
+  renderManager(held);
+  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }));
+  await screen.findByTestId('capture-key-secret');
+  expect(held).toHaveBeenLastCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(held).toHaveBeenLastCalledWith(false);
+});
+
+it('holds while the request runs and releases when it fails', async () => {
+  let settle: (value: unknown) => void = () => {};
+  actions.createCaptureKeyAction.mockReturnValue(
+    new Promise((resolve) => {
+      settle = resolve;
+    })
+  );
+  const held = vi.fn();
+  renderManager(held);
+  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }));
+  await waitFor(() => expect(held).toHaveBeenLastCalledWith(true));
+  settle({ ok: false, message: 'Nope', reset: false });
+  await screen.findByText('Nope');
+  await waitFor(() => expect(held).toHaveBeenLastCalledWith(false));
+});
+
+it('keeps a new secret on screen when the key list fails to reload', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  renderManager(undefined, client);
+  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }));
+  await screen.findByTestId('capture-key-secret');
+  actions.listCaptureKeys.mockRejectedValue(new Error('down'));
+  await client.refetchQueries();
+  await waitFor(() =>
+    expect(client.getQueryCache().getAll()[0]?.state.status).toBe('error')
+  );
+  expect(screen.getByTestId('capture-key-secret').textContent).toBe(SECRET);
 });
 
 it('warns when the capture keypair was reset', async () => {

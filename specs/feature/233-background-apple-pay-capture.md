@@ -67,6 +67,9 @@ change nothing. If the canary cannot be read, change nothing. The check moves fr
   the DEK check and then call `service_role` RPCs. Revocation is one-way. Revoke offers to discard the
   pending entries that key sent.
 
+Spec 235 supersedes "Create, rotate and revoke in Settings, Advanced" and "Settings shows last used":
+keys are managed only in the Apple Pay setup sheet on Spending.
+
 ### 2. Capture keypair
 
 - A dedicated X25519 pair, not the journal pair: separate carve-out, separate lifecycle. It reuses

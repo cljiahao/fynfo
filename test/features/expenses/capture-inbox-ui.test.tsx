@@ -235,11 +235,14 @@ describe('CaptureInbox', () => {
     expect(screen.queryByText('Shop b')).toBeNull();
   });
 
-  it('warns after capture was reset', async () => {
+  it('warns after capture was reset and links to the setup sheet', async () => {
     actions.run.mockResolvedValue(result({ reset: true }));
     render(tree(false));
     await wait();
     expect(screen.getByRole('alert').textContent).toContain('was reset');
+    expect(
+      screen.getByRole('link', { name: 'Apple Pay setup' }).getAttribute('href')
+    ).toBe('/dashboard/spending?setup=apple-pay');
   });
 
   it('says how many taps were saved, collapsed until opened', async () => {

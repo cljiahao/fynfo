@@ -11,6 +11,7 @@ const nav = vi.hoisted(() => ({
   replace: vi.fn(),
   push: vi.fn(),
 }));
+const owed = vi.hoisted(() => ({ groups: [] as unknown[] }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: nav.replace, push: nav.push }),
   useSearchParams: () => nav.params,
@@ -22,11 +23,10 @@ vi.mock('@/features/expenses', () => ({
     isError: false,
     refetch: vi.fn(),
   }),
-  buildPersonGroups: () => [],
+  buildPersonGroups: () => owed.groups,
   ExpenseChart: () => <p>chart</p>,
   OwedSummary: () => null,
   CaptureQueueBanner: () => <p>banner</p>,
-  ApplePaySetup: () => <a href="/dashboard/expenses/capture">apple pay</a>,
   ExpenseEntry: ({
     renderViews,
   }: {
@@ -45,6 +45,8 @@ afterEach(() => {
   cleanup();
   nav.params = new URLSearchParams();
   nav.replace.mockClear();
+  nav.push.mockClear();
+  owed.groups = [];
 });
 
 describe('SpendingView', () => {
@@ -75,16 +77,34 @@ describe('SpendingView', () => {
     expect(screen.getByText('review sheet')).toBeInTheDocument();
   });
 
-  it('selects the Rules tab from ?view=rules and shows merchant rules and Apple Pay', () => {
+  it('selects the Rules tab from ?view=rules and shows only merchant rules', () => {
     nav.params = new URLSearchParams('view=rules');
     render(<SpendingView />);
     expect(
       screen.getByRole('button', { name: 'Rules', pressed: true })
     ).toBeInTheDocument();
     expect(screen.getByText('rules panel')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'apple pay' })).toHaveAttribute(
-      'href',
-      '/dashboard/expenses/capture'
+    expect(screen.queryByText(/Apple Pay/)).toBeNull();
+  });
+
+  it('gives the chart two thirds only when someone owes', () => {
+    const { rerender } = render(<SpendingView />);
+    const wrapper = () => screen.getByText('chart').parentElement!;
+    expect(wrapper()).not.toHaveClass('lg:col-span-2');
+    expect(wrapper().parentElement).not.toHaveClass('lg:grid-cols-3');
+    owed.groups = [{}];
+    rerender(<SpendingView />);
+    expect(wrapper()).toHaveClass('lg:col-span-2');
+    expect(wrapper().parentElement).toHaveClass('lg:grid-cols-3');
+  });
+
+  it('keeps setup when switching tabs', async () => {
+    nav.params = new URLSearchParams('setup=apple-pay');
+    render(<SpendingView />);
+    await userEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+    expect(nav.replace).toHaveBeenCalledWith(
+      '/dashboard/spending?view=transactions&setup=apple-pay',
+      { scroll: false }
     );
   });
 
@@ -106,13 +126,20 @@ describe('SpendingView', () => {
     );
   });
 
-  it('lists only Manual and Import statement in the Add menu', async () => {
+  it('opens Apple Pay setup from the Add menu without dropping the panel', async () => {
     render(<SpendingView />);
     await userEvent.click(screen.getByRole('button', { name: /Add expense/ }));
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
       'Manual',
       'Import statement',
+      'Apple Pay setup',
     ]);
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Apple Pay setup' })
+    );
+    expect(nav.push).toHaveBeenCalledWith(
+      '/dashboard/spending?setup=apple-pay'
+    );
   });
 });

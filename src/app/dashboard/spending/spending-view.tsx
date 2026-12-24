@@ -10,7 +10,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PageHeader, PageViews } from '@/components/widgets';
 import {
-  ApplePaySetup,
   buildPersonGroups,
   CaptureQueueBanner,
   ExpenseChart,
@@ -27,8 +26,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ExpensesSkeleton } from '../expenses/expenses-skeleton';
 import {
   parseSpendingAdd,
+  parseSpendingSetup,
   parseSpendingView,
   SPENDING_REVIEW_PARAM,
+  SPENDING_SETUP_APPLE_PAY,
+  SPENDING_SETUP_PARAM,
   spendingHref,
   type SpendingView as SpendingViewId,
 } from './spending-views';
@@ -39,6 +41,7 @@ export function SpendingView() {
   const add = parseSpendingAdd(params.get('add'));
   const view = parseSpendingView(params.get('view'));
   const reviewOpen = params.get(SPENDING_REVIEW_PARAM) === '1';
+  const setup = parseSpendingSetup(params.get(SPENDING_SETUP_PARAM));
   const { data: expenses, isLoading, isError, refetch } = useExpenses();
 
   if (isLoading) return <ExpensesSkeleton />;
@@ -46,13 +49,15 @@ export function SpendingView() {
 
   const changeAdd = (next: ExpenseAddMode | null) => {
     if (next === add) return;
-    if (next) router.push(spendingHref({ add: next, view }));
-    else router.replace(spendingHref({ view }), { scroll: false });
+    if (next) router.push(spendingHref({ add: next, view, setup }));
+    else router.replace(spendingHref({ view, setup }), { scroll: false });
   };
   const changeView = (next: SpendingViewId) =>
-    router.replace(spendingHref({ add, view: next }), { scroll: false });
+    router.replace(spendingHref({ add, view: next, setup }), {
+      scroll: false,
+    });
   const changeReview = (next: boolean) =>
-    router.replace(spendingHref({ add, view, review: next }), {
+    router.replace(spendingHref({ add, view, review: next, setup }), {
       scroll: false,
     });
   const hasOwed = buildPersonGroups(expenses ?? []).length > 0;
@@ -77,6 +82,19 @@ export function SpendingView() {
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => changeAdd('import')}>
                 Import statement
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  router.push(
+                    spendingHref({
+                      add,
+                      view,
+                      setup: SPENDING_SETUP_APPLE_PAY,
+                    })
+                  )
+                }
+              >
+                Apple Pay setup
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -110,10 +128,14 @@ export function SpendingView() {
                     <div
                       className={cn(
                         'grid items-start gap-6',
-                        hasOwed && 'lg:grid-cols-2'
+                        hasOwed && 'lg:grid-cols-3'
                       )}
                     >
-                      <ExpenseChart expenses={expenses ?? []} />
+                      <div
+                        className={cn('min-w-0', hasOwed && 'lg:col-span-2')}
+                      >
+                        <ExpenseChart expenses={expenses ?? []} />
+                      </div>
                       <OwedSummary expenses={expenses ?? []} />
                     </div>
                   </>
@@ -127,12 +149,7 @@ export function SpendingView() {
               {
                 id: 'rules',
                 label: 'Rules',
-                content: (
-                  <>
-                    <MerchantRulesPanel />
-                    <ApplePaySetup />
-                  </>
-                ),
+                content: <MerchantRulesPanel />,
               },
             ]}
           />

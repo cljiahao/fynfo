@@ -9,6 +9,15 @@ export type SpendingView = (typeof SPENDING_VIEWS)[number];
 export const DEFAULT_SPENDING_VIEW: SpendingView = 'overview';
 
 export const SPENDING_REVIEW_PARAM = 'review';
+export const SPENDING_SETUP_PARAM = 'setup';
+export const SPENDING_SETUP_APPLE_PAY = 'apple-pay';
+export type SpendingSetup = typeof SPENDING_SETUP_APPLE_PAY;
+
+export function parseSpendingSetup(
+  value: string | null | undefined
+): SpendingSetup | null {
+  return value === SPENDING_SETUP_APPLE_PAY ? value : null;
+}
 
 export function parseSpendingAdd(
   value: string | null | undefined
@@ -30,15 +39,18 @@ export function spendingHref({
   add,
   view,
   review = false,
+  setup,
 }: {
   add?: ExpenseAddMode | null;
   view?: SpendingView;
   review?: boolean;
+  setup?: SpendingSetup | null;
 } = {}): string {
   const query = [
     view && view !== DEFAULT_SPENDING_VIEW ? `view=${view}` : null,
     add ? `add=${add}` : null,
     review ? `${SPENDING_REVIEW_PARAM}=1` : null,
+    setup ? `${SPENDING_SETUP_PARAM}=${setup}` : null,
   ].filter((part) => part !== null);
   return query.length
     ? `${PAGE_ROUTES.SPENDING}?${query.join('&')}`
