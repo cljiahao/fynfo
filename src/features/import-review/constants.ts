@@ -160,6 +160,7 @@ const lines = (count: number) => `${count} line${count === 1 ? '' : 's'}`;
 export const IMPORT_REVIEW_COPY = {
   needsYou: 'Needs you',
   ready: 'Ready',
+  notTicked: (count: number | string) => `${count} not ticked`,
   nothingNeedsALook: 'Nothing needs a look',
   chooseCategory: 'Choose category',
   checking: 'Checking against your saved expenses…',

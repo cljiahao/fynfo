@@ -344,3 +344,53 @@ it('keeps a lookalike skipped by the check on the needs-you list', async () => {
   act(() => t.current().resolve(t.market, 'skip'));
   expect(t.current().needsYou.map(({ row }) => row.id)).not.toContain(t.market);
 });
+
+it('ticks a row again once an edit that broke it is fixed', async () => {
+  const t = setup();
+  await waitFor(() => expect(t.current().selection).toHaveLength(2));
+  t.edit(t.market, { amount: '13.' });
+  await waitFor(() => expect(t.current().selection).toEqual([t.shop]));
+  t.edit(t.market, { amount: '13.50' });
+  await waitFor(() => expect(t.current().selection).toContain(t.market));
+});
+
+it('keeps his own untick through the same edit', async () => {
+  const t = setup();
+  await waitFor(() => expect(t.current().selection).toHaveLength(2));
+  act(() => t.current().toggle(t.row(t.market)));
+  t.edit(t.market, { amount: '13.' });
+  t.edit(t.market, { amount: '13.50' });
+  await waitFor(() => expect(t.current().matchFor(t.market)).toBeNull());
+  expect(t.current().selection).toEqual([t.shop]);
+  expect(t.current().readyCount).toBe(1);
+  expect(t.current().readyTotal).toBe(7);
+});
+
+it('applies history after a Save read succeeds where the check failed', async () => {
+  api.read.mockRejectedValueOnce(new Error('down'));
+  const t = setup();
+  await waitFor(() => expect(t.current().checkState).toBe('failed'));
+  act(() => t.current().toggle(t.row(t.market)));
+  await act(() => t.current().save());
+  // Only the line he ticked is sent.
+  expect(t.sent()).toEqual([1250]);
+  expect(t.current().checkState).toBe('done');
+  await waitFor(() => expect(t.row(t.shop).category).toBe('shopping'));
+});
+
+it('leaves a group choice alone while a check runs', async () => {
+  api.read.mockResolvedValue([]);
+  const t = setup();
+  await t.checked();
+  let finish!: (value: ExpenseData[]) => void;
+  api.read.mockImplementationOnce(
+    () => new Promise((resolve) => (finish = resolve))
+  );
+  act(() => t.current().retryCheck());
+  act(() => t.current().decideGroup([t.market], 'entertainment'));
+  expect(t.row(t.market).category).toBe('other');
+  expect(t.row(t.market).manualMerchant.category).toBe(false);
+  await act(async () => finish([]));
+  act(() => t.current().decideGroup([t.market], 'entertainment'));
+  expect(t.current().selection).toEqual([t.market]);
+});

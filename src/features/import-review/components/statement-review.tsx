@@ -190,7 +190,11 @@ function StatementReviewBody({
   const [removedReady, setRemovedReady] = useState<ReadonlySet<string>>(
     new Set()
   );
-  const [decision, setDecision] = useState('');
+  /** A group choice to announce, with the counts it was announced beside. */
+  const [decision, setDecision] = useState<{
+    text: string;
+    counts: string | null;
+  } | null>(null);
   const [blockedFocus, setBlockedFocus] = useState<{ rowId: string } | null>(
     null
   );
@@ -223,7 +227,7 @@ function StatementReviewBody({
     setReadyOpen(false);
     setOpenGroups(new Set());
     setRemovedReady(new Set());
-    setDecision('');
+    setDecision(null);
     setBlockedFocus(null);
     card.release();
   }
@@ -741,8 +745,8 @@ function StatementReviewBody({
           ? 'pending'
           : 'flat';
   const checking = checkRunning || computedLayout === 'pending';
-  const held = hidden ? null : card.held;
-  const layout = held?.layout ?? computedLayout;
+  const held = hidden ? [] : card.held;
+  const layout = held[0]?.layout ?? computedLayout;
   // Once every duplicate is skipped the duplicates view is empty; fall back.
   const chosenFilter: RowFilter =
     filter === 'duplicates' && save.duplicateCount === 0 ? 'needs-you' : filter;
@@ -769,15 +773,28 @@ function StatementReviewBody({
   const readyIds = new Set(save.readyRows.map((row) => row.id));
   const readyList = reviewedRows.filter((row) => {
     if (save.isRemoved(row.id)) return removedReady.has(row.id);
-    if (held?.rowId === row.id && held.section !== 'flat')
-      return held.section === 'ready';
+    const kept = held.find((entry) => entry.rowId === row.id);
+    if (kept && kept.section !== 'flat') return kept.section === 'ready';
     return readyIds.has(row.id);
   });
   const readyLive = readyList.filter((row) => !save.isRemoved(row.id));
-  const readyCents = readyLive.reduce(
+  const readyTicked = readyLive.filter((row) =>
+    save.selection.includes(row.id)
+  );
+  const readyCents = readyTicked.reduce(
     (sum, row) => sum + (save.inputFor(row)?.cents ?? 0),
     0
   );
+  const countSummary = IMPORT_REVIEW_COPY.counts(
+    needsCount,
+    readyTicked.length
+  );
+  // Said with the first counts it produced, and dropped when they change.
+  if (byException && layout === 'grouped' && decision) {
+    if (decision.counts === null)
+      setDecision({ ...decision, counts: countSummary });
+    else if (decision.counts !== countSummary) setDecision(null);
+  }
   const notImported =
     save.checkState === 'done' && !mismatch
       ? save.needsYou.filter(({ row }) => !save.selection.includes(row.id))
@@ -932,12 +949,13 @@ function StatementReviewBody({
     );
     card.release();
     save.decideGroup(item.group.rowIds, category);
-    setDecision(
-      IMPORT_REVIEW_COPY.groupDecided(
+    setDecision({
+      text: IMPORT_REVIEW_COPY.groupDecided(
         EXPENSE_TYPE_LABELS[category],
         item.group.count
-      )
-    );
+      ),
+      counts: null,
+    });
     focusTarget.current = {
       ids: [...neighbours.map(groupControl), `${id}-ready`, `${id}-list`],
     };
@@ -1361,8 +1379,7 @@ function StatementReviewBody({
                   </p>
                 )}
                 <p className="sr-only" role="status" aria-live="polite">
-                  {grouped &&
-                    `${decision} ${IMPORT_REVIEW_COPY.counts(needsCount, readyLive.length)}`}
+                  {grouped && `${decision?.text ?? ''} ${countSummary}`}
                 </p>
                 <CapturedMatchSummary save={save} />
                 {save.selection.length === 0 && save.autoMatched.length > 0 && (
@@ -1398,11 +1415,10 @@ function StatementReviewBody({
                               const row = rowById.get(rowId);
                               if (!row) return null;
                               const entry =
-                                held?.rowId === rowId
-                                  ? held
-                                  : save.needsYou.find(
-                                      (open) => open.row.id === rowId
-                                    );
+                                held.find((kept) => kept.rowId === rowId) ??
+                                save.needsYou.find(
+                                  (open) => open.row.id === rowId
+                                );
                               return renderCard(
                                 row,
                                 'needs',
@@ -1439,7 +1455,8 @@ function StatementReviewBody({
                   {grouped && readyList.length > 0 && (
                     <ReadySection
                       controlId={id}
-                      count={readyLive.length}
+                      count={readyTicked.length}
+                      unticked={readyLive.length - readyTicked.length}
                       totalCents={readyCents}
                       open={readyOpen}
                       onToggle={() => setReadyOpen((current) => !current)}

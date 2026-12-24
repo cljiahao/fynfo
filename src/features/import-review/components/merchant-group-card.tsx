@@ -58,7 +58,7 @@ export function MerchantGroupCard({
         >
           <SelectTrigger
             id={`${controlId}-category`}
-            className="min-w-44 flex-1"
+            className="min-h-11 min-w-44 flex-1"
             aria-label={`Category for ${name}`}
           >
             <SelectValue placeholder={IMPORT_REVIEW_COPY.chooseCategory} />
@@ -75,6 +75,7 @@ export function MerchantGroupCard({
           <Button
             type="button"
             variant="secondary"
+            className="min-h-11"
             disabled={disabled}
             onClick={() => onDecide(suggested)}
           >
@@ -85,6 +86,7 @@ export function MerchantGroupCard({
           type="button"
           variant="ghost"
           size="sm"
+          className="min-h-11"
           aria-expanded={open}
           onClick={onToggle}
         >

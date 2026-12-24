@@ -8,6 +8,7 @@ import {
 } from '@/features/privacy';
 import '@testing-library/jest-dom/vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -345,4 +346,72 @@ it('keeps the count while a card of the every-line view has focus', async () => 
   expect(
     screen.getByRole('option', { name: 'Needs you (2)' })
   ).toBeInTheDocument();
+});
+
+it('counts only ticked lines as ready and says how many are not', async () => {
+  mocks.extract.mockResolvedValue(
+    statement('20 DEC KNOWN MARKET 12.50', '21 DEC KNOWN MARKET 7.00')
+  );
+  await open();
+  await userEvent.click(ready());
+  await userEvent.click(
+    screen.getAllByRole('checkbox', { name: /Select expense/ })[0]
+  );
+  expect(ready()).toHaveTextContent('Ready (1 · SGD 7.00)');
+  expect(ready()).toHaveTextContent('1 not ticked');
+  expect(screen.getByRole('button', { name: 'Save 1 expense' })).toBeEnabled();
+});
+
+it('moves a left card only after the pointer press has finished', async () => {
+  mocks.extract.mockResolvedValue(
+    statement('20 DEC TWIN SHOP 5.00', '20 DEC TWIN SHOP 5.00')
+  );
+  await open();
+  const boxes = () =>
+    screen.getAllByRole('checkbox', { name: /Select expense/ });
+  await userEvent.click(boxes()[0]);
+  // A press that moves focus off the card, held before it is let go.
+  const outside = screen.getByRole('button', {
+    name: 'About statement import',
+  });
+  fireEvent.pointerDown(outside);
+  act(() => outside.focus());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(
+    screen.queryByRole('button', { name: /^Ready \(/ })
+  ).not.toBeInTheDocument();
+  fireEvent.pointerUp(outside);
+  await waitFor(() => expect(ready()).toHaveTextContent('Ready (1 ·'));
+});
+
+it('keeps the left card in place while a press enters another', async () => {
+  mocks.extract.mockResolvedValue(
+    statement('20 DEC TWIN SHOP 5.00', '20 DEC TWIN SHOP 5.00')
+  );
+  await open();
+  const boxes = () =>
+    screen.getAllByRole('checkbox', { name: /Select expense/ });
+  await userEvent.click(boxes()[0]);
+  const next = boxes()[1];
+  fireEvent.pointerDown(next);
+  act(() => next.focus());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(boxes()).toHaveLength(2);
+  expect(next).toBeInTheDocument();
+  fireEvent.pointerCancel(next);
+  await waitFor(() => expect(ready()).toHaveTextContent('Ready (1 ·'));
+  expect(next).toHaveFocus();
+});
+
+it('announces a group choice once, not with every later count', async () => {
+  await open();
+  await selectValue(category('NEW CAFE'), 'shopping');
+  expect(screen.getByText(/Shopping set for 2 lines/)).toBeInTheDocument();
+  await userEvent.click(ready());
+  await userEvent.click(
+    screen.getAllByRole('checkbox', { name: /Select expense/ })[0]
+  );
+  await waitFor(() =>
+    expect(screen.queryByText(/Shopping set for/)).not.toBeInTheDocument()
+  );
 });

@@ -515,6 +515,8 @@ export function useStatementSave(
     setSavedMatches(nextMatches);
     setAutoMatches(nextAuto);
     setResolutions(nextResolutions);
+    // The check's own untick is not the owner's, so the row can be ticked again.
+    for (const key of dropped) autoTicked.current.delete(key);
     if (dropped.size)
       setSelection((current) => current.filter((key) => !dropped.has(key)));
     return { blocked: [...new Set(blocked)], skipped, flagged };
@@ -531,6 +533,9 @@ export function useStatementSave(
       const outcome = applyCheck(targets, expenses, source);
       setSavedRead({ expenses, range });
       setSavedLog(expenses);
+      // A read that Save made stands in for an automatic one that failed.
+      if (source === 'save')
+        setCheckState((current) => (current === 'failed' ? 'done' : current));
       return { ...outcome, op, epoch };
     } catch {
       if (valid(op, epoch)) {
@@ -612,6 +617,7 @@ export function useStatementSave(
           )
           .map((row) => row.id);
     if (!add.length && !drop.size) return;
+    for (const key of drop) autoTicked.current.delete(key);
     for (const key of add) autoTicked.current.add(key);
     setSelection((current) => [
       ...current.filter((key) => !drop.has(key)),

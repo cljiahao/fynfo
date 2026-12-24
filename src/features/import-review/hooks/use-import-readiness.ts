@@ -188,15 +188,18 @@ export function useImportReadiness({
     save.acceptGroup(targets);
   }
 
+  const tickedReady = readyRows.filter((row) => ticked.has(row.id));
+
   return {
     ...save,
     readiness: readiness as ReadonlyMap<string, RowReadiness>,
     needsYou,
     groups: groupByMerchant(needsYou),
     readyRows,
-    readyCount: readyRows.length,
+    /** Ticked rows only, matching what Save sends. */
+    readyCount: tickedReady.length,
     readyTotal:
-      readyRows.reduce(
+      tickedReady.reduce(
         (sum, row) => sum + (save.inputFor(row)?.cents ?? 0),
         0
       ) / 100,

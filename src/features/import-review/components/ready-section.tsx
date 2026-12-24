@@ -9,6 +9,8 @@ interface ReadySectionProps {
   controlId: string;
   count: number;
   totalCents: number;
+  /** Lines in the section that Save would leave out. */
+  unticked: number;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -18,6 +20,7 @@ export function ReadySection({
   controlId,
   count,
   totalCents,
+  unticked,
   open,
   onToggle,
   children,
@@ -40,6 +43,11 @@ export function ReadySection({
           {IMPORT_REVIEW_COPY.ready} ({count} · SGD{' '}
           {mask((totalCents / 100).toFixed(2))})
         </span>
+        {unticked > 0 && (
+          <span className="text-muted-foreground font-normal tabular-nums">
+            {IMPORT_REVIEW_COPY.notTicked(mask(unticked))}
+          </span>
+        )}
       </button>
       {open && children}
     </div>

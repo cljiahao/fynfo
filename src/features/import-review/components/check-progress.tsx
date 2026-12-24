@@ -13,7 +13,13 @@ export function CheckProgress({ onCancel }: { onCancel?: () => void }) {
         {IMPORT_REVIEW_COPY.checking}
       </p>
       {onCancel && (
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-11"
+          onClick={onCancel}
+        >
           Cancel check
         </Button>
       )}

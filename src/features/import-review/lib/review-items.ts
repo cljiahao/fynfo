@@ -36,15 +36,16 @@ export function groupKeyOf(
 export function buildNeedsItems(
   rows: StatementCandidate[],
   needsYou: NeedsYouRow[],
-  held: HeldCard | null,
+  held: readonly HeldCard[],
   removedStubs: ReadonlySet<string>
 ): NeedsItem[] {
   const open = new Map(needsYou.map((entry) => [entry.row.id, entry]));
   // A card held in a list of every line says nothing about these sections.
   const entries = rows.flatMap((row) => {
-    if (held?.rowId === row.id && held.section !== 'flat')
-      return held.section === 'needs' && held.readiness
-        ? [{ row, readiness: held.readiness, key: held.groupKey }]
+    const card = held.find((entry) => entry.rowId === row.id);
+    if (card && card.section !== 'flat')
+      return card.section === 'needs' && card.readiness
+        ? [{ row, readiness: card.readiness, key: card.groupKey }]
         : [];
     const readiness = open.get(row.id)?.readiness;
     return readiness
