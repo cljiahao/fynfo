@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -28,15 +27,13 @@ import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useProfile, useUpsertProfile } from '../hooks/use-profile';
 import { profileSchema, type ProfileFormValues } from '../schemas';
-import type { ProfileData } from '../types';
 
-const DEFAULT_PROFILE: ProfileData = {
+const DEFAULT_PROFILE: ProfileFormValues = {
   birthYear: null,
-  isNsman: false,
   residencyStatus: 'resident',
 };
 
-function ProfileFormInner({ initial }: { initial: ProfileData }) {
+function ProfileFormInner({ initial }: { initial: ProfileFormValues }) {
   const { hidden, canReveal, getHideEpoch } = useAmountVisibility();
   const upsertProfile = useUpsertProfile();
 
@@ -138,29 +135,6 @@ function ProfileFormInner({ initial }: { initial: ProfileData }) {
             </div>
           </div>
 
-          <Controller
-            name="isNsman"
-            control={control}
-            render={({ field }) => (
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  disabled={hidden}
-                  id="nsman"
-                  checked={field.value}
-                  onCheckedChange={(v) => field.onChange(v === true)}
-                />
-                <div className="space-y-1">
-                  <Label htmlFor="nsman" className="cursor-pointer">
-                    NSman relief (SGD 1,500)
-                  </Label>
-                  <p className="text-muted-foreground text-xs">
-                    Male SC/PR who completed compulsory NS only
-                  </p>
-                </div>
-              </div>
-            )}
-          />
-
           <Button type="submit" disabled={hidden || upsertProfile.isPending}>
             {upsertProfile.isPending && <Spinner size="sm" className="mr-2" />}
             Save Profile
@@ -210,5 +184,12 @@ export function ProfileForm() {
     );
   }
 
-  return <ProfileFormInner initial={profile ?? DEFAULT_PROFILE} />;
+  const initial = profile
+    ? {
+        birthYear: profile.birthYear,
+        residencyStatus: profile.residencyStatus,
+      }
+    : DEFAULT_PROFILE;
+
+  return <ProfileFormInner initial={initial} />;
 }

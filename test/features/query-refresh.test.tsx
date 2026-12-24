@@ -34,6 +34,7 @@ import {
 } from '@/features/household/hooks/use-household';
 import {
   useProfile,
+  useUpdateNsman,
   useUpsertProfile,
 } from '@/features/profile/hooks/use-profile';
 import {
@@ -76,6 +77,7 @@ const api = vi.hoisted(() => ({
   deleteDividend: vi.fn(),
   getProfile: vi.fn(),
   upsertProfile: vi.fn(),
+  updateNsman: vi.fn(),
   getHousehold: vi.fn(),
   createHousehold: vi.fn(),
   unlockHousehold: vi.fn(),
@@ -292,9 +294,20 @@ const cases: Case[] = [
       return () =>
         mutation.mutateAsync({
           birthYear: 1990,
-          isNsman: false,
           residencyStatus: 'resident',
         });
+    },
+  },
+  {
+    name: 'NSman save',
+    readNames: ['getProfile'],
+    mutationName: 'updateNsman',
+    useRead() {
+      return [useProfile()];
+    },
+    useRun() {
+      const mutation = useUpdateNsman();
+      return () => mutation.mutateAsync(true);
     },
   },
   {

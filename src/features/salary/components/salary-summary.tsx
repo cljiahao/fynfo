@@ -13,14 +13,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { formatSGD } from '@/lib/utils/currency';
-import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import {
   useSalaryYtdStats,
   type ProfileSource,
 } from '../hooks/use-salary-ytd-stats';
-import { type TaxSummary } from '../lib/tax-cpf';
+import { computeAutoReliefs, type TaxSummary } from '../lib/tax-cpf';
 import type { SalaryData } from '../types';
 import { TaxReliefsDialog } from './tax-reliefs-dialog';
 
@@ -32,6 +31,8 @@ export interface ReliefItem {
 interface SalarySummaryProps {
   records: SalaryData[];
   profile: ProfileSource;
+  /** Supplied by the page, like the profile, to keep the profile feature out. */
+  onSaveNsman: (isNsman: boolean) => Promise<unknown>;
 }
 
 function Row({
@@ -73,7 +74,6 @@ function SummaryColumn({
   subtitle,
   summary,
   reliefItems,
-  onOpenReliefs,
   months = 12,
   incomeLabel = 'Projected annual gross',
   breakdown,
@@ -82,7 +82,6 @@ function SummaryColumn({
   subtitle: string;
   summary: TaxSummary;
   reliefItems: ReliefItem[];
-  onOpenReliefs: () => void;
   months?: number;
   incomeLabel?: string;
   breakdown: { recurring: number; bonus: number; oneTime: number };
@@ -138,21 +137,7 @@ function SummaryColumn({
 
         <Separator className="my-2" />
 
-        <div className="flex items-center gap-2">
-          <p className="text-muted-foreground pb-1 text-sm font-medium">Tax</p>
-          {!summary.isNonResident && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="xs"
-              className="hover:bg-primary hover:text-primary-foreground mb-1 h-auto gap-0.5 rounded-md px-1.5 py-0.5"
-              onClick={onOpenReliefs}
-            >
-              <Plus className="size-3" />
-              Reliefs
-            </Button>
-          )}
-        </div>
+        <p className="text-muted-foreground pb-1 text-sm font-medium">Tax</p>
         <Accordion type="single" collapsible>
           <AccordionItem value="tax-reliefs" className="border-none">
             <AccordionTrigger className="p-0 hover:no-underline">
@@ -234,8 +219,12 @@ function SummaryColumn({
   );
 }
 
-export function SalarySummary({ records, profile }: SalarySummaryProps) {
-  const { hidden, canReveal } = useAmountVisibility();
+export function SalarySummary({
+  records,
+  profile,
+  onSaveNsman,
+}: SalarySummaryProps) {
+  const { hidden, mask, canReveal } = useAmountVisibility();
   const [reliefDialogOpen, setReliefDialogOpen] = useState(false);
   const {
     currentYear,
@@ -248,6 +237,7 @@ export function SalarySummary({ records, profile }: SalarySummaryProps) {
     estAnnualBonus,
     estSummary,
     trueSummary,
+    taxProfile,
     profileState,
     retryProfile,
     reliefState,
@@ -303,70 +293,96 @@ export function SalarySummary({ records, profile }: SalarySummaryProps) {
       </Card>
     );
 
-  if (estSummary === null || trueSummary === null)
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Tax and CPF estimates unavailable</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p role="status">
-            Recorded income remains available. CPF rules or amounts are
-            unsupported for this estimate.
-          </p>
-        </CardContent>
-      </Card>
-    );
+  const isNonResident = taxProfile.residencyStatus === 'non_resident';
+
   return (
     <>
-      <div className="grid gap-6 sm:grid-cols-2">
-        <SummaryColumn
-          title="Estimated Annual"
-          subtitle={
-            monthsRecorded > 0
-              ? `Extrapolated from ${monthsRecorded} month(s) of ${currentYear} data`
-              : 'No salary data for this year'
-          }
-          summary={estSummary}
-          breakdown={{
-            recurring: estAnnualSalary,
-            bonus: estAnnualBonus,
-            oneTime: ytdOneTime,
-          }}
-          reliefItems={reliefItems}
-          onOpenReliefs={() => {
-            if (canReveal()) setReliefDialogOpen(true);
-          }}
-        />
-        <SummaryColumn
-          title={`Recorded YTD (${currentYear})`}
-          subtitle={`Based on ${currentYearRecords.length} recorded month(s); provisional AW ceiling`}
-          incomeLabel="Recorded gross income"
-          months={monthsRecorded}
-          summary={trueSummary}
-          breakdown={{
-            recurring: ytdSalary,
-            bonus: ytdBonus,
-            oneTime: ytdOneTime,
-          }}
-          reliefItems={reliefItems}
-          onOpenReliefs={() => {
-            if (canReveal()) setReliefDialogOpen(true);
-          }}
-        />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="font-medium">Tax reliefs</span>
+        {isNonResident ? (
+          <span className="text-muted-foreground">
+            No personal reliefs apply to non-residents.
+          </span>
+        ) : (
+          <>
+            <span className="text-muted-foreground tabular-nums">
+              {estSummary === null
+                ? 'Total unavailable'
+                : mask(formatSGD(estSummary.taxReliefs))}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label="Edit tax reliefs"
+              onClick={() => {
+                if (canReveal()) setReliefDialogOpen(true);
+              }}
+            >
+              Edit
+            </Button>
+          </>
+        )}
       </div>
 
-      <p className="text-muted-foreground mt-3 text-xs">
-        CPF assumes age 55 and below and full employee rates; eligibility and
-        PR-stage rates are not established. Annual projections spread average
-        recorded salary and bonus across 12 months; one-time income is counted
-        as recorded and attracts no CPF. Recorded-year Additional Wage ceilings
-        remain provisional until all employer wages are known. Resident personal
-        reliefs, including CPF, are capped at SGD 80,000. Tax is before rebates,
-        eligible deductions and special exemptions.
-      </p>
+      {estSummary === null || trueSummary === null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Tax and CPF estimates unavailable</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p role="status">
+              Recorded income remains available. CPF rules or amounts are
+              unsupported for this estimate.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <SummaryColumn
+              title="Estimated Annual"
+              subtitle={
+                monthsRecorded > 0
+                  ? `Extrapolated from ${monthsRecorded} month(s) of ${currentYear} data`
+                  : 'No salary data for this year'
+              }
+              summary={estSummary}
+              breakdown={{
+                recurring: estAnnualSalary,
+                bonus: estAnnualBonus,
+                oneTime: ytdOneTime,
+              }}
+              reliefItems={reliefItems}
+            />
+            <SummaryColumn
+              title={`Recorded YTD (${currentYear})`}
+              subtitle={`Based on ${currentYearRecords.length} recorded month(s); provisional AW ceiling`}
+              incomeLabel="Recorded gross income"
+              months={monthsRecorded}
+              summary={trueSummary}
+              breakdown={{
+                recurring: ytdSalary,
+                bonus: ytdBonus,
+                oneTime: ytdOneTime,
+              }}
+              reliefItems={reliefItems}
+            />
+          </div>
 
-      {hidden && (
+          <p className="text-muted-foreground mt-3 text-xs">
+            CPF assumes age 55 and below and full employee rates; eligibility
+            and PR-stage rates are not established. Annual projections spread
+            average recorded salary and bonus across 12 months; one-time income
+            is counted as recorded and attracts no CPF. Recorded-year Additional
+            Wage ceilings remain provisional until all employer wages are known.
+            Resident personal reliefs, including CPF, are capped at SGD 80,000.
+            Tax is before rebates, eligible deductions and special exemptions.
+          </p>
+        </>
+      )}
+
+      {hidden && !isNonResident && (
         <p className="text-muted-foreground text-sm">
           Show amounts before editing tax reliefs.
         </p>
@@ -374,9 +390,12 @@ export function SalarySummary({ records, profile }: SalarySummaryProps) {
       <TaxReliefsDialog
         open={reliefDialogOpen}
         onOpenChange={setReliefDialogOpen}
-        earnedIncomeRelief={estSummary.earnedIncomeRelief}
-        nsmanRelief={estSummary.nsmanRelief}
-        isNonResident={estSummary.isNonResident}
+        earnedIncomeRelief={
+          computeAutoReliefs(taxProfile, currentYear).earnedIncomeRelief
+        }
+        isNsman={taxProfile.isNsman}
+        onSaveNsman={onSaveNsman}
+        isNonResident={isNonResident}
       />
     </>
   );

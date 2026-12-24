@@ -177,7 +177,6 @@ describe('actual profile and salary submit visibility boundaries', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save).toHaveBeenCalledWith({
       birthYear: 1991,
-      isNsman: false,
       residencyStatus: 'resident',
     });
   });

@@ -4,9 +4,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { refetch } = vi.hoisted(() => ({ refetch: vi.fn() }));
-vi.mock('@/components/ui/checkbox', () => ({
-  Checkbox: () => <input type="checkbox" />,
-}));
 vi.mock('@/features/profile/hooks/use-profile', () => ({
   useProfile: () => ({
     data: undefined,

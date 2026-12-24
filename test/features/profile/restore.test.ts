@@ -222,6 +222,11 @@ describe('buildRestorePayload', () => {
     );
   });
 
+  it('restores the NSman setting with the profile', () => {
+    const { payload } = buildRestorePayload(parsedEnvelope().envelope, deps);
+    expect(payload.profile).toMatchObject({ is_nsman: true });
+  });
+
   it('writes the legacy salary summary from the typed lines and keeps the trade market', () => {
     const { payload } = buildRestorePayload(parsedEnvelope().envelope, deps);
     const [month] = payload.salary as {

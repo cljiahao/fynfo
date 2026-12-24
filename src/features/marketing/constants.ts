@@ -112,7 +112,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'How are tax reliefs calculated?',
     answer:
-      'Fynfo uses your profile (birth year, NSman status, residency) to compute earned-income and NSman relief automatically. You can toggle additional reliefs — spouse, child, parent, SRS — on the salary page.',
+      'Fynfo computes earned income relief from the birth year and residency in your profile. You set NSman relief and other reliefs — spouse, child, parent, SRS — under Tax reliefs on the Income page.',
   },
   {
     question: 'Which brokers are supported for fee calculation?',

@@ -3,6 +3,7 @@
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -10,14 +11,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { formatSGD } from '@/lib/utils/currency';
-import { useEffect, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { RELIEF_CATALOG } from '../constants';
 import { useTaxReliefs, useUpsertTaxReliefs } from '../hooks/use-tax-reliefs';
+import { computeAutoReliefs } from '../lib/tax-cpf';
 import {
   buildInitialState,
   buildReliefItems,
@@ -33,50 +36,72 @@ interface TaxReliefsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   earnedIncomeRelief: number;
-  nsmanRelief: number;
+  isNsman: boolean;
+  onSaveNsman: (isNsman: boolean) => Promise<unknown>;
   isNonResident: boolean;
   onConfirm?: (items: ReliefItem[]) => void;
 }
 
-function TaxReliefsDialogInner({
-  open,
-  onOpenChange,
+function enabledReliefs(state: ReliefStateMap): TaxReliefData[] {
+  return RELIEF_CATALOG.flatMap(({ key }) => {
+    const relief = state.get(key);
+    return relief?.enabled ? [{ reliefKey: key, amount: relief.amount }] : [];
+  });
+}
+
+// A successful write outranks the saved value it replaced until the refetch
+// moves that value on, so a retry sends only what is still unsaved.
+interface Written<T> {
+  over: T;
+  value: T;
+}
+
+function latestSaved<T>(saved: T, written: Written<T> | null): T {
+  return written?.over === saved ? written.value : saved;
+}
+
+type ReliefsFormProps = Pick<
+  TaxReliefsDialogProps,
+  | 'earnedIncomeRelief'
+  | 'isNsman'
+  | 'onSaveNsman'
+  | 'onConfirm'
+  | 'onOpenChange'
+> & {
+  initialState: ReliefStateMap;
+  year: number;
+  saving: boolean;
+  onSavingChange: (saving: boolean) => void;
+};
+
+// Lives inside the dialog content, so closing discards everything entered.
+function ReliefsForm({
   earnedIncomeRelief,
-  nsmanRelief,
-  isNonResident,
+  isNsman,
+  onSaveNsman,
   onConfirm,
+  onOpenChange,
   initialState,
   year,
-}: TaxReliefsDialogProps & { initialState: ReliefStateMap; year: number }) {
+  saving,
+  onSavingChange,
+}: ReliefsFormProps) {
   const { hidden, mask, canReveal } = useAmountVisibility();
   const upsertReliefs = useUpsertTaxReliefs(year);
-  const [reliefState, setReliefState] = useState(initialState);
-
-  // Notify parent of initial items on mount
-  const notifiedRef = useRef<boolean | null>(null);
-  if (notifiedRef.current == null) {
-    notifiedRef.current = true;
-    queueMicrotask(() => onConfirm?.(buildReliefItems(initialState)));
-  }
-
-  // Stable mutate ref
-  const mutateRef = useRef(upsertReliefs.mutateAsync);
-  useEffect(() => {
-    mutateRef.current = upsertReliefs.mutateAsync;
-  });
+  // Only what the owner has touched; everything else follows the saved values.
+  const [edits, setEdits] = useState<ReliefStateMap>(() => new Map());
+  const [nsmanDraft, setNsmanDraft] = useState<boolean | null>(null);
+  const reliefState: ReliefStateMap = new Map([...initialState, ...edits]);
+  const nsman = nsmanDraft ?? isNsman;
+  const nsmanId = useId();
+  const writtenReliefs = useRef<Written<string>>(null);
+  const writtenNsman = useRef<Written<boolean>>(null);
 
   const updateRelief = (key: string, update: Partial<ReliefState>) => {
     if (!canReveal()) return;
-    setReliefState((prev) => {
-      const next = new Map(prev);
-      const current = next.get(key) ?? {
-        enabled: false,
-        amount: 0,
-        count: 1,
-        variant: '',
-      };
-      next.set(key, { ...current, ...update });
-      return next;
+    setEdits((prev) => {
+      const current = prev.get(key) ?? initialState.get(key);
+      return current ? new Map(prev).set(key, { ...current, ...update }) : prev;
     });
   };
 
@@ -85,27 +110,153 @@ function TaxReliefsDialogInner({
       toast.info('Show amounts before saving tax reliefs');
       return;
     }
-    // Save to DB
-    const reliefs: TaxReliefData[] = [];
-    reliefState.forEach((v, key) => {
-      if (v.enabled) {
-        reliefs.push({ reliefKey: key, amount: v.amount });
-      }
-    });
-    try {
-      await mutateRef.current(reliefs);
-      onConfirm?.(buildReliefItems(reliefState));
-      onOpenChange(false);
-    } catch {
-      toast.error('Could not save your tax reliefs');
+    const writes: Promise<void>[] = [];
+
+    const savedReliefs = JSON.stringify(enabledReliefs(initialState));
+    const reliefs = enabledReliefs(reliefState);
+    const snapshot = JSON.stringify(reliefs);
+    if (
+      edits.size > 0 &&
+      snapshot !== latestSaved(savedReliefs, writtenReliefs.current)
+    ) {
+      writes.push(
+        upsertReliefs.mutateAsync(reliefs).then(() => {
+          writtenReliefs.current = { over: savedReliefs, value: snapshot };
+        })
+      );
     }
+    if (
+      nsmanDraft !== null &&
+      nsmanDraft !== latestSaved(isNsman, writtenNsman.current)
+    ) {
+      writes.push(
+        onSaveNsman(nsmanDraft).then(() => {
+          writtenNsman.current = { over: isNsman, value: nsmanDraft };
+        })
+      );
+    }
+
+    onSavingChange(true);
+    const results = await Promise.allSettled(writes);
+    onSavingChange(false);
+    if (results.some((result) => result.status === 'rejected')) {
+      toast.error('Could not save your tax reliefs');
+      return;
+    }
+    onConfirm?.(buildReliefItems(reliefState));
+    onOpenChange(false);
   };
 
   const additionalTotal = computeTotal(reliefState);
+  const nsmanRelief = computeAutoReliefs(
+    { birthYear: null, isNsman: nsman, residencyStatus: 'resident' },
+    year
+  ).nsmanRelief;
   const grandTotal = earnedIncomeRelief + nsmanRelief + additionalTotal;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <TooltipProvider delayDuration={200}>
+      <div className="space-y-4">
+        {/* Auto-computed reliefs */}
+        <div>
+          <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide">
+            Auto-computed (from profile)
+          </p>
+          <div className="space-y-2">
+            <div className="flex-between text-sm">
+              <ReliefLabel
+                label="Earned Income Relief"
+                description="Based on your age from profile. Below 55: SGD 1,000 / 55–59: SGD 6,000 / 60+: SGD 8,000."
+              />
+              <span className="font-medium">
+                {mask(formatSGD(earnedIncomeRelief))}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* Additional reliefs */}
+        <div>
+          <p className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide">
+            Additional reliefs
+          </p>
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <Checkbox
+                id={nsmanId}
+                disabled={hidden || saving}
+                checked={nsman}
+                onCheckedChange={(v) => {
+                  if (canReveal()) setNsmanDraft(v === true);
+                }}
+              />
+              <Label
+                htmlFor={nsmanId}
+                className="min-w-0 flex-1 cursor-pointer text-sm"
+              >
+                <ReliefLabel
+                  label="NSMan Relief"
+                  description="SGD 1,500 for male SC/PR who completed compulsory NS."
+                />
+              </Label>
+              <span className="text-muted-foreground w-24 text-right text-sm tabular-nums">
+                {mask(nsman ? formatSGD(nsmanRelief) : '—')}
+              </span>
+            </div>
+            {RELIEF_CATALOG.map((def) => (
+              <ReliefRow
+                key={def.key}
+                def={def}
+                state={reliefState.get(def.key)}
+                onUpdate={(update) => updateRelief(def.key, update)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* Total */}
+        <div className="flex-between text-sm font-semibold">
+          <span>Total Tax Reliefs</span>
+          <span>{mask(formatSGD(grandTotal))}</span>
+        </div>
+        <p className="text-muted-foreground text-xs">
+          The SGD 80,000 personal relief cap includes CPF. These requested
+          reliefs exclude CPF; the estimate applies the combined cap.
+        </p>
+
+        {/* Confirm */}
+        <div className="flex justify-end">
+          <Button onClick={handleConfirm} disabled={hidden || saving}>
+            {saving && <Spinner size="sm" className="mr-2" />}
+            Confirm
+          </Button>
+        </div>
+      </div>
+    </TooltipProvider>
+  );
+}
+
+function TaxReliefsDialogInner({
+  open,
+  onOpenChange,
+  isNonResident,
+  year,
+  ...form
+}: TaxReliefsDialogProps & { initialState: ReliefStateMap; year: number }) {
+  const [saving, setSaving] = useState(false);
+
+  return (
+    <Dialog
+      open={open}
+      // Dismissing mid-save would let that save close a later session.
+      onOpenChange={(next) => {
+        if (!saving) onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Tax Reliefs ({year})</DialogTitle>
@@ -123,80 +274,13 @@ function TaxReliefsDialogInner({
             without personal reliefs.
           </p>
         ) : (
-          <TooltipProvider delayDuration={200}>
-            <div className="space-y-4">
-              {/* Auto-computed reliefs */}
-              <div>
-                <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide">
-                  Auto-computed (from profile)
-                </p>
-                <div className="space-y-2">
-                  <div className="flex-between text-sm">
-                    <ReliefLabel
-                      label="Earned Income Relief"
-                      description="Based on your age from profile. Below 55: SGD 1,000 / 55–59: SGD 6,000 / 60+: SGD 8,000."
-                    />
-                    <span className="font-medium">
-                      {mask(formatSGD(earnedIncomeRelief))}
-                    </span>
-                  </div>
-                  <div className="flex-between text-sm">
-                    <ReliefLabel
-                      label="NSMan Relief"
-                      description="SGD 1,500 for operationally ready NSmen. Enable in your profile if you completed National Service."
-                    />
-                    <span className="font-medium">
-                      {mask(nsmanRelief > 0 ? formatSGD(nsmanRelief) : '—')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <Separator />
-
-              {/* Additional reliefs */}
-              <div>
-                <p className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide">
-                  Additional reliefs
-                </p>
-                <div className="space-y-3">
-                  {RELIEF_CATALOG.map((def) => (
-                    <ReliefRow
-                      key={def.key}
-                      def={def}
-                      state={reliefState.get(def.key)}
-                      onUpdate={(update) => updateRelief(def.key, update)}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <Separator />
-
-              {/* Total */}
-              <div className="flex-between text-sm font-semibold">
-                <span>Total Tax Reliefs</span>
-                <span>{mask(formatSGD(grandTotal))}</span>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                The SGD 80,000 personal relief cap includes CPF. These requested
-                reliefs exclude CPF; the estimate applies the combined cap.
-              </p>
-
-              {/* Confirm */}
-              <div className="flex justify-end">
-                <Button
-                  onClick={handleConfirm}
-                  disabled={hidden || upsertReliefs.isPending}
-                >
-                  {upsertReliefs.isPending && (
-                    <Spinner size="sm" className="mr-2" />
-                  )}
-                  Confirm
-                </Button>
-              </div>
-            </div>
-          </TooltipProvider>
+          <ReliefsForm
+            {...form}
+            onOpenChange={onOpenChange}
+            year={year}
+            saving={saving}
+            onSavingChange={setSaving}
+          />
         )}
       </DialogContent>
     </Dialog>

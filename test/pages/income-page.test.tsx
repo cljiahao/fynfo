@@ -14,7 +14,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.query),
   useRouter: () => ({ push: nav.push, replace: nav.replace }),
 }));
-vi.mock('@/features/profile', () => ({ useProfile: () => ({}) }));
+vi.mock('@/features/profile', () => ({
+  useProfile: () => ({}),
+  useUpdateNsman: () => ({ mutateAsync: vi.fn() }),
+}));
 vi.mock('@/features/salary', () => ({
   useSalaryRecords: () => ({
     data: [],
@@ -28,7 +31,6 @@ vi.mock('@/features/salary', () => ({
     <button onClick={() => onEdit('rec-1')}>records-table</button>
   ),
   SalarySummary: () => <p>tax-summary</p>,
-  TaxReliefsList: () => <p>reliefs-list</p>,
   SalaryFormDialog: ({
     open,
     editId,
@@ -63,18 +65,17 @@ describe('income page', () => {
       'aria-pressed',
       'true'
     );
-    expect(screen.queryByText('reliefs-list')).toBeNull();
+    expect(screen.queryByText('tax-summary')).toBeNull();
     expect(screen.queryByText('record-dialog new')).toBeNull();
   });
 
-  it('opens Tax & CPF for ?view=tax with the reliefs list and estimate', () => {
+  it('opens Tax & CPF for ?view=tax with the estimate', () => {
     nav.query = 'view=tax';
     render(<IncomePage />);
     expect(screen.getByRole('button', { name: 'Tax & CPF' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
-    expect(screen.getByText('reliefs-list')).toBeVisible();
     expect(screen.getByText('tax-summary')).toBeVisible();
     expect(screen.queryByText('salary-chart')).toBeNull();
   });
