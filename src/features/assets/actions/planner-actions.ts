@@ -5,8 +5,11 @@ import { throwIfSupabaseError } from '@/lib/errors';
 import { parseOrThrow } from '@/lib/validation/parse-or-throw';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
+import {
+  DEFAULT_EMERGENCY_MONTHS,
+  DEFAULT_WAR_CHEST_MONTHS,
+} from '../constants';
 import type { FreedomAssumptions } from '../hooks/use-freedom-inputs';
-import { DEFAULT_PLANNER_SETTINGS } from '../lib/planner-figures';
 import { plannerSettingsSchema } from '../schemas';
 import type { PlannerSettingsData } from '../types';
 
@@ -220,16 +223,17 @@ export async function saveFreedomAssumptions(
   const updated = await update();
   let error = updated.error;
   if (!error && !updated.data?.length) {
-    const defaults = DEFAULT_PLANNER_SETTINGS;
+    // The same figures as DEFAULT_PLANNER_SETTINGS, whose module would pull the
+    // household and salary features into this action.
     ({ error } = await supabase.from('planner_settings').insert({
       id: randomUUID(),
       user_id: userId,
-      emergency_months: defaults.emergencyMonths,
-      war_chest_months: defaults.warChestMonths,
-      tithe_enabled: defaults.titheEnabled,
-      tithe_pct: defaults.tithePct,
-      allowance_enabled: defaults.allowanceEnabled,
-      allowance_pct: defaults.allowancePct,
+      emergency_months: DEFAULT_EMERGENCY_MONTHS,
+      war_chest_months: DEFAULT_WAR_CHEST_MONTHS,
+      tithe_enabled: true,
+      tithe_pct: 10,
+      allowance_enabled: false,
+      allowance_pct: 5,
       ...columns,
     }));
     // A planner autosave created the row between the two calls.
