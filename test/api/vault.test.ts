@@ -1,4 +1,5 @@
 import { encryptPayload } from '@/lib/crypto';
+import { canaryOpens } from '@/lib/vault-canary';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 process.env.SESSION_SECRET = 'x'.repeat(32);
@@ -33,7 +34,8 @@ let upsertSpy: ReturnType<typeof vi.fn>;
 let readBarrier: (() => Promise<void>) | null;
 let updateSpy: ReturnType<typeof vi.fn>;
 let fromSpy: ReturnType<typeof vi.fn<typeof buildFromBuilder>>;
-let updatePredicateSpy: ReturnType<typeof vi.fn>;
+let initializeReply: { data: unknown; error: unknown } | null;
+let resetReply: { data: unknown; error: unknown } | null;
 let getUserResult: {
   data: { user: { id: string; email: string } | null };
   error: { message: string } | null;
@@ -79,6 +81,35 @@ function buildFromBuilder(table: string) {
   };
 }
 
+// Mirrors public.vault_initialize and public.vault_reset.
+function vaultWriteRpc(name: string, args: Record<string, string>) {
+  if (name === 'vault_initialize') {
+    if (initializeReply) return initializeReply;
+    profileRow ??= {
+      vault_check_v2: null,
+      vault_version: 1,
+      email: args.p_email,
+    };
+    if (profileRow.vault_check_v2 === null) {
+      profileRow = {
+        ...profileRow,
+        vault_check_v2: args.p_vault_check,
+        vault_version: 2,
+      };
+    }
+    return { data: profileRow.vault_check_v2, error: null };
+  }
+  if (resetReply) return resetReply;
+  if (profileRow) {
+    profileRow = { ...profileRow, vault_check_v2: null, vault_version: 1 };
+  }
+  return { data: null, error: null };
+}
+
+function callsTo(name: string) {
+  return securityRpc.mock.calls.filter(([called]) => called === name);
+}
+
 function makeRequest(body: Record<string, string>): Request {
   return new Request('http://localhost/api/vault', {
     method: 'POST',
@@ -115,19 +146,21 @@ describe('/api/vault lifecycle', () => {
   beforeEach(() => {
     vi.stubEnv('SUPABASE_SECRET_KEY', 'fixture-secret-key');
     rateLimit = { data: true, error: null };
-    securityRpc.mockImplementation(async (name) =>
-      name === 'consume_rate_limit'
-        ? rateLimit
-        : name === 'reserve_vault_unlock'
-          ? {
-              data: rpcLocked.error
-                ? null
-                : rpcLocked.data === true
+    securityRpc.mockImplementation(async (name, args) =>
+      name === 'vault_initialize' || name === 'vault_reset'
+        ? vaultWriteRpc(name, args)
+        : name === 'consume_rate_limit'
+          ? rateLimit
+          : name === 'reserve_vault_unlock'
+            ? {
+                data: rpcLocked.error
                   ? null
-                  : ATTEMPT_ID,
-              error: rpcLocked.error,
-            }
-          : rpcRecord
+                  : rpcLocked.data === true
+                    ? null
+                    : ATTEMPT_ID,
+                error: rpcLocked.error,
+              }
+            : rpcRecord
     );
     cookieJar = {
       set: vi.fn(),
@@ -136,28 +169,10 @@ describe('/api/vault lifecycle', () => {
     };
     readBarrier = null;
     fromSpy = vi.fn(buildFromBuilder);
-    updatePredicateSpy = vi.fn();
-    upsertSpy = vi.fn(
-      async (row: ProfileRow, options?: { ignoreDuplicates?: boolean }) => {
-        if (!options?.ignoreDuplicates || !profileRow) profileRow = { ...row };
-        return { error: null };
-      }
-    );
-    updateSpy = vi.fn((row: Partial<ProfileRow>) => ({
-      eq: (column: string, id: string) => ({
-        is: async (canaryColumn: string, value: null) => {
-          expect([column, id, canaryColumn, value]).toEqual([
-            'id',
-            USER_ID,
-            'vault_check_v2',
-            null,
-          ]);
-          if (profileRow && profileRow.vault_check_v2 === null)
-            profileRow = { ...profileRow, ...row };
-          return { error: null };
-        },
-      }),
-    }));
+    upsertSpy = vi.fn();
+    updateSpy = vi.fn();
+    initializeReply = null;
+    resetReply = null;
     getUserResult = {
       data: { user: { id: USER_ID, email: 'user@test' } },
       error: null,
@@ -173,25 +188,49 @@ describe('/api/vault lifecycle', () => {
     vi.unstubAllEnvs();
   });
 
-  it('first unlock: writes v2 canary, vault_version=2, sets cookie', async () => {
-    profileRow = null;
+  it('first unlock: stores the v2 canary through the RPC and sets the cookie', async () => {
     const POST = await freshPost();
 
     const res = await POST(makeRequest({ derivedKey: DEK.toString('base64') }));
-    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toEqual({ success: true });
-    expect(upsertSpy).toHaveBeenCalledTimes(1);
-    const upsertArg = upsertSpy.mock.calls[0][0];
+    expect(await res.json()).toEqual({ success: true });
+    expect(callsTo('vault_initialize')).toEqual([
+      [
+        'vault_initialize',
+        {
+          p_user_id: USER_ID,
+          p_email: 'user@test',
+          p_vault_check: storedProfile()?.vault_check_v2,
+        },
+      ],
+    ]);
     expect(storedProfile()?.vault_version).toBe(2);
-    expect(storedProfile()?.vault_check_v2).toBeTruthy();
-    expect(upsertArg.email).toBe('user@test');
+    expect(canaryOpens(storedProfile()?.vault_check_v2 ?? '', DEK)).toBe(true);
+    expect(upsertSpy).not.toHaveBeenCalled();
+    expect(updateSpy).not.toHaveBeenCalled();
     expect(cookieJar.set).toHaveBeenCalledWith(
       'fynfo_vault_dek',
       expect.any(String),
       expect.objectContaining({ httpOnly: true, path: '/' })
     );
+  });
+
+  it('takes the user id and email from the session, not the request body', async () => {
+    const POST = await freshPost();
+
+    await POST(
+      makeRequest({
+        derivedKey: DEK.toString('base64'),
+        userId: '22222222-2222-2222-2222-222222222222',
+        email: 'attacker@test',
+      })
+    );
+
+    expect(callsTo('vault_initialize')[0][1]).toMatchObject({
+      p_user_id: USER_ID,
+      p_email: 'user@test',
+    });
   });
 
   it('returns only no-store lifecycle metadata without writing a profile or cookie', async () => {
@@ -252,6 +291,9 @@ describe('/api/vault lifecycle', () => {
       200, 401,
     ]);
     expect(profileRow?.email).toBe('preserved@test');
+    expect(callsTo('vault_initialize')).toHaveLength(2);
+    expect(upsertSpy).not.toHaveBeenCalled();
+    expect(updateSpy).not.toHaveBeenCalled();
     expect(cookieJar.set).toHaveBeenCalledTimes(1);
     const finishes = securityRpc.mock.calls.filter(
       ([name]) => name === 'finish_vault_unlock'
@@ -262,7 +304,7 @@ describe('/api/vault lifecycle', () => {
     ]);
   });
 
-  it('returning v2 user: verifies canary, returns success, no upsert', async () => {
+  it('returning v2 user: verifies canary, returns success, no write', async () => {
     profileRow = {
       vault_check_v2: await encryptPayload(VAULT_CANARY, DEK),
       vault_version: 2,
@@ -274,40 +316,28 @@ describe('/api/vault lifecycle', () => {
 
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true });
-    expect(upsertSpy).not.toHaveBeenCalled();
+    expect(callsTo('vault_initialize')).toEqual([]);
     expect(cookieJar.set).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['insert', 'update', 'winner-read'])(
-    'fails closed when initialization %s fails',
-    async (stage) => {
-      if (stage === 'insert')
-        upsertSpy.mockResolvedValue({ error: { code: '08006' } });
-      if (stage === 'update') {
-        updateSpy.mockReturnValue({
-          eq: () => ({ is: async () => ({ error: { code: '08006' } }) }),
-        });
-      }
-      if (stage === 'winner-read') {
-        upsertSpy.mockImplementation(async (row: ProfileRow) => {
-          profileRow = { ...row };
-          profileError = { code: '08006' };
-          return { error: null };
-        });
-      }
-      const POST = await freshPost();
-      const response = await POST(
-        makeRequest({ derivedKey: DEK.toString('base64') })
-      );
-      expect(response.status).toBe(500);
-      expect(cookieJar.set).not.toHaveBeenCalled();
-      expect(
-        securityRpc.mock.calls.filter(
-          ([name]) => name === 'finish_vault_unlock'
-        )
-      ).toEqual([]);
-    }
-  );
+  it.each([
+    ['an error', { data: null, error: { code: 'private-detail' } }],
+    ['no stored check', { data: null, error: null }],
+    ['an empty check', { data: '', error: null }],
+  ])('fails closed when initialization returns %s', async (_label, reply) => {
+    initializeReply = reply;
+    const POST = await freshPost();
+    const response = await POST(
+      makeRequest({ derivedKey: DEK.toString('base64') })
+    );
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      error: 'Failed to initialize vault',
+      code: 'INTERNAL',
+    });
+    expect(cookieJar.set).not.toHaveBeenCalled();
+    expect(callsTo('finish_vault_unlock')).toEqual([]);
+  });
 
   it('wrong PIN: 401, no cookie set', async () => {
     profileRow = {
@@ -375,6 +405,16 @@ describe('/api/vault lifecycle', () => {
     expect(cookieJar.set).not.toHaveBeenCalled();
   });
 
+  it('does not initialize a new vault once the unlock budget is spent', async () => {
+    rpcLocked = { data: true, error: null };
+    const POST = await freshPost();
+
+    const res = await POST(makeRequest({ derivedKey: DEK.toString('base64') }));
+
+    expect(res.status).toBe(429);
+    expect(callsTo('vault_initialize')).toEqual([]);
+  });
+
   it('rate-limit: a wrong PIN that trips the lock returns 429', async () => {
     profileRow = {
       vault_check_v2: await encryptPayload(VAULT_CANARY, DEK),
@@ -401,7 +441,7 @@ describe('/api/vault lifecycle', () => {
     const res = await POST(makeRequest({ derivedKey: DEK.toString('base64') }));
 
     expect(res.status).toBe(500);
-    expect(upsertSpy).not.toHaveBeenCalled();
+    expect(callsTo('vault_initialize')).toEqual([]);
     expect(cookieJar.set).not.toHaveBeenCalled();
   });
 
@@ -464,14 +504,14 @@ describe('/api/vault lifecycle', () => {
         error: null,
       };
       expect((await del()).status).toBe(403);
-      expect(updateSpy).not.toHaveBeenCalled();
+      expect(callsTo('vault_reset')).toEqual([]);
     });
 
     it('returns 429 once the reset budget is spent', async () => {
       rateLimit = { data: false, error: null };
       const response = await del();
       expect(response.status).toBe(429);
-      expect(updateSpy).not.toHaveBeenCalled();
+      expect(callsTo('vault_reset')).toEqual([]);
       expect(cookieJar.delete).not.toHaveBeenCalled();
     });
 
@@ -479,57 +519,45 @@ describe('/api/vault lifecycle', () => {
       rateLimit = { data: null, error: { message: 'private' } };
       const response = await del();
       expect(response.status).toBe(500);
-      expect(updateSpy).not.toHaveBeenCalled();
+      expect(callsTo('vault_reset')).toEqual([]);
       expect(cookieJar.delete).not.toHaveBeenCalled();
     });
 
     it('resets only the authenticated profile before clearing the personal vault cookie', async () => {
       let finishWrite: () => void = () => {};
       const writeCompleted = vi.fn();
-      const write = new Promise<{ error: null }>((resolve) => {
+      const write = new Promise<{ data: null; error: null }>((resolve) => {
         finishWrite = () => {
           writeCompleted();
-          resolve({ error: null });
+          resolve({ data: null, error: null });
         };
       });
-      updatePredicateSpy.mockReturnValue(write);
-      updateSpy.mockReturnValue({ eq: updatePredicateSpy });
-      const { DELETE } = await import('@/app/api/vault/route');
-      const pending = DELETE(
-        new Request('http://localhost/api/vault', { method: 'DELETE' })
+      securityRpc.mockImplementation(async (name) =>
+        name === 'vault_reset' ? write : rateLimit
       );
-      await vi.waitFor(() =>
-        expect(updatePredicateSpy).toHaveBeenCalledExactlyOnceWith(
-          'id',
-          USER_ID
-        )
-      );
+      const pending = del();
+      await vi.waitFor(() => expect(callsTo('vault_reset')).toHaveLength(1));
       expect(cookieJar.delete).not.toHaveBeenCalled();
-      expect(cookieJar.set).not.toHaveBeenCalled();
-      expect(writeCompleted).not.toHaveBeenCalled();
       finishWrite();
       const response = await pending;
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ success: true });
-      expect(fromSpy).toHaveBeenCalledExactlyOnceWith('users_profile');
-      expect(updateSpy).toHaveBeenCalledExactlyOnceWith({
-        vault_check_v2: null,
-        vault_version: 1,
-      });
-      expect(updatePredicateSpy).toHaveBeenCalledExactlyOnceWith('id', USER_ID);
+      expect(securityRpc.mock.calls).toEqual([
+        [
+          'consume_rate_limit',
+          {
+            p_key: `vault_reset:${USER_ID}`,
+            p_max: 3,
+            p_window_seconds: 900,
+          },
+        ],
+        ['vault_reset', { p_user_id: USER_ID }],
+      ]);
+      expect(fromSpy).not.toHaveBeenCalled();
       expect(cookieJar.delete).toHaveBeenCalledExactlyOnceWith(
         'fynfo_vault_dek'
       );
       expect(cookieJar.set).not.toHaveBeenCalled();
-      expect(upsertSpy).not.toHaveBeenCalled();
-      expect(securityRpc).toHaveBeenCalledExactlyOnceWith(
-        'consume_rate_limit',
-        {
-          p_key: `vault_reset:${USER_ID}`,
-          p_max: 3,
-          p_window_seconds: 900,
-        }
-      );
       expect(writeCompleted.mock.invocationCallOrder[0]).toBeLessThan(
         cookieJar.delete.mock.invocationCallOrder[0]
       );
@@ -562,36 +590,18 @@ describe('/api/vault lifecycle', () => {
       }
     );
 
-    it('keeps the cookie when the owner-scoped reset write fails and returns an opaque error', async () => {
-      updatePredicateSpy.mockResolvedValue({
-        error: { code: 'private-reset-constraint' },
-      });
-      updateSpy.mockReturnValue({ eq: updatePredicateSpy });
-      const { DELETE } = await import('@/app/api/vault/route');
-      const response = await DELETE(
-        new Request('http://localhost/api/vault', { method: 'DELETE' })
-      );
+    it('keeps the cookie when the reset RPC fails and returns an opaque error', async () => {
+      resetReply = { data: null, error: { code: 'private-reset-constraint' } };
+      const response = await del();
       expect(response.status).toBe(500);
       expect(await response.json()).toEqual({
         error: 'Failed to reset vault',
         code: 'INTERNAL',
       });
-      expect(updateSpy).toHaveBeenCalledExactlyOnceWith({
-        vault_check_v2: null,
-        vault_version: 1,
-      });
-      expect(updatePredicateSpy).toHaveBeenCalledExactlyOnceWith('id', USER_ID);
+      expect(callsTo('vault_reset')).toHaveLength(1);
+      expect(fromSpy).not.toHaveBeenCalled();
       expect(cookieJar.delete).not.toHaveBeenCalled();
       expect(cookieJar.set).not.toHaveBeenCalled();
-      expect(upsertSpy).not.toHaveBeenCalled();
-      expect(securityRpc).toHaveBeenCalledExactlyOnceWith(
-        'consume_rate_limit',
-        {
-          p_key: `vault_reset:${USER_ID}`,
-          p_max: 3,
-          p_window_seconds: 900,
-        }
-      );
     });
   });
 

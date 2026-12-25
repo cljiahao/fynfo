@@ -1,7 +1,9 @@
 import {
   consumeRateLimit,
   finishVaultUnlock,
+  initializeVault,
   reserveVaultUnlock,
+  resetVault,
 } from '@/integrations/services/security-rpc';
 import { createSupabaseServerClient } from '@/integrations/services/supabase';
 import { sealCookie } from '@/lib/cookie-seal';
@@ -120,13 +122,10 @@ export const DELETE = withLogging('api.vault.reset', async (req: Request) => {
       throw new AppError('RATE_LIMITED', 'Too many attempts. Try again later.');
     }
 
-    const { error } = await supabase
-      .from('users_profile')
-      .update({ vault_check_v2: null, vault_version: 1 })
-      .eq('id', user.id);
-
-    if (error) {
-      logger.error({ code: error.code }, 'failed to reset vault');
+    try {
+      await resetVault(user.id);
+    } catch {
+      logger.error('failed to reset vault');
       throw new AppError('INTERNAL', 'Failed to reset vault');
     }
 
@@ -192,54 +191,16 @@ export const POST = withLogging('api.vault.unlock', async (req: Request) => {
 
     let canary = profile?.vault_check_v2;
     if (!canary) {
-      // Conflict-ignore preserves profile metadata; the null predicate admits
-      // only one initializer even when several requests read the same null.
-      const { error: insertError } = await supabase
-        .from('users_profile')
-        .upsert(
-          {
-            id: user.id,
-            email: user.email ?? '',
-            vault_check_v2: null,
-            vault_version: 1,
-          },
-          { onConflict: 'id', ignoreDuplicates: true }
+      try {
+        canary = await initializeVault(
+          user.id,
+          user.email ?? '',
+          encryptPayload(VAULT_CANARY, dek)
         );
-      if (insertError) {
-        logger.error(
-          { code: insertError.code },
-          'failed to create vault profile'
-        );
+      } catch {
+        logger.error('failed to initialize vault');
         throw new AppError('INTERNAL', 'Failed to initialize vault');
       }
-      const { error: updateError } = await supabase
-        .from('users_profile')
-        .update({
-          vault_check_v2: encryptPayload(VAULT_CANARY, dek),
-          vault_version: 2,
-        })
-        .eq('id', user.id)
-        .is('vault_check_v2', null);
-      if (updateError) {
-        logger.error(
-          { code: updateError.code },
-          'failed to store vault canary'
-        );
-        throw new AppError('INTERNAL', 'Failed to initialize vault');
-      }
-      const { data: winner, error: winnerError } = await supabase
-        .from('users_profile')
-        .select('vault_check_v2')
-        .eq('id', user.id)
-        .maybeSingle();
-      if (winnerError || !winner?.vault_check_v2) {
-        logger.error(
-          { code: winnerError?.code },
-          'failed to read initialized vault'
-        );
-        throw new AppError('INTERNAL', 'Vault unavailable');
-      }
-      canary = winner.vault_check_v2;
     }
 
     if (!canaryOpens(canary, dek)) {

@@ -1,9 +1,11 @@
 import {
   consumeRateLimit,
   finishVaultUnlock,
+  initializeVault,
   readMarketingAggregates,
   recordMarketingEvent,
   reserveVaultUnlock,
+  resetVault,
 } from '@/integrations/services/security-rpc';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -133,6 +135,35 @@ describe('trusted security RPC facade', () => {
       }
     }
   );
+  it('initializes a vault and returns the stored check', async () => {
+    sdk.rpc.mockResolvedValue({ data: 'stored-check', error: null });
+    expect(await initializeVault(USER, 'user@test', 'new-check')).toBe(
+      'stored-check'
+    );
+    expect(sdk.rpc).toHaveBeenCalledExactlyOnceWith('vault_initialize', {
+      p_user_id: USER,
+      p_email: 'user@test',
+      p_vault_check: 'new-check',
+    });
+  });
+  it.each([null, '', 0, {}, undefined])(
+    'rejects an initialization reply without a stored check',
+    async (data) => {
+      sdk.rpc.mockResolvedValue({ data, error: null });
+      await expect(
+        initializeVault(USER, 'user@test', 'new-check')
+      ).rejects.toThrow(/^Security service unavailable$/);
+    }
+  );
+  it('accepts the empty reply of the void reset function and fails on errors', async () => {
+    sdk.rpc.mockResolvedValueOnce({ data: null, error: null });
+    await expect(resetVault(USER)).resolves.toBeUndefined();
+    expect(sdk.rpc).toHaveBeenCalledWith('vault_reset', { p_user_id: USER });
+    sdk.rpc.mockResolvedValueOnce({ data: null, error: { code: '42883' } });
+    await expect(resetVault(USER)).rejects.toThrow(
+      /^Security service unavailable$/
+    );
+  });
   it('only forwards validated telemetry event/path data to the ingestion RPC', async () => {
     sdk.rpc.mockResolvedValue({ data: null, error: null });
     await recordMarketingEvent('cta_click', '/login');
