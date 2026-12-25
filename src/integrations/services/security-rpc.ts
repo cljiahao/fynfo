@@ -10,7 +10,9 @@ type SecurityRpc =
   | 'record_marketing_event'
   | 'consume_rate_limit'
   | 'get_marketing_event_stats'
-  | 'get_signup_stats';
+  | 'get_signup_stats'
+  | 'vault_initialize'
+  | 'vault_reset';
 
 const COUNT_SCHEMA = z
   .union([z.number(), z.string().regex(/^\d+$/)])
@@ -100,6 +102,30 @@ export async function finishVaultUnlock(
       p_attempt_id: attemptId,
       p_success: success,
     })
+  );
+}
+
+// Returns the check now stored, which is another caller's when it got there first.
+export async function initializeVault(
+  userId: string,
+  email: string,
+  vaultCheck: string
+): Promise<string> {
+  return parseResult(
+    z.string().min(1),
+    await callSecurityRpc('vault_initialize', {
+      p_user_id: userId,
+      p_email: email,
+      p_vault_check: vaultCheck,
+    })
+  );
+}
+
+export async function resetVault(userId: string): Promise<void> {
+  // A void function replies 204 with no body, which the SDK reports as null.
+  parseResult(
+    z.null(),
+    await callSecurityRpc('vault_reset', { p_user_id: userId })
   );
 }
 
