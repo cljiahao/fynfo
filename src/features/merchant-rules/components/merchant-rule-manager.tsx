@@ -22,12 +22,18 @@ import {
   MERCHANT_RULES_PER_PAGE,
 } from '../constants';
 import type { useMerchantRulebook } from '../hooks/use-merchant-rulebook';
+import { useRuleTable } from '../hooks/use-rule-table';
 import { matchMerchantRules } from '../lib/matching';
 import { merchantRuleSchema } from '../schemas';
 import type { MerchantBank, MerchantRule } from '../types';
+import { RuleLimitsInfo } from './rule-limits-info';
+import { RuleLimitsText } from './rule-limits-text';
+import { RuleTable } from './rule-table';
+import { RuleToolbar } from './rule-toolbar';
 
 type Props = {
   embedded?: boolean;
+  layout?: 'page' | 'dialog';
   rulebook: ReturnType<typeof useMerchantRulebook>;
   draft: MerchantRule | null;
   onDraft: (rule: MerchantRule | null) => void;
@@ -43,14 +49,19 @@ export function MerchantRuleManager({
   onDraft,
   examples,
   embedded = false,
+  layout = 'dialog',
 }: Props) {
+  const isPage = layout === 'page';
+  // The page has its own heading, so it never needs the collapsible one.
+  const inline = embedded || isPage;
   const { hidden, canReveal } = useAmountVisibility();
   const id = useId();
-  const [expanded, setExpanded] = useState(embedded);
+  const [expanded, setExpanded] = useState(inline);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const rules = rulebook.book?.payload.rules ?? [];
+  const table = useRuleTable(rules);
   const needle = query.trim().toLowerCase();
   const found = needle
     ? rules.filter((rule) =>
@@ -86,6 +97,43 @@ export function MerchantRuleManager({
       : [...rules, parsed.data];
     if (await rulebook.save(next)) onDraft(null);
   }
+  function newRule() {
+    if (!canReveal() || !discardDraft()) return;
+    setError('');
+    onDraft({
+      id: crypto.randomUUID(),
+      label: '',
+      enabled: true,
+      matchMode: 'exact',
+      matchText: '',
+      bank: null,
+      displayName: null,
+      category: 'other',
+    });
+  }
+  function editRule(rule: MerchantRule) {
+    if (canReveal() && discardDraft()) {
+      onDraft({ ...rule });
+      setError('');
+    }
+  }
+  function deleteRule(rule: MerchantRule) {
+    if (
+      canReveal() &&
+      window.confirm(
+        'Delete this merchant rule? Existing expenses will stay unchanged.'
+      )
+    )
+      void rulebook.save(rules.filter((entry) => entry.id !== rule.id));
+  }
+  const canAdd = rulebook.canEdit && rules.length < MERCHANT_RULE_LIMITS.rules;
+  const statusText =
+    rulebook.stage === 'loading' ? 'Loading saved rules…' : rulebook.message;
+  const noRules = rules.length === 0 && rulebook.stage === 'ready' && (
+    <p className="text-sm">
+      No saved rules yet. Create one here or from a reviewed statement row.
+    </p>
+  );
   const matches = draft
     ? examples.filter(
         (example) =>
@@ -95,8 +143,11 @@ export function MerchantRuleManager({
       )
     : [];
   return (
-    <section className="space-y-3 border-t pt-4" aria-label="Merchant rules">
-      {!embedded && (
+    <section
+      className={isPage ? 'space-y-3' : 'space-y-3 border-t pt-4'}
+      aria-label="Merchant rules"
+    >
+      {!inline && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold">Merchant rules</h3>
           <Button
@@ -111,17 +162,19 @@ export function MerchantRuleManager({
           </Button>
         </div>
       )}
-      {!embedded && (
+      {!inline && (
         <p className="text-muted-foreground text-sm">
           Saved rules fill matching statement drafts automatically, preserving
           your manual edits.
         </p>
       )}
       {!hidden && (
-        <p role="status" className="text-sm">
-          {rulebook.stage === 'loading'
-            ? 'Loading saved rules…'
-            : rulebook.message}
+        // A live region announces only changes made while it is mounted.
+        <p
+          role="status"
+          className={isPage && !statusText ? 'sr-only' : 'text-sm'}
+        >
+          {statusText}
         </p>
       )}
       {!hidden && rulebook.stage === 'error' && (
@@ -161,48 +214,32 @@ export function MerchantRuleManager({
       )}
       {!hidden && (expanded || draft !== null) && (
         <div id={`${id}-manager`} className="space-y-4">
-          <details className="text-muted-foreground text-sm">
-            <summary className="cursor-pointer">
-              Rule matching and limits
-            </summary>
-            <p className="mt-2">
-              Up to {MERCHANT_RULE_LIMITS.rules} rules; text fields allow 256
-              characters and the rulebook allows 128 KiB. Exact matches take
-              precedence. Conflicting suggestions require your choice.
-            </p>
-          </details>
-          {(!embedded || !draft) && (
+          {!isPage && (
+            <details className="text-muted-foreground text-sm">
+              <summary className="cursor-pointer">
+                Rule matching and limits
+              </summary>
+              <div className="mt-2">
+                <RuleLimitsText />
+              </div>
+            </details>
+          )}
+          {isPage && draft && (
+            <div className="flex justify-end">
+              <RuleLimitsInfo />
+            </div>
+          )}
+          {!isPage && (!embedded || !draft) && (
             <>
               <Button
                 type="button"
                 variant="outline"
-                disabled={
-                  !rulebook.canEdit ||
-                  rules.length >= MERCHANT_RULE_LIMITS.rules
-                }
-                onClick={() => {
-                  if (!canReveal() || !discardDraft()) return;
-                  setError('');
-                  onDraft({
-                    id: crypto.randomUUID(),
-                    label: '',
-                    enabled: true,
-                    matchMode: 'exact',
-                    matchText: '',
-                    bank: null,
-                    displayName: null,
-                    category: 'other',
-                  });
-                }}
+                disabled={!canAdd}
+                onClick={newRule}
               >
                 New rule
               </Button>
-              {rules.length === 0 && rulebook.stage === 'ready' && (
-                <p className="text-sm">
-                  No saved rules yet. Create one here or from a reviewed
-                  statement row.
-                </p>
-              )}
+              {noRules}
               {rules.length > 0 && (
                 <div className="space-y-1">
                   <Label htmlFor={`${id}-search`}>Search rules</Label>
@@ -242,12 +279,7 @@ export function MerchantRuleManager({
                         variant="outline"
                         disabled={!rulebook.canEdit}
                         aria-label={`Edit rule ${rule.label}`}
-                        onClick={() => {
-                          if (canReveal() && discardDraft()) {
-                            onDraft({ ...rule });
-                            setError('');
-                          }
-                        }}
+                        onClick={() => editRule(rule)}
                       >
                         Edit
                       </Button>
@@ -256,17 +288,7 @@ export function MerchantRuleManager({
                         variant="outline"
                         disabled={!rulebook.canEdit || draft !== null}
                         aria-label={`Delete rule ${rule.label}`}
-                        onClick={() => {
-                          if (
-                            canReveal() &&
-                            window.confirm(
-                              'Delete this merchant rule? Existing expenses will stay unchanged.'
-                            )
-                          )
-                            void rulebook.save(
-                              rules.filter((entry) => entry.id !== rule.id)
-                            );
-                        }}
+                        onClick={() => deleteRule(rule)}
                       >
                         Delete
                       </Button>
@@ -304,14 +326,39 @@ export function MerchantRuleManager({
               )}
             </>
           )}
+          {isPage && !draft && (
+            <>
+              <RuleToolbar
+                filters={table.filters}
+                filterable={rules.length > 0}
+                canAdd={canAdd}
+                onFilters={table.setFilters}
+                onNew={newRule}
+              />
+              {noRules}
+              {rules.length > 0 && table.total === 0 && (
+                <p className="text-sm">
+                  No rules match the search and filters.
+                </p>
+              )}
+              {table.total > 0 && (
+                <RuleTable
+                  view={table}
+                  canEdit={rulebook.canEdit}
+                  onEdit={editRule}
+                  onDelete={deleteRule}
+                />
+              )}
+            </>
+          )}
           {draft && (
             <fieldset
               disabled={!rulebook.canEdit}
               className={
-                embedded ? 'space-y-3' : 'space-y-3 rounded-md border p-3'
+                inline ? 'space-y-3' : 'space-y-3 rounded-md border p-3'
               }
             >
-              <legend className={embedded ? 'sr-only' : 'px-1 text-sm'}>
+              <legend className={inline ? 'sr-only' : 'px-1 text-sm'}>
                 {rules.some((rule) => rule.id === draft.id)
                   ? 'Edit rule'
                   : 'New rule'}
