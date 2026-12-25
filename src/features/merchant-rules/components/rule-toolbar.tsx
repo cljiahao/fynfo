@@ -3,11 +3,6 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -15,11 +10,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
-import { Info, Plus, Search, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { useRef } from 'react';
 import { MERCHANT_BANKS } from '../constants';
 import type { RuleFilters } from '../lib/rule-table';
-import { RuleLimitsText } from './rule-limits-text';
+import { RuleLimitsInfo } from './rule-limits-info';
 
 type Props = {
   filters: RuleFilters;
@@ -137,22 +132,7 @@ export function RuleToolbar({
         </>
       )}
       <div className="flex gap-2 lg:ml-auto">
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-9 shrink-0"
-              aria-label="Rule matching and limits"
-            >
-              <Info className="size-4" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="text-sm">
-            <RuleLimitsText />
-          </PopoverContent>
-        </Popover>
+        <RuleLimitsInfo />
         <Button
           type="button"
           size="sm"

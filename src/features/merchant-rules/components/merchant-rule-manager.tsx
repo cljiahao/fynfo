@@ -26,6 +26,7 @@ import { useRuleTable } from '../hooks/use-rule-table';
 import { matchMerchantRules } from '../lib/matching';
 import { merchantRuleSchema } from '../schemas';
 import type { MerchantBank, MerchantRule } from '../types';
+import { RuleLimitsInfo } from './rule-limits-info';
 import { RuleLimitsText } from './rule-limits-text';
 import { RuleTable } from './rule-table';
 import { RuleToolbar } from './rule-toolbar';
@@ -167,8 +168,12 @@ export function MerchantRuleManager({
           your manual edits.
         </p>
       )}
-      {!hidden && (!isPage || statusText) && (
-        <p role="status" className="text-sm">
+      {!hidden && (
+        // A live region announces only changes made while it is mounted.
+        <p
+          role="status"
+          className={isPage && !statusText ? 'sr-only' : 'text-sm'}
+        >
           {statusText}
         </p>
       )}
@@ -218,6 +223,11 @@ export function MerchantRuleManager({
                 <RuleLimitsText />
               </div>
             </details>
+          )}
+          {isPage && draft && (
+            <div className="flex justify-end">
+              <RuleLimitsInfo />
+            </div>
           )}
           {!isPage && (!embedded || !draft) && (
             <>

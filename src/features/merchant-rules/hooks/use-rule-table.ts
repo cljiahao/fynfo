@@ -17,8 +17,7 @@ export function useRuleTable(rules: MerchantRule[]) {
   const [pageSize, setPageSize] = useState(25);
   const found = sortRules(filterRules(rules, filters), sort);
   const lastPage = Math.max(0, Math.ceil(found.length / pageSize) - 1);
-  // An empty result can be a reload in progress, which must not lose the page.
-  if (found.length > 0 && page > lastPage) setPage(lastPage);
+  if (page > lastPage) setPage(lastPage);
   const currentPage = Math.min(page, lastPage);
   return {
     filters,

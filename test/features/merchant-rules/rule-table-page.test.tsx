@@ -15,6 +15,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -96,7 +97,11 @@ it('shows 25 rules in name order with no status line or collapsible', async () =
   expect(names()).toHaveLength(25);
   expect(names()[0]).toBe('Shop 01');
   expect(screen.getByText('Showing 1–25 of 30 rules')).toBeInTheDocument();
-  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  // jsdom applies no CSS, so the phone card labels are read from the markup.
+  for (const row of screen.getAllByRole('row').slice(1))
+    for (const label of ['Matches', 'Fills in', 'Bank', 'Status'])
+      expect(within(row).getByText(`${label}:`)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Manage rules' })).toBeNull();
 });
 
@@ -206,12 +211,18 @@ it('keeps the recovery button after a save conflict', async () => {
   await waitFor(() => expect(names()).toHaveLength(25));
 });
 
-it('opens the matching and limits text from the keyboard', async () => {
-  await open();
-  screen.getByRole('button', { name: 'Rule matching and limits' }).focus();
-  await userEvent.keyboard('{Enter}');
-  expect(screen.getByText(/Exact matches take precedence/)).toBeInTheDocument();
-});
+it.each(['the list', 'the editor'])(
+  'opens the matching and limits text from the keyboard beside %s',
+  async (place) => {
+    await open();
+    if (place === 'the editor') click('New rule');
+    screen.getByRole('button', { name: 'Rule matching and limits' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(
+      screen.getByText(/Exact matches take precedence/)
+    ).toBeInTheDocument();
+  }
+);
 
 it('reveals no rule, search or count while amounts are hidden', async () => {
   await open();

@@ -125,7 +125,7 @@ export function RuleTable({ view, canEdit, onEdit, onDelete }: Props) {
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody className="max-md:block max-md:space-y-3">
+          <TableBody className="max-md:block max-md:space-y-3 max-md:[&_tr:last-child]:border">
             {view.rows.map((rule) => (
               <TableRow
                 key={rule.id}
