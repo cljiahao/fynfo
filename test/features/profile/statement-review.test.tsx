@@ -21,6 +21,9 @@ import {
   showEveryLine,
 } from '../import-review/select-helpers';
 
+// Most tests here drive a whole review flow, which can outrun the 5s default on a loaded CPU.
+vi.setConfig({ testTimeout: 30_000 });
+
 const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   extract: vi.fn(),

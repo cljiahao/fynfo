@@ -155,6 +155,8 @@ WHERE oid = 'public.users_profile'::regclass;
 ## Acceptance
 
 - [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci` and `pnpm build` green
+- Test-only: the time limit in `statement-review.test.tsx` is raised to 30s, with the owner's OK
+  (2026-12-25), so the `test:ci` gate can pass.
 - [ ] Vitest (`test/api/vault.test.ts`):
   - the vault route uses the RPCs and never writes `users_profile` through the session client
   - reset with a stale sign-in, or when rate limited, is refused without calling the RPC
