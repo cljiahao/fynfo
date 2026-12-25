@@ -291,12 +291,16 @@ export function computeSalaryPlan(input: SalaryPlanInput): SalaryPlan {
 }
 
 /** One-line status shown above the plan; always returns text. */
-export function planStateLine(plan: SalaryPlan): string {
+export function planStateLine(
+  plan: SalaryPlan,
+  mask: (value: string) => string
+): string {
+  const amount = (value: number) => mask(formatSGD(value));
   if (!plan.goalsFulfilled) {
     const short = Math.max(0, plan.goalsNeeded - plan.goalsFunded);
-    return `Savings ${formatSGD(short)} short of emergency + war chest (${formatSGD(plan.goalsNeeded)})`;
+    return `Savings ${amount(short)} short of emergency + war chest (${amount(plan.goalsNeeded)})`;
   }
-  return `Investing ${formatSGD(plan.investmentAmt)} a month`;
+  return `Investing ${amount(plan.investmentAmt)} a month`;
 }
 
 /**

@@ -39,12 +39,12 @@ export function PaginationControls({
   const plural = total !== 1 ? 's' : '';
 
   return (
-    <div className="flex-between text-sm">
-      <span className="text-muted-foreground text-xs">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span className="text-muted-foreground text-xs whitespace-nowrap">
         Showing {from}–{to} of {total} {itemLabel}
         {plural}
       </span>
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2">
         {pageSizes.length > 1 && (
           <Select
             value={String(pageSize)}
@@ -65,7 +65,7 @@ export function PaginationControls({
             </SelectContent>
           </Select>
         )}
-        <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <div className="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap">
           <label htmlFor={pageInputId}>Page</label>
           <input
             key={page}

@@ -65,7 +65,7 @@ export function RuleToolbar({
               </Button>
             )}
           </div>
-          <div className="grid grid-cols-3 gap-2 lg:flex">
+          <div className="flex flex-wrap gap-2 lg:flex-nowrap">
             <Select
               value={filters.bank}
               onValueChange={(bank) =>
@@ -74,7 +74,7 @@ export function RuleToolbar({
             >
               <SelectTrigger
                 aria-label="Bank"
-                className="h-9 w-full min-w-0 text-xs lg:w-[130px]"
+                className="h-9 w-auto flex-auto text-xs lg:w-[130px] lg:flex-none"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -96,7 +96,7 @@ export function RuleToolbar({
             >
               <SelectTrigger
                 aria-label="Category"
-                className="h-9 w-full min-w-0 text-xs lg:w-[150px]"
+                className="h-9 w-auto flex-auto text-xs lg:w-[150px] lg:flex-none"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -118,7 +118,7 @@ export function RuleToolbar({
             >
               <SelectTrigger
                 aria-label="Status"
-                className="h-9 w-full min-w-0 text-xs lg:w-[120px]"
+                className="h-9 w-auto flex-auto text-xs lg:w-[120px] lg:flex-none"
               >
                 <SelectValue />
               </SelectTrigger>

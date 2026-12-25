@@ -101,14 +101,14 @@ export function ExpenseTableToolbar({
           </Button>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-2 md:flex">
+      <div className="flex flex-wrap gap-2 md:flex-nowrap">
         <Select
           value={typeFilter}
           onValueChange={(v) => onFiltersChange({ typeFilter: v })}
         >
           <SelectTrigger
             aria-label="Category"
-            className="h-9 w-full min-w-0 text-xs md:w-[150px]"
+            className="h-9 w-auto flex-auto text-xs md:w-[150px] md:flex-none"
           >
             <SelectValue />
           </SelectTrigger>
@@ -127,7 +127,7 @@ export function ExpenseTableToolbar({
         >
           <SelectTrigger
             aria-label="Month"
-            className="h-9 w-full min-w-0 text-xs md:w-[130px]"
+            className="h-9 w-auto flex-auto text-xs md:w-[130px] md:flex-none"
           >
             <SelectValue />
           </SelectTrigger>
@@ -144,7 +144,7 @@ export function ExpenseTableToolbar({
           <PopoverTrigger asChild>
             <Button
               variant="outline"
-              className="h-9 min-w-0 gap-1 text-xs has-[>svg]:px-2 md:gap-2 md:has-[>svg]:px-3"
+              className="h-9 flex-auto gap-1 text-xs has-[>svg]:px-2 md:flex-none md:gap-2 md:has-[>svg]:px-3"
             >
               <ListFilter className="size-4" />
               Filters

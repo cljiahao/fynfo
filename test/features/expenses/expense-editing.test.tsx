@@ -383,7 +383,7 @@ it('chart totals exclude old months and use personal shares while all-time avera
     ),
   });
   expect(
-    screen.getByText(/No expenses yet. Add an expense/)
+    screen.getByText(/No expenses yet\. Use Add expense to enter one or import/)
   ).toBeInTheDocument();
   view.rerender(
     <ExpenseChart

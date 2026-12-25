@@ -179,7 +179,7 @@ describe('computeSalaryPlan with household inputs', () => {
 describe('planStateLine', () => {
   it('uses the legacy goal wording without a household', () => {
     const p = computeSalaryPlan(base);
-    expect(planStateLine(p)).toBe(
+    expect(planStateLine(p, String)).toBe(
       `Savings ${formatSGD(24000)} short of emergency + war chest (${formatSGD(24000)})`
     );
   });
@@ -191,7 +191,7 @@ describe('planStateLine', () => {
       currentBonds: 0,
       householdMonthlyDeduction: 800,
     });
-    expect(planStateLine(p)).toBe(
+    expect(planStateLine(p, String)).toBe(
       `Savings ${formatSGD(0)} short of emergency + war chest (${formatSGD(24000)})`
     );
   });
@@ -202,7 +202,9 @@ describe('planStateLine', () => {
       currentSavings: 6000,
       currentBonds: 18000,
     });
-    expect(planStateLine(p)).toBe(`Investing ${formatSGD(4800)} a month`);
+    expect(planStateLine(p, String)).toBe(
+      `Investing ${formatSGD(4800)} a month`
+    );
   });
 });
 

@@ -46,7 +46,7 @@ export function ExpenseChart({ expenses }: ExpenseChartProps) {
           <CardTitle>Monthly Expenses</CardTitle>
           <CardDescription>
             {expenses.length === 0
-              ? 'No expenses yet. Add an expense or import a bank PDF below.'
+              ? 'No expenses yet. Use Add expense to enter one or import a bank statement.'
               : 'Spending totals are unavailable. Check amounts and shared splits in Transactions.'}
           </CardDescription>
         </CardHeader>

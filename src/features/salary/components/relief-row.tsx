@@ -25,6 +25,12 @@ import type { ReliefState } from '../lib/tax-reliefs';
 
 type ReliefDef = (typeof RELIEF_CATALOG)[number];
 
+// A row with a picker is wider than a phone, so there the picker drops under
+// the label.
+const PICKER_ROW = 'flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap';
+const PICKER_SLOT =
+  'order-last basis-full pl-7 sm:order-none sm:basis-auto sm:pl-0';
+
 // Label + info tooltip, shared by the dialog's auto-computed rows and ReliefRow.
 export function ReliefLabel({
   label,
@@ -70,7 +76,7 @@ export function ReliefRow({ def, state: rawState, onUpdate }: ReliefRowProps) {
 
   if (def.maxCount) {
     return (
-      <div className="flex items-center gap-3">
+      <div className={PICKER_ROW}>
         <Checkbox
           id={checkboxId}
           disabled={hidden}
@@ -92,29 +98,31 @@ export function ReliefRow({ def, state: rawState, onUpdate }: ReliefRowProps) {
         >
           <ReliefLabel label={def.label} description={def.description} />
         </Label>
-        <Select
-          value={hidden ? '' : String(state.count)}
-          disabled={hidden || !state.enabled}
-          onValueChange={(v) => {
-            if (!canReveal()) return;
-            const count = Number(v);
-            onUpdate({ count, amount: def.defaultAmount * count });
-          }}
-        >
-          <SelectTrigger
-            aria-label={`${def.label} count`}
-            className="h-8 w-20 text-sm"
+        <div className={PICKER_SLOT}>
+          <Select
+            value={hidden ? '' : String(state.count)}
+            disabled={hidden || !state.enabled}
+            onValueChange={(v) => {
+              if (!canReveal()) return;
+              const count = Number(v);
+              onUpdate({ count, amount: def.defaultAmount * count });
+            }}
           >
-            <SelectValue placeholder={hidden ? 'Hidden' : undefined} />
-          </SelectTrigger>
-          <SelectContent>
-            {Array.from({ length: def.maxCount }, (_, i) => (
-              <SelectItem key={i + 1} value={String(i + 1)}>
-                {i + 1}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              aria-label={`${def.label} count`}
+              className="h-8 w-20 text-sm"
+            >
+              <SelectValue placeholder={hidden ? 'Hidden' : undefined} />
+            </SelectTrigger>
+            <SelectContent>
+              {Array.from({ length: def.maxCount }, (_, i) => (
+                <SelectItem key={i + 1} value={String(i + 1)}>
+                  {i + 1}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <span className="text-muted-foreground w-24 text-right text-sm tabular-nums">
           {mask(state.enabled ? formatSGD(state.amount) : '—')}
         </span>
@@ -124,7 +132,7 @@ export function ReliefRow({ def, state: rawState, onUpdate }: ReliefRowProps) {
 
   if (def.variants) {
     return (
-      <div className="flex items-center gap-3">
+      <div className={PICKER_ROW}>
         <Checkbox
           id={checkboxId}
           disabled={hidden}
@@ -147,32 +155,34 @@ export function ReliefRow({ def, state: rawState, onUpdate }: ReliefRowProps) {
         >
           <ReliefLabel label={def.label} description={def.description} />
         </Label>
-        <Select
-          value={hidden ? '' : state.variant}
-          disabled={hidden || !state.enabled}
-          onValueChange={(v) => {
-            if (!canReveal()) return;
-            const matched = def.variants!.find((vr) => vr.value === v);
-            onUpdate({
-              variant: v,
-              amount: matched?.amount ?? def.defaultAmount,
-            });
-          }}
-        >
-          <SelectTrigger
-            aria-label={`${def.label} option`}
-            className="h-8 w-40 text-sm"
+        <div className={PICKER_SLOT}>
+          <Select
+            value={hidden ? '' : state.variant}
+            disabled={hidden || !state.enabled}
+            onValueChange={(v) => {
+              if (!canReveal()) return;
+              const matched = def.variants!.find((vr) => vr.value === v);
+              onUpdate({
+                variant: v,
+                amount: matched?.amount ?? def.defaultAmount,
+              });
+            }}
           >
-            <SelectValue placeholder={hidden ? 'Hidden' : undefined} />
-          </SelectTrigger>
-          <SelectContent>
-            {def.variants.map((v) => (
-              <SelectItem key={v.value} value={v.value}>
-                {v.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              aria-label={`${def.label} option`}
+              className="h-8 w-40 text-sm"
+            >
+              <SelectValue placeholder={hidden ? 'Hidden' : undefined} />
+            </SelectTrigger>
+            <SelectContent>
+              {def.variants.map((v) => (
+                <SelectItem key={v.value} value={v.value}>
+                  {v.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <span className="text-muted-foreground w-24 text-right text-sm tabular-nums">
           {mask(state.enabled ? formatSGD(state.amount) : '—')}
         </span>

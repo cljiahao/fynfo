@@ -570,7 +570,7 @@ function SalaryPlannerInner({
             <PlannerFlow
               net={plan.netAfterCpf}
               segments={segments}
-              stateLine={planStateLine(plan)}
+              stateLine={planStateLine(plan, mask)}
             />
             <HouseholdNote status={householdStatus} input={planInput} />
             {shortfall > 0 && impact && (
