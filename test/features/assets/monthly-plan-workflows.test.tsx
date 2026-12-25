@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { MonthlyPlan } from '@/app/dashboard/plan/monthly-plan';
+import { InvestingTab } from '@/app/dashboard/(overview)/investing-tab';
+import { MonthlyPlanTab } from '@/app/dashboard/(overview)/monthly-plan-tab';
 import type { SnapshotData } from '@/features/assets';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -97,7 +98,8 @@ function newClient() {
 function renderPlan(client = newClient()) {
   render(
     <QueryClientProvider client={client}>
-      <MonthlyPlan snapshot={snapshot} assetsReady />
+      <MonthlyPlanTab />
+      <InvestingTab onOpenPlan={() => {}} />
     </QueryClientProvider>
   );
   return client;
@@ -130,7 +132,8 @@ it('edits the planner and shows the investment breakdown beside it', async () =>
 it('keeps planner inputs unavailable after an upstream error and restores calculated amounts on retry', async () => {
   api.getExpenses.mockRejectedValue(new Error('offline'));
   renderPlan();
-  const retryButton = await screen.findByRole('button', { name: 'Retry' });
+  // The planner and the breakdown each offer one; either reads the same data.
+  const [retryButton] = await screen.findAllByRole('button', { name: 'Retry' });
   api.getExpenses.mockResolvedValue([]);
   fireEvent.click(retryButton);
   expect(await screen.findByText('Net (after CPF)')).toBeTruthy();
@@ -192,7 +195,7 @@ it('connects calculated market budgets to real ticker allocation edits without p
   );
 });
 
-it('keeps allocation edits after an expense read is retried', async () => {
+it('keeps allocation edits on screen while an expense read fails and is retried', async () => {
   const client = await renderPlanWithHoldings();
   fireEvent.change(getAllocationInput('DBS', 'SG Stocks'), {
     target: { value: '100' },
@@ -200,6 +203,7 @@ it('keeps allocation edits after an expense read is retried', async () => {
   api.getExpenses.mockRejectedValue(new Error('offline'));
   await client.invalidateQueries({ queryKey: ['expenses'] });
   const retryButton = await screen.findByRole('button', { name: 'Retry' });
+  expect(getAllocationInput('DBS', 'SG Stocks').value).toBe('100');
   api.getExpenses.mockResolvedValue([]);
   fireEvent.click(retryButton);
   await waitFor(() =>

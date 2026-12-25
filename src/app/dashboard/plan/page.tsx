@@ -1,11 +1,11 @@
-import { Suspense } from 'react';
-import { PlanSkeleton } from './plan-skeleton';
-import { PlanView } from './plan-view';
+import { redirect } from 'next/navigation';
+import { homeHref } from '../(overview)/home-views';
 
-export default function PlanPage() {
-  return (
-    <Suspense fallback={<PlanSkeleton />}>
-      <PlanView />
-    </Suspense>
-  );
+export default async function PlanPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string | string[] }>;
+}) {
+  const { view } = await searchParams;
+  redirect(homeHref(view === 'freedom' ? 'freedom' : 'plan'));
 }

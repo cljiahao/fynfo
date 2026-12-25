@@ -82,7 +82,7 @@ it('shows exactly Home, Spending, Wealth, Income and Plan without a household', 
     .getAllByRole('link')
     .map((link) => link.textContent)
     .filter((text) => text !== 'Fynfo');
-  expect(names).toEqual(['Home', 'Spending', 'Wealth', 'Income', 'Plan']);
+  expect(names).toEqual(['Home', 'Spending', 'Wealth', 'Income']);
   await Promise.resolve();
   expect(screen.queryByRole('link', { name: 'Household' })).toBeNull();
 });
@@ -98,7 +98,6 @@ it.each([
   ['/dashboard/spending/capture', 'Spending'],
   ['/dashboard/wealth', 'Wealth'],
   ['/dashboard/income', 'Income'],
-  ['/dashboard/plan', 'Plan'],
 ])('marks %s as %s in desktop and mobile navigation', async (path, name) => {
   route.pathname = path;
   mountNavbar();

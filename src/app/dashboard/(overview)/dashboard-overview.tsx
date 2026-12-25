@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PageHeader } from '@/components/widgets';
+import { PageHeader, PageViews } from '@/components/widgets';
 import {
   FreedomSummaryLine,
   usePlannerSettings,
@@ -15,19 +15,73 @@ import { OnboardingChecklist } from '@/features/onboarding';
 import { LatestRecords, OverviewReadProvider } from '@/features/overview';
 import { useSalaryRecords } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { useSearchParams } from 'next/navigation';
 import { incomeHref } from '../income/income-views';
 import { spendingHref } from '../spending/spending-views';
+import { FreedomTab } from './freedom-tab';
 import { HomeAddMenu } from './home-add-menu';
+import {
+  HOME_VIEWS,
+  homeHref,
+  parseHomeView,
+  type HomeView,
+} from './home-views';
+import { InvestingTab } from './investing-tab';
+import { MonthlyPlanTab } from './monthly-plan-tab';
+import { latestSnapshot } from './planner-reads';
+
+const VIEW_LABELS: Record<HomeView, string> = {
+  overview: 'Overview',
+  plan: 'Monthly plan',
+  investing: 'Investing',
+  freedom: 'Freedom',
+};
+
+// The History API, not the router: a navigation would repeat every server read
+// behind this page. Next keeps useSearchParams in step with it.
+function openView(view: HomeView) {
+  window.history.replaceState(null, '', homeHref(view));
+}
 
 export function DashboardOverview() {
   return (
     <OverviewReadProvider>
-      <DashboardOverviewContent />
+      <HomeViews />
     </OverviewReadProvider>
   );
 }
 
-function DashboardOverviewContent() {
+function HomeViews() {
+  const view = parseHomeView(useSearchParams().get('view'));
+  const content: Record<HomeView, React.ReactNode> = {
+    overview: <OverviewTab />,
+    plan: <MonthlyPlanTab />,
+    investing: <InvestingTab onOpenPlan={() => openView('plan')} />,
+    freedom: <FreedomTab />,
+  };
+
+  return (
+    <div className="max-w-site mx-auto w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <PageHeader
+        title="Dashboard"
+        description="Overview of your financial health"
+        action={<HomeAddMenu />}
+      />
+      <PageViews
+        label="Home views"
+        value={view}
+        onValueChange={(next) => openView(parseHomeView(next))}
+        views={HOME_VIEWS.map((id) => ({
+          id,
+          label: VIEW_LABELS[id],
+          content: content[id],
+        }))}
+      />
+    </div>
+  );
+}
+
+function OverviewTab() {
   const {
     data: snapshots,
     isPending: assetsPending,
@@ -48,26 +102,14 @@ function DashboardOverviewContent() {
   } = useExpenses();
   const settings = usePlannerSettings();
 
-  const latest = (snapshots ?? []).reduce<
-    NonNullable<typeof snapshots>[number] | undefined
-  >(
-    (current, snapshot) =>
-      !current || snapshot.id > current.id ? snapshot : current,
-    undefined
-  );
+  const latest = latestSnapshot(snapshots);
   const plannerValues = usePlannerValues(
     latest,
     !assetsPending && !assetsError
   );
 
   return (
-    <div className="max-w-site mx-auto w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      <PageHeader
-        title="Dashboard"
-        description="Overview of your financial health"
-        action={<HomeAddMenu />}
-      />
-
+    <>
       {!assetsPending &&
         !assetsError &&
         !salaryPending &&
@@ -80,7 +122,7 @@ function DashboardOverviewContent() {
             items={[
               {
                 id: 'snapshot',
-                label: 'Add your first snapshot',
+                label: 'Add your first monthly balance',
                 href: `${PAGE_ROUTES.WEALTH}?add=snapshot`,
                 done: snapshots.length > 0,
               },
@@ -149,8 +191,12 @@ function DashboardOverviewContent() {
         )}
 
       {plannerValues !== null && (
-        <FreedomSummaryLine planner={plannerValues} snapshot={latest} />
+        <FreedomSummaryLine
+          planner={plannerValues}
+          snapshot={latest}
+          onOpen={() => openView('freedom')}
+        />
       )}
-    </div>
+    </>
   );
 }

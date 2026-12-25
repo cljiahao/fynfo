@@ -28,6 +28,10 @@ const api = vi.hoisted(() => ({
   fetchExchangeRate: vi.fn(),
   getHouseholdPlanInput: vi.fn(),
 }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/features/assets/actions/snapshot-actions', () => api);
 vi.mock('@/features/assets/actions/planner-actions', () => api);
 vi.mock('@/features/household/actions/plan-actions', () => api);
@@ -184,7 +188,7 @@ it('keeps a failed salary summary unavailable while loaded assets remain visible
   expect(api.getSalaryRecords).toHaveBeenCalledTimes(2);
 });
 
-it('composes one tab-less scroll and hydrates all four server datasets without refetching on mount', async () => {
+it('opens on Overview and hydrates all four server datasets without refetching on mount', async () => {
   const page = await getPrefetchedOverview();
   render(<Providers>{page}</Providers>);
   expect(await screen.findByText('Salary')).toBeTruthy();
@@ -192,7 +196,9 @@ it('composes one tab-less scroll and hydrates all four server datasets without r
   expect(screen.queryByText('Review last month')).toBeNull();
   expect(screen.queryByText('Investment Breakdown')).toBeNull();
   const buttons = screen.getAllByRole('button').map((b) => b.textContent);
-  expect(buttons).not.toContain('Overview');
+  for (const tab of ['Overview', 'Monthly plan', 'Investing', 'Freedom'])
+    expect(buttons).toContain(tab);
+  expect(buttons).not.toContain('Assumptions');
   expect(buttons).not.toContain('Investments');
   expect(buttons).not.toContain('Review month');
   expect(screen.queryByRole('link', { name: 'Add Snapshot' })).toBeNull();
@@ -215,7 +221,7 @@ it('links the Add menu to Wealth dialogs and the current salary and expense page
       .map((item) => [item.textContent, item.getAttribute('href')])
   );
   expect(hrefs).toEqual({
-    Snapshot: '/dashboard/wealth?add=snapshot',
+    'Monthly balance': '/dashboard/wealth?add=snapshot',
     Expense: '/dashboard/spending?add=manual',
     Salary: '/dashboard/income?add=record',
     Trade: '/dashboard/wealth?add=trade',
@@ -225,14 +231,14 @@ it('links the Add menu to Wealth dialogs and the current salary and expense page
 it('shows the freedom card from headless planner values without mounting the planner', async () => {
   render(<Providers>{await getPrefetchedOverview()}</Providers>);
   await screen.findByText('Salary');
-  expect(await screen.findByText(/freedom/i)).toBeTruthy();
+  expect(await screen.findByText('Open your plan')).toBeTruthy();
   expect(screen.queryByText('Gross Salary')).toBeNull();
 });
 
 it('still shows the freedom card for an account with salary but no snapshots', async () => {
   api.getSnapshots.mockResolvedValue([]);
   render(<Providers>{await getPrefetchedOverview()}</Providers>);
-  expect(await screen.findByText(/freedom/i)).toBeTruthy();
+  expect(await screen.findByText('Open your plan')).toBeTruthy();
 });
 
 it('shows the onboarding checklist when all prefetched datasets are empty', async () => {
@@ -240,7 +246,7 @@ it('shows the onboarding checklist when all prefetched datasets are empty', asyn
   api.getSalaryRecords.mockResolvedValue([]);
   render(<Providers>{await getPrefetchedOverview()}</Providers>);
   expect(
-    await screen.findByRole('link', { name: 'Add your first snapshot' })
+    await screen.findByRole('link', { name: 'Add your first monthly balance' })
   ).toBeTruthy();
 });
 
@@ -261,7 +267,7 @@ it('shows the freedom placeholder while a planner input is pending, then the sum
   ).toBeTruthy();
   resolveSettings(null);
   expect(
-    await screen.findByRole('link', { name: /Open your plan/ })
+    await screen.findByRole('button', { name: /Open your plan/ })
   ).toBeTruthy();
   expect(
     screen.queryByRole('status', { name: 'Loading financial freedom' })

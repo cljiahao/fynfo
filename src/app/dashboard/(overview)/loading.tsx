@@ -11,6 +11,13 @@ export default function DashboardLoading() {
         <Skeleton className="h-9 w-36 shrink-0" />
       </div>
 
+      {/* Same height as the tab row, so the bar does not shift on arrival. */}
+      <div className="flex gap-1 overflow-hidden border-b px-1 pt-1 pb-3">
+        {['w-24', 'w-32', 'w-24', 'w-24'].map((width, i) => (
+          <Skeleton key={i} className={`h-9 shrink-0 ${width}`} />
+        ))}
+      </div>
+
       <div className="space-y-4">
         <Skeleton className="h-6 w-32" />
         <div className="grid gap-6 sm:grid-cols-3">

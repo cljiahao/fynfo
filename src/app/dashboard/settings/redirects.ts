@@ -1,12 +1,12 @@
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { homeHref } from '../(overview)/home-views';
 import { incomeHref } from '../income/income-views';
-import { planHref } from '../plan/plan-views';
 import { spendingHref } from '../spending/spending-views';
 import type { RetiredSectionKey } from './sections';
 
 const RETIRED_TARGETS: Record<RetiredSectionKey, string> = {
   'spending-rules': spendingHref({ view: 'rules' }),
-  planner: planHref('assumptions'),
+  planner: homeHref('plan'),
   'tax-reliefs': incomeHref({ tax: true }),
   household: PAGE_ROUTES.HOUSEHOLD,
 };

@@ -74,7 +74,7 @@ it.each([
 
 it.each([
   ['spending-rules', {}, '/dashboard/spending?view=rules'],
-  ['planner', {}, '/dashboard/plan?view=assumptions'],
+  ['planner', {}, '/dashboard?view=plan'],
   ['tax-reliefs', {}, '/dashboard/income?view=tax'],
   ['household', {}, '/dashboard/household'],
   [
@@ -82,7 +82,7 @@ it.each([
     { add: 'manual' },
     '/dashboard/spending?view=rules&add=manual',
   ],
-  ['planner', { foo: 'bar' }, '/dashboard/plan?view=assumptions&foo=bar'],
+  ['planner', { foo: 'bar' }, '/dashboard?view=plan&foo=bar'],
   ['household', { invite: 'abc' }, '/dashboard/household?invite=abc'],
 ])('redirects retired section %s with %j', async (section, extra, target) => {
   await renderSettings({ section, ...extra });
