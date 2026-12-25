@@ -1,7 +1,11 @@
 'use client';
 
 import { useAmountVisibility } from '@/features/privacy';
-import type { JournalField, JournalNode } from '../lib/format-journal-payload';
+import {
+  formatJournalPayload,
+  type JournalField,
+  type JournalNode,
+} from '../lib/format-journal-payload';
 
 function NodeValue({ node }: { node: JournalNode }) {
   const { mask } = useAmountVisibility();
@@ -61,7 +65,17 @@ export function FieldList({
   );
 }
 
-export function JournalPayload({ node }: { node: JournalNode }) {
+/** Every field an entry carries, for the entries that cannot be summarised. */
+export function JournalPayload({ payload }: { payload: string | null }) {
+  if (payload === null) {
+    return (
+      <p className="text-muted-foreground">
+        Could not open this entry. It may be sealed with a key this vault does
+        not hold.
+      </p>
+    );
+  }
+  const node = formatJournalPayload(payload);
   if (node.kind === 'group') return <FieldList fields={node.fields} />;
   return <NodeValue node={node} />;
 }

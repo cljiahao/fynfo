@@ -35,7 +35,7 @@ it('rejects duplicate month at submit even when the disabled button is bypassed'
       <SnapshotForm />
     </QueryClientProvider>
   );
-  await screen.findByRole('button', { name: 'Save Snapshot' });
+  await screen.findByRole('button', { name: 'Save monthly balance' });
   fireEvent.change(screen.getByLabelText('Select Month'), {
     target: { value: '2026-01' },
   });
@@ -43,13 +43,16 @@ it('rejects duplicate month at submit even when the disabled button is bypassed'
     target: { value: '100' },
   });
   expect(
-    (screen.getByRole('button', { name: 'Save Snapshot' }) as HTMLButtonElement)
-      .disabled
+    (
+      screen.getByRole('button', {
+        name: 'Save monthly balance',
+      }) as HTMLButtonElement
+    ).disabled
   ).toBe(true);
   fireEvent.submit(view.container.querySelector('form')!);
   await waitFor(() =>
     expect(external.error).toHaveBeenCalledWith(
-      'A snapshot for this month already exists.'
+      'A monthly balance for this month already exists.'
     )
   );
   expect(external.upsertSnapshot).not.toHaveBeenCalled();

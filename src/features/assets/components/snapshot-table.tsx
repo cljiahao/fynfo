@@ -110,7 +110,7 @@ function SnapshotActionButtons({ snapshot }: { snapshot: SnapshotRecord }) {
             )
           }
           disabled={hidden}
-          aria-label="Edit snapshot"
+          aria-label="Edit monthly balance"
         >
           <Pencil className="size-4" />
         </Button>
@@ -126,7 +126,7 @@ function SnapshotActionButtons({ snapshot }: { snapshot: SnapshotRecord }) {
             })
           }
           disabled={hidden || !!failure || review.isPending}
-          aria-label="Delete snapshot"
+          aria-label="Delete monthly balance"
         >
           <Trash2 className="text-destructive size-4" />
         </Button>
@@ -135,10 +135,10 @@ function SnapshotActionButtons({ snapshot }: { snapshot: SnapshotRecord }) {
           onOpenChange={(open) => {
             if (!open) setSelected(null);
           }}
-          title="Delete Snapshot"
+          title="Delete monthly balance"
           description={
             <>
-              Are you sure you want to delete the snapshot for{' '}
+              Are you sure you want to delete the monthly balance for{' '}
               <span className="font-semibold">{id}</span>? This action cannot be
               undone.
             </>
@@ -156,12 +156,12 @@ function SnapshotActionButtons({ snapshot }: { snapshot: SnapshotRecord }) {
               });
               if (!result.ok)
                 setFailure(
-                  'Snapshot changed. Refresh history before deleting.'
+                  'Monthly balance changed. Refresh balances before deleting.'
                 );
               else toast.success(`Deleted ${selected.id}`);
             } catch {
               setFailure(
-                'Delete outcome is uncertain. Refresh history before trying again.'
+                'Delete outcome is uncertain. Refresh balances before trying again.'
               );
             } finally {
               setSelected(null);
@@ -182,12 +182,12 @@ function SnapshotActionButtons({ snapshot }: { snapshot: SnapshotRecord }) {
                 setFailure(null);
               } catch {
                 setFailure(
-                  'Could not refresh history. Try again before deleting.'
+                  'Could not refresh balances. Try again before deleting.'
                 );
               }
             }}
           >
-            {review.isPending ? 'Refreshing…' : 'Refresh history'}
+            {review.isPending ? 'Refreshing…' : 'Refresh balances'}
           </Button>
         </div>
       )}
@@ -204,8 +204,8 @@ export function SnapshotTable({ snapshots }: SnapshotTableProps) {
     return (
       <EmptyState
         icon={LineChart}
-        title="No snapshots recorded yet"
-        description="Add a monthly snapshot to start tracking your assets over time."
+        title="No monthly balances recorded yet"
+        description="Add a monthly balance to start tracking your assets over time."
       />
     );
   }
@@ -216,8 +216,8 @@ export function SnapshotTable({ snapshots }: SnapshotTableProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>History</CardTitle>
-        <CardDescription>All monthly snapshots</CardDescription>
+        <CardTitle>Monthly balances</CardTitle>
+        <CardDescription>Every month recorded</CardDescription>
       </CardHeader>
       <CardContent>
         {/* Full table - hidden on small screens */}
@@ -315,7 +315,7 @@ export function SnapshotTable({ snapshots }: SnapshotTableProps) {
             page={page}
             pageSize={pageSize}
             total={reversed.length}
-            itemLabel="snapshot"
+            itemLabel="monthly balance"
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
           />

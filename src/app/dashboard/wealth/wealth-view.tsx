@@ -43,10 +43,10 @@ import { parseWealthView, WEALTH_VIEWS, wealthHref } from './wealth-views';
 
 const VIEW_LABELS: Record<(typeof WEALTH_VIEWS)[number], string> = {
   overview: 'Overview',
-  holdings: 'Holdings & trades',
+  holdings: 'Investments',
   dividends: 'Dividends',
-  history: 'History',
-  journal: 'Journal',
+  history: 'Balances',
+  journal: 'Decisions',
 };
 
 export function WealthView() {
@@ -112,7 +112,7 @@ export function WealthView() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => open('add=snapshot')}>
-                Snapshot
+                Monthly balance
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => open('add=trade')}>
                 Trade
@@ -148,10 +148,25 @@ export function WealthView() {
             ),
           },
           {
+            id: 'history',
+            label: VIEW_LABELS.history,
+            content: (
+              <>
+                <p className="text-muted-foreground text-sm">
+                  What you had in every account, once a month
+                </p>
+                <SnapshotTable snapshots={snapshots ?? []} />
+              </>
+            ),
+          },
+          {
             id: 'holdings',
             label: VIEW_LABELS.holdings,
             content: (
               <>
+                <p className="text-muted-foreground text-sm">
+                  The stocks you own, and each buy and sell
+                </p>
                 <PortfolioSummary trades={trades ?? []} />
                 <HoldingsTable trades={trades ?? []} />
                 <TradeTable
@@ -165,11 +180,6 @@ export function WealthView() {
             id: 'dividends',
             label: VIEW_LABELS.dividends,
             content: <DistributionsSection trades={trades ?? []} />,
-          },
-          {
-            id: 'history',
-            label: VIEW_LABELS.history,
-            content: <SnapshotTable snapshots={snapshots ?? []} />,
           },
           {
             id: 'journal',
@@ -196,7 +206,7 @@ export function WealthView() {
         }}
       >
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-          <DialogTitle className="sr-only">Snapshot entry</DialogTitle>
+          <DialogTitle className="sr-only">Monthly balance entry</DialogTitle>
           <DialogDescription className="sr-only">
             Record your account balances for a month
           </DialogDescription>

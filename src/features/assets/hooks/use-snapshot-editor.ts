@@ -181,7 +181,7 @@ export function useSnapshotEditor(editId?: string) {
         (record) => record.id === values.id && record.id !== editId
       )
     ) {
-      toast.error('A snapshot for this month already exists.');
+      toast.error('A monthly balance for this month already exists.');
       return;
     }
     if (editId && (!baseline.current || baseline.current.id !== editId)) {
@@ -218,13 +218,13 @@ export function useSnapshotEditor(editId?: string) {
         setIssue({ context, month: editId ?? values.id, kind: 'conflict' });
         return;
       }
-      toast.success(`Snapshot ${values.id} saved`);
+      toast.success(`Monthly balance ${values.id} saved`);
       router.push(`${PAGE_ROUTES.WEALTH}?view=history`);
     } catch {
       if (activeContext.current !== context) return;
       setIssue({ context, month: values.id, kind: 'uncertain' });
       toast.error(
-        'Save outcome is uncertain. Check the latest snapshot before saving again.'
+        'Save outcome is uncertain. Check the latest monthly balance before saving again.'
       );
     } finally {
       saveLock.current = false;
@@ -278,7 +278,7 @@ export function useSnapshotEditor(editId?: string) {
         // A subsequent create still uses the unique insert if another writer wins this race.
         setIssue(null);
         toast.info(
-          'No saved snapshot found. Your draft is ready to save again.'
+          'No saved monthly balance found. Your draft is ready to save again.'
         );
       }
     } catch {
