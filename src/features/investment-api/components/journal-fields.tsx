@@ -47,7 +47,7 @@ export function FieldList({
       className={
         nested
           ? 'space-y-1 border-l pl-3'
-          : 'grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(8rem,12rem)_1fr]'
+          : 'grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[minmax(8rem,12rem)_minmax(0,1fr)]'
       }
     >
       {fields.map((field, i) => (
@@ -55,8 +55,10 @@ export function FieldList({
           key={`${field.label}-${i}`}
           className={nested ? 'flex flex-wrap gap-x-2' : 'contents'}
         >
-          <dt className="text-muted-foreground">{field.label}</dt>
-          <dd>
+          <dt className="text-muted-foreground min-w-0 break-words">
+            {field.label}
+          </dt>
+          <dd className="min-w-0">
             <NodeValue node={field.value} />
           </dd>
         </div>

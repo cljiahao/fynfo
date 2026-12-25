@@ -54,15 +54,20 @@ function EntryRow({ event }: { event: TimelineEvent }) {
         aria-controls={open ? detailId : undefined}
         onClick={() => setOpen((v) => !v)}
       >
-        <time dateTime={event.occurredAt} className="text-muted-foreground">
+        <time
+          dateTime={event.occurredAt}
+          className="text-muted-foreground shrink-0"
+        >
           {formatEventDate(event.occurredAt)}
         </time>
         <span className="min-w-0 flex-1 font-medium break-words">{title}</span>
-        <span className="text-muted-foreground">Details</span>
+        <span className="text-muted-foreground shrink-0">Details</span>
       </button>
       {open && (
         <div id={detailId} className="space-y-3 border-t p-3">
-          <p className="text-muted-foreground">From {event.caller}</p>
+          <p className="text-muted-foreground break-words">
+            From {event.caller}
+          </p>
           {decisions ? (
             decisions.map((decision, i) => (
               <DecisionDetail key={i} decision={decision} />

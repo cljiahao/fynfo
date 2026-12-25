@@ -32,9 +32,14 @@ function relabel(value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return value;
   }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, v]) => [humanizeKey(key), v])
+  const entries = Object.entries(value).map(
+    ([key, v]) => [humanizeKey(key), v] as const
   );
+  // Two spellings of one field could contradict each other, so neither is picked.
+  if (new Set(entries.map(([label]) => label)).size < entries.length) {
+    return null;
+  }
+  return Object.fromEntries(entries);
 }
 
 function labelled<T extends z.ZodRawShape>(shape: T) {
@@ -86,7 +91,7 @@ function webAddress(value: string): string | null {
 function toSource(item: unknown): SourceView | null {
   if (item === null || item === undefined || item === '') return null;
   if (typeof item === 'string') return { label: item, href: webAddress(item) };
-  const fields = relabel(item) as Record<string, unknown>;
+  const fields = (relabel(item) ?? {}) as Record<string, unknown>;
   const address = [fields.Url, fields.Link, fields.Href].find(
     (v) => typeof v === 'string'
   );
@@ -177,10 +182,10 @@ export function latestDecision(
   const event = sortNewestFirst(events).find((e) => e.eventType === 'decision');
   if (!event) return { kind: 'none' };
   const decisions = parseDecisions(event);
-  if (!decisions) return { kind: 'unreadable', event };
-  if (daysOld(event.occurredAt, today) > RECENT_DAYS) {
-    return { kind: 'stale', event };
-  }
+  const age = daysOld(event.occurredAt, today);
+  // A date that has not arrived cannot be trusted to describe this week.
+  if (!decisions || age < 0) return { kind: 'unreadable', event };
+  if (age > RECENT_DAYS) return { kind: 'stale', event };
   const actionable = decisions.filter((d) => d.verb !== null);
   return actionable.length === 0
     ? { kind: 'nothing', event }

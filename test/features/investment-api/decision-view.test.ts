@@ -81,6 +81,15 @@ describe('parseDecisions', () => {
   });
 
   it.each([
+    [
+      'spelling the decisions list twice',
+      event({ decisions: [decision], Decisions: [] }),
+    ],
+    ['giving one decision two actions', entry({ ...decision, Action: 'hold' })],
+    [
+      'giving one decision two amounts',
+      entry({ ...decision, amountSgd: null }),
+    ],
     ['not JSON', event('buy ZZZ')],
     ['no decisions list', event({ week: 'x' })],
     ['one bad decision among good ones', entry(decision, { action: 'buy' })],
@@ -133,7 +142,10 @@ describe('latestDecision', () => {
     ['2026-11-19T16:00:00+00:00', 'todo'],
     // 19 Nov in Singapore: eight days.
     ['2026-11-19T15:59:59+00:00', 'stale'],
-    ['2026-11-27T01:00:00+00:00', 'todo'],
+    // Later the same Singapore day.
+    ['2026-11-27T15:59:59+00:00', 'todo'],
+    // Already 28 Nov in Singapore, though still the 27th UTC.
+    ['2026-11-27T16:00:00+00:00', 'unreadable'],
   ])('ages %s by Singapore calendar date', (occurredAt, kind) => {
     expect(
       latestDecision([event({ decisions: [decision] }, occurredAt)], TODAY).kind

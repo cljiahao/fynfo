@@ -36,7 +36,7 @@ function ToDo({ events }: { events: readonly TimelineEvent[] }) {
   switch (latest.kind) {
     case 'todo':
       return (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {latest.decisions.map((decision, i) => (
             <DecisionCard key={`${latest.event.id}-${i}`} decision={decision} />
           ))}
