@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import WealthPage from '@/app/dashboard/wealth/page';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const nav = vi.hoisted(() => ({ query: '' }));
@@ -53,17 +53,35 @@ describe('wealth page', () => {
   it.each([
     [
       'holdings',
-      'Holdings & trades',
+      'Investments',
       ['portfolio-summary', 'holdings-table', 'trade-table'],
     ],
+    ['trades', 'Investments', ['trade-table']],
     ['dividends', 'Dividends', ['distributions']],
-    ['history', 'History', ['snapshot-table']],
-    ['journal', 'Journal', ['journal-tab']],
+    ['history', 'Balances', ['snapshot-table']],
+    ['journal', 'Decisions', ['journal-tab']],
   ])('renders the %s tab', (view, label, texts) => {
     nav.query = `view=${view}`;
     render(<WealthPage />);
     expect(pressed(label)).toBe('true');
     for (const text of texts) expect(screen.getByText(text)).toBeVisible();
+  });
+
+  it('orders whole-wealth views before stock views', () => {
+    nav.query = '';
+    render(<WealthPage />);
+    const tabs = screen.getByRole('group', { name: 'Wealth views' });
+    expect(
+      within(tabs)
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+    ).toEqual([
+      'Overview',
+      'Balances',
+      'Investments',
+      'Dividends',
+      'Decisions',
+    ]);
   });
 
   it('falls back to Overview for an unknown view', () => {

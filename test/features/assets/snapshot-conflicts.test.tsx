@@ -43,7 +43,7 @@ function mount(ui: React.ReactNode) {
   return { ...view, client };
 }
 async function edit() {
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   fireEvent.change(screen.getAllByRole('spinbutton')[0], {
     target: { value: '123' },
   });
@@ -52,7 +52,7 @@ async function edit() {
 function amount() {
   return (screen.getAllByRole('spinbutton')[0] as HTMLInputElement).value;
 }
-async function save(name = 'Update Snapshot') {
+async function save(name = 'Update monthly balance') {
   fireEvent.click(screen.getByRole('button', { name }));
   await waitFor(() => expect(api.upsertSnapshot).toHaveBeenCalledTimes(1));
 }
@@ -93,7 +93,7 @@ it('preserves a conflicted draft until explicit reload and captures the reviewed
   );
   expect(amount()).toBe('123');
   expect(
-    screen.getByRole('button', { name: 'Update Snapshot' })
+    screen.getByRole('button', { name: 'Update monthly balance' })
   ).toHaveProperty('disabled', true);
   fireEvent.submit(view.container.querySelector('form')!);
   await act(async () => {
@@ -107,7 +107,9 @@ it('preserves a conflicted draft until explicit reload and captures the reviewed
   );
   await waitFor(() => expect(amount()).toBe('999'));
   expect(screen.queryByRole('alert')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Update monthly balance' })
+  );
   await waitFor(() => expect(api.upsertSnapshot).toHaveBeenCalledTimes(2));
   expect(api.upsertSnapshot.mock.calls[1][2]).toMatchObject({
     snapshotId: 'parent-original',
@@ -119,14 +121,14 @@ it('does not automatically retry an uncertain create; a failed check retains the
   api.getSnapshots.mockResolvedValue([]);
   api.upsertSnapshot.mockRejectedValueOnce(new Error('lost response'));
   mount(<SnapshotForm />);
-  await screen.findByRole('button', { name: 'Save Snapshot' });
+  await screen.findByRole('button', { name: 'Save monthly balance' });
   fireEvent.change(screen.getByLabelText('Select Month'), {
     target: { value: '2026-03' },
   });
   fireEvent.change(screen.getAllByRole('spinbutton')[0], {
     target: { value: '123' },
   });
-  await save('Save Snapshot');
+  await save('Save monthly balance');
   await screen.findByRole('alert');
   expect(api.upsertSnapshot).toHaveBeenCalledTimes(1);
   api.getSnapshot.mockRejectedValueOnce(new Error('offline'));
@@ -134,13 +136,12 @@ it('does not automatically retry an uncertain create; a failed check retains the
     screen.getByRole('button', { name: 'Check latest and reload' })
   );
   await screen.findByText(
-    'Could not check the latest snapshot. Your draft is preserved.'
+    'Could not check the latest monthly balance. Your draft is preserved.'
   );
   expect(amount()).toBe('123');
-  expect(screen.getByRole('button', { name: 'Save Snapshot' })).toHaveProperty(
-    'disabled',
-    true
-  );
+  expect(
+    screen.getByRole('button', { name: 'Save monthly balance' })
+  ).toHaveProperty('disabled', true);
   api.getSnapshot.mockResolvedValue(null);
   fireEvent.click(
     screen.getByRole('button', { name: 'Check latest and reload' })
@@ -150,10 +151,9 @@ it('does not automatically retry an uncertain create; a failed check retains the
   expect(
     (screen.getByLabelText('Select Month') as HTMLInputElement).value
   ).toBe('2026-03');
-  expect(screen.getByRole('button', { name: 'Save Snapshot' })).toHaveProperty(
-    'disabled',
-    false
-  );
+  expect(
+    screen.getByRole('button', { name: 'Save monthly balance' })
+  ).toHaveProperty('disabled', false);
   expect(api.upsertSnapshot).toHaveBeenCalledTimes(1);
 });
 
@@ -161,14 +161,14 @@ it('reviews an already-committed create through the edit route without replaying
   api.getSnapshots.mockResolvedValue([]);
   api.upsertSnapshot.mockRejectedValueOnce(new Error('lost response'));
   mount(<SnapshotForm />);
-  await screen.findByRole('button', { name: 'Save Snapshot' });
+  await screen.findByRole('button', { name: 'Save monthly balance' });
   fireEvent.change(screen.getByLabelText('Select Month'), {
     target: { value: '2026-03' },
   });
   fireEvent.change(screen.getAllByRole('spinbutton')[0], {
     target: { value: '123' },
   });
-  await save('Save Snapshot');
+  await save('Save monthly balance');
   await screen.findByRole('alert');
   api.getSnapshot.mockResolvedValue({ ...original, id: '2026-03' });
   fireEvent.click(
@@ -196,7 +196,7 @@ it('checks both target and original after an uncertain rename and keeps missing 
     screen.getByRole('button', { name: 'Check latest and reload' })
   );
   await screen.findByText(
-    'This snapshot no longer exists. Your draft is preserved; cancel to start a new snapshot.'
+    'This monthly balance no longer exists. Your draft is preserved; cancel to start a new monthly balance.'
   );
   expect(api.getSnapshot.mock.calls.slice(-2)).toEqual([
     ['2026-03'],
@@ -204,7 +204,7 @@ it('checks both target and original after an uncertain rename and keeps missing 
   ]);
   expect(amount()).toBe('123');
   expect(
-    screen.getByRole('button', { name: 'Update Snapshot' })
+    screen.getByRole('button', { name: 'Update monthly balance' })
   ).toHaveProperty('disabled', true);
   expect(api.upsertSnapshot).toHaveBeenCalledTimes(1);
 });
@@ -231,7 +231,7 @@ it('binds delete confirmation to the opened record, even if table props refresh'
   api.deleteSnapshot.mockResolvedValueOnce({ ok: false, code: 'CONFLICT' });
   const view = mount(<SnapshotTable snapshots={[original]} />);
   fireEvent.click(
-    screen.getAllByRole('button', { name: 'Delete snapshot' })[0]
+    screen.getAllByRole('button', { name: 'Delete monthly balance' })[0]
   );
   view.rerender(
     <QueryClientProvider client={view.client}>
@@ -249,17 +249,17 @@ it('binds delete confirmation to the opened record, even if table props refresh'
   );
   expect(
     await screen.findByText(
-      'Snapshot changed. Refresh history before deleting.'
+      'Monthly balance changed. Refresh balances before deleting.'
     )
   ).toBeTruthy();
   expect(
-    screen.getAllByRole('button', { name: 'Delete snapshot' })[0]
+    screen.getAllByRole('button', { name: 'Delete monthly balance' })[0]
   ).toHaveProperty('disabled', true);
   api.getSnapshots.mockResolvedValue([fresh]);
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh history' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh balances' }));
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   fireEvent.click(
-    screen.getAllByRole('button', { name: 'Delete snapshot' })[0]
+    screen.getAllByRole('button', { name: 'Delete monthly balance' })[0]
   );
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: /^Delete$/ })
@@ -276,7 +276,7 @@ it('initializes every account row before watching loaded values', async () => {
   }));
   api.getSnapshot.mockResolvedValue({ ...original, entries });
   mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   await waitFor(() =>
     // 12 loaded rows plus one blank row for each of the 5 other text-account categories;
     // The pension row is a select.
@@ -321,26 +321,26 @@ it('blocks uncertain delete retries and retains the recovery control when refres
   api.deleteSnapshot.mockRejectedValue(new Error('lost response'));
   mount(<SnapshotTable snapshots={[original]} />);
   fireEvent.click(
-    screen.getAllByRole('button', { name: 'Delete snapshot' })[0]
+    screen.getAllByRole('button', { name: 'Delete monthly balance' })[0]
   );
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: /^Delete$/ })
   );
   await screen.findByText(
-    'Delete outcome is uncertain. Refresh history before trying again.'
+    'Delete outcome is uncertain. Refresh balances before trying again.'
   );
   expect(api.deleteSnapshot).toHaveBeenCalledTimes(1);
   expect(
-    screen.getAllByRole('button', { name: 'Delete snapshot' })[0]
+    screen.getAllByRole('button', { name: 'Delete monthly balance' })[0]
   ).toHaveProperty('disabled', true);
   api.getSnapshots.mockRejectedValue(new Error('offline'));
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh history' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh balances' }));
   await screen.findByText(
-    'Could not refresh history. Try again before deleting.'
+    'Could not refresh balances. Try again before deleting.'
   );
   expect(api.deleteSnapshot).toHaveBeenCalledTimes(1);
   expect(
-    screen.getAllByRole('button', { name: 'Delete snapshot' })[0]
+    screen.getAllByRole('button', { name: 'Delete monthly balance' })[0]
   ).toHaveProperty('disabled', true);
 });
 

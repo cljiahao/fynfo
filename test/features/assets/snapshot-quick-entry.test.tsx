@@ -64,7 +64,7 @@ it('copies only blank amounts and keeps values already typed', async () => {
   );
   fireEvent.change(savings(), { target: { value: '150' } });
   fireEvent.click(screen.getByRole('button', { name: /Copy 2026-01 amounts/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save Snapshot' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save monthly balance' }));
   await waitFor(() => expect(external.upsertSnapshot).toHaveBeenCalledOnce());
   expect(external.upsertSnapshot.mock.calls[0][0].entries).toEqual([
     { category: 'savings', account: 'Bank', amount: 150 },
@@ -74,7 +74,7 @@ it('copies only blank amounts and keeps values already typed', async () => {
 
 it('offers no copy when editing or when there is no earlier snapshot', async () => {
   const editing = mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   expect(screen.queryByRole('button', { name: /Copy .* amounts/ })).toBeNull();
   expect(
     screen.getByLabelText('Savings amount 1').getAttribute('placeholder')
@@ -83,7 +83,7 @@ it('offers no copy when editing or when there is no earlier snapshot', async () 
 
   external.getSnapshots.mockResolvedValue([]);
   mount(<SnapshotForm />);
-  await screen.findByRole('button', { name: 'Save Snapshot' });
+  await screen.findByRole('button', { name: 'Save monthly balance' });
   expect(screen.queryByRole('button', { name: /Copy .* amounts/ })).toBeNull();
 });
 

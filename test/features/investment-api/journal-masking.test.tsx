@@ -2,7 +2,7 @@
 import { JournalTab } from '@/features/investment-api/components/journal-tab';
 import { TimelineList } from '@/features/investment-api/components/timeline-list';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const privacy = vi.hoisted(() => ({ hidden: false }));
@@ -42,9 +42,13 @@ const event = (payload: string | null) => ({
 const JSON_PAYLOAD =
   '{"target":"S$5,000","qty":12,"due":"2026-12-22","ok":true,"legs":["12% of $3k"]}';
 
+const openRow = () =>
+  fireEvent.click(screen.getByRole('button', { name: /Details/ }));
+
 describe('journal value masking', () => {
   it('shows labels and values when amounts are visible', () => {
     render(<TimelineList events={[event(JSON_PAYLOAD)]} />);
+    openRow();
     expect(screen.getByText('Target')).toBeInTheDocument();
     expect(screen.getByText('S$5,000')).toBeInTheDocument();
     expect(screen.getByText('12% of $3k')).toBeInTheDocument();
@@ -54,9 +58,10 @@ describe('journal value masking', () => {
   it('masks every leaf value but keeps labels, type and date', () => {
     privacy.hidden = true;
     render(<TimelineList events={[event(JSON_PAYLOAD)]} />);
+    openRow();
     expect(screen.getByText('Target')).toBeInTheDocument();
     expect(screen.getByText('Plan')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: '2026-11-27' })).toBeVisible();
+    expect(screen.getByText('27 Nov 2026')).toBeVisible();
     for (const text of ['S$5,000', '12% of $3k', '12', '22 Dec 2026', 'Yes']) {
       expect(screen.queryByText(text)).toBeNull();
     }
@@ -65,6 +70,7 @@ describe('journal value masking', () => {
   it('masks the non-JSON text fallback', () => {
     privacy.hidden = true;
     render(<TimelineList events={[event('sell at $9,000')]} />);
+    openRow();
     expect(screen.queryByText(/9,000/)).toBeNull();
   });
 });
@@ -89,6 +95,7 @@ describe('JournalTab states', () => {
       isError: false,
     };
     render(<JournalTab />);
+    openRow();
     expect(screen.getByText('buy')).toBeInTheDocument();
   });
 });

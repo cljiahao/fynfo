@@ -58,7 +58,7 @@ afterEach(cleanup);
 it('preserves a new draft when background snapshot history changes', async () => {
   external.getSnapshots.mockResolvedValue([snapshot]);
   const { client } = mount(<SnapshotForm />);
-  await screen.findByRole('button', { name: 'Save Snapshot' });
+  await screen.findByRole('button', { name: 'Save monthly balance' });
   const month = screen.getByLabelText('Select Month') as HTMLInputElement;
   const account = screen.getAllByPlaceholderText(
     'Account name'
@@ -97,7 +97,7 @@ it('preserves a new draft when background snapshot history changes', async () =>
 it('preserves an edited draft when the individual snapshot refreshes', async () => {
   external.getSnapshot.mockResolvedValue(snapshot);
   const { client } = mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   fireEvent.change(screen.getAllByRole('spinbutton')[0], {
     target: { value: '123' },
   });
@@ -134,7 +134,7 @@ it('initializes each explicitly selected editor context even after a dirty draft
     ],
   }));
   const view = mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   fireEvent.change(screen.getAllByRole('spinbutton')[0], {
     target: { value: '123' },
   });
@@ -169,7 +169,7 @@ it('initializes each explicitly selected editor context even after a dirty draft
 it('refreshes an untouched editor when fresh data replaces cached values', async () => {
   external.getSnapshot.mockResolvedValue(snapshot);
   const { client } = mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   await act(async () => {
     client.setQueryData(['snapshots', '2026-01'], {
       ...snapshot,
@@ -246,13 +246,13 @@ it('renders desktop categories and mobile combined investments, and sends edit/d
   expect(within(tables[0]).getByText('$1,000')).toBeTruthy();
   expect(within(tables[1]).getByText('$500')).toBeTruthy();
   fireEvent.click(
-    within(tables[0]).getByRole('button', { name: 'Edit snapshot' })
+    within(tables[0]).getByRole('button', { name: 'Edit monthly balance' })
   );
   expect(external.push).toHaveBeenCalledWith(
     '/dashboard/wealth?add=snapshot&edit=2026-01'
   );
   fireEvent.click(
-    within(tables[1]).getByRole('button', { name: 'Delete snapshot' })
+    within(tables[1]).getByRole('button', { name: 'Delete monthly balance' })
   );
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: /^Delete$/ })
@@ -280,14 +280,14 @@ it('shows latest snapshots first and paginates without altering caller order', (
 
 it('offers an empty state when no snapshot exists', () => {
   mount(<SnapshotTable snapshots={[]} />);
-  expect(screen.getByText('No snapshots recorded yet')).toBeTruthy();
+  expect(screen.getByText('No monthly balances recorded yet')).toBeTruthy();
   expect(screen.queryByRole('table')).toBeNull();
 });
 
 it('prefills account names without copying balances and saves trimmed positive entries', async () => {
   external.getSnapshots.mockResolvedValue([snapshot]);
   mount(<SnapshotForm />);
-  await screen.findByRole('button', { name: 'Save Snapshot' });
+  await screen.findByRole('button', { name: 'Save monthly balance' });
   expect(
     (screen.getAllByPlaceholderText('Account name')[0] as HTMLInputElement)
       .value
@@ -306,7 +306,7 @@ it('prefills account names without copying balances and saves trimmed positive e
   fireEvent.change(screen.getAllByRole('spinbutton')[0], {
     target: { value: '1250.50' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Snapshot' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save monthly balance' }));
   await waitFor(() =>
     expect(external.upsertSnapshot).toHaveBeenCalledWith(
       {
@@ -325,7 +325,7 @@ it('prefills account names without copying balances and saves trimmed positive e
 it('blocks duplicate month writes, supports adding/removing rows, and cancels without saving', async () => {
   external.getSnapshots.mockResolvedValue([snapshot]);
   mount(<SnapshotForm />);
-  await screen.findByRole('button', { name: 'Save Snapshot' });
+  await screen.findByRole('button', { name: 'Save monthly balance' });
   await waitFor(() =>
     expect(screen.getAllByPlaceholderText('Account name')[0]).toHaveProperty(
       'value',
@@ -339,13 +339,13 @@ it('blocks duplicate month writes, supports adding/removing rows, and cancels wi
     expect(
       (
         screen.getByRole('button', {
-          name: 'Save Snapshot',
+          name: 'Save monthly balance',
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true)
   );
   expect(
-    screen.getByText('A snapshot for this month already exists.')
+    screen.getByText('A monthly balance for this month already exists.')
   ).toBeTruthy();
   const count = screen.getAllByPlaceholderText('Account name').length;
   fireEvent.click(screen.getAllByRole('button', { name: 'Add Row' })[0]);
@@ -365,11 +365,13 @@ it('returns to assets after successfully updating an existing snapshot', async (
   external.getSnapshot.mockResolvedValue(snapshot);
   external.getSnapshots.mockResolvedValue([snapshot]);
   mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   fireEvent.change(screen.getAllByRole('spinbutton')[0], {
     target: { value: '150' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Update monthly balance' })
+  );
   await waitFor(() =>
     expect(external.push).toHaveBeenCalledWith('/dashboard/wealth?view=history')
   );
@@ -388,11 +390,13 @@ it('retains original snapshot identity when month is edited and does not navigat
   external.getSnapshots.mockResolvedValue([snapshot]);
   external.upsertSnapshot.mockRejectedValue(new Error('offline'));
   mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   fireEvent.change(screen.getByLabelText('Select Month'), {
     target: { value: '2026-03' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Update monthly balance' })
+  );
   await waitFor(() =>
     expect(external.upsertSnapshot).toHaveBeenCalledWith(
       { id: '2026-03', entries: snapshot.entries },
@@ -410,7 +414,7 @@ it('preserves every category while showing only one and saves all edited balance
   external.getSnapshot.mockResolvedValue(snapshot);
   external.getSnapshots.mockResolvedValue([snapshot]);
   mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
+  await screen.findByRole('button', { name: 'Update monthly balance' });
   expect(screen.getAllByRole('spinbutton')).toHaveLength(1);
   fireEvent.change(screen.getByRole('spinbutton'), {
     target: { value: '150' },
@@ -423,7 +427,9 @@ it('preserves every category while showing only one and saves all edited balance
   expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe(
     '150'
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Update monthly balance' })
+  );
   await waitFor(() =>
     expect(external.upsertSnapshot).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -442,7 +448,9 @@ it('preserves every category while showing only one and saves all edited balance
 it('reveals a hidden category containing a validation error instead of silently blocking save', async () => {
   external.getSnapshot.mockResolvedValue(snapshot);
   mount(<SnapshotForm editId="2026-01" />);
-  const save = await screen.findByRole('button', { name: 'Update Snapshot' });
+  const save = await screen.findByRole('button', {
+    name: 'Update monthly balance',
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Stocks' }));
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '-1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Savings' }));
@@ -465,7 +473,9 @@ it('reveals a hidden category containing a validation error instead of silently 
 it('retains two-decimal native amount validation across category navigation', async () => {
   external.getSnapshot.mockResolvedValue(snapshot);
   mount(<SnapshotForm editId="2026-01" />);
-  const save = await screen.findByRole('button', { name: 'Update Snapshot' });
+  const save = await screen.findByRole('button', {
+    name: 'Update monthly balance',
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Stocks' }));
   fireEvent.change(screen.getByRole('spinbutton'), {
     target: { value: '12.345' },
@@ -485,7 +495,9 @@ it('retains two-decimal native amount validation across category navigation', as
 it('does not save a native badInput amount as an empty zero value', async () => {
   external.getSnapshot.mockResolvedValue(snapshot);
   mount(<SnapshotForm editId="2026-01" />);
-  const save = await screen.findByRole('button', { name: 'Update Snapshot' });
+  const save = await screen.findByRole('button', {
+    name: 'Update monthly balance',
+  });
   const input = screen.getByRole('spinbutton');
   fireEvent.change(input, { target: { value: '' } });
   // jsdom sanitizes invalid number text without exposing browser badInput.
@@ -509,8 +521,10 @@ it('saves a legacy free-text CPF account under its fixed name (spec 215)', async
   external.getSnapshot.mockResolvedValue(legacy);
   external.getSnapshots.mockResolvedValue([legacy]);
   mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
-  fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
+  await screen.findByRole('button', { name: 'Update monthly balance' });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Update monthly balance' })
+  );
   await waitFor(() => expect(external.upsertSnapshot).toHaveBeenCalled());
   expect(external.upsertSnapshot.mock.calls[0]?.[0].entries).toContainEqual({
     category: 'pension',
@@ -527,8 +541,10 @@ it('blocks saving a CPF balance whose account cannot be mapped (spec 215)', asyn
   external.getSnapshot.mockResolvedValue(legacy);
   external.getSnapshots.mockResolvedValue([legacy]);
   mount(<SnapshotForm editId="2026-01" />);
-  await screen.findByRole('button', { name: 'Update Snapshot' });
-  fireEvent.click(screen.getByRole('button', { name: 'Update Snapshot' }));
+  await screen.findByRole('button', { name: 'Update monthly balance' });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Update monthly balance' })
+  );
   expect(await screen.findByText('Choose OA, SA, MA, RA or SRS')).toBeTruthy();
   expect(external.upsertSnapshot).not.toHaveBeenCalled();
 });

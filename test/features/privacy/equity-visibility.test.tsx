@@ -95,7 +95,7 @@ describe('Equity amount visibility', () => {
     fireEvent.click(screen.getByText('Hide'));
     for (const value of ['12345', '654.32', '98.76', '98765'])
       expect(container.textContent).not.toContain(value);
-    expect(screen.getByText('Trade History')).toBeTruthy();
+    expect(screen.getByText('Trades')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Edit trade' }));
     expect(edit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Show'));

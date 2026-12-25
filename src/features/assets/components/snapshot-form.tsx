@@ -159,7 +159,7 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Couldn&apos;t load your snapshot</CardTitle>
+          <CardTitle>Couldn&apos;t load your monthly balance</CardTitle>
         </CardHeader>
         <CardContent>
           <Button onClick={editor.retryLoads}>Retry</Button>
@@ -173,7 +173,7 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
       <Card>
         <CardHeader>
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle>{editId ? 'Edit' : 'New'} Monthly Snapshot</CardTitle>
+            <CardTitle>{editId ? 'Edit' : 'Add'} monthly balance</CardTitle>
             <div className="flex shrink-0 items-center gap-2">
               <Label
                 htmlFor="month"
@@ -203,7 +203,7 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
             )}
             {!form.formState.errors.id && isDuplicate && (
               <p className="text-destructive text-sm">
-                A snapshot for this month already exists.{' '}
+                A monthly balance for this month already exists.{' '}
                 <Link
                   href={`${PAGE_ROUTES.WEALTH}?add=snapshot&edit=${encodeURIComponent(selectedMonth)}`}
                   className="underline underline-offset-4"
@@ -227,15 +227,15 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
             >
               <p>
                 {editor.issue.kind === 'conflict'
-                  ? 'This snapshot changed or already exists. Your draft is preserved.'
+                  ? 'This monthly balance changed or already exists. Your draft is preserved.'
                   : editor.issue.kind === 'missing'
-                    ? 'This snapshot no longer exists. Your draft is preserved; cancel to start a new snapshot.'
+                    ? 'This monthly balance no longer exists. Your draft is preserved; cancel to start a new monthly balance.'
                     : editor.issue.kind === 'read-failed'
-                      ? 'Could not check the latest snapshot. Your draft is preserved.'
-                      : 'The save may have completed. Your draft is preserved; check the latest snapshot before saving again.'}
+                      ? 'Could not check the latest monthly balance. Your draft is preserved.'
+                      : 'The save may have completed. Your draft is preserved; check the latest monthly balance before saving again.'}
               </p>
               <p className="text-muted-foreground">
-                If a saved snapshot exists, checking loads its values and
+                If a saved monthly balance exists, checking loads its values and
                 discards this draft. Otherwise, a new draft stays ready to save.
               </p>
               <Button
@@ -485,7 +485,7 @@ export function SnapshotForm({ editId }: SnapshotFormProps) {
                 disabled={hidden || isSaving || isDuplicate || !!editor.issue}
               >
                 {isSaving && <Spinner size="sm" />}
-                {editId ? 'Update' : 'Save'} Snapshot
+                {editId ? 'Update' : 'Save'} monthly balance
               </Button>
               <Button
                 type="button"

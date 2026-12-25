@@ -2,9 +2,9 @@ import { PAGE_ROUTES } from '@/lib/constants/routes';
 
 export const WEALTH_VIEWS = [
   'overview',
+  'history',
   'holdings',
   'dividends',
-  'history',
   'journal',
 ] as const;
 

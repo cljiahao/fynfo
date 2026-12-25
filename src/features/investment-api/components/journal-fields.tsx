@@ -1,7 +1,11 @@
 'use client';
 
 import { useAmountVisibility } from '@/features/privacy';
-import type { JournalField, JournalNode } from '../lib/format-journal-payload';
+import {
+  formatJournalPayload,
+  type JournalField,
+  type JournalNode,
+} from '../lib/format-journal-payload';
 
 function NodeValue({ node }: { node: JournalNode }) {
   const { mask } = useAmountVisibility();
@@ -43,7 +47,7 @@ export function FieldList({
       className={
         nested
           ? 'space-y-1 border-l pl-3'
-          : 'grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(8rem,12rem)_1fr]'
+          : 'grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[minmax(8rem,12rem)_minmax(0,1fr)]'
       }
     >
       {fields.map((field, i) => (
@@ -51,8 +55,10 @@ export function FieldList({
           key={`${field.label}-${i}`}
           className={nested ? 'flex flex-wrap gap-x-2' : 'contents'}
         >
-          <dt className="text-muted-foreground">{field.label}</dt>
-          <dd>
+          <dt className="text-muted-foreground min-w-0 break-words">
+            {field.label}
+          </dt>
+          <dd className="min-w-0">
             <NodeValue node={field.value} />
           </dd>
         </div>
@@ -61,7 +67,17 @@ export function FieldList({
   );
 }
 
-export function JournalPayload({ node }: { node: JournalNode }) {
+/** Every field an entry carries, for the entries that cannot be summarised. */
+export function JournalPayload({ payload }: { payload: string | null }) {
+  if (payload === null) {
+    return (
+      <p className="text-muted-foreground">
+        Could not open this entry. It may be sealed with a key this vault does
+        not hold.
+      </p>
+    );
+  }
+  const node = formatJournalPayload(payload);
   if (node.kind === 'group') return <FieldList fields={node.fields} />;
   return <NodeValue node={node} />;
 }

@@ -90,7 +90,7 @@ function mountSnapshot(editId?: string) {
 describe('actual snapshot editor draft visibility', () => {
   it('preserves focused registered account and amount drafts when masked inputs receive blur', async () => {
     mountSnapshot('2026-01');
-    await screen.findByRole('button', { name: 'Update Snapshot' });
+    await screen.findByRole('button', { name: 'Update monthly balance' });
     const account = screen.getByLabelText('Savings account 1');
     const amount = screen.getByLabelText('Savings amount 1');
     fireEvent.focus(account);
@@ -133,8 +133,8 @@ describe('actual snapshot editor draft visibility', () => {
     );
   });
   it.each([
-    { editId: '2026-01', saveLabel: 'Update Snapshot' },
-    { editId: undefined, saveLabel: 'Save Snapshot' },
+    { editId: '2026-01', saveLabel: 'Update monthly balance' },
+    { editId: undefined, saveLabel: 'Save monthly balance' },
   ])(
     'retains the $saveLabel draft through Hide/Show and submits its original values',
     async ({ editId, saveLabel }) => {
@@ -191,7 +191,7 @@ describe('actual snapshot editor draft visibility', () => {
 describe('snapshot submission visibility boundaries', () => {
   it('rejects hidden initiation before validation even if amounts are immediately shown', async () => {
     mountSnapshot('2026-01');
-    await screen.findByRole('button', { name: 'Update Snapshot' });
+    await screen.findByRole('button', { name: 'Update monthly balance' });
     const form = screen.getByLabelText('Savings amount 1').closest('form');
     if (!form) throw new Error('Expected snapshot form');
     const callsBefore = validation.started.mock.calls.length;
@@ -209,7 +209,7 @@ describe('snapshot submission visibility boundaries', () => {
 
   it('rejects a visible submission when Hide/Show occurs during asynchronous validation', async () => {
     mountSnapshot('2026-01');
-    await screen.findByRole('button', { name: 'Update Snapshot' });
+    await screen.findByRole('button', { name: 'Update monthly balance' });
     const form = screen.getByLabelText('Savings amount 1').closest('form');
     if (!form) throw new Error('Expected snapshot form');
     let releaseValidation!: () => void;

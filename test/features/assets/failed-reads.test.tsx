@@ -84,14 +84,18 @@ beforeEach(() => {
 });
 it('blocks editing cached snapshots after read failure and retries', () => {
   renderSnapshot('2026-01');
-  expect(screen.queryByRole('button', { name: 'Update Snapshot' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Update monthly balance' })
+  ).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(state.refetch).toHaveBeenCalled();
 });
 it('blocks new snapshots when duplicate-check read fails', () => {
   state.listError = true;
   renderSnapshot();
-  expect(screen.queryByRole('button', { name: 'Save Snapshot' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Save monthly balance' })
+  ).toBeNull();
 });
 it.each(['salaryError', 'settingsError', 'expensesError'] as const)(
   'blocks planner on %s',

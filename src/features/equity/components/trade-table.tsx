@@ -117,7 +117,7 @@ export function TradeTable({ trades, onEdit }: TradeTableProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Trade History</CardTitle>
+        <CardTitle>Trades</CardTitle>
         <CardDescription>
           Currency inferred from ticker mapping (SGD/USD); check your trade
           statement. No FX conversion.
