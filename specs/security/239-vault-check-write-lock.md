@@ -2,10 +2,10 @@
 id: '239'
 slug: vault-check-write-lock
 area: security
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-25
-approved:
+approved: 2026-12-25
 shipped:
 impl_pr:
 supersedes:
@@ -37,8 +37,8 @@ The effect is disruption, not reading:
 - **Replace it:** the owner's PIN stops working, and the capture actions open to the attacker's key.
 
 Old ciphertext stays closed. A reset followed by the same PIN gives the same DEK, so stored
-financial data opens again. The same session can already delete financial rows directly, so this closes one
-hole. It does not make a stolen session harmless.
+financial data opens again. The same session can already delete financial rows directly, so this
+closes one hole. It does not make a stolen session harmless.
 
 ## Constitution check
 
@@ -187,6 +187,6 @@ WHERE oid = 'public.users_profile'::regclass;
 
 ## Open questions
 
-- [ ] Q: Approve spec 239? Recommended: yes. Owner: Clarence. A:
+- [x] Q: Approve spec 239? Recommended: yes. Owner: Clarence. A: "Approve 239" (2026-12-25)
 - [ ] Q: Separate from this spec: reopen the accepted offline PIN guessing risk now that households
       exist, as its own spec? A "no" does not block 239. Owner: Clarence. A:
