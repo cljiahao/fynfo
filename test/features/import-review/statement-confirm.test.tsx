@@ -142,18 +142,22 @@ function withPrivacy(node: ReactNode) {
 }
 
 describe('reconciliation notice', () => {
-  it('says the total was not checked when the layout has none', () => {
+  it('says when the statement has no total to check', () => {
     render(
       withPrivacy(
         <StatementReconciliationNotice
-          reconciliation={{ status: 'unchecked' }}
+          reconciliation={{
+            status: 'unchecked',
+            scanned: true,
+            matchedRowIds: new Set(),
+          }}
           rowNumber={() => 1}
           onGoToRow={() => {}}
         />
       )
     );
-    expect(screen.getByRole('status').textContent).toMatch(
-      /total not checked/i
+    expect(screen.getByRole('status').textContent).toBe(
+      'This statement has no total to check'
     );
   });
 
@@ -164,6 +168,8 @@ describe('reconciliation notice', () => {
         <StatementReconciliationNotice
           reconciliation={{
             status: 'mismatch',
+            scanned: true,
+            matchedRowIds: new Set(),
             mismatches: [
               {
                 totalCents: 3000,
@@ -179,27 +185,33 @@ describe('reconciliation notice', () => {
       )
     );
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toMatch(/do not add up/i);
+    expect(alert.textContent).toContain(
+      "Differs from the bank's total by SGD 0.50"
+    );
+    expect(alert.textContent).toContain('Select all is off');
     expect(alert.textContent).toContain('difference -SGD 0.50');
     fireEvent.click(screen.getByRole('button', { name: 'Go to row 16' }));
     expect(onGoToRow).toHaveBeenCalledWith('r16');
   });
 
-  it.each([{ status: 'matched' as const }, { status: 'not_ocr' as const }])(
-    'renders nothing for $status',
-    (reconciliation) => {
-      const { container } = render(
-        withPrivacy(
-          <StatementReconciliationNotice
-            reconciliation={reconciliation}
-            rowNumber={() => 1}
-            onGoToRow={() => {}}
-          />
-        )
-      );
-      expect(container.textContent).toBe('');
-    }
-  );
+  it('says when the lines match the bank total', () => {
+    render(
+      withPrivacy(
+        <StatementReconciliationNotice
+          reconciliation={{
+            status: 'matched',
+            scanned: false,
+            matchedRowIds: new Set(),
+          }}
+          rowNumber={() => 1}
+          onGoToRow={() => {}}
+        />
+      )
+    );
+    expect(screen.getByRole('status').textContent).toBe(
+      "Matches the bank's total"
+    );
+  });
 });
 
 describe('action bar with a blocked select all', () => {

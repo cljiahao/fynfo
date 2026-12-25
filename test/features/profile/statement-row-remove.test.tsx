@@ -9,7 +9,7 @@ import {
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { selectValue } from '../import-review/select-helpers';
+import { selectValue, showEveryLine } from '../import-review/select-helpers';
 
 const mocks = vi.hoisted(() => ({
   extract: vi.fn(),
@@ -95,6 +95,7 @@ async function setup() {
     target: { files: [file] },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Extract for review' }));
+  await showEveryLine();
   await screen.findByLabelText('Select expense from page 1, line 2');
 }
 // Removed rows stay as stubs only in the "all" view.
@@ -119,9 +120,6 @@ it('excludes removed rows from select-all, the duplicate check and the save', as
   await remove(1);
   fireEvent.click(screen.getByRole('button', { name: 'Select all 1 expense' }));
   fireEvent.click(
-    screen.getByRole('button', { name: 'Check 1 for duplicates' })
-  );
-  fireEvent.click(
     await screen.findByRole('button', { name: 'Save 1 expense' })
   );
   await screen.findByText('1 expense saved');
@@ -138,7 +136,7 @@ it('clears selection on remove and restores the row unselected', async () => {
   expect(box()).toBeChecked();
   await remove(1);
   expect(
-    screen.queryByRole('button', { name: /^Check \d+ for duplicates$/ })
+    screen.queryByRole('button', { name: /^Save \d+ expenses?$/ })
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Restore row #1' }));
   expect(box()).not.toBeChecked();
@@ -148,9 +146,6 @@ it('offers no Remove button for a saved row', async () => {
   await setup();
   fireEvent.click(
     screen.getByRole('button', { name: 'Select all 2 expenses' })
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check 2 for duplicates' })
   );
   fireEvent.click(
     await screen.findByRole('button', { name: 'Save 2 expenses' })

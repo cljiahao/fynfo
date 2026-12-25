@@ -415,7 +415,9 @@ describe('HSBC OCR layout', () => {
     });
 
     it('matches with credits reducing the total', () => {
-      expect(reconcileStatement(rows, blocks)).toEqual({ status: 'matched' });
+      expect(reconcileStatement(rows, blocks)).toMatchObject({
+        status: 'matched',
+      });
     });
 
     it('counts an excluded payment row but not a summary row', () => {
@@ -435,7 +437,7 @@ describe('HSBC OCR layout', () => {
       const altered = rows.map((row, index) =>
         index === 1 ? { ...row, amount: '12.80' } : row
       );
-      expect(reconcileStatement(altered, blocks)).toEqual({
+      expect(reconcileStatement(altered, blocks)).toMatchObject({
         status: 'mismatch',
         mismatches: [
           {

@@ -99,7 +99,6 @@ export const STATEMENT_ROWS_PER_PAGE = 20;
 export const IMPORT_STEPS = [
   { value: 'choose', label: 'Choose' },
   { value: 'review', label: 'Review' },
-  { value: 'check', label: 'Check' },
   { value: 'save', label: 'Save' },
   { value: 'done', label: 'Done' },
 ] as const;
@@ -144,3 +143,47 @@ export const STATEMENT_ZOOM_LEVELS = [
 ] as const;
 export const IMPORT_ABOUT_TEXT =
   'Self expenses in SGD only. Selected purchases are saved in automatic groups. Each expense saves its Item / Brand and an optional description you write; the statement text is not stored. Duplicate warnings do not guarantee prevention across imports.';
+export const STATEMENT_DUPLICATE_ISSUE =
+  'Possible duplicate: compare the source rows.';
+/** A line that fails a parser check shows that issue's own text instead. */
+export const NEEDS_YOU_REASON_LABELS = {
+  'not-purchase': 'Not sure this is a purchase',
+  scanned: 'Scanned line, please compare',
+  duplicate: 'Possible duplicate',
+  'rule-conflict': 'Two rules disagree',
+  'new-merchant': 'New merchant',
+  'mixed-history': 'Mixed past categories',
+} as const;
+
+const lines = (count: number) => `${count} line${count === 1 ? '' : 's'}`;
+
+export const IMPORT_REVIEW_COPY = {
+  needsYou: 'Needs you',
+  ready: 'Ready',
+  notTicked: (count: number | string) => `${count} not ticked`,
+  nothingNeedsALook: 'Nothing needs a look',
+  chooseCategory: 'Choose category',
+  checking: 'Checking against your saved expenses…',
+  checkingStatus: 'Save is ready once the check finishes.',
+  checkFailed:
+    'Lines could not be checked against your past expenses, so every line is shown.',
+  totalMatches: "Matches the bank's total",
+  totalDiffers: (amount: string) =>
+    `Differs from the bank's total by SGD ${amount}`,
+  totalMissing: 'This statement has no total to check',
+  textMismatch:
+    'No line is ticked for you. Compare the lines with the statement.',
+  scannedMismatch: 'Select all is off; compare each row with the statement.',
+  notImported: (count: number) =>
+    `${lines(count)} still need${count === 1 ? 's' : ''} you and will not be imported`,
+  wereNotImported: (count: number) =>
+    `${lines(count)} still need${count === 1 ? 's' : ''} you and ${count === 1 ? 'was' : 'were'} not imported.`,
+  leftOut: (count: number) =>
+    `${lines(count)} ready to save did not fit in this batch. Save these first, then tick the rest.`,
+  decideFirst: 'Choose a category above, or open a line to tick it.',
+  groupDecided: (category: string, count: number) =>
+    `${category} set for ${lines(count)}, now ready.`,
+  counts: (needs: number, ready: number) =>
+    `${lines(needs)} need you, ${lines(ready)} ready.`,
+  lineCount: lines,
+} as const;

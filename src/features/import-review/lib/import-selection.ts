@@ -2,6 +2,7 @@ import {
   importedExpenseSchema,
   type ImportedExpenseInput,
 } from '@/features/expenses';
+import { STATEMENT_DUPLICATE_ISSUE } from '../constants';
 import type {
   StatementBank,
   StatementCandidate,
@@ -9,7 +10,6 @@ import type {
 } from '../types';
 import { getStatementReview } from './statement-parser';
 
-const DUPLICATE_ISSUE = 'Possible duplicate: compare the source rows.';
 const CREDIT_NOTE = 'Source: credit';
 
 function importNote(row: StatementCandidate): string | undefined {
@@ -25,7 +25,10 @@ export function createImportInput(
   id: string
 ): ImportedExpenseInput | null {
   const review = getStatementReview(
-    { ...row, issues: row.issues.filter((issue) => issue !== DUPLICATE_ISSUE) },
+    {
+      ...row,
+      issues: row.issues.filter((issue) => issue !== STATEMENT_DUPLICATE_ISSUE),
+    },
     period
   );
   if (review.status !== 'candidate') return null;

@@ -179,10 +179,10 @@ it('shows no match for a row the user took back', async () => {
   expect(result.current.duplicateCount).toBe(0);
 });
 
-it('reads saved expenses padded by the capture window', async () => {
+it('reads a year of history through the capture window', async () => {
   const { result } = fixture();
   await act(() => result.current.compare());
-  expect(api.read).toHaveBeenLastCalledWith('2026-11-24', '2027-01-07');
+  expect(api.read).toHaveBeenLastCalledWith('2025-12-31', '2027-01-07');
 });
 
 it('keeps a classification mismatch selected instead of skipping it', async () => {

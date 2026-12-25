@@ -53,6 +53,8 @@ interface StatementRowCardProps {
   controlId: string;
   bank: StatementBank;
   hasRuleDraft: boolean;
+  /** Why the line needs the owner, where the card does not already say so. */
+  reason?: string;
   save: ReturnType<typeof useStatementSave>;
   merchant: ReturnType<typeof useMerchantRulebook>;
   onFocus: (row: ReviewedRow) => void;
@@ -92,6 +94,7 @@ export function StatementRowCard({
   controlId,
   bank,
   hasRuleDraft,
+  reason,
   save,
   merchant,
   onFocus,
@@ -164,6 +167,9 @@ export function StatementRowCard({
       <legend className="sr-only">
         Row {number}: {STATEMENT_REVIEW_STATUS_LABELS[row.review.status]}
       </legend>
+      {!hidden && reason && (
+        <p className="text-warning-strong text-sm font-medium">{reason}</p>
+      )}
       {!hidden && match && (
         <div className="border-warning bg-warning-subtle space-y-2 rounded-md border p-3 text-sm">
           <p className="text-warning-strong font-medium">
@@ -285,7 +291,11 @@ export function StatementRowCard({
             size="sm"
             variant="outline"
             disabled={save.busy || save.locked(row.id)}
-            onClick={() => save.confirmRow(row)}
+            onClick={() => {
+              save.confirmRow(row);
+              // This button goes away, and focus must stay with its card.
+              document.getElementById(`${controlId}-${row.id}-card`)?.focus();
+            }}
           >
             Confirm row matches statement
           </Button>

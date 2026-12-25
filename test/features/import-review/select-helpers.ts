@@ -4,7 +4,7 @@ import {
   STATEMENT_CLASSIFICATIONS,
 } from '@/features/import-review/constants';
 import { MERCHANT_MATCH_MODE_LABELS } from '@/features/merchant-rules/constants';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 
@@ -73,4 +73,17 @@ export async function selectValue(trigger: HTMLElement, value: string) {
 
 export function expectSelected(trigger: HTMLElement, label: string) {
   expect(trigger.textContent?.trim()).toBe(label);
+}
+
+/** The review opens on the lines that need the owner; this waits out the
+ * automatic check and switches to the view that shows every line's card. */
+export async function showEveryLine() {
+  await screen.findByLabelText('Show transactions', {}, { timeout: 5000 });
+  await waitFor(() => {
+    expect(
+      screen.queryByText(/Checking against your saved expenses/)
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Show transactions')).toBeEnabled();
+  });
+  await selectValue(screen.getByLabelText('Show transactions'), 'expenses');
 }

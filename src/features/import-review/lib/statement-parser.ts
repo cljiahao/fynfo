@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   STATEMENT_BANKS,
+  STATEMENT_DUPLICATE_ISSUE,
   STATEMENT_LIMITS,
   STATEMENT_MONTHS,
 } from '../constants';
@@ -504,10 +505,8 @@ export function parseStatementLines(
     const duplicate = seen.get(key);
     if (duplicate) {
       for (const entry of [duplicate, row]) {
-        if (
-          !entry.issues.includes('Possible duplicate: compare the source rows.')
-        )
-          entry.issues.push('Possible duplicate: compare the source rows.');
+        if (!entry.issues.includes(STATEMENT_DUPLICATE_ISSUE))
+          entry.issues.push(STATEMENT_DUPLICATE_ISSUE);
         entry.status = getStatementReview(entry, period).status;
       }
     } else seen.set(key, row);

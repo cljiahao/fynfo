@@ -22,12 +22,16 @@ import {
 } from '../lib/import-selection';
 import { withImportDeadline } from '../lib/request-deadline';
 import {
-  CAPTURE_FLAG_WINDOW_DAYS,
   unmatchedCaptures as findUnmatchedCaptures,
   matchSavedExpenses,
-  shiftDate,
   type AutoMatch,
 } from '../lib/saved-matches';
+import {
+  duplicateWindow,
+  historyRange,
+  withinRange,
+  type ReadRange,
+} from '../lib/saved-read';
 import { isLowConfidenceRow } from '../lib/statement-guards';
 import type {
   DuplicateMatch,
@@ -55,30 +59,22 @@ function notSavedMessage(
 }
 type SavedMatch = Extract<DuplicateMatch, { kind: 'saved' }>;
 export type ImportActivity = 'check' | 'save' | 'verify';
+export type ImportCheckState = 'idle' | 'running' | 'done' | 'failed';
+type SavedRead = { expenses: ExpenseData[]; range: ReadRange };
+type Target = { key: string; input: ImportedExpenseInput };
 type SaveRun = { keys: string[]; group: number; groups: number };
 
-// Description and splits are not compared for duplicates, so editing them
-// needs no recheck.
+// No matcher reads the category, note or splits, so editing them needs no
+// recheck.
 const signatureOf = ({
+  type: _type,
   note: _note,
   splits: _splits,
   ...input
 }: ImportedExpenseInput) => JSON.stringify(input);
 
-/** Reads saved expenses across the statement rows and period, plus the match window. */
-function readSavedAround(
-  inputs: ImportedExpenseInput[],
-  period: StatementPeriod
-) {
-  const dates = [...inputs.map((input) => input.date), period.from, period.to]
-    .filter(Boolean)
-    .sort();
-  return withImportDeadline(
-    getExpensesInRange(
-      shiftDate(dates[0], -CAPTURE_FLAG_WINDOW_DAYS),
-      shiftDate(dates[dates.length - 1], CAPTURE_FLAG_WINDOW_DAYS)
-    )
-  );
+function readRange({ from, to }: ReadRange) {
+  return withImportDeadline(getExpensesInRange(from, to));
 }
 
 export function useStatementSave(
@@ -118,7 +114,24 @@ export function useStatementSave(
   const [run, setRun] = useState<SaveRun | null>(null);
   const [complete, setComplete] = useState(false);
   const [message, setMessage] = useState('');
+  const [checkState, setCheckState] = useState<ImportCheckState>('idle');
+  const [savedRead, setSavedRead] = useState<SavedRead | null>(null);
+  // Rows the owner has ticked, unticked, skipped, kept, undone or removed.
+  // Nothing ticks or unticks them for him afterwards.
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  // Rows Save stopped on. They stay ticked until the owner decides on them.
+  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
+  const [blockedRowIds, setBlockedRowIds] = useState<string[]>([]);
+  const autoTicked = useRef(new Set<string>());
+  // Rows that have been through a check, kept when hiding clears the checks.
+  const checkedOnce = useRef(new Set<string>());
 
+  function touch(...keys: string[]) {
+    setTouched((current) => new Set([...current, ...keys]));
+    setHeld(
+      (current) => new Set([...current].filter((key) => !keys.includes(key)))
+    );
+  }
   function updateAttempts(next: Record<string, Attempt>) {
     attemptsRef.current = next;
     setAttempts(next);
@@ -172,6 +185,7 @@ export function useStatementSave(
     setActivity(null);
     setRun(null);
     setChecks({});
+    setCheckState('idle');
     const next = { ...attemptsRef.current };
     for (const key of Object.keys(next)) {
       if (next[key].status === 'pending')
@@ -211,7 +225,6 @@ export function useStatementSave(
     })
   );
   function matchFor(key: string): DuplicateMatch | null {
-    if (!selection.includes(key) && resolutions[key] !== 'skip') return null;
     if (!isChecked(key, inputById.get(key) ?? null)) return null;
     const partner = partners.get(key);
     return (
@@ -261,6 +274,7 @@ export function useStatementSave(
       return;
     }
     if (selection.includes(row.id)) {
+      touch(row.id);
       setSelection(selection.filter((key) => key !== row.id));
       return;
     }
@@ -268,6 +282,7 @@ export function useStatementSave(
     // Selecting a row the user has seen auto-matched is a decision to import it.
     if (autoMatches[row.id])
       setUndone((current) => new Set(current).add(row.id));
+    touch(row.id);
     setSelection([...selection, row.id]);
     if (resolutions[row.id] === 'skip') {
       const next = { ...resolutions };
@@ -285,13 +300,16 @@ export function useStatementSave(
         !needsConfirmation(row) &&
         inputFor(row) !== null
     );
-    setSelection(eligible.slice(0, IMPORT_SAVE_LIMIT).map((row) => row.id));
+    const next = eligible.slice(0, IMPORT_SAVE_LIMIT).map((row) => row.id);
+    touch(...selection, ...next);
+    setSelection(next);
   }
   function remove(row: StatementCandidate) {
     if (!privacy.canReveal() || running.current || attemptsRef.current[row.id])
       return false;
     // Updaters, not captured values: two removes before a commit must both land.
     setRemoved((current) => new Set(current).add(row.id));
+    touch(row.id);
     setSelection((current) => current.filter((key) => key !== row.id));
     // A restored row must start clean, not with stale decisions.
     const drop = <T>(record: Record<string, T>) => {
@@ -319,6 +337,7 @@ export function useStatementSave(
   }
   function clearSelection() {
     if (!privacy.canReveal() || running.current) return;
+    touch(...selection);
     setSelection([]);
   }
   function undoAutoMatch(key: string) {
@@ -335,6 +354,7 @@ export function useStatementSave(
       );
       return;
     }
+    touch(key);
     setUndone((current) => new Set(current).add(key));
     setResolutions((current) => ({ ...current, [key]: 'keep' }));
     setSelection((current) =>
@@ -344,6 +364,7 @@ export function useStatementSave(
   function resolve(key: string, choice: DuplicateResolution) {
     if (!privacy.canReveal() || running.current || attemptsRef.current[key])
       return;
+    touch(key);
     setResolutions({ ...resolutions, [key]: choice });
     if (choice === 'skip')
       setSelection(selection.filter((selected) => selected !== key));
@@ -400,92 +421,232 @@ export function useStatementSave(
       });
     }
   }
-  async function compare() {
-    if (!ready || !pending.length || running.current || !privacy.canReveal())
-      return;
-    const targets = pending.map(({ row, input }) => ({
-      key: row.id,
-      input: input as ImportedExpenseInput,
-    }));
+  function liveTargets(): Target[] {
+    return liveRows.flatMap((row) => {
+      const input = inputById.get(row.id);
+      return input && !attemptsRef.current[row.id]
+        ? [{ key: row.id, input }]
+        : [];
+    });
+  }
+  function currentWindow() {
+    return duplicateWindow(
+      liveRows.flatMap((row) => inputById.get(row.id)?.date ?? []),
+      period
+    );
+  }
+  /** Records what the saved expenses say about `targets`. A check may skip a
+   * row unless the owner has already decided on it; a check made by Save
+   * changes no tick and returns the rows with a match he has not seen. */
+  function applyCheck(
+    targets: Target[],
+    saved: ExpenseData[],
+    source: 'check' | 'save'
+  ) {
+    const found = matchSavedExpenses(
+      liveRows.flatMap((row) => {
+        const input = inputById.get(row.id);
+        return input
+          ? [
+              {
+                key: row.id,
+                row,
+                input,
+                claimOnly: !!attemptsRef.current[row.id],
+              },
+            ]
+          : [];
+      }),
+      withinRange(saved, currentWindow())
+    );
+    const nextChecks = { ...checks };
+    const nextMatches = { ...savedMatches };
+    const nextAuto = { ...autoMatches };
+    const nextResolutions = { ...resolutions };
+    const dropped = new Set<string>();
+    const blocked: string[] = [];
+    let skipped = 0;
+    let flagged = 0;
+    for (const { key, input } of targets) {
+      const seen = (savedMatches[key] ?? autoMatches[key])?.expenseId;
+      const decided =
+        source === 'save' ||
+        (touched.has(key) &&
+          (checkedOnce.current.has(key) ||
+            resolutions[key] === 'keep' ||
+            resolutions[key] === 'skip'));
+      checkedOnce.current.add(key);
+      nextChecks[key] = signatureOf(input);
+      if (!decided || resolutions[key] === 'amend') delete nextResolutions[key];
+      delete nextAuto[key];
+      delete nextMatches[key];
+      const result = undone.has(key) ? undefined : found.get(key);
+      const partner = partners.get(key);
+      if (source === 'save') {
+        const isNew = !!result && result.match.expenseId !== seen;
+        if (isNew || partner) blocked.push(key);
+        if (partner) blocked.push(partner);
+      }
+      if (result?.outcome === 'auto' && !decided) {
+        nextAuto[key] = result.match;
+        nextResolutions[key] = 'skip';
+        dropped.add(key);
+        skipped++;
+        continue;
+      }
+      if (result?.outcome === 'auto') {
+        const { captured: _captured, ...match } = result.match;
+        nextMatches[key] = {
+          ...match,
+          kind: 'saved',
+          flag: 'check',
+          defaultSkip: false,
+        };
+      } else if (result) {
+        nextMatches[key] = result.match;
+        if (result.match.defaultSkip && !decided) {
+          nextResolutions[key] = 'skip';
+          dropped.add(key);
+        }
+      }
+      if (result || partner) flagged++;
+    }
+    setChecks(nextChecks);
+    setSavedMatches(nextMatches);
+    setAutoMatches(nextAuto);
+    setResolutions(nextResolutions);
+    // The check's own untick is not the owner's, so the row can be ticked again.
+    for (const key of dropped) autoTicked.current.delete(key);
+    if (dropped.size)
+      setSelection((current) => current.filter((key) => !dropped.has(key)));
+    return { blocked: [...new Set(blocked)], skipped, flagged };
+  }
+  /** One read of saved expenses, then `applyCheck`. Returns null when the
+   * result must be discarded or the read failed. */
+  async function runCheck(targets: Target[], source: 'check' | 'save') {
     setChecking(targets.length);
     const { op, epoch } = begin('check');
     try {
-      const saved = await readSavedAround(
-        liveRows.flatMap((row) => {
-          const input = inputById.get(row.id);
-          return input ? [input] : [];
-        }),
-        period
-      );
-      if (!valid(op, epoch)) return;
-      const found = matchSavedExpenses(
-        liveRows.flatMap((row) => {
-          const input = inputById.get(row.id);
-          return input
-            ? [
-                {
-                  key: row.id,
-                  row,
-                  input,
-                  claimOnly: !!attemptsRef.current[row.id],
-                },
-              ]
-            : [];
-        }),
-        saved
-      );
-      const nextChecks = { ...checks };
-      const nextMatches = { ...savedMatches };
-      const nextAuto = { ...autoMatches };
-      const nextResolutions = { ...resolutions };
-      const dropped = new Set<string>();
-      let skippedCount = 0;
-      let count = 0;
-      for (const { key, input } of targets) {
-        nextChecks[key] = signatureOf(input);
-        delete nextResolutions[key];
-        delete nextAuto[key];
-        delete nextMatches[key];
-        const result = undone.has(key) ? undefined : found.get(key);
-        if (result?.outcome === 'auto') {
-          nextAuto[key] = result.match;
-          nextResolutions[key] = 'skip';
-          dropped.add(key);
-          skippedCount++;
-          continue;
-        }
-        if (result) {
-          nextMatches[key] = result.match;
-          if (result.match.defaultSkip) {
-            nextResolutions[key] = 'skip';
-            dropped.add(key);
-          }
-        }
-        if (result || partners.has(key)) count++;
-      }
-      setChecks(nextChecks);
-      setSavedMatches(nextMatches);
-      setAutoMatches(nextAuto);
-      setResolutions(nextResolutions);
-      setSavedLog(saved);
-      if (dropped.size)
-        setSelection((current) => current.filter((key) => !dropped.has(key)));
-      // The action bar reports flagged rows live; a stored count goes stale.
-      setMessage(
-        skippedCount
-          ? `${skippedCount} row${skippedCount === 1 ? '' : 's'} already saved and skipped. Undo any you want imported.`
-          : count
-            ? ''
-            : 'No possible matches found in this read. Concurrent or overlapping imports can still duplicate purchases.'
-      );
+      const range = historyRange(currentWindow(), period.to);
+      const expenses = await readRange(range);
+      if (!valid(op, epoch)) return null;
+      const outcome = applyCheck(targets, expenses, source);
+      setSavedRead({ expenses, range });
+      setSavedLog(expenses);
+      // A read that Save made stands in for an automatic one that failed.
+      if (source === 'save')
+        setCheckState((current) => (current === 'failed' ? 'done' : current));
+      return { ...outcome, op, epoch };
     } catch {
-      if (valid(op, epoch))
+      if (valid(op, epoch)) {
+        if (source === 'check') setCheckState('failed');
         setMessage(
           'Expenses could not be checked. Try the duplicate check again before saving.'
         );
+      }
+      return null;
     } finally {
+      // A discarded read must not leave the check looking as if it still runs.
+      if (source === 'check' && operation.current === op && !valid(op, epoch))
+        setCheckState('idle');
       finish(op);
     }
+  }
+  /** Checks every row that could still be saved, ticked or not. */
+  async function compare() {
+    const targets = liveTargets();
+    if (!targets.length || running.current || !privacy.canReveal()) return;
+    setCheckState('running');
+    const outcome = await runCheck(targets, 'check');
+    if (!outcome) return;
+    setCheckState('done');
+    // The action bar reports flagged rows live; a stored count goes stale.
+    setMessage(
+      outcome.skipped
+        ? `${outcome.skipped} row${outcome.skipped === 1 ? '' : 's'} already saved and skipped. Undo any you want imported.`
+        : outcome.flagged
+          ? ''
+          : 'No possible matches found in this read. Concurrent or overlapping imports can still duplicate purchases.'
+    );
+  }
+  /** Rows the owner changed but has not ticked are matched again against the
+   * expenses already read, so they can become ready without another read. */
+  function rematchChanged() {
+    if (running.current || !privacy.canReveal() || checkState !== 'done')
+      return;
+    if (!savedRead) return;
+    const window = currentWindow();
+    if (window.from < savedRead.range.from || window.to > savedRead.range.to)
+      return;
+    const targets = liveTargets().filter(
+      ({ key, input }) => !selection.includes(key) && !isChecked(key, input)
+    );
+    if (targets.length) applyCheck(targets, savedRead.expenses, 'check');
+  }
+  /** Ticks each ready row once, and takes back its own tick from a row that
+   * stops being ready. */
+  function syncAutoTicks(isReady: (key: string) => boolean, tick: boolean) {
+    if (running.current || !privacy.canReveal() || checkState !== 'done')
+      return;
+    const owned = (key: string) =>
+      touched.has(key) || !!attemptsRef.current[key];
+    const drop = new Set(
+      selection.filter(
+        (key) =>
+          autoTicked.current.has(key) &&
+          !owned(key) &&
+          !held.has(key) &&
+          !isReady(key)
+      )
+    );
+    const add = !tick
+      ? []
+      : liveRows
+          .filter(
+            (row) =>
+              !autoTicked.current.has(row.id) &&
+              !owned(row.id) &&
+              !selection.includes(row.id) &&
+              resolutions[row.id] !== 'skip' &&
+              isReady(row.id) &&
+              isChecked(row.id, inputById.get(row.id) ?? null)
+          )
+          .slice(
+            0,
+            Math.max(0, IMPORT_SAVE_LIMIT - selection.length + drop.size)
+          )
+          .map((row) => row.id);
+    if (!add.length && !drop.size) return;
+    for (const key of drop) autoTicked.current.delete(key);
+    for (const key of add) autoTicked.current.add(key);
+    setSelection((current) => [
+      ...current.filter((key) => !drop.has(key)),
+      ...add.filter((key) => !current.includes(key)),
+    ]);
+  }
+  /** A category chosen for a whole group is the owner's decision, so it ticks
+   * the rows itself; a total that differs or a failed read cannot stop it. Rows
+   * over the batch limit stay untouched for the automatic tick to pick up. */
+  function acceptGroup(keys: string[]) {
+    if (running.current || !privacy.canReveal()) return;
+    for (const key of keys) autoTicked.current.delete(key);
+    const add = liveRows
+      .filter(
+        (row) =>
+          keys.includes(row.id) &&
+          !selection.includes(row.id) &&
+          !attemptsRef.current[row.id] &&
+          resolutions[row.id] !== 'skip' &&
+          !needsConfirmation(row) &&
+          inputById.get(row.id)
+      )
+      .slice(0, Math.max(0, IMPORT_SAVE_LIMIT - selection.length))
+      .map((row) => row.id);
+    touch(...add, ...keys.filter((key) => selection.includes(key)));
+    setSelection((current) => [
+      ...current,
+      ...add.filter((key) => !current.includes(key)),
+    ]);
   }
   function cancelCheck() {
     if (activity !== 'check') return;
@@ -493,6 +654,8 @@ export function useStatementSave(
     running.current = false;
     setBusy(false);
     setActivity(null);
+    // A cancelled automatic check must not start itself again.
+    if (checkState === 'running') setCheckState('failed');
   }
 
   async function dispatch(batch: Array<[string, Attempt]>) {
@@ -582,7 +745,8 @@ export function useStatementSave(
 
   async function save() {
     if (
-      !reviewed ||
+      !ready ||
+      awaitingAmend > 0 ||
       running.current ||
       !privacy.canReveal() ||
       Object.values(attemptsRef.current).some((attempt) =>
@@ -590,6 +754,22 @@ export function useStatementSave(
       )
     )
       return;
+    setBlockedRowIds([]);
+    const stale = entries.flatMap(({ row, input }) =>
+      input && !isChecked(row.id, input) ? [{ key: row.id, input }] : []
+    );
+    if (stale.length) {
+      const outcome = await runCheck(stale, 'save');
+      if (!outcome || !valid(outcome.op, outcome.epoch)) return;
+      if (outcome.blocked.length) {
+        setHeld((current) => new Set([...current, ...outcome.blocked]));
+        setBlockedRowIds(outcome.blocked);
+        setMessage(
+          'Nothing was saved. A changed row may already exist; compare it, then save again.'
+        );
+        return;
+      }
+    }
     const next = { ...attemptsRef.current };
     const batch: Array<[string, Attempt]> = [];
     for (const { row, input } of entries) {
@@ -610,7 +790,12 @@ export function useStatementSave(
     if (!unconfirmed.length) return;
     const { op, epoch } = begin('verify');
     try {
-      const saved = await readSavedAround(unconfirmed, period);
+      const saved = await readRange(
+        duplicateWindow(
+          unconfirmed.map((input) => input.date),
+          period
+        )
+      );
       if (!valid(op, epoch)) return;
       const next = { ...attemptsRef.current };
       for (const key of Object.keys(next)) {
@@ -680,6 +865,13 @@ export function useStatementSave(
     setActivity(null);
     setRun(null);
     setComplete(false);
+    setCheckState('idle');
+    setSavedRead(null);
+    setTouched(new Set());
+    setHeld(new Set());
+    setBlockedRowIds([]);
+    autoTicked.current.clear();
+    checkedOnce.current.clear();
   }
   const unresolved = Object.values(attempts).some((attempt) =>
     ['unconfirmed', 'conflict', 'pending'].includes(attempt.status)
@@ -700,6 +892,14 @@ export function useStatementSave(
     busy,
     activity,
     message,
+    checkState,
+    savedRead: savedRead?.expenses ?? null,
+    blockedRowIds,
+    isTouched: (key: string) => touched.has(key),
+    isHeld: (key: string) => held.has(key),
+    rematchChanged,
+    syncAutoTicks,
+    acceptGroup,
     ready,
     reviewed,
     complete,

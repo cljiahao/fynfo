@@ -1,4 +1,4 @@
-import type { ExpenseSplitData } from '@/features/expenses';
+import type { ExpenseSplitData, ExpenseType } from '@/features/expenses';
 
 export type StatementBank =
   | 'uob'
@@ -95,3 +95,34 @@ export type DuplicateMatch =
     }
   | { kind: 'statement'; rowId: string };
 export type DuplicateResolution = 'keep' | 'skip' | 'amend';
+export type CategoryHistoryResult =
+  | { status: 'known'; category: ExpenseType }
+  /** `category` is the most frequent one, offered but not applied. */
+  | { status: 'mixed'; category: ExpenseType }
+  | { status: 'none' };
+export type NeedsYouReason =
+  | 'not-purchase'
+  | 'invalid'
+  | 'scanned'
+  | 'duplicate'
+  | 'rule-conflict'
+  | 'new-merchant'
+  | 'mixed-history';
+export type RowReadiness =
+  | { status: 'ready'; category: ExpenseType }
+  | {
+      status: 'needs-you';
+      reason: NeedsYouReason;
+      message: string;
+      /** The category is the only open question, so the line can be grouped. */
+      categoryOnly: boolean;
+      suggestedCategory: ExpenseType | null;
+    };
+export interface MerchantGroup {
+  key: string;
+  merchant: string;
+  rowIds: string[];
+  count: number;
+  totalCents: number;
+  suggestedCategory: ExpenseType | null;
+}
