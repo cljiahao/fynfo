@@ -296,33 +296,48 @@ it('never shows the empty breakdown while figures are loading', async () => {
 });
 
 it.each([
-  ['?view=plan', api.getSnapshots, 'Net (after CPF)'],
-  ['?view=investing', api.getSnapshots, /How your monthly/],
-  ['?view=investing', api.getSalaryRecords, /How your monthly/],
-  ['?view=freedom', api.getPlannerSettings, /Assumes 4% real return/],
-])(
-  'offers a retry on %s when a read fails',
-  async (query, read, loadedText) => {
-    read.mockRejectedValueOnce(new Error('private database detail'));
+  ['?view=plan', 'getSnapshots', 'Net (after CPF)'],
+  ['?view=plan', 'getSalaryRecords', 'Net (after CPF)'],
+  ['?view=plan', 'getPlannerSettings', 'Net (after CPF)'],
+  ['?view=plan', 'getExpenses', 'Net (after CPF)'],
+  ['?view=investing', 'getSnapshots', /How your monthly/],
+  ['?view=investing', 'getSalaryRecords', /How your monthly/],
+  ['?view=freedom', 'getPlannerSettings', /Assumes 4% real return/],
+] as const)(
+  'offers a retry on %s when %s fails',
+  async (query, name, loadedText) => {
+    const working = api[name].getMockImplementation()!;
+    // Every attempt: some reads retry once on their own.
+    api[name].mockRejectedValue(new Error('private database detail'));
     renderHome(query);
     const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(screen.queryByText('Nothing to invest this month')).toBeNull();
     expect(screen.queryByText('private database detail')).toBeNull();
+    api[name].mockImplementation(working);
     fireEvent.click(retry);
     expect(await screen.findByText(loadedText)).toBeVisible();
   }
 );
 
 it('keeps the tab cards when a background refetch fails', async () => {
-  const client = renderHome('?view=investing');
+  const client = renderHome('?view=plan');
+  await screen.findByText('Net (after CPF)');
+  open('Investing');
   await screen.findByText(/How your monthly/);
   open('Freedom');
   await screen.findByText(/Assumes 4% real return/);
   for (const read of FIVE_READS) read.mockRejectedValue(new Error('offline'));
   await act(() => client.invalidateQueries());
+  // The query cache reports to its observers on a later tick.
+  await waitFor(() =>
+    expect(client.getQueryState(['expenses'])?.status).toBe('error')
+  );
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(screen.getByText(/Assumes 4% real return/)).toBeVisible();
   open('Investing');
   expect(screen.getByText(/How your monthly/)).toBeVisible();
+  open('Monthly plan');
+  expect(screen.getByText('Net (after CPF)')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
 

@@ -3,7 +3,9 @@ import { InvestingTab } from '@/app/dashboard/(overview)/investing-tab';
 import { MonthlyPlanTab } from '@/app/dashboard/(overview)/monthly-plan-tab';
 import type { SnapshotData } from '@/features/assets';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import '@testing-library/jest-dom/vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -195,19 +197,17 @@ it('connects calculated market budgets to real ticker allocation edits without p
   );
 });
 
-it('keeps allocation edits on screen while an expense read fails and is retried', async () => {
+it('keeps the planner and allocation edits on screen when an expense refetch fails', async () => {
   const client = await renderPlanWithHoldings();
   fireEvent.change(getAllocationInput('DBS', 'SG Stocks'), {
     target: { value: '100' },
   });
   api.getExpenses.mockRejectedValue(new Error('offline'));
-  await client.invalidateQueries({ queryKey: ['expenses'] });
-  const retryButton = await screen.findByRole('button', { name: 'Retry' });
-  expect(getAllocationInput('DBS', 'SG Stocks').value).toBe('100');
-  api.getExpenses.mockResolvedValue([]);
-  fireEvent.click(retryButton);
+  await act(() => client.invalidateQueries({ queryKey: ['expenses'] }));
   await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(client.getQueryState(['expenses'])?.status).toBe('error')
   );
+  expect(screen.getByText('Net (after CPF)')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(getAllocationInput('DBS', 'SG Stocks').value).toBe('100');
 });

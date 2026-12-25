@@ -98,8 +98,18 @@ export function SalaryPlanner(props: SalaryPlannerProps) {
   } = useExpenses();
 
   const isLoading = salaryLoading || settingsLoading || expensesLoading;
-  const isError = salaryError || settingsError || expensesError;
-  const statusContent = isLoading ? (
+  // Only a read with nothing to show is a failure: a failed refetch over cached
+  // data must not hide the planner. A read can also be missing without loading
+  // or failing (paused offline), and must not be planned on as empty.
+  const isError =
+    (salaryError && salaryRecords === undefined) ||
+    (settingsError && savedSettings === undefined) ||
+    (expensesError && expenses === undefined);
+  const isMissing =
+    salaryRecords === undefined ||
+    savedSettings === undefined ||
+    expenses === undefined;
+  const statusContent = !isMissing ? null : isLoading || !isError ? (
     <Card>
       <CardContent className="space-y-4 py-6">
         <Skeleton className="h-6 w-40" />
@@ -149,9 +159,7 @@ export function SalaryPlanner(props: SalaryPlannerProps) {
   return (
     <>
       {statusContent}
-      <QueryContent
-        ready={!isLoading && !isError && props.isSnapshotReady !== false}
-      >
+      <QueryContent ready={!isMissing && props.isSnapshotReady !== false}>
         <SalaryPlannerInner
           {...props}
           salary={latestSalary?.recurring ?? 0}

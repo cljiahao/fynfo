@@ -42,7 +42,7 @@ function renderSnapshot(editId?: string) {
 }
 vi.mock('@/features/salary/hooks/use-salary', () => ({
   useSalaryRecords: () => ({
-    data: state.empty,
+    data: state.salaryError ? undefined : state.empty,
     isLoading: false,
     isError: state.salaryError,
     refetch: state.refetch,
@@ -50,7 +50,7 @@ vi.mock('@/features/salary/hooks/use-salary', () => ({
 }));
 vi.mock('@/features/expenses', () => ({
   useExpenses: () => ({
-    data: state.empty,
+    data: state.expensesError ? undefined : state.empty,
     isLoading: false,
     isError: state.expensesError,
     refetch: state.refetch,
@@ -58,7 +58,8 @@ vi.mock('@/features/expenses', () => ({
 }));
 vi.mock('@/features/assets/hooks/use-planner-settings', () => ({
   usePlannerSettings: () => ({
-    data: undefined,
+    // Null is a successful read with no saved row.
+    data: state.settingsError ? undefined : null,
     isLoading: false,
     isError: state.settingsError,
     refetch: state.refetch,
