@@ -243,7 +243,7 @@ export function SplitDialog({
                   <TableHeader>
                     <TableRow>
                       <TableHead>Person</TableHead>
-                      <TableHead className="w-[120px] text-right">
+                      <TableHead className="w-24 text-right sm:w-[120px]">
                         Owes
                       </TableHead>
                       <TableHead className="w-[60px] text-center">
