@@ -1,6 +1,7 @@
 'use client';
 
 import { useAmountVisibility } from '@/features/privacy';
+import { localToday } from '@/lib/dates';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -291,7 +292,7 @@ export function EditableRow({
                   className="w-full"
                   disabled={hidden || saving}
                   onClick={() => {
-                    update({ date: format(new Date(), 'yyyy-MM-dd') });
+                    update({ date: localToday() });
                     setDateOpen(false);
                   }}
                 >

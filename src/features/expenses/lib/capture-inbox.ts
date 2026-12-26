@@ -1,5 +1,6 @@
+import { normalizeMerchant } from '@/lib/merchant-name';
+import { toCents } from '@/lib/money';
 import type { ExpenseData, ExpenseType } from '../types';
-import { normalizeMerchant } from './merchant-category';
 
 export type CaptureHeldReason =
   | 'needs-amount'
@@ -46,7 +47,7 @@ export function isPossibleDuplicate(
   return history.some((expense) => {
     if (expense.id === tap.id) return true;
     if ((expense.kind ?? 'expense') === 'refund') return false;
-    if (Math.round(expense.amount * 100) !== tap.amountCents) return false;
+    if (toCents(expense.amount) !== tap.amountCents) return false;
     if (expense.capture) {
       return (
         normalizeMerchant(expense.item) === merchant &&

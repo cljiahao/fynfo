@@ -8,6 +8,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { useAmountVisibility } from '@/features/privacy';
+import { localToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns/format';
 import { CalendarIcon } from 'lucide-react';
@@ -85,7 +86,7 @@ export function QuickAddDateField({
               variant="ghost"
               size="sm"
               className="w-full"
-              onClick={() => onPick(format(new Date(), 'yyyy-MM-dd'))}
+              onClick={() => onPick(localToday())}
             >
               Today
             </Button>

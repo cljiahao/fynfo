@@ -1,10 +1,11 @@
+import { toCents } from '@/lib/money';
 import type { ExpenseSplitData } from '../types';
 
 function validCents(amount: number) {
   return (
     Number.isFinite(amount) &&
     amount >= 0 &&
-    Number.isSafeInteger(Math.round(amount * 100))
+    Number.isSafeInteger(toCents(amount))
   );
 }
 
@@ -19,13 +20,10 @@ export function getSplitAllocationError(
     return 'Enter valid, nonnegative shares.';
   }
   const allocated = splits.reduce(
-    (sum, split) => sum + Math.round(split.amount * 100),
+    (sum, split) => sum + toCents(split.amount),
     0
   );
-  if (
-    !Number.isSafeInteger(allocated) ||
-    allocated > Math.round(totalAmount * 100)
-  ) {
+  if (!Number.isSafeInteger(allocated) || allocated > toCents(totalAmount)) {
     return 'Shares exceed the expense total. Reduce a share or update the bill.';
   }
   return null;
@@ -37,7 +35,7 @@ export function allocateEvenSplits(
   paidFor: boolean
 ): ExpenseSplitData[] {
   const count = paidFor ? splits.length : splits.length + 1;
-  const cents = validCents(totalAmount) ? Math.round(totalAmount * 100) : 0;
+  const cents = validCents(totalAmount) ? toCents(totalAmount) : 0;
   if (count === 0) return [];
   const base = Math.floor(cents / count);
   const remainder = cents % count;

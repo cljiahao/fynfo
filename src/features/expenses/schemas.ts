@@ -1,3 +1,4 @@
+import { ISO_DATE } from '@/lib/dates';
 import { RECORD_ID } from '@/lib/zod-utils';
 import { z } from 'zod';
 import { EXPENSE_KINDS, EXPENSE_TYPES } from './constants';
@@ -5,8 +6,6 @@ import { expenseCaptureMarkerSchema } from './lib/capture';
 import { getSplitAllocationError } from './lib/split-amounts';
 
 const CALENDAR_DATE = z.iso.date();
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T.*)?$/;
 
 export const expenseSplitSchema = z.object({
   person: z.string().min(1),

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useVaultLock } from '@/features/auth';
+import { captureAmountSchema } from '@/lib/capture-fields';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -43,13 +44,8 @@ type Phase =
   | 'undone'
   | 'duplicate';
 
-const AMOUNT_INPUT = /^\d{1,12}(\.\d{1,2})?$/;
-
-function toCents(value: string): number | null {
-  const trimmed = value.trim();
-  if (!AMOUNT_INPUT.test(trimmed)) return null;
-  const cents = Math.round(Number(trimmed) * 100);
-  return cents > 0 ? cents : null;
+function enteredCents(value: string): number | null {
+  return captureAmountSchema.safeParse(value.trim()).data ?? null;
 }
 
 function withDate(at: string, date: string): string {
@@ -199,7 +195,7 @@ function CaptureBody() {
 
   async function save(saveAsNew: boolean) {
     if (!draft || saving.current) return;
-    const amountCents = toCents(amount);
+    const amountCents = enteredCents(amount);
     if (amountCents === null || !merchant.trim()) {
       setFormError('Check the amount and merchant.');
       return;

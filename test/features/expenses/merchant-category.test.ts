@@ -1,8 +1,6 @@
-import {
-  normalizeMerchant,
-  suggestCategoryForMerchant,
-} from '@/features/expenses/lib/merchant-category';
+import { suggestCategoryForMerchant } from '@/features/expenses/lib/merchant-category';
 import type { ExpenseData, ExpenseType } from '@/features/expenses/types';
+import { normalizeMerchant } from '@/lib/merchant-name';
 import { describe, expect, it } from 'vitest';
 
 function row(type: ExpenseType, item: string, date: string): ExpenseData {

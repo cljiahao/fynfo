@@ -1,6 +1,7 @@
 'use client';
 
 import { useAmountVisibility } from '@/features/privacy';
+import { localToday } from '@/lib/dates';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -162,7 +163,7 @@ export function ExpenseTable({
     const row = {
       ...EMPTY_ROW,
       id: generateId(),
-      date: format(new Date(), 'yyyy-MM-dd'),
+      date: localToday(),
     };
     setNewRows((prev) => [...prev, row]);
   };

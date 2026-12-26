@@ -1,3 +1,5 @@
+import { singaporeMonth } from '@/lib/dates';
+import { toCents } from '@/lib/money';
 import { EXPENSE_TYPES } from '../constants';
 import { expenseDataSchema } from '../schemas';
 import type { ExpenseData } from '../types';
@@ -12,13 +14,7 @@ interface ChartDataPoint {
 
 /** Read-only aggregation; invalid history must not look like valid spending. */
 export function buildExpenseChart(expenses: ExpenseData[], now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-SG', {
-    timeZone: 'Asia/Singapore',
-    year: 'numeric',
-    month: 'numeric',
-  }).formatToParts(now);
-  const year = Number(parts.find((part) => part.type === 'year')?.value);
-  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  const [year, month] = singaporeMonth(now).split('-').map(Number);
   const chartData: ChartDataPoint[] = Array.from({ length: 12 }, (_, index) => {
     const date = new Date(Date.UTC(year, month - 12 + index, 1));
     return {
@@ -35,9 +31,9 @@ export function buildExpenseChart(expenses: ExpenseData[], now = new Date()) {
   const allTimeMonthCents = new Map<string, number>();
   for (const expense of expenses) {
     if (!expenseDataSchema.safeParse(expense).success) return null;
-    if (!Number.isSafeInteger(Math.round(expense.amount * 100))) return null;
+    if (!Number.isSafeInteger(toCents(expense.amount))) return null;
     if (!isSpendingRecord(expense)) continue;
-    const personalCents = Math.round(ledgerEffect(expense) * 100);
+    const personalCents = toCents(ledgerEffect(expense));
     const key = expense.date.slice(0, 7);
     const monthCents = (allTimeMonthCents.get(key) ?? 0) + personalCents;
     if (!Number.isSafeInteger(monthCents)) return null;

@@ -1,3 +1,4 @@
+import { toCents } from '@/lib/money';
 import { YYYY_MM } from '@/lib/zod-utils';
 import {
   EXPENSE_ANOMALY_BASELINE_MONTHS,
@@ -102,12 +103,12 @@ function sourceRecord(record: ExpenseData): ExpenseAnomalySourceRecord | null {
     typeof record.amount !== 'number' ||
     !Number.isFinite(record.amount) ||
     record.amount <= 0 ||
-    !Number.isSafeInteger(Math.round(record.amount * 100)) ||
+    !Number.isSafeInteger(toCents(record.amount)) ||
     typeof record.item !== 'string'
   )
     return null;
 
-  const grossCents = Math.round(record.amount * 100);
+  const grossCents = toCents(record.amount);
   let otherCents = 0;
   if (record.splitType === 'shared') {
     if (
@@ -119,7 +120,7 @@ function sourceRecord(record: ExpenseData): ExpenseAnomalySourceRecord | null {
     )
       return null;
     otherCents = record.splits.reduce(
-      (sum, split) => sum + Math.round(split.amount * 100),
+      (sum, split) => sum + toCents(split.amount),
       0
     );
   }

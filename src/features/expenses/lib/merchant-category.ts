@@ -1,9 +1,5 @@
+import { normalizeMerchant } from '@/lib/merchant-name';
 import type { ExpenseData, ExpenseType } from '../types';
-
-/** Matches how the capture id normalises merchant text. */
-export function normalizeMerchant(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, ' ');
-}
 
 /**
  * Most frequent category among past expenses at the same merchant (exact match

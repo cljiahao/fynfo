@@ -1,10 +1,10 @@
 'use client';
 
 import { useAmountVisibility } from '@/features/privacy';
+import { localToday } from '@/lib/dates';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { format } from 'date-fns/format';
 import { ClipboardPaste, Plus, Zap } from 'lucide-react';
 import {
   useEffect,
@@ -54,7 +54,7 @@ export function ExpenseQuickAdd({
   const { hidden, canReveal, getHideEpoch } = useAmountVisibility();
   const upsert = useUpsertExpense();
 
-  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [date, setDate] = useState(localToday());
   const [dateOpen, setDateOpen] = useState(false);
   const [type, setType] = useState<ExpenseType>('food_drink');
   const [item, setItem] = useState('');
@@ -113,7 +113,7 @@ export function ExpenseQuickAdd({
 
   const activateReuse = ({ source, origin }: ReuseRequest) => {
     if (!canReveal()) return;
-    const draft = createReuseDraft(source, format(new Date(), 'yyyy-MM-dd'));
+    const draft = createReuseDraft(source, localToday());
     originRef.current = origin;
     setReuse(draft);
     setDate(draft.date);
@@ -155,7 +155,7 @@ export function ExpenseQuickAdd({
   const cancelReuse = () => {
     if (!canReveal()) return;
     resetForm();
-    setDate(format(new Date(), 'yyyy-MM-dd'));
+    setDate(localToday());
     setType('food_drink');
     setDialog(null);
     if (originRef.current?.isConnected) {

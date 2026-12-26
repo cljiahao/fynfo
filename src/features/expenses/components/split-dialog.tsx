@@ -1,6 +1,7 @@
 'use client';
 
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
+import { toCents } from '@/lib/money';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -127,12 +128,9 @@ export function SplitDialog({
     setSplits((prev) => computeEvenSplits(prev));
   };
 
-  const othersCents = splits.reduce(
-    (sum, s) => sum + Math.round(s.amount * 100),
-    0
-  );
+  const othersCents = splits.reduce((sum, s) => sum + toCents(s.amount), 0);
   const othersTotal = othersCents / 100;
-  const yourShare = (Math.round(totalAmount * 100) - othersCents) / 100;
+  const yourShare = (toCents(totalAmount) - othersCents) / 100;
   const allocationError = getSplitAllocationError(totalAmount, splits);
 
   return (

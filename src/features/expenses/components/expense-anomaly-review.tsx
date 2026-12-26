@@ -21,7 +21,8 @@ import {
 } from '@/components/ui/table';
 import { PaginationControls } from '@/components/widgets';
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
-import { formatCount } from '@/lib/utils/currency';
+import { singaporeMonth } from '@/lib/dates';
+import { formatSGDCents } from '@/lib/utils/currency';
 import { useIsMutating } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import {
@@ -38,20 +39,6 @@ import {
 } from '../lib/expense-anomalies';
 import type { ExpenseData } from '../types';
 
-function formatCents(cents: number): string {
-  const value = BigInt(cents);
-  const whole = formatCount(Number(value / BigInt(100)));
-  return `SGD ${whole}.${String(value % BigInt(100)).padStart(2, '0')}`;
-}
-
-function singaporeMonth(): string {
-  const parts = new Intl.DateTimeFormat('en', {
-    timeZone: 'Asia/Singapore',
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(new Date());
-  return `${parts.find((part) => part.type === 'year')!.value.padStart(4, '0')}-${parts.find((part) => part.type === 'month')!.value}`;
-}
 function precedingMonth(month: string): string {
   const [year, number] = month.split('-').map(Number);
   return number === 1
@@ -108,13 +95,13 @@ function SourceReview({
                 {row.item || 'No item recorded'}
               </TableCell>
               <TableCell className="px-0 py-2 text-right tabular-nums">
-                {formatCents(row.grossCents)}
+                {formatSGDCents(row.grossCents)}
               </TableCell>
               <TableCell className="px-0 py-2 text-right tabular-nums">
-                {formatCents(row.otherCents)}
+                {formatSGDCents(row.otherCents)}
               </TableCell>
               <TableCell className="px-0 py-2 text-right tabular-nums">
-                {formatCents(row.personalCents)}
+                {formatSGDCents(row.personalCents)}
               </TableCell>
             </TableRow>
           ))}
@@ -159,10 +146,10 @@ function ReviewResults({ result }: { result: ExpenseAnomalyResult }) {
               recent months
             </h3>
             <p className="text-sm">
-              {formatCents(suggestion.selectedTotalCents)} this month; the
+              {formatSGDCents(suggestion.selectedTotalCents)} this month; the
               median of the previous three recorded months was{' '}
-              {formatCents(suggestion.baselineMedianCents)}. Recorded excess:{' '}
-              {formatCents(suggestion.excessCents)}.
+              {formatSGDCents(suggestion.baselineMedianCents)}. Recorded excess:{' '}
+              {formatSGDCents(suggestion.excessCents)}.
             </p>
             <details>
               <summary className="cursor-pointer text-sm underline underline-offset-4">
@@ -171,7 +158,7 @@ function ReviewResults({ result }: { result: ExpenseAnomalyResult }) {
               <ul className="mt-2 space-y-1 text-sm">
                 {suggestion.baselineTotals.map((month) => (
                   <li key={month.month}>
-                    {month.month}: {formatCents(month.totalCents)} from{' '}
+                    {month.month}: {formatSGDCents(month.totalCents)} from{' '}
                     {month.recordCount} recorded expense(s)
                   </li>
                 ))}
