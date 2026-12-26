@@ -82,6 +82,8 @@ it.each([
   '0',
   '-12.50',
   '12.50 CR',
+  '31.12.',
+  '12.50.',
 ])('retains invalid money issue without a partial amount %s', (value) => {
   const row = parsePastedRow(`2026-10-01\tCafe\t${value}`);
   expect(row.amount).toBeUndefined();
@@ -107,7 +109,7 @@ it.each([
 ])('qualifies literal calendar dates %s', (input, expected) => {
   expect(tryParseDate(input)).toBe(expected);
 });
-it.each(['.50', '$ .50', '1.', '10.20', '1,200.50'])(
+it.each(['.50', '$ .50', '1.', '12.', '10.20', '1,200.50'])(
   'keeps complete positive money %s',
   (input) => {
     const row = parsePastedRow(`Cafe\t${input}`);

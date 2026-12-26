@@ -85,7 +85,8 @@ function readPastedAmount(col: string) {
   return parseCaptureAmountText(
     col
       .replace(/^(\$?\s*)\.(?=\d)/, (_, sign: string) => `${sign}0.`)
-      .replace(/(\d)\.(?!\d)/, '$1')
+      // Only a lone dot: `31.12.` is a date and must not read as 31.12.
+      .replace(/^([^.]*\d)\.(?!\d)([^.]*)$/, '$1$2')
   );
 }
 

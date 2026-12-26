@@ -19,6 +19,8 @@ type NumericInputProps = Omit<
   onValueChange: (value: number | null) => void;
   /** The currency the field holds; text naming any other one is refused. */
   currency?: TypedCurrency;
+  /** Told whether the box holds text the caller's value does not reflect. */
+  onUnreadableChange?: (unreadable: boolean) => void;
 };
 
 const UNREADABLE = 'Enter a number only, such as 1,200.50';
@@ -41,6 +43,7 @@ export function NumericInput({
   value,
   onValueChange,
   currency,
+  onUnreadableChange,
   onBlur,
   onInvalid,
   disabled,
@@ -73,6 +76,12 @@ export function NumericInput({
   useLayoutEffect(() => {
     inputRef.current?.setCustomValidity(unreadable ? UNREADABLE : '');
   }, [unreadable]);
+
+  // The cleanup covers a field that goes away while still holding such text.
+  useLayoutEffect(() => {
+    onUnreadableChange?.(unreadable);
+    return () => onUnreadableChange?.(false);
+  }, [unreadable, onUnreadableChange]);
 
   return (
     <div>

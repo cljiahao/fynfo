@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { TradeFormDialog } from '@/features/equity/components/trade-form';
+import {
+  AmountVisibilityProvider,
+  useAmountVisibility,
+} from '@/features/privacy';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { selectValue } from '../import-review/select-helpers';
@@ -39,13 +43,25 @@ afterEach(() => {
 function setup() {
   const user = userEvent.setup();
   const client = new QueryClient();
+  let hideAmounts = () => {};
+  function HideHandle() {
+    ({ hideAmounts } = useAmountVisibility());
+    return null;
+  }
   const dialog = (open: boolean) => (
     <QueryClientProvider client={client}>
-      <TradeFormDialog open={open} onOpenChange={vi.fn()} />
+      <AmountVisibilityProvider>
+        <HideHandle />
+        <TradeFormDialog open={open} onOpenChange={vi.fn()} />
+      </AmountVisibilityProvider>
     </QueryClientProvider>
   );
   const view = render(dialog(true));
-  return { user, show: (open: boolean) => view.rerender(dialog(open)) };
+  return {
+    user,
+    show: (open: boolean) => view.rerender(dialog(open)),
+    hide: () => act(() => hideAmounts()),
+  };
 }
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -181,4 +197,57 @@ it('saves grouped and dollar-signed figures as numbers', async () => {
     price: 1200,
     fees: 7.5,
   });
+});
+
+const price = () => screen.getByLabelText('Price per Share');
+
+it.each(['US$12', '12 dollars', '1,20'])(
+  'does not fill over the unreadable fee %s',
+  async (text) => {
+    const { user } = setup();
+    await user.type(fees(), text);
+    await fillCalculable(user);
+    await user.type(price(), '0');
+    await selectValue(screen.getByLabelText('Broker'), 'DBS Vickers');
+
+    expect(fees()).toHaveValue(text);
+    expect(fees()).toBeInvalid();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a number only');
+    await user.click(screen.getByRole('button', { name: 'Add Trade' }));
+    expect(api.createTrade).not.toHaveBeenCalled();
+  }
+);
+
+it('calculates the fee again once unreadable text is cleared', async () => {
+  const { user } = setup();
+  await fillCalculable(user);
+  await user.clear(fees());
+  await user.type(fees(), 'US$12');
+  await user.clear(fees());
+  await user.type(price(), '0');
+  expect(Number(fees().value)).toBeGreaterThan(0);
+});
+
+it('calculates the fee again after hiding drops unreadable text', async () => {
+  const { user, hide } = setup();
+  await fillCalculable(user);
+  await user.clear(fees());
+  await user.type(fees(), 'US$12');
+  await user.type(price(), '0');
+  expect(fees()).toHaveValue('US$12');
+
+  hide();
+  await user.click(screen.getByRole('button', { name: 'Show amounts' }));
+  expect(fees()).toHaveValue('');
+  await user.type(price(), '0');
+  expect(Number(fees().value)).toBeGreaterThan(0);
+});
+
+it('calculates for a new trade after closing on unreadable text', async () => {
+  const { user, show } = setup();
+  await user.type(fees(), 'US$12');
+  show(false);
+  show(true);
+  await fillCalculable(user);
+  expect(Number(fees().value)).toBeGreaterThan(0);
 });

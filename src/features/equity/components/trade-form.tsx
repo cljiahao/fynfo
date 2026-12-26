@@ -60,6 +60,9 @@ export function TradeFormDialog({
   });
   // A fee the user typed outranks the calculated one until the box is cleared.
   const feeTyped = useRef(false);
+  // Text the fee box cannot read leaves the fee empty, but it is still the
+  // owner's and must not be filled over.
+  const feeUnreadable = useRef(false);
 
   useEffect(() => {
     if (editTrade) {
@@ -121,7 +124,7 @@ export function TradeFormDialog({
 
   // Auto-populate fees when calculation inputs change (via event handlers below)
   const autoFillFees = () => {
-    if (!canReveal() || feeTyped.current) return;
+    if (!canReveal() || feeTyped.current || feeUnreadable.current) return;
     const fees = resolveTradeFees({
       ticker: form.getValues('ticker'),
       market: form.getValues('market'),
@@ -502,6 +505,9 @@ export function TradeFormDialog({
                         aria-invalid={fieldState.invalid}
                         disabled={hidden}
                         value={hidden ? null : field.value}
+                        onUnreadableChange={(unreadable) => {
+                          feeUnreadable.current = unreadable;
+                        }}
                         onValueChange={(next) => {
                           if (!canReveal()) return;
                           feeTyped.current = next !== null;
