@@ -164,9 +164,6 @@ export function WealthView() {
             label: VIEW_LABELS.holdings,
             content: (
               <>
-                <p className="text-muted-foreground text-sm">
-                  The stocks you own, and each buy and sell
-                </p>
                 <PortfolioSummary trades={trades ?? []} />
                 <HoldingsTable trades={trades ?? []} />
                 <TradeTable

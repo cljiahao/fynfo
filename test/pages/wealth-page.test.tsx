@@ -67,6 +67,12 @@ describe('wealth page', () => {
     for (const text of texts) expect(screen.getByText(text)).toBeVisible();
   });
 
+  it('opens Investments without an introduction line', () => {
+    nav.query = 'view=holdings';
+    render(<WealthPage />);
+    expect(screen.queryByText(/The stocks you own/)).toBeNull();
+  });
+
   it('orders whole-wealth views before stock views', () => {
     nav.query = '';
     render(<WealthPage />);
