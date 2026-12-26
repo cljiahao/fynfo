@@ -152,7 +152,7 @@ function MarketCard({
         onValueChange={() => onToggle()}
       >
         <AccordionItem value={title} className="rounded-lg border">
-          <AccordionTrigger className="px-6 hover:no-underline">
+          <AccordionTrigger className="px-3 hover:no-underline">
             <div className="flex w-full items-center gap-3">
               <span className="text-lg font-semibold">{title}</span>
               <span className="text-muted-foreground text-sm font-normal">
