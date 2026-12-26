@@ -2,12 +2,12 @@
 id: '240'
 slug: capture-amount-text
 area: fix
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-26
 approved: 2026-12-26 # YYYY-MM-DD, set on approval
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # link to impl PR, set on shipped
+shipped: 2026-12-26
+impl_pr: 'direct to main, 749951c, 10752c5'
 supersedes:
 constitution_satisfies:
   - '§2.1'
