@@ -388,3 +388,20 @@ it('closes the dialog while hidden and brings the draft back', async () => {
   expect(screen.getByLabelText('Rule name')).toHaveValue('Private stall');
   expect(window.confirm).not.toHaveBeenCalled();
 });
+
+it('focuses the section, not a stray control, while rules reload', async () => {
+  await open();
+  mocks.save.mockResolvedValueOnce({ status: 'conflict' });
+  await userEvent.click(button('Edit rule Shop 01'));
+  click('Save rule');
+  const reload = await screen.findByRole('button', {
+    name: 'Reload latest rules',
+  });
+  mocks.read.mockReturnValueOnce(new Promise(() => {}));
+  await userEvent.click(reload);
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      document.querySelector('section[aria-label="Merchant rules"]')
+    )
+  );
+});

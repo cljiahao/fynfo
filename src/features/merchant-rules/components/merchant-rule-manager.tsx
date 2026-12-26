@@ -51,6 +51,13 @@ type Props = {
 // Radix Select rejects empty-string item values.
 const ALL = '__none__';
 
+const RECOVERY = {
+  load: 'Load rules again',
+  check: 'Check saved rules',
+  reload: 'Reload latest rules',
+};
+const RECOVERY_LABELS = Object.values(RECOVERY);
+
 export function MerchantRuleManager({
   rulebook,
   draft,
@@ -139,12 +146,14 @@ export function MerchantRuleManager({
         (button) =>
           (button.getAttribute('aria-label') ?? button.textContent) === name
       );
-    // A save can move the rule to another page, and a conflict disables both.
+    // A save can move the rule to another page. A conflict disables both and
+    // offers a way out; while rules reload there is only the section itself.
     const target =
       buttons.find((button) => button === origin?.element) ??
       named(origin?.name ?? '') ??
       named('New rule') ??
-      buttons[0];
+      RECOVERY_LABELS.map(named).find(Boolean) ??
+      sectionRef.current;
     target?.focus();
   }
   function newRule() {
@@ -201,7 +210,7 @@ export function MerchantRuleManager({
           variant="outline"
           onClick={() => void rulebook.load()}
         >
-          Load rules again
+          {RECOVERY.load}
         </Button>
       )}
       {rulebook.stage === 'unconfirmed' && (
@@ -213,7 +222,7 @@ export function MerchantRuleManager({
             if (await rulebook.check()) onDraft(null);
           }}
         >
-          Check saved rules
+          {RECOVERY.check}
         </Button>
       )}
       {rulebook.stage === 'conflict' && (
@@ -227,7 +236,7 @@ export function MerchantRuleManager({
             }
           }}
         >
-          Reload latest rules
+          {RECOVERY.reload}
         </Button>
       )}
     </>
@@ -392,6 +401,7 @@ export function MerchantRuleManager({
   return (
     <section
       ref={sectionRef}
+      tabIndex={-1}
       className={isPage ? 'space-y-3' : 'space-y-3 border-t pt-4'}
       aria-label="Merchant rules"
     >
