@@ -2,10 +2,10 @@
 id: '240'
 slug: capture-amount-text
 area: fix
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-26
-approved: # YYYY-MM-DD, set on approval
+approved: 2026-12-26 # YYYY-MM-DD, set on approval
 shipped: # YYYY-MM-DD, set on impl merge
 impl_pr: # link to impl PR, set on shipped
 supersedes:
@@ -210,4 +210,4 @@ install link, and changes to spec 233's file.
 
 ## Open questions
 
-- [ ] Q: Approve spec 240? Recommended: yes. Owner: Clarence.
+- [x] Q: Approve spec 240? Recommended: yes. Owner: Clarence. A: "Approve 240" (2026-12-26)
