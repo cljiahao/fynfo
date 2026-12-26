@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { DataTable } from '@/components/widgets';
+import { DataTable, TableFrame } from '@/components/widgets';
 import { useAmountVisibility } from '@/features/privacy';
 import { formatSGDWhole } from '@/lib/utils/currency';
 import { useMemo, useState } from 'react';
@@ -261,15 +261,23 @@ function YearlyTable({
   const counts = monthsByYear(now, total);
   const rows = projection.yearly.slice(0, MAX_TABLE_ROWS);
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-medium">Year by year (base case)</h3>
+    <TableFrame
+      title="Year by year (base case)"
+      footer={
+        projection.yearly.length > MAX_TABLE_ROWS && (
+          <p className="text-muted-foreground text-xs">
+            Showing the first {MAX_TABLE_ROWS} years.
+          </p>
+        )
+      }
+    >
       <DataTable
-        className="tabular-nums"
         rows={rows}
         getRowKey={(row) => String(row.year)}
         columns={[
           {
             header: 'Year',
+            className: 'whitespace-nowrap',
             cell: (row) => {
               const months = counts.get(row.year) ?? 12;
               return (
@@ -297,11 +305,6 @@ function YearlyTable({
           },
         ]}
       />
-      {projection.yearly.length > MAX_TABLE_ROWS && (
-        <p className="text-muted-foreground text-xs">
-          Showing the first {MAX_TABLE_ROWS} years.
-        </p>
-      )}
-    </section>
+    </TableFrame>
   );
 }

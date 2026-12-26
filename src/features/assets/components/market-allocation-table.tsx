@@ -14,10 +14,10 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { SortableHeader, TableFrame } from '@/components/widgets';
 import type { Holding } from '@/features/equity';
 import {
   finiteProduct,
@@ -27,7 +27,6 @@ import {
   type ValuationQuote,
 } from '@/features/equity';
 import { formatCount, formatCurrency } from '@/lib/utils/currency';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 type SortKey = 'ticker' | 'current' | 'alloc' | 'target' | 'lacking' | 'shares';
@@ -152,32 +151,10 @@ export function MarketAllocationTable({
 
   const totalAllocPct = rows.reduce((s, r) => s + r.alloc, 0);
 
-  const renderSortHeader = (
-    label: string,
-    col: SortKey,
-    align: 'left' | 'center' = 'center'
-  ) => {
-    const active = sortKey === col;
-    return (
-      <TableHead
-        key={col}
-        className={`hover:text-foreground cursor-pointer select-none ${align === 'left' ? 'text-left' : 'text-center'}`}
-        onClick={() => toggleSort(col)}
-      >
-        <span className="inline-flex items-center gap-0.5">
-          {label}
-          {active ? (
-            sortDir === 'asc' ? (
-              <ArrowUp className="size-3" />
-            ) : (
-              <ArrowDown className="size-3" />
-            )
-          ) : (
-            <ArrowUpDown className="size-3 opacity-30" />
-          )}
-        </span>
-      </TableHead>
-    );
+  const sortProps = {
+    activeKey: sortKey,
+    direction: sortDir,
+    onSort: toggleSort,
   };
 
   return (
@@ -190,7 +167,7 @@ export function MarketAllocationTable({
           </div>
         </AccordionTrigger>
         <AccordionContent className="!px-0 pb-0">
-          <div className="overflow-x-auto px-4 pb-4">
+          <div className="px-4">
             <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
               <span>
                 <span className="text-muted-foreground">Holdings: </span>
@@ -215,15 +192,46 @@ export function MarketAllocationTable({
                 loaded.
               </p>
             )}
+          </div>
+          <TableFrame flush className="border-t">
             <Table>
               <TableHeader>
-                <TableRow className="text-xs">
-                  {renderSortHeader('Ticker', 'ticker', 'left')}
-                  {renderSortHeader('Current', 'current')}
-                  {renderSortHeader('Alloc %', 'alloc')}
-                  {renderSortHeader('Target', 'target')}
-                  {renderSortHeader('Lacking', 'lacking')}
-                  {renderSortHeader('Shares', 'shares')}
+                <TableRow>
+                  <SortableHeader
+                    label="Ticker"
+                    sortKey="ticker"
+                    {...sortProps}
+                  />
+                  <SortableHeader
+                    label="Current"
+                    sortKey="current"
+                    align="right"
+                    {...sortProps}
+                  />
+                  <SortableHeader
+                    label="Alloc %"
+                    sortKey="alloc"
+                    align="right"
+                    {...sortProps}
+                  />
+                  <SortableHeader
+                    label="Target"
+                    sortKey="target"
+                    align="right"
+                    {...sortProps}
+                  />
+                  <SortableHeader
+                    label="Lacking"
+                    sortKey="lacking"
+                    align="right"
+                    {...sortProps}
+                  />
+                  <SortableHeader
+                    label="Shares"
+                    sortKey="shares"
+                    align="right"
+                    {...sortProps}
+                  />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -232,12 +240,12 @@ export function MarketAllocationTable({
                     <TableCell className="font-mono font-medium">
                       {mask(r.ticker)}
                     </TableCell>
-                    <TableCell className="text-center tabular-nums">
+                    <TableCell className="text-right tabular-nums">
                       {r.currentValue !== null
                         ? mask(formatCurrency(r.currentValue, currency))
-                        : '-'}
+                        : '—'}
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell className="text-right tabular-nums">
                       <Input
                         disabled={hidden}
                         aria-label={
@@ -247,7 +255,7 @@ export function MarketAllocationTable({
                         min="0"
                         max="100"
                         step="1"
-                        className="mx-auto h-7 w-16 text-center text-xs"
+                        className="border-input/50 ml-auto h-7 w-16 px-2 text-right text-xs tabular-nums pointer-coarse:h-11"
                         value={hidden ? '' : r.alloc || ''}
                         placeholder="0"
                         onChange={(e) =>
@@ -259,15 +267,15 @@ export function MarketAllocationTable({
                         }
                       />
                     </TableCell>
-                    <TableCell className="text-center tabular-nums">
+                    <TableCell className="text-right tabular-nums">
                       {mask(
                         r.alloc > 0 && r.tickerTarget !== null
                           ? formatCurrency(r.tickerTarget, currency)
-                          : '-'
+                          : '—'
                       )}
                     </TableCell>
                     <TableCell
-                      className={`text-center tabular-nums ${
+                      className={`text-right tabular-nums ${
                         !hidden &&
                         r.alloc > 0 &&
                         r.tickerTarget !== null &&
@@ -284,14 +292,14 @@ export function MarketAllocationTable({
                       {mask(
                         r.alloc > 0 && r.lacking !== null
                           ? formatCurrency(r.lacking, currency)
-                          : '-'
+                          : '—'
                       )}
                     </TableCell>
-                    <TableCell className="text-center font-mono tabular-nums">
+                    <TableCell className="text-right font-mono tabular-nums">
                       {mask(
                         r.alloc > 0 && r.sharesToBuy > 0
                           ? formatCount(r.sharesToBuy)
-                          : '-'
+                          : '—'
                       )}
                     </TableCell>
                   </TableRow>
@@ -304,7 +312,7 @@ export function MarketAllocationTable({
                       Total
                     </TableCell>
                     <TableCell
-                      className={`text-center font-medium tabular-nums ${totalAllocPct !== 100 ? 'text-loss' : ''}`}
+                      className={`text-right font-medium tabular-nums ${totalAllocPct !== 100 ? 'text-loss' : ''}`}
                     >
                       {mask(`${totalAllocPct}%`)}
                     </TableCell>
@@ -313,7 +321,7 @@ export function MarketAllocationTable({
                 </tfoot>
               )}
             </Table>
-          </div>
+          </TableFrame>
         </AccordionContent>
       </AccordionItem>
     </Accordion>

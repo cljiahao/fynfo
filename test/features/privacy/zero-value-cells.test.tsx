@@ -144,10 +144,10 @@ describe('uniform hidden finite financial cells', () => {
     const rows = Array.from(container.querySelectorAll('tbody tr'));
     expect(rows).toHaveLength(3);
     expect(
-      rows.some((row) => row.querySelectorAll('td')[3].textContent === '-')
+      rows.some((row) => row.querySelectorAll('td')[3].textContent === '—')
     ).toBe(true);
     expect(
-      rows.some((row) => row.querySelectorAll('td')[5].textContent === '-')
+      rows.some((row) => row.querySelectorAll('td')[5].textContent === '—')
     ).toBe(true);
     hide();
     for (const row of rows)
@@ -155,7 +155,7 @@ describe('uniform hidden finite financial cells', () => {
         expect(row.querySelectorAll('td')[index].textContent).toBe('Hidden');
     show();
     expect(
-      rows.some((row) => row.querySelectorAll('td')[3].textContent === '-')
+      rows.some((row) => row.querySelectorAll('td')[3].textContent === '—')
     ).toBe(true);
   });
 });

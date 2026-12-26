@@ -16,6 +16,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { format } from 'date-fns/format';
 import { useCallback, useState } from 'react';
@@ -298,6 +299,22 @@ describe('FreedomCard states', () => {
       screen.getByText('Assumes 4% real return (+/- 2), 3.5% withdrawal rate.')
     ).toBeInTheDocument();
     expect(screen.getByText(/not a forecast or advice/)).toBeInTheDocument();
+  });
+
+  it('frames the yearly table with its heading and right-aligns whole dollars', async () => {
+    renderCard(plannerValues(), 100_000);
+    const table = await screen.findByRole('table');
+    const frame = table.closest('[data-slot="table-frame"]') as HTMLElement;
+    expect(
+      within(frame).getByRole('heading', { name: 'Year by year (base case)' })
+    ).toBeInTheDocument();
+    const [year, ...figures] = within(table).getAllByRole('cell').slice(0, 3);
+    expect(year).toHaveClass('whitespace-nowrap');
+    expect(year.className).not.toContain('text-right');
+    for (const cell of figures) {
+      expect(cell).toHaveClass('text-right', 'tabular-nums');
+      expect(cell.textContent).toMatch(/^-?\$[\d,]+$/);
+    }
   });
 });
 

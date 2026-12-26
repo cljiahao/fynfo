@@ -86,19 +86,32 @@ it('calculates SG board lots, sorts every numeric column, and routes allocation 
   const row = screen.getByText('AAA').closest('tr')!;
   expect(within(row).getByText('$8,000.00')).toBeTruthy();
   expect(within(row).getByText('700')).toBeTruthy();
+  // Words left, every figure and its header right with lined-up digits.
+  const cells = within(row).getAllByRole('cell');
+  expect(cells[0].className).not.toContain('text-right');
+  for (const cell of cells.slice(1))
+    expect(cell).toHaveClass('text-right', 'tabular-nums');
+  const headers = screen.getAllByRole('columnheader');
+  expect(headers[0].className).not.toContain('text-right');
+  for (const header of headers.slice(1))
+    expect(header).toHaveClass('text-right');
   fireEvent.change(within(row).getByRole('spinbutton'), {
     target: { value: '70' },
   });
   expect(update).toHaveBeenCalledWith('AAA', 70);
   for (const name of ['Current', 'Alloc %', 'Target', 'Lacking', 'Shares']) {
-    fireEvent.click(screen.getByRole('columnheader', { name }));
+    fireEvent.click(screen.getByRole('button', { name }));
     expect(screen.getAllByRole('row')[1].textContent).toContain('AAA');
-    fireEvent.click(screen.getByRole('columnheader', { name }));
+    expect(screen.getByRole('button', { name }).closest('th')).toHaveAttribute(
+      'aria-sort',
+      'descending'
+    );
+    fireEvent.click(screen.getByRole('button', { name }));
     expect(screen.getAllByRole('row')[1].textContent).toContain('ZZZ');
   }
-  fireEvent.click(screen.getByRole('columnheader', { name: 'Ticker' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ticker' }));
   expect(screen.getAllByRole('row')[1].textContent).toContain('AAA');
-  fireEvent.click(screen.getByRole('columnheader', { name: 'Ticker' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ticker' }));
   expect(screen.getAllByRole('row')[1].textContent).toContain('ZZZ');
 });
 
@@ -150,12 +163,24 @@ it('recalculates monthly ratios and complementary cash splits through the contai
   );
   fireEvent.click(screen.getByRole('button', { name: /Monthly Investment/ }));
   const sg = screen.getByText('SG Market').closest('tr')!;
-  expect(within(sg).getByText('$500.00')).toBeTruthy();
+  expect(within(sg).getByText('$500')).toBeTruthy();
+  expect(within(sg).getByText('$500')).toHaveClass(
+    'text-right',
+    'tabular-nums'
+  );
+  expect(within(sg).getByRole('spinbutton')).toHaveClass('text-right');
+  expect(screen.getByRole('columnheader', { name: 'Ratio' })).toHaveClass(
+    'text-right'
+  );
+  expect(
+    screen.getByRole('button', { name: /Monthly Investment/ }).textContent
+  ).toContain('$1,000');
+  expect(sg.closest('table')!.textContent).not.toContain('.00');
   fireEvent.change(within(sg).getByRole('spinbutton'), {
     target: { value: '40' },
   });
   expect(screen.getByText('Must sum to 100%')).toBeTruthy();
-  expect(within(sg).getByText('$400.00')).toBeTruthy();
+  expect(within(sg).getByText('$400')).toBeTruthy();
   expect(JSON.parse(localStorage.getItem('fynfo-investment-ratios')!)).toEqual({
     rsp: 30,
     us: 20,
