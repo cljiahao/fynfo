@@ -15,12 +15,29 @@ vi.mock('@/lib/recharts', () => {
   return {
     CHART_AXIS_TICK_PROPS: {},
     Bar: Empty,
-    BarChart: ({ data }: { data: unknown[] }) => {
+    BarChart: ({
+      data,
+      children,
+    }: {
+      data: unknown[];
+      children: ReactNode;
+    }) => {
       chart.data = data;
-      return <div data-testid="bars" />;
+      return <div data-testid="bars">{children}</div>;
     },
     ResponsiveContainer: ({ children }: { children: ReactNode }) => children,
-    Tooltip: Empty,
+    Tooltip: ({
+      filterNull,
+      content,
+    }: {
+      filterNull?: boolean;
+      content: (props: { active: boolean; label: string }) => ReactNode;
+    }) => (
+      // Recharts drops an all-null month from the tooltip unless told not to.
+      <div data-testid="tooltip" data-filter-null={String(filterNull)}>
+        {content({ active: true, label: '2026-10' })}
+      </div>
+    ),
     XAxis: Empty,
     YAxis: Empty,
   };
@@ -86,6 +103,13 @@ it('totals complete months and draws no bars for the others', () => {
     takeHome: 4000,
     spending: 1000,
   });
+});
+
+it('says what an incomplete month is missing', () => {
+  renderChart();
+  const tooltip = screen.getByTestId('tooltip');
+  expect(tooltip.dataset.filterNull).toBe('false');
+  expect(tooltip.textContent).toBe('Oct 2026Not recordedMissing spending');
 });
 
 it('calls a negative total overspent', () => {

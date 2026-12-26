@@ -9,7 +9,7 @@ export function TakeHomeChartSkeleton() {
     <Skeleton
       role="status"
       aria-label="Loading take-home vs spending"
-      className="h-[398px] w-full rounded-xl sm:h-[386px]"
+      className="h-[438px] w-full rounded-xl sm:h-[394px]"
     />
   );
 }

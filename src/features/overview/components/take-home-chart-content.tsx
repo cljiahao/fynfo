@@ -241,6 +241,9 @@ export function TakeHomeChart({
                     {...CHART_AXIS_TICK_PROPS}
                   />
                   <Tooltip
+                    // An incomplete month is all nulls and still has to say so.
+                    filterNull={false}
+                    cursor={{ fill: 'var(--muted)' }}
                     wrapperStyle={{ zIndex: 10 }}
                     content={({ active, label }: TooltipContentProps) => {
                       const row = rows.find((r) => r.month === label);

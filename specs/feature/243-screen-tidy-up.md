@@ -359,6 +359,23 @@ shift and JavaScript transferred (specs 225, 234).
 - [ ] Layout shift no worse than before
 - [ ] The chart code arrives in its own chunk after first paint
 
+Recorded for slice A on 2026-12-26: local production build, seeded test
+account, headless Chrome, browser cache off, three reloads per width. The
+machine was shared and nearly out of memory, so the timings are weak evidence.
+
+| Figure                       | Before (`c0df3f5`) | After              |
+| ---------------------------- | ------------------ | ------------------ |
+| Document duration, 1280px    | 979, 520, 474 ms   | 524, 617, 943 ms   |
+| Document duration, 375px     | 1142, 552, 446 ms  | 873, 1157, 2305 ms |
+| At a glance figures, 1280px  | 1008, 589, 511 ms  | 677, 690, 1056 ms  |
+| At a glance figures, 375px   | 1174, 576, 461 ms  | 930, 1260, 2314 ms |
+| Server-action POSTs          | 0                  | 0                  |
+| Layout shift, 1280px / 375px | 0 / 0              | 0.0006 / 0         |
+| JavaScript transferred       | 607 kB, 27 files   | 718 kB, 32 files   |
+
+A second "after" set read 1081, 1622, 1037 ms at 1280px and 728, 904, 795 ms
+at 375px for At a glance. The chart library is requested after first paint.
+
 ## Risk & reversibility
 
 - **Blast radius:** display only. The one calculation risk is the chart's saved
