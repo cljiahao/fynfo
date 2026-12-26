@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { DialogClose } from '@/components/ui/dialog';
 import { useAmountVisibility } from '@/features/privacy';
+import { formatAmount } from '@/lib/utils/currency';
 import { CircleCheck } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { IMPORT_REVIEW_COPY, STATEMENT_BANKS } from '../constants';
@@ -50,7 +51,7 @@ export function ImportComplete({
           {count} expense{count === 1 ? '' : 's'} saved
         </h3>
         <p className="text-muted-foreground text-sm tabular-nums">
-          SGD {mask(save.savedTotal.toFixed(2))} from your {bankLabel}{' '}
+          SGD {mask(formatAmount(save.savedTotal))} from your {bankLabel}{' '}
           statement, {period.from} to {period.to}.
         </p>
         {notImported > 0 && (

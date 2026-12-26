@@ -1,6 +1,7 @@
 'use client';
 
 import { useAmountVisibility } from '@/features/privacy';
+import { formatAmount } from '@/lib/utils/currency';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { IMPORT_REVIEW_COPY } from '../constants';
@@ -41,7 +42,7 @@ export function ReadySection({
         />
         <span className="tabular-nums">
           {IMPORT_REVIEW_COPY.ready} ({count} · SGD{' '}
-          {mask((totalCents / 100).toFixed(2))})
+          {mask(formatAmount(totalCents / 100))})
         </span>
         {unticked > 0 && (
           <span className="text-muted-foreground font-normal tabular-nums">

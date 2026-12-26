@@ -2,11 +2,12 @@
 
 import { Button } from '@/components/ui/button';
 import { useAmountVisibility } from '@/features/privacy';
+import { formatAmount, formatSGDCode } from '@/lib/utils/currency';
 import { IMPORT_REVIEW_COPY } from '../constants';
 import type { StatementReconciliation } from '../lib/statement-guards';
 
-const amount = (cents: number) => (Math.abs(cents) / 100).toFixed(2);
-const sgd = (cents: number) => `SGD ${amount(cents)}`;
+const amount = (cents: number) => formatAmount(Math.abs(cents) / 100);
+const sgd = (cents: number) => formatSGDCode(Math.abs(cents) / 100);
 
 /** One line saying how the parsed lines compare with the bank's printed total. */
 export function StatementReconciliationNotice({

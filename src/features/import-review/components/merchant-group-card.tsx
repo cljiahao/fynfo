@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/select';
 import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
+import { formatAmount } from '@/lib/utils/currency';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { IMPORT_REVIEW_COPY } from '../constants';
@@ -47,7 +48,7 @@ export function MerchantGroupCard({
       <div className="flex items-baseline justify-between gap-3">
         <p className="min-w-0 font-medium break-words">{name}</p>
         <p className="text-sm whitespace-nowrap tabular-nums">
-          SGD {mask((group.totalCents / 100).toFixed(2))}
+          SGD {mask(formatAmount(group.totalCents / 100))}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

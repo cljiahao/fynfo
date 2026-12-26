@@ -7,6 +7,7 @@ import {
   type ExpenseData,
 } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
+import { formatAmount } from '@/lib/utils/currency';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useState } from 'react';
 import type { UnmatchedCaptures as UnmatchedGroups } from '../lib/saved-matches';
@@ -54,7 +55,7 @@ export function UnmatchedCaptures({ groups }: UnmatchedCapturesProps) {
           >
             <span className="min-w-0 break-words tabular-nums">
               {expense.date.slice(0, 10)} · {expense.item} · SGD{' '}
-              {mask(expense.amount.toFixed(2))}
+              {mask(formatAmount(expense.amount))}
             </span>
             <span className="flex gap-1">
               <Button

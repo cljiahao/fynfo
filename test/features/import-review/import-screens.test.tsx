@@ -415,3 +415,30 @@ it('announces a group choice once, not with every later count', async () => {
     expect(screen.queryByText(/Shopping set for/)).not.toBeInTheDocument()
   );
 });
+
+it('groups thousands in totals and keeps them off the screen while hidden', async () => {
+  mocks.extract.mockResolvedValue(
+    statement('20 DEC KNOWN MARKET 1,200.00', '21 DEC NEW CAFE 1,500.00')
+  );
+  await open();
+  expect(ready()).toHaveTextContent('Ready (1 · SGD 1,200.00)');
+  expect(screen.getByText('1 selected · SGD 1,200.00')).toBeVisible();
+  const group = screen.getByRole('group', { name: 'NEW CAFE' });
+  expect(within(group).getByText('SGD 1,500.00')).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Hide amounts', hidden: true })
+  );
+  expect(document.body).not.toHaveTextContent(/1,?200|1,?500/);
+});
+
+it('groups thousands on the done screen', async () => {
+  mocks.extract.mockResolvedValue(statement('20 DEC KNOWN MARKET 1,200.00'));
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Save 1 expense' }));
+  await screen.findByText('1 expense saved');
+  expect(document.body).toHaveTextContent('SGD 1,200.00 from your');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Hide amounts', hidden: true })
+  );
+  expect(document.body).not.toHaveTextContent(/1,?200/);
+});

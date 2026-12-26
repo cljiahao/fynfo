@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/popover';
 import { IMPORT_SAVE_LIMIT } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
+import { formatSGDCode } from '@/lib/utils/currency';
 import { Info } from 'lucide-react';
 import { IMPORT_REVIEW_COPY } from '../constants';
 import type { useStatementSave } from '../hooks/use-statement-save';
@@ -115,7 +116,7 @@ export function ImportActionBar({
       <div className="min-w-0 flex-1 space-y-0.5">
         {!hidden && (
           <p className="text-sm font-medium tabular-nums">
-            {selected} selected · SGD {save.total.toFixed(2)}
+            {selected} selected · {formatSGDCode(save.total)}
           </p>
         )}
         <p

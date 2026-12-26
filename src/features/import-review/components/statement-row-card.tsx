@@ -29,6 +29,7 @@ import {
 } from '@/features/merchant-rules';
 import { useAmountVisibility } from '@/features/privacy';
 import { amountFromText } from '@/lib/amount-text';
+import { formatSGDCode } from '@/lib/utils/currency';
 import { Info, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -188,7 +189,8 @@ export function StatementRowCard({
                 This row (#{number})
               </dt>
               <dd className="break-words">
-                {row.date} · {row.description} · SGD {row.amount}
+                {row.date} · {row.description} ·{' '}
+                {formatSGDCode(amountFromText(row.amount))}
               </dd>
             </div>
             <div className="bg-background min-w-0 rounded-md border p-2">
@@ -215,8 +217,8 @@ export function StatementRowCard({
               </dt>
               <dd className="break-words">
                 {match.kind !== 'statement'
-                  ? `${match.date} · ${match.item} · SGD ${match.amount.toFixed(2)}`
-                  : `${partner?.date} · ${partner?.description} · SGD ${partner?.amount}`}
+                  ? `${match.date} · ${match.item} · ${formatSGDCode(match.amount)}`
+                  : `${partner?.date} · ${partner?.description} · ${formatSGDCode(amountFromText(partner?.amount ?? ''))}`}
               </dd>
             </div>
           </dl>

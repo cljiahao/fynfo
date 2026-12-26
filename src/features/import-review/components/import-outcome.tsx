@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { buildImportNote } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
+import { formatSGDCode } from '@/lib/utils/currency';
 import { IMPORT_OUTCOME_LABELS } from '../constants';
 import type { useStatementSave } from '../hooks/use-statement-save';
 
@@ -36,7 +37,7 @@ export function ImportOutcome({
   }
   function label(key: string, attempt: Attempt) {
     const source = attempt.input.source[0];
-    return `Row #${rowNumber(key)} · page ${source.page}, line ${source.line} · ${attempt.input.description} · SGD ${(attempt.input.cents / 100).toFixed(2)}: ${outcomeLabel(attempt)}`;
+    return `Row #${rowNumber(key)} · page ${source.page}, line ${source.line} · ${attempt.input.description} · ${formatSGDCode(attempt.input.cents / 100)}: ${outcomeLabel(attempt)}`;
   }
   return (
     <section

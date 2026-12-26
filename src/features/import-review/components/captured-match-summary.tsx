@@ -2,6 +2,8 @@
 
 import { Button } from '@/components/ui/button';
 import { useAmountVisibility } from '@/features/privacy';
+import { amountFromText } from '@/lib/amount-text';
+import { formatSGDCode } from '@/lib/utils/currency';
 import type { useStatementSave } from '../hooks/use-statement-save';
 
 interface CapturedMatchSummaryProps {
@@ -28,7 +30,8 @@ export function CapturedMatchSummary({ save }: CapturedMatchSummaryProps) {
             className="flex flex-wrap items-center justify-between gap-2 py-2"
           >
             <span className="min-w-0 break-words">
-              {row.date} · {row.description} · SGD {row.amount}
+              {row.date} · {row.description} ·{' '}
+              {formatSGDCode(amountFromText(row.amount))}
               <span className="text-muted-foreground">
                 {' '}
                 matches saved: {match.item}
