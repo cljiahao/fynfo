@@ -1,4 +1,5 @@
 import { Skeleton } from '@/components/ui/skeleton';
+import { TakeHomeChartSkeleton } from '@/features/overview';
 
 export default function DashboardLoading() {
   return (
@@ -31,7 +32,7 @@ export default function DashboardLoading() {
         </div>
       </div>
 
-      <Skeleton className="h-12 w-full rounded-xl" />
+      <TakeHomeChartSkeleton />
     </div>
   );
 }

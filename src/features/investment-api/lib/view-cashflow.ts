@@ -18,7 +18,7 @@ import {
   computeHouseholdPlan,
   type HouseholdPlanInput,
 } from '@/features/household';
-import { estimateRecordedCpf, type SalaryData } from '@/features/salary';
+import { monthlyEmployeeCpf, type SalaryData } from '@/features/salary';
 import {
   CASHFLOW_MAX_PLAINTEXT_BYTES,
   CASHFLOW_MONTHS,
@@ -61,32 +61,7 @@ export function cashflowWindow(currentMonth: string): string[] {
   );
 }
 
-/**
- * Employee CPF attributable to `month`: the year's recorded estimate up to and including the
- * month, minus the same up to the month before, so the annual AW ceiling and per-employer OW
- * ceilings apply as they do for the whole year. Null when either estimate is unknown or the
- * difference is negative (a later month's wages lowered an earlier bonus's AW allowance).
- */
-export function monthlyEmployeeCpf(
-  records: readonly SalaryRecord[],
-  month: string
-): number | null {
-  const year = Number(month.slice(0, 4));
-  const yearRecords = records.filter(
-    (r) => r.id.slice(0, 4) === month.slice(0, 4)
-  );
-  const upTo = estimateRecordedCpf(
-    yearRecords.filter((r) => r.id <= month),
-    year
-  );
-  const before = estimateRecordedCpf(
-    yearRecords.filter((r) => r.id < month),
-    year
-  );
-  if (upTo === null || before === null) return null;
-  const increment = upTo - before;
-  return increment >= 0 ? increment : null;
-}
+export { monthlyEmployeeCpf };
 
 export function buildIncome(
   records: readonly SalaryRecord[],

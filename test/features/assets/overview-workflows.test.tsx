@@ -11,6 +11,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -178,7 +179,10 @@ it('keeps a failed salary summary unavailable while loaded assets remain visible
       <DashboardOverview />
     </QueryClientProvider>
   );
-  const retry = await screen.findByRole('button', { name: 'Try again' });
+  const failed = await screen.findByRole('alert', {
+    name: 'Couldn’t load salary',
+  });
+  const retry = within(failed).getByRole('button', { name: 'Try again' });
   expect(screen.getByText('Total Assets')).toBeTruthy();
   expect(screen.queryByText('Salary')).toBeNull();
   expect(screen.queryByText('Investment Breakdown')).toBeNull();
@@ -228,17 +232,20 @@ it('links the Add menu to Wealth dialogs and the current salary and expense page
   });
 });
 
-it('shows the freedom card from headless planner values without mounting the planner', async () => {
-  render(<Providers>{await getPrefetchedOverview()}</Providers>);
-  await screen.findByText('Salary');
-  expect(await screen.findByText('Open your plan')).toBeTruthy();
-  expect(screen.queryByText('Gross Salary')).toBeNull();
-});
+const noFreedomOnOverview = () => {
+  expect(
+    screen.queryByText(/financial freedom|freedom projection/i)
+  ).toBeNull();
+  expect(screen.queryByText('Open your plan')).toBeNull();
+  expect(
+    screen.queryByRole('status', { name: 'Loading financial freedom' })
+  ).toBeNull();
+};
 
-it('still shows the freedom card for an account with salary but no snapshots', async () => {
-  api.getSnapshots.mockResolvedValue([]);
+it('leaves financial freedom to its own tab', async () => {
   render(<Providers>{await getPrefetchedOverview()}</Providers>);
-  expect(await screen.findByText('Open your plan')).toBeTruthy();
+  await screen.findByText('Take-home vs spending');
+  noFreedomOnOverview();
 });
 
 it('shows the onboarding checklist when all prefetched datasets are empty', async () => {
@@ -250,34 +257,10 @@ it('shows the onboarding checklist when all prefetched datasets are empty', asyn
   ).toBeTruthy();
 });
 
-it('shows the freedom placeholder while a planner input is pending, then the summary line', async () => {
-  let resolveSettings!: (value: null) => void;
-  api.getPlannerSettings.mockReturnValue(
-    new Promise<null>((resolve) => {
-      resolveSettings = resolve;
-    })
+it('shows no freedom card or placeholder when the settings read fails', async () => {
+  api.getPlannerSettings.mockRejectedValue(
+    new Error('private settings detail')
   );
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <DashboardOverview />
-    </QueryClientProvider>
-  );
-  expect(
-    screen.getByRole('status', { name: 'Loading financial freedom' })
-  ).toBeTruthy();
-  resolveSettings(null);
-  expect(
-    await screen.findByRole('button', { name: /Open your plan/ })
-  ).toBeTruthy();
-  expect(
-    screen.queryByRole('status', { name: 'Loading financial freedom' })
-  ).toBeNull();
-});
-
-it('shows a visible retry when planner settings fail so the freedom card is not silently missing', async () => {
-  api.getPlannerSettings
-    .mockRejectedValueOnce(new Error('private settings detail'))
-    .mockResolvedValue(null);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
@@ -286,16 +269,8 @@ it('shows a visible retry when planner settings fail so the freedom card is not 
       <DashboardOverview />
     </QueryClientProvider>
   );
-  expect(
-    await screen.findByText('Freedom projection unavailable')
-  ).toBeTruthy();
-  expect(
-    screen.queryByRole('status', { name: 'Loading financial freedom' })
-  ).toBeNull();
-  expect(screen.queryByText('private settings detail')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  await waitFor(() =>
-    expect(screen.queryByText('Freedom projection unavailable')).toBeNull()
-  );
-  expect(api.getPlannerSettings.mock.calls.length).toBeGreaterThan(1);
+  await screen.findByText('Take-home vs spending');
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  noFreedomOnOverview();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });

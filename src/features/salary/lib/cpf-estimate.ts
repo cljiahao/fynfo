@@ -44,6 +44,24 @@ export function employeeCpf(
   return Number.isFinite(contribution) ? Math.floor(contribution) : null;
 }
 
+export interface CpfEstimateOptions {
+  /** Apply the newest known ceiling to later years instead of answering unknown. */
+  useNewestCeiling?: boolean;
+}
+
+function estimateCeiling(
+  year: number,
+  month: number,
+  { useNewestCeiling }: CpfEstimateOptions
+): number | null {
+  const known = ordinaryWageCeiling(year, month);
+  if (known !== null || !useNewestCeiling) return known;
+  const newest = Math.max(
+    ...Object.keys(CPF_ORDINARY_WAGE_CEILINGS).map(Number)
+  );
+  return year > newest ? ordinaryWageCeiling(newest, month) : null;
+}
+
 export type CpfMonthInput = Pick<SalaryData, 'id' | 'salary' | 'bonus'> & {
   lines?: readonly IncomeLine[];
 };
@@ -83,9 +101,10 @@ function monthWages(record: CpfMonthInput): MonthWages | null {
  */
 export function estimateRecordedCpf(
   records: readonly CpfMonthInput[],
-  year: number
+  year: number,
+  options: CpfEstimateOptions = {}
 ): number | null {
-  if (ordinaryWageCeiling(year, 1) === null) return null;
+  if (estimateCeiling(year, 1, options) === null) return null;
   const seen = new Set<string>();
   let ordinaryTotal = 0;
   const rows = [];
@@ -93,7 +112,7 @@ export function estimateRecordedCpf(
     const match = /^(\d{4})-(\d{2})$/.exec(record.id);
     if (!match || Number(match[1]) !== year || seen.has(record.id)) return null;
     seen.add(record.id);
-    const ceiling = ordinaryWageCeiling(year, Number(match[2]));
+    const ceiling = estimateCeiling(year, Number(match[2]), options);
     const wages = monthWages(record);
     if (ceiling === null || wages === null) return null;
     for (const amount of wages.employers)
