@@ -99,7 +99,7 @@ it('conceals salary table totals and blocks editing and deletion while preservin
       <SalaryTable onEdit={edit} />
     </AmountVisibilityProvider>
   );
-  expect(screen.getByText('2026-01')).toBeTruthy();
+  expect(screen.getByText('Jan 2026')).toBeTruthy();
   fireEvent.click(
     screen.getByRole('button', { name: 'Hide amounts', hidden: true })
   );

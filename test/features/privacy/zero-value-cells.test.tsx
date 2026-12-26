@@ -64,7 +64,7 @@ describe('uniform hidden finite financial cells', () => {
         1,
         -1
       );
-      expect(cells.some((cell) => cell.textContent === '-')).toBe(true);
+      expect(cells.some((cell) => cell.textContent === '—')).toBe(true);
       expect(cells.some((cell) => cell.textContent?.includes('1,256'))).toBe(
         true
       );
@@ -75,12 +75,12 @@ describe('uniform hidden finite financial cells', () => {
         table.querySelectorAll('tbody tr td')
       ).slice(1, -1))
         expect(cell.textContent).toBe('Hidden');
-    expect(screen.getAllByText('2026-01')).toHaveLength(2);
+    expect(screen.getAllByText('Jan 2026')).toHaveLength(2);
     show();
     for (const table of tables)
       expect(
         Array.from(table.querySelectorAll('tbody tr td')).some(
-          (cell) => cell.textContent === '-'
+          (cell) => cell.textContent === '—'
         )
       ).toBe(true);
   });

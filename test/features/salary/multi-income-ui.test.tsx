@@ -175,7 +175,7 @@ describe('salary table', () => {
       ]),
     ]);
     mount(<SalaryTable />);
-    const row = (await screen.findByText('2026-02')).closest('tr')!;
+    const row = (await screen.findByText('Feb 2026')).closest('tr')!;
     const cells = within(row).getAllByRole('cell');
     expect(cells.slice(1, 5).map((c) => c.textContent)).toEqual([
       '$4,200.00',
@@ -184,11 +184,27 @@ describe('salary table', () => {
       '$5,000.00',
     ]);
     expect(within(row).getByText('Salary changed')).toBeInTheDocument();
+    expect(
+      within(screen.getByText('Jan 2026').closest('tr')!).getAllByText('—')
+    ).toHaveLength(2);
     expect(screen.queryByText('AWS')).toBeNull();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Show income lines for 2026-02' })
+      screen.getByRole('button', { name: 'Show income lines for Feb 2026' })
     );
     expect(screen.getByText('AWS')).toBeInTheDocument();
+    for (const cell of cells.slice(1, 5))
+      expect(cell).toHaveClass('text-right', 'tabular-nums');
+    for (const name of ['Recurring', 'Bonus', 'One-time', 'Total'])
+      expect(screen.getByRole('columnheader', { name })).toHaveClass(
+        'text-right'
+      );
+    // A line's words sit on the left and its amount stays under Total.
+    const lineRow = screen.getByText('AWS').closest('tr')!;
+    const lineCells = within(lineRow).getAllByRole('cell');
+    expect(lineCells[1]).toHaveAttribute('colspan', '3');
+    expect(lineCells[1].className).not.toContain('text-');
+    expect(lineCells[2]).toHaveClass('text-right', 'tabular-nums');
+    expect(lineCells[2].textContent).toBe('$300.00');
     expect(screen.getAllByText('One-time')).toHaveLength(2);
   });
 });

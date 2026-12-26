@@ -5,13 +5,6 @@ import { useAmountVisibility } from '@/features/privacy';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
   Table,
   TableBody,
   TableCell,
@@ -23,15 +16,12 @@ import {
   ConfirmDeleteDialog,
   EmptyState,
   PaginationControls,
+  RowActions,
+  TableFrame,
 } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
-import {
-  ChevronDown,
-  ChevronRight,
-  Pencil,
-  Trash2,
-  Wallet,
-} from 'lucide-react';
+import { formatRecordedMonth } from '@/lib/utils/month';
+import { ChevronDown, ChevronRight, Wallet } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { toast } from 'sonner';
 import { useDeleteSalary, useSalaryRecords } from '../hooks/use-salary';
@@ -83,31 +73,25 @@ function SalaryActionButtons({
   const deleteMutation = useDeleteSalary();
 
   return (
-    <div className="flex justify-center gap-1">
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={hidden}
-        onClick={() => {
-          if (canReveal()) onEdit?.(id);
+    <>
+      <RowActions
+        edit={{
+          label: 'Edit salary record',
+          disabled: hidden,
+          onClick: () => {
+            if (canReveal()) onEdit?.(id);
+          },
         }}
-        aria-label="Edit salary record"
-      >
-        <Pencil className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={hidden}
-        onClick={() => {
-          if (!canReveal()) return;
-          deleteMutation.reset();
-          setOpen(true);
+        remove={{
+          label: 'Delete salary record',
+          disabled: hidden,
+          onClick: () => {
+            if (!canReveal()) return;
+            deleteMutation.reset();
+            setOpen(true);
+          },
         }}
-        aria-label="Delete salary record"
-      >
-        <Trash2 className="text-destructive size-4" />
-      </Button>
+      />
       <ConfirmDeleteDialog
         open={open}
         onOpenChange={setOpen}
@@ -115,8 +99,8 @@ function SalaryActionButtons({
         description={
           <>
             Are you sure you want to delete the record for{' '}
-            <span className="font-semibold">{id}</span>? This action cannot be
-            undone.
+            <span className="font-semibold">{formatRecordedMonth(id)}</span>?
+            This action cannot be undone.
           </>
         }
         isPending={deleteMutation.isPending}
@@ -133,10 +117,10 @@ function SalaryActionButtons({
             return;
           }
           await deleteMutation.mutateAsync(id);
-          toast.success(`Deleted ${id}`);
+          toast.success(`Deleted ${formatRecordedMonth(id)}`);
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -152,129 +136,125 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
   const paged = reversed.slice(page * pageSize, (page + 1) * pageSize);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Salary History</CardTitle>
-        <CardDescription>All monthly income records</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {hidden && (
-          <p className="text-muted-foreground mb-3 text-sm">
-            Show amounts before editing or deleting salary records.
-          </p>
-        )}
-        {reversed.length === 0 ? (
-          <EmptyState
-            icon={Wallet}
-            title="No salary records yet"
-            description="Add your first record to track salary, tax, and CPF."
-            className="border-0 py-8"
+    <TableFrame
+      title="Salary History"
+      note={
+        hidden
+          ? 'Show amounts before editing or deleting salary records.'
+          : undefined
+      }
+      footer={
+        reversed.length > 0 && (
+          <PaginationControls
+            page={page}
+            pageSize={pageSize}
+            total={reversed.length}
+            itemLabel="record"
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
           />
-        ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Month</TableHead>
-                  <TableHead className="text-center">Recurring</TableHead>
-                  <TableHead className="text-center">Bonus</TableHead>
-                  <TableHead className="text-center">One-time</TableHead>
-                  <TableHead className="text-center">Total</TableHead>
-                  <TableHead className="text-center">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paged.map((r) => {
-                  const isOpen = expanded.has(r.id);
-                  return (
-                    <Fragment key={r.id}>
-                      <TableRow>
-                        <TableCell className="font-medium">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-auto gap-1 p-0 font-medium hover:bg-transparent has-[>svg]:px-0"
-                            aria-expanded={isOpen}
-                            aria-label={`${isOpen ? 'Hide' : 'Show'} income lines for ${r.id}`}
-                            onClick={() =>
-                              setExpanded((prev) => {
-                                const next = new Set(prev);
-                                if (!next.delete(r.id)) next.add(r.id);
-                                return next;
-                              })
-                            }
-                          >
-                            {isOpen ? (
-                              <ChevronDown className="size-4" />
-                            ) : (
-                              <ChevronRight className="size-4" />
-                            )}
-                            {r.id}
-                          </Button>
-                          {changed.has(r.id) && (
-                            <Badge
-                              variant="secondary"
-                              className="ml-1"
-                              title="Salary amount or employer differs from the previous month"
-                            >
-                              Salary changed
-                            </Badge>
-                          )}
+        )
+      }
+    >
+      {reversed.length === 0 ? (
+        <EmptyState
+          icon={Wallet}
+          title="No salary records yet"
+          description="Add your first record to track salary, tax, and CPF."
+          className="border-0 py-8"
+        />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Month</TableHead>
+              <TableHead className="text-right">Recurring</TableHead>
+              <TableHead className="text-right">Bonus</TableHead>
+              <TableHead className="text-right">One-time</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {paged.map((r) => {
+              const isOpen = expanded.has(r.id);
+              const month = formatRecordedMonth(r.id);
+              return (
+                <Fragment key={r.id}>
+                  <TableRow>
+                    <TableCell className="font-medium">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-auto gap-1 p-0 font-medium whitespace-nowrap hover:bg-transparent has-[>svg]:px-0 pointer-coarse:min-h-11"
+                        aria-expanded={isOpen}
+                        aria-label={`${isOpen ? 'Hide' : 'Show'} income lines for ${month}`}
+                        onClick={() =>
+                          setExpanded((prev) => {
+                            const next = new Set(prev);
+                            if (!next.delete(r.id)) next.add(r.id);
+                            return next;
+                          })
+                        }
+                      >
+                        {isOpen ? (
+                          <ChevronDown className="size-4" />
+                        ) : (
+                          <ChevronRight className="size-4" />
+                        )}
+                        {month}
+                      </Button>
+                      {changed.has(r.id) && (
+                        <Badge
+                          variant="secondary"
+                          className="ml-1"
+                          title="Salary amount or employer differs from the previous month"
+                        >
+                          Salary changed
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {mask(formatSGD(r.recurring))}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {mask(r.bonus > 0 ? formatSGD(r.bonus) : '—')}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {mask(r.oneTime > 0 ? formatSGD(r.oneTime) : '—')}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {mask(formatSGD(r.total))}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <SalaryActionButtons id={r.id} onEdit={onEdit} />
+                    </TableCell>
+                  </TableRow>
+                  {isOpen &&
+                    r.lines.map((line) => (
+                      <TableRow
+                        key={line.id}
+                        className="text-muted-foreground text-xs"
+                      >
+                        <TableCell className="pl-6">
+                          {TYPE_LABELS[line.type]}
                         </TableCell>
-                        <TableCell className="text-center tabular-nums">
-                          {mask(formatSGD(r.recurring))}
+                        <TableCell colSpan={3}>{mask(line.label)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {mask(formatSGD(line.amount))}
                         </TableCell>
-                        <TableCell className="text-center tabular-nums">
-                          {mask(r.bonus > 0 ? formatSGD(r.bonus) : '-')}
-                        </TableCell>
-                        <TableCell className="text-center tabular-nums">
-                          {mask(r.oneTime > 0 ? formatSGD(r.oneTime) : '-')}
-                        </TableCell>
-                        <TableCell className="text-center font-semibold tabular-nums">
-                          {mask(formatSGD(r.total))}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <SalaryActionButtons id={r.id} onEdit={onEdit} />
-                        </TableCell>
+                        <TableCell />
                       </TableRow>
-                      {isOpen &&
-                        r.lines.map((line) => (
-                          <TableRow
-                            key={line.id}
-                            className="text-muted-foreground text-xs"
-                          >
-                            <TableCell className="py-1 pl-6">
-                              {TYPE_LABELS[line.type]}
-                            </TableCell>
-                            <TableCell className="py-1 text-center" colSpan={3}>
-                              {mask(line.label)}
-                            </TableCell>
-                            <TableCell className="py-1 text-center tabular-nums">
-                              {mask(formatSGD(line.amount))}
-                            </TableCell>
-                            <TableCell />
-                          </TableRow>
-                        ))}
-                    </Fragment>
-                  );
-                })}
-              </TableBody>
-            </Table>
-
-            {reversed.length > 0 && (
-              <PaginationControls
-                page={page}
-                pageSize={pageSize}
-                total={reversed.length}
-                itemLabel="record"
-                onPageChange={setPage}
-                onPageSizeChange={setPageSize}
-              />
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+                    ))}
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+    </TableFrame>
   );
 }

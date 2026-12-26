@@ -5,6 +5,7 @@ import { SnapshotTable } from '@/features/assets/components/snapshot-table';
 import { useChartData } from '@/features/assets/hooks/use-chart-data';
 import type { SnapshotData, SnapshotRecord } from '@/features/assets/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import '@testing-library/jest-dom/vitest';
 import {
   act,
   cleanup,
@@ -15,6 +16,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const external = vi.hoisted(() => ({
   getSnapshots: vi.fn(),
@@ -241,10 +243,21 @@ it('shows category sums and percentages and handles no snapshot and zero total',
 });
 
 it('renders desktop categories and mobile combined investments, and sends edit/delete the original month', async () => {
+  external.deleteSnapshot.mockResolvedValue({ ok: true });
   mount(<SnapshotTable snapshots={[snapshot]} />);
   const tables = screen.getAllByRole('table');
   expect(within(tables[0]).getByText('$1,000')).toBeTruthy();
   expect(within(tables[1]).getByText('$500')).toBeTruthy();
+  for (const table of tables) {
+    const [month, ...figures] = within(table).getAllByRole('cell');
+    expect(month.textContent).toBe('Jan 2026');
+    expect(month).toHaveClass('whitespace-nowrap');
+    for (const cell of figures.slice(0, -1))
+      expect(cell).toHaveClass('text-right', 'tabular-nums');
+    const headers = within(table).getAllByRole('columnheader');
+    for (const header of headers.slice(1, -1))
+      expect(header).toHaveClass('text-right');
+  }
   fireEvent.click(
     within(tables[0]).getByRole('button', { name: 'Edit monthly balance' })
   );
@@ -254,9 +267,14 @@ it('renders desktop categories and mobile combined investments, and sends edit/d
   fireEvent.click(
     within(tables[1]).getByRole('button', { name: 'Delete monthly balance' })
   );
+  expect(screen.getByRole('dialog').textContent).toContain(
+    'the monthly balance for Jan 2026?'
+  );
+  const toasted = vi.spyOn(toast, 'success');
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: /^Delete$/ })
   );
+  await waitFor(() => expect(toasted).toHaveBeenCalledWith('Deleted Jan 2026'));
   await waitFor(() =>
     expect(external.deleteSnapshot).toHaveBeenCalledWith('2026-01', {
       snapshotId: snapshot.snapshotId,
@@ -271,10 +289,10 @@ it('shows latest snapshots first and paginates without altering caller order', (
     id: `2026-${String(i + 1).padStart(2, '0')}`,
   }));
   mount(<SnapshotTable snapshots={records} />);
-  expect(screen.getAllByText('2026-11')).toHaveLength(2);
+  expect(screen.getAllByText('Nov 2026')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-  expect(screen.getAllByText('2026-01')).toHaveLength(2);
-  expect(screen.queryByText('2026-11')).toBeNull();
+  expect(screen.getAllByText('Jan 2026')).toHaveLength(2);
+  expect(screen.queryByText('Nov 2026')).toBeNull();
   expect(records[0].id).toBe('2026-01');
 });
 

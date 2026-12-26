@@ -311,7 +311,7 @@ describe('salary recording through real forms and queries', () => {
     });
     const edit = vi.fn();
     mount(<SalaryTable onEdit={edit} />);
-    const first = await screen.findByText('2026-11');
+    const first = await screen.findByText('Nov 2026');
     const row = first.closest('tr')!;
     expect(within(row).getByText('$1,510.00')).toBeTruthy();
     fireEvent.click(
@@ -319,20 +319,23 @@ describe('salary recording through real forms and queries', () => {
     );
     expect(edit).toHaveBeenCalledWith('2026-11');
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('2026-01')).toBeTruthy();
-    expect(screen.queryByText('2026-11')).toBeNull();
+    expect(screen.getByText('Jan 2026')).toBeTruthy();
+    expect(screen.queryByText('Nov 2026')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
     fireEvent.click(
-      within(screen.getByText('2026-11').closest('tr')!).getByRole('button', {
+      within(screen.getByText('Nov 2026').closest('tr')!).getByRole('button', {
         name: 'Delete salary record',
       })
+    );
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'the record for Nov 2026?'
     );
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: /^Delete$/,
       })
     );
-    await waitFor(() => expect(screen.queryByText('2026-11')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Nov 2026')).toBeNull());
     expect(actions.deleteSalaryRecord).toHaveBeenCalledWith('2026-11');
   });
 
@@ -340,7 +343,7 @@ describe('salary recording through real forms and queries', () => {
     actions.getSalaryRecords.mockResolvedValue([salaryRow('2026-11', 1000, 0)]);
     actions.deleteSalaryRecord.mockRejectedValue(new Error('boom'));
     mount(<SalaryTable />);
-    const row = (await screen.findByText('2026-11')).closest('tr')!;
+    const row = (await screen.findByText('Nov 2026')).closest('tr')!;
     fireEvent.click(
       within(row).getByRole('button', { name: 'Delete salary record' })
     );
