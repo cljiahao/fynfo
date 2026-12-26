@@ -167,7 +167,10 @@ export function LatestRecords({
   ) : null;
 
   const spendDiff =
-    spend && spend.average !== null && spending?.personalSpending != null
+    spend &&
+    spend.average !== null &&
+    spending?.expenseCount &&
+    spending.personalSpending != null
       ? spending.personalSpending - spend.average
       : null;
   const spendLine =

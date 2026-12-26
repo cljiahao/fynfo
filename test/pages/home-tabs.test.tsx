@@ -174,7 +174,7 @@ function typeExpenses(value: string) {
 
 it('switches tabs through the History API without navigating or reading again', async () => {
   renderHome();
-  await screen.findByRole('button', { name: 'Open your plan' });
+  await screen.findByText('At a glance');
   open('Monthly plan');
   await screen.findByText('Net (after CPF)');
   open('Investing');
@@ -223,14 +223,9 @@ it('follows the address when history moves', async () => {
   expectOpen('Overview');
 });
 
-it('opens Freedom from the Overview line and the plan from an empty breakdown', async () => {
+it('opens the plan from an empty breakdown', async () => {
   localStorage.setItem(EXPENSES_OVERRIDE_STORAGE_KEY, '9000');
-  renderHome();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Open your plan' })
-  );
-  expectOpen('Freedom');
-  open('Investing');
+  renderHome('?view=investing');
   expect(await screen.findByText('Nothing to invest this month')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Open monthly plan' }));
   expectOpen('Monthly plan');

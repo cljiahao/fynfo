@@ -1,18 +1,14 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader, PageViews } from '@/components/widgets';
-import {
-  FreedomSummaryLine,
-  usePlannerSettings,
-  usePlannerValues,
-  useSnapshots,
-} from '@/features/assets';
+import { useSnapshots } from '@/features/assets';
 import { useExpenses } from '@/features/expenses';
 import { OnboardingChecklist } from '@/features/onboarding';
-import { LatestRecords, OverviewReadProvider } from '@/features/overview';
+import {
+  LatestRecords,
+  OverviewReadProvider,
+  TakeHomeChart,
+} from '@/features/overview';
 import { useSalaryRecords } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { useSearchParams } from 'next/navigation';
@@ -28,7 +24,6 @@ import {
 } from './home-views';
 import { InvestingTab } from './investing-tab';
 import { MonthlyPlanTab } from './monthly-plan-tab';
-import { latestSnapshot } from './planner-reads';
 
 const VIEW_LABELS: Record<HomeView, string> = {
   overview: 'Overview',
@@ -100,13 +95,16 @@ function OverviewTab() {
     isError: expensesError,
     refetch: retryExpenses,
   } = useExpenses();
-  const settings = usePlannerSettings();
-
-  const latest = latestSnapshot(snapshots);
-  const plannerValues = usePlannerValues(
-    latest,
-    !assetsPending && !assetsError
-  );
+  const salaryState = salaryError
+    ? 'error'
+    : salaryPending
+      ? 'loading'
+      : 'ready';
+  const expensesState = expensesError
+    ? 'error'
+    : expensesReady
+      ? 'ready'
+      : 'loading';
 
   return (
     <>
@@ -149,54 +147,21 @@ function OverviewTab() {
         assetsState={
           assetsError ? 'error' : assetsPending ? 'loading' : 'ready'
         }
-        salaryState={
-          salaryError ? 'error' : salaryPending ? 'loading' : 'ready'
-        }
-        expensesState={
-          expensesError ? 'error' : expensesReady ? 'ready' : 'loading'
-        }
+        salaryState={salaryState}
+        expensesState={expensesState}
         retryAssets={() => void retryAssets()}
         retrySalary={() => void retrySalary()}
         retryExpenses={() => void retryExpenses()}
       />
 
-      {plannerValues === null &&
-        (salaryError || expensesError || settings.isError) && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Freedom projection unavailable</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (salaryError) void retrySalary();
-                  if (expensesError) void retryExpenses();
-                  if (settings.isError) void settings.refetch();
-                }}
-              >
-                Retry
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-      {plannerValues === null &&
-        !(assetsError || salaryError || expensesError || settings.isError) && (
-          <Skeleton
-            role="status"
-            aria-label="Loading financial freedom"
-            className="h-12 rounded-xl"
-          />
-        )}
-
-      {plannerValues !== null && (
-        <FreedomSummaryLine
-          planner={plannerValues}
-          snapshot={latest}
-          onOpen={() => openView('freedom')}
-        />
-      )}
+      <TakeHomeChart
+        salary={salaryRecords}
+        expenses={expenses}
+        salaryState={salaryState}
+        expensesState={expensesState}
+        retrySalary={() => void retrySalary()}
+        retryExpenses={() => void retryExpenses()}
+      />
     </>
   );
 }

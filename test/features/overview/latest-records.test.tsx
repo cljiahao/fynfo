@@ -357,3 +357,36 @@ it('compares the headline spending with the average using the same figure', () =
   expect(screen.getByText('$300')).toBeTruthy();
   expect(screen.getByText(/▲ \$200 vs 12-month average/)).toBeTruthy();
 });
+
+it('keeps "No expenses this month" neutral when the 12-month average is above zero', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-10-15T00:00:00Z'));
+  render(
+    <LatestRecords
+      snapshots={[]}
+      salary={[]}
+      expenses={[
+        {
+          id: 'e',
+          date: '2026-09-02',
+          amount: 100,
+          item: 'Item',
+          info: '',
+          type: 'other',
+          splitType: 'self',
+          splits: [],
+        },
+      ]}
+      assetsState="ready"
+      salaryState="ready"
+      expensesState="ready"
+      retryAssets={() => {}}
+      retrySalary={() => {}}
+      retryExpenses={() => {}}
+    />
+  );
+  expect(
+    screen.getByText('No expenses this month').closest('.text-muted-foreground')
+  ).not.toBeNull();
+  expect(screen.queryByText(/12-month average/)).toBeNull();
+});

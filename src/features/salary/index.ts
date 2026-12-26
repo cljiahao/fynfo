@@ -8,6 +8,7 @@ export {
   summarizeMonth,
   trailingTwelveMonths,
 } from './lib/income-aggregates';
+export { monthlyEmployeeCpf, monthlyTakeHome } from './lib/take-home';
 export {
   calculateMonthlyCpf,
   calculateMonthlyCpfForPlanning,
