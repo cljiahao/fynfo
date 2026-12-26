@@ -21,7 +21,9 @@ it('checks admin before rendering the dump component', async () => {
   const { default: Page } = await import('@/app/dashboard/admin/ocr-dump/page');
   const element = await Page();
   order.push('rendered');
-  expect(element).toMatchObject({ type: OcrDump });
+  expect(element.props.children).toContainEqual(
+    expect.objectContaining({ type: OcrDump })
+  );
   expect(order).toEqual(['requireAdmin', 'rendered']);
   expect(gate.requireAdmin).toHaveBeenCalledTimes(1);
 });
@@ -29,5 +31,7 @@ it('checks admin before rendering the dump component', async () => {
 it('renders the dump component for an admin', async () => {
   gate.requireAdmin.mockResolvedValue(undefined);
   const { default: Page } = await import('@/app/dashboard/admin/ocr-dump/page');
-  expect(await Page()).toMatchObject({ type: OcrDump });
+  expect((await Page()).props.children).toContainEqual(
+    expect.objectContaining({ type: OcrDump })
+  );
 });
