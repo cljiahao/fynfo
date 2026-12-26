@@ -2,10 +2,10 @@
 id: 245
 slug: salary-dividends-layout
 area: feature
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: claude (Sonnet 5.6)
 created: 2026-12-26
-approved: # YYYY-MM-DD, set on approval
+approved: 2026-12-26 # YYYY-MM-DD, set on approval
 shipped: # YYYY-MM-DD, set on impl merge
 impl_pr: # link to impl PR, set on shipped
 supersedes: 039 and 222, in part (see "Decisions this changes")
@@ -338,13 +338,16 @@ because `dividend-summary.tsx` still passes the `years` prop B removes.
 
 ## Open questions
 
-- [ ] Q1: In a month with a bonus, should "Take-home after CPF" include it?
+Recommended answers are given; approving the spec accepts them unless you say otherwise. The owner
+approved on 2026-12-26 ("Approve 245"), which accepts the recommended choice for all three.
+
+- [x] Q1: In a month with a bonus, should "Take-home after CPF" include it?
       Including it matches the Home chart from spec 243, but the card can then be
       far above your monthly salary. Proposed: include it and say "includes
-      extras". — Owner: Clarence — A:
-- [ ] Q2: Stocks you hold that paid nothing in the last 12 months: one line of
+      extras". — Owner: Clarence — A: Recommended: include it and say "includes extras". (accepted with approval, 2026-12-26)
+- [x] Q2: Stocks you hold that paid nothing in the last 12 months: one line of
       names under the table (proposed), or a row each showing zero? — Owner:
-      Clarence — A:
-- [ ] Q3: Is "Yearly return", with its one-line explanation, clear enough for
+      Clarence — A: Recommended: one line of names. (accepted with approval, 2026-12-26)
+- [x] Q3: Is "Yearly return", with its one-line explanation, clear enough for
       what was "Yield on cost"? It counts dividends only, not price changes.
-      — Owner: Clarence — A:
+      — Owner: Clarence — A: Recommended: yes, "Yearly return" with its line. (accepted with approval, 2026-12-26)
