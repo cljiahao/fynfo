@@ -2,10 +2,10 @@
 id: '244'
 slug: one-table-design
 area: feature
-status: draft
+status: approved
 author: Claude Code
 created: 2026-12-26
-approved:
+approved: 2026-12-26
 shipped:
 impl_pr:
 supersedes: # none; replaces one decision of spec 235c (rules edit in place, not in a dialog)
@@ -222,14 +222,16 @@ pencil, bin and pager, and dialogs return focus.
 
 ## Open questions
 
-Recommended answers are given; approving the spec accepts them unless you say otherwise.
+Recommended answers are given; approving the spec accepts them unless you say otherwise. The owner
+approved on 2026-12-26 ("Approve all three"), which accepts all three, with Transactions keeping its
+boxes with fainter borders as written above.
 
-- [ ] Q1: The two investment tables have small `%` boxes you type into, and the figures beside them
+- [x] Q1: The two investment tables have small `%` boxes you type into, and the figures beside them
       change as you type. Keep those boxes? Recommended: yes. A pencil and pop-up would hide the
-      figures you are adjusting. — Owner: Clarence — A:
-- [ ] Q2: Cents for single payments and stock tables; whole dollars for monthly balances, the monthly
+      figures you are adjusting. — Owner: Clarence — A: Recommended: yes, the boxes stay. (accepted with approval, 2026-12-26)
+- [x] Q2: Cents for single payments and stock tables; whole dollars for monthly balances, the monthly
       plan and forecasts? Recommended: yes. Only the monthly investment table changes (it loses its
-      cents). — Owner: Clarence — A:
-- [ ] Q3: Take the outer card off Monthly balances, Salary History and Trades, leaving a small heading
+      cents). — Owner: Clarence — A: Recommended: yes, as recommended. (accepted with approval, 2026-12-26)
+- [x] Q3: Take the outer card off Monthly balances, Salary History and Trades, leaving a small heading
       over one thin box, and drop the lines "Every month recorded" and "All monthly income records"?
-      Recommended: yes. — Owner: Clarence — A:
+      Recommended: yes. — Owner: Clarence — A: Recommended: yes, the outer cards and those lines go. (accepted with approval, 2026-12-26)
