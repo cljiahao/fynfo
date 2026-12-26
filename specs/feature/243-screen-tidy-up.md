@@ -354,27 +354,45 @@ three times with the vault unlocked and record in this spec: document duration,
 time until At a glance shows figures, server-action POSTs after paint, layout
 shift and JavaScript transferred (specs 225, 234).
 
-- [ ] No extra server-action POST
-- [ ] At a glance is no later than before beyond run-to-run noise
+- [x] No extra server-action POST
+- [x] At a glance is no later than before beyond run-to-run noise
 - [ ] Layout shift no worse than before
-- [ ] The chart code arrives in its own chunk after first paint
+- [x] The chart code arrives in its own chunk after first paint
 
-Recorded for slice A on 2026-12-26: local production build, seeded test
-account, headless Chrome, browser cache off, three reloads per width. The
-machine was shared and nearly out of memory, so the timings are weak evidence.
+Recorded on 2026-12-27. Before is the spec 242 release (`4ac41e3`), after is
+this spec on top of it (`5e6a3d9`). Local production builds of both, up at the
+same time, on a throwaway local account with 13 salary months and 78 expenses,
+headless Chrome, browser cache off. After 2 warm-ups per build, 15 reloads each,
+alternating, at each width. Times are medians, with the middle half in brackets.
 
-| Figure                       | Before (`c0df3f5`) | After              |
-| ---------------------------- | ------------------ | ------------------ |
-| Document duration, 1280px    | 979, 520, 474 ms   | 524, 617, 943 ms   |
-| Document duration, 375px     | 1142, 552, 446 ms  | 873, 1157, 2305 ms |
-| At a glance figures, 1280px  | 1008, 589, 511 ms  | 677, 690, 1056 ms  |
-| At a glance figures, 375px   | 1174, 576, 461 ms  | 930, 1260, 2314 ms |
-| Server-action POSTs          | 0                  | 0                  |
-| Layout shift, 1280px / 375px | 0 / 0              | 0.0006 / 0         |
-| JavaScript transferred       | 607 kB, 27 files   | 718 kB, 32 files   |
+| Figure, 1280px            | Before           | After            |
+| ------------------------- | ---------------- | ---------------- |
+| Document duration         | 317 ms (286-335) | 312 ms (265-328) |
+| First contentful paint    | 240 ms (226-254) | 248 ms (226-264) |
+| At a glance figures       | 263 ms (248-282) | 257 ms (242-269) |
+| Chart bars drawn          | no chart         | 518 ms (458-544) |
+| POSTs (server actions)    | 13               | 13               |
+| Reloads with layout shift | 0 of 15          | 1 of 15 (0.0006) |
+| JavaScript transferred    | 623 kB, 27 files | 737 kB, 32 files |
 
-A second "after" set read 1081, 1622, 1037 ms at 1280px and 728, 904, 795 ms
-at 375px for At a glance. The chart library is requested after first paint.
+| Figure, 375px             | Before           | After            |
+| ------------------------- | ---------------- | ---------------- |
+| Document duration         | 309 ms (295-463) | 306 ms (298-333) |
+| First contentful paint    | 252 ms (208-370) | 232 ms (212-266) |
+| At a glance figures       | 242 ms (231-508) | 246 ms (236-301) |
+| Chart bars drawn          | no chart         | 512 ms (471-651) |
+| POSTs (server actions)    | 13               | 13               |
+| Reloads with layout shift | 0 of 15          | 0 of 15          |
+| JavaScript transferred    | 623 kB, 27 files | 737 kB, 32 files |
+
+At a glance, paired by round, was 4 ms earlier after at 1280px and 10 ms earlier
+at 375px (medians): no difference beyond noise. The chart chunk was requested
+after first paint in all 30 measured reloads.
+
+Layout shift is left unticked. A further 20 reloads of each build at 1280px
+shifted 3 times after and never before: the footer moved down about 15px some
+700 ms into the load, a score of 0.0006. The chart card and its placeholder are
+both 394px tall there, and what moves the footer is not identified.
 
 ## Risk & reversibility
 
