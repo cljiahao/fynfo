@@ -72,4 +72,48 @@ describe('DataTable', () => {
     );
     expect(screen.getByRole('cell', { name: 'a' })).toHaveClass('text-right');
   });
+
+  it('lines figures up under a right-aligned column', () => {
+    render(
+      <DataTable
+        columns={columns}
+        rows={[{ id: 'a', name: 'Alpha' }]}
+        getRowKey={(r) => r.id}
+      />
+    );
+    expect(screen.getByRole('cell', { name: 'a' })).toHaveClass('tabular-nums');
+    expect(screen.getByRole('cell', { name: 'Alpha' })).not.toHaveClass(
+      'tabular-nums'
+    );
+  });
+
+  it('keeps the actions header for screen readers only', () => {
+    render(
+      <DataTable
+        columns={[{ header: 'Actions', cell: () => 'x', actions: true }]}
+        rows={[{ id: 'a', name: 'Alpha' }]}
+        getRowKey={(r) => r.id}
+      />
+    );
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveClass(
+      'text-right'
+    );
+    expect(screen.getByText('Actions')).toHaveClass('sr-only');
+  });
+
+  it('highlights body rows only', () => {
+    render(
+      <DataTable
+        columns={columns}
+        rows={[{ id: 'a', name: 'Alpha' }]}
+        getRowKey={(r) => r.id}
+      />
+    );
+    const [head, body] = screen.getAllByRole('rowgroup');
+    expect(head).toHaveClass('bg-muted/50');
+    expect(body).toHaveClass('[&_tr:hover]:bg-muted/50');
+    for (const row of screen.getAllByRole('row')) {
+      expect(row).not.toHaveClass('hover:bg-muted/50');
+    }
+  });
 });

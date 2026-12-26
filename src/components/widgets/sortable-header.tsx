@@ -12,6 +12,8 @@ interface SortableHeaderProps<K extends string> {
   activeKey: K;
   direction: SortDirection;
   onSort: (key: K) => void;
+  /** Match the column: left for text and dates, right for numbers. */
+  align?: 'left' | 'right';
   className?: string;
 }
 
@@ -21,6 +23,7 @@ export function SortableHeader<K extends string>({
   activeKey,
   direction,
   onSort,
+  align = 'left',
   className,
 }: SortableHeaderProps<K>) {
   const active = activeKey === sortKey;
@@ -34,15 +37,16 @@ export function SortableHeader<K extends string>({
       aria-sort={
         !active ? 'none' : direction === 'asc' ? 'ascending' : 'descending'
       }
-      className={cn(
-        'text-foreground h-auto px-2 py-3 text-center font-semibold',
-        className
-      )}
+      className={cn(align === 'right' && 'text-right', className)}
     >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className="focus-visible:ring-ring/50 hover:text-foreground/80 inline-flex cursor-pointer items-center justify-center gap-1 rounded-sm font-semibold outline-none select-none focus-visible:ring-[3px]"
+        className={cn(
+          'focus-visible:ring-ring/50 hover:text-foreground inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium outline-none select-none focus-visible:ring-[3px] pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+          // Reversed so the label, not the arrow, ends where the figures do.
+          align === 'right' && 'flex-row-reverse'
+        )}
       >
         {label}
         <Icon aria-hidden className={cn('size-3', !active && 'opacity-30')} />

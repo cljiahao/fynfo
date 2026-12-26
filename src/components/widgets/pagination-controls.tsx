@@ -44,7 +44,7 @@ export function PaginationControls({
         Showing {from}–{to} of {total} {itemLabel}
         {plural}
       </span>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {pageSizes.length > 1 && (
           <Select
             value={String(pageSize)}
@@ -53,7 +53,7 @@ export function PaginationControls({
               onPageChange(0);
             }}
           >
-            <SelectTrigger className="h-8 w-[70px] text-xs">
+            <SelectTrigger className="h-8 w-[70px] text-xs pointer-coarse:min-h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -88,14 +88,14 @@ export function PaginationControls({
                 onPageChange(Math.max(0, Math.min(n - 1, totalPages - 1)));
             }}
             onFocus={(e) => e.target.select()}
-            className="h-8 w-12 [appearance:textfield] rounded-md border text-center text-xs [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            className="h-8 w-12 [appearance:textfield] rounded-md border text-center text-xs pointer-coarse:min-h-11 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           />
           <span>of {totalPages}</span>
         </div>
         <Button
           variant="outline"
           size="icon"
-          className="size-8"
+          className="size-8 pointer-coarse:size-11"
           aria-label="Previous page"
           onClick={() => onPageChange(page - 1)}
           disabled={page === 0}
@@ -105,7 +105,7 @@ export function PaginationControls({
         <Button
           variant="outline"
           size="icon"
-          className="size-8"
+          className="size-8 pointer-coarse:size-11"
           aria-label="Next page"
           onClick={() => onPageChange(page + 1)}
           disabled={page >= totalPages - 1}

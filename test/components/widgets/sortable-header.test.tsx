@@ -9,7 +9,7 @@ import { afterEach, expect, it } from 'vitest';
 
 type Key = 'name' | 'count';
 
-function Harness() {
+function Harness({ rightKey }: { rightKey?: Key }) {
   const [sort, setSort] = useState<{ key: Key; direction: SortDirection }>({
     key: 'name',
     direction: 'asc',
@@ -28,6 +28,7 @@ function Harness() {
               key={key}
               label={key}
               sortKey={key}
+              align={key === rightKey ? 'right' : 'left'}
               activeKey={sort.key}
               direction={sort.direction}
               onSort={onSort}
@@ -55,4 +56,17 @@ it('sorts from the keyboard and reports the direction on the column', async () =
   expect(name).toHaveAttribute('aria-sort', 'none');
   await userEvent.keyboard(' ');
   expect(count).toHaveAttribute('aria-sort', 'descending');
+});
+
+it('follows the column alignment', () => {
+  render(<Harness rightKey="count" />);
+  const name = screen.getByRole('columnheader', { name: 'name' });
+  const count = screen.getByRole('columnheader', { name: 'count' });
+  expect(name).toHaveClass('text-left');
+  expect(name).not.toHaveClass('text-right');
+  expect(count).toHaveClass('text-right');
+  expect(screen.getByRole('button', { name: 'count' })).toHaveClass(
+    'flex-row-reverse',
+    'pointer-coarse:min-h-11'
+  );
 });

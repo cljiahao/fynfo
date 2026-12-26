@@ -10,6 +10,8 @@ export { PageViews } from './page-views';
 export { PaginationControls } from './pagination-controls';
 export { ProgressBar } from './progress-bar';
 export { QueryContent } from './query-content';
+export { RowActions } from './row-actions';
 export { SectionHeader } from './section-header';
 export { SortableHeader, type SortDirection } from './sortable-header';
 export { StatCard } from './stat-card';
+export { TableFrame } from './table-frame';

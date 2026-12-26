@@ -14,7 +14,7 @@ type ColumnAlign = 'left' | 'right' | 'center';
 
 const ALIGN_CLASS: Record<ColumnAlign, string> = {
   left: 'text-left',
-  right: 'text-right',
+  right: 'text-right tabular-nums',
   center: 'text-center',
 };
 
@@ -23,6 +23,13 @@ export interface DataTableColumn<Row> {
   cell: (row: Row) => ReactNode;
   className?: string;
   align?: ColumnAlign;
+  /** Row buttons: the header is read out but not shown. */
+  actions?: boolean;
+}
+
+function columnClass<Row>({ actions, align, className }: DataTableColumn<Row>) {
+  const side = align ?? (actions ? 'right' : undefined);
+  return cn(side && ALIGN_CLASS[side], className);
 }
 
 interface DataTableProps<Row> {
@@ -50,14 +57,12 @@ export function DataTable<Row>({
       <TableHeader>
         <TableRow>
           {columns.map((column, index) => (
-            <TableHead
-              key={index}
-              className={cn(
-                column.align && ALIGN_CLASS[column.align],
-                column.className
+            <TableHead key={index} className={columnClass(column)}>
+              {column.actions ? (
+                <span className="sr-only">{column.header}</span>
+              ) : (
+                column.header
               )}
-            >
-              {column.header}
             </TableHead>
           ))}
         </TableRow>
@@ -66,13 +71,7 @@ export function DataTable<Row>({
         {rows.map((row) => (
           <TableRow key={getRowKey(row)}>
             {columns.map((column, index) => (
-              <TableCell
-                key={index}
-                className={cn(
-                  column.align && ALIGN_CLASS[column.align],
-                  column.className
-                )}
-              >
+              <TableCell key={index} className={columnClass(column)}>
                 {column.cell(row)}
               </TableCell>
             ))}
