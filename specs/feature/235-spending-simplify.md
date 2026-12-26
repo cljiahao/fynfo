@@ -2,12 +2,12 @@
 id: '235'
 slug: spending-simplify
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-24
 approved: 2026-12-24
-shipped:
-impl_pr:
+shipped: 2026-12-26
+impl_pr: 'direct to main, ad9fed9'
 supersedes: # none; reverses spec 228 Q4 (Apple Pay setup under Spending > Rules)
 constitution_satisfies:
   - '§1.1'

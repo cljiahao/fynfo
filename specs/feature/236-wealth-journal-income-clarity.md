@@ -2,12 +2,12 @@
 id: '236'
 slug: wealth-journal-income-clarity
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-24
 approved: 2026-12-24
-shipped:
-impl_pr:
+shipped: 2026-12-26
+impl_pr: 'direct to main, ad9fed9'
 supersedes: # none; replaces the generic journal rendering of spec 228 and its inline reliefs card
 constitution_satisfies:
   - '§1.1'

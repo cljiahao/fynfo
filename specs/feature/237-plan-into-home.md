@@ -2,12 +2,12 @@
 id: '237'
 slug: plan-into-home
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-24
 approved: 2026-12-24
-shipped:
-impl_pr:
+shipped: 2026-12-26
+impl_pr: 'direct to main, ad9fed9'
 supersedes: # none; reverses spec 228 Q1 (Plan as its own page) and Q3 (Monthly, Freedom, Assumptions tabs)
 constitution_satisfies:
   - '§1.1'
