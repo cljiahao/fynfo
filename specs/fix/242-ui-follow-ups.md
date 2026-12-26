@@ -258,6 +258,17 @@ Regression tests:
       after: record the median time of the `fynfo:publisher-release` mark
       (detail `signal`, never `fallback`) and of the last server action
       finishing. Neither median is more than 100 ms later.
+
+      Result, 2026-12-27: within the limit. Production builds of `05d3f09` and of
+      this branch ran side by side against the local test stack and were hard
+      reloaded in turn at 1280 px, light theme, in headless Chrome: 20 reloads
+      each after 2 warm-up loads, `signal` every time. Median mark 465 ms before
+      and 485 ms after (+20); median last server action 1572 ms before and
+      1623 ms after (+51). Median of the paired differences: -6 ms and +19 ms.
+      The PC was shared and single loads varied widely (mark 380-924 ms before,
+      409-992 ms after; last action 1348-3919 ms before, 1384-3869 ms after), so
+      this rules out a slowdown of seconds, not one of a few tens of ms.
+
 - [ ] After a PIN unlock and after an idle re-lock on Spending, the summary
       still publishes without waiting for the 10 s fallback.
 - [ ] Browser: New Trade keeps a typed fee; an empty new ticker shows the
