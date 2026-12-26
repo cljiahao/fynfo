@@ -172,6 +172,12 @@ it('heads an open draft on the page beside the info button', async () => {
     within(info.parentElement as HTMLElement).getByText('New rule')
   ).toBeVisible();
 });
+it('edits inline in the dialog layout, so no dialog opens over a dialog', async () => {
+  await fill();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Rule name')).toBeInTheDocument();
+});
+
 it('supports explicit delete while retaining the empty rulebook identity', async () => {
   await fill();
   fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));

@@ -160,7 +160,7 @@ it('returns from the editor to the same page, filters and sort', async () => {
   click('Next page');
   const before = names();
   click(`Edit rule ${before[0]}`);
-  expect(screen.queryByLabelText('Search rules')).not.toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'Edit rule' })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Rule name'), {
     target: { value: 'Shop 00' },
   });
@@ -168,6 +168,7 @@ it('returns from the editor to the same page, filters and sort', async () => {
   await screen.findByText(
     'Merchant rules saved. Existing expenses are unchanged.'
   );
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Search rules')).toHaveValue('stall');
   expect(screen.getByText('Showing 26–30 of 30 rules')).toBeInTheDocument();
   expect(names()).toContain('Shop 00');
@@ -234,4 +235,152 @@ it('reveals no rule, search or count while amounts are hidden', async () => {
   expect(screen.queryByRole('button', { name: 'New rule' })).toBeNull();
   click('Show amounts');
   expect(names()).toEqual(['Shop 01']);
+});
+
+const dialog = () => screen.queryByRole('dialog');
+const button = (name: string) => screen.getByRole('button', { name });
+const typeName = (value: string) =>
+  fireEvent.change(screen.getByLabelText('Rule name'), { target: { value } });
+const escape = () => userEvent.keyboard('{Escape}');
+const outsideTap = async () => {
+  // The dialog starts listening for outside taps a tick after it opens.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await userEvent.click(
+    document.querySelector('[data-slot="dialog-overlay"]')!
+  );
+};
+
+it('shows rows as a framed table with a pencil and a bin', async () => {
+  await open();
+  const table = screen.getByRole('table');
+  expect(table.closest('[data-slot="table-frame-box"]')).not.toBeNull();
+  for (const header of screen.getAllByRole('columnheader')) {
+    expect(header).not.toHaveClass('text-center');
+    expect(header).not.toHaveClass('text-right');
+  }
+  expect(button('Edit rule Shop 01')).toHaveTextContent('');
+  expect(button('Delete rule Shop 01')).toHaveTextContent('');
+});
+
+it.each(['New rule', 'Edit rule Shop 02'])(
+  'opens %s in a dialog and returns focus to it',
+  async (name) => {
+    await open();
+    await userEvent.click(button(name));
+    const title = name === 'New rule' ? 'New rule' : 'Edit rule';
+    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
+    expect(screen.getByLabelText('Rule name')).toHaveFocus();
+    await escape();
+    expect(dialog()).not.toBeInTheDocument();
+    await waitFor(() => expect(button(name)).toHaveFocus());
+  }
+);
+
+it('closes an untouched new rule without asking', async () => {
+  await open();
+  for (const close of [
+    () => userEvent.click(button('Close')),
+    escape,
+    outsideTap,
+  ]) {
+    await userEvent.click(button('New rule'));
+    await close();
+    expect(dialog()).not.toBeInTheDocument();
+  }
+  expect(window.confirm).not.toHaveBeenCalled();
+});
+
+it.each(['the close button', 'Escape', 'an outside tap'])(
+  'asks before %s discards a typed or saved rule',
+  async (way) => {
+    const close = () =>
+      way === 'Escape'
+        ? escape()
+        : way === 'an outside tap'
+          ? outsideTap()
+          : userEvent.click(button('Close'));
+    await open();
+    for (const opener of ['New rule', 'Edit rule Shop 01']) {
+      await userEvent.click(button(opener));
+      if (opener === 'New rule') typeName('Draft');
+      vi.mocked(window.confirm).mockReturnValue(false);
+      await close();
+      expect(window.confirm).toHaveBeenLastCalledWith(
+        'Discard the unsaved rule draft?'
+      );
+      expect(dialog()).toBeInTheDocument();
+      vi.mocked(window.confirm).mockReturnValue(true);
+      await close();
+      expect(dialog()).not.toBeInTheDocument();
+    }
+    expect(mocks.save).not.toHaveBeenCalled();
+  }
+);
+
+it('does not close while a save is in progress', async () => {
+  await open();
+  let finish = (_: unknown) => {};
+  mocks.save.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await userEvent.click(button('Edit rule Shop 01'));
+  click('Save rule');
+  await userEvent.click(button('Close'));
+  await escape();
+  await outsideTap();
+  expect(window.confirm).not.toHaveBeenCalled();
+  expect(dialog()).toBeInTheDocument();
+  finish({ status: 'saved', revision: '2' });
+  await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+  await waitFor(() => expect(button('Edit rule Shop 01')).toHaveFocus());
+  expect(screen.getByRole('status')).toHaveTextContent('Merchant rules saved.');
+});
+
+it.each([
+  ['conflict', 'Reload latest rules'],
+  ['unconfirmed', 'Check saved rules'],
+])(
+  'keeps the status and recovery button inside the dialog after %s',
+  async (status, recovery) => {
+    await open();
+    mocks.save.mockResolvedValueOnce({ status });
+    await userEvent.click(button('Edit rule Shop 01'));
+    click('Save rule');
+    const inside = within(screen.getByRole('dialog'));
+    expect(
+      await inside.findByRole('button', { name: recovery })
+    ).toBeInTheDocument();
+    expect(inside.getByRole('status')).not.toBeEmptyDOMElement();
+    await userEvent.click(button('Close'));
+    expect(button(recovery)).toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toBeEmptyDOMElement();
+    await waitFor(() => expect(button(recovery)).toHaveFocus());
+  }
+);
+
+it('keeps the load recovery on the page', async () => {
+  mocks.read.mockRejectedValueOnce(new Error('offline'));
+  render(
+    <AmountVisibilityProvider>
+      <MerchantRulesPanel />
+    </AmountVisibilityProvider>
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Load rules again' })
+  ).toBeInTheDocument();
+  expect(dialog()).not.toBeInTheDocument();
+});
+
+it('closes the dialog while hidden and brings the draft back', async () => {
+  await open();
+  await userEvent.click(button('New rule'));
+  typeName('Private stall');
+  // The toggle sits behind the modal, so it is reached past its aria-hidden.
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Hide amounts', hidden: true })
+  );
+  expect(dialog()).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue('Private stall')).not.toBeInTheDocument();
+  expect(screen.queryByText('Shop 01')).not.toBeInTheDocument();
+  click('Show amounts');
+  expect(screen.getByLabelText('Rule name')).toHaveValue('Private stall');
+  expect(window.confirm).not.toHaveBeenCalled();
 });

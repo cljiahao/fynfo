@@ -1,6 +1,12 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -12,7 +18,7 @@ import {
 } from '@/components/ui/select';
 import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   MERCHANT_BANKS,
   MERCHANT_MATCH_MODE_LABELS,
@@ -61,6 +67,11 @@ export function MerchantRuleManager({
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  // What opened the page's editor, so closing it can put focus back.
+  const originRef = useRef<{ element: Element | null; name: string } | null>(
+    null
+  );
   const rules = rulebook.book?.payload.rules ?? [];
   const table = useRuleTable(rules);
   const needle = query.trim().toLowerCase();
@@ -102,13 +113,48 @@ export function MerchantRuleManager({
       : [...rules, parsed.data];
     if (await rulebook.save(next)) onDraft(null);
   }
+  function cancelDraft() {
+    if (canReveal() && discardDraft()) onDraft(null);
+  }
+  function rememberOrigin(name: string) {
+    originRef.current = { element: document.activeElement, name };
+  }
+  // Otherwise the dialog opens on the info button, ahead of the first field.
+  function focusName(event: Event) {
+    const input = document.getElementById(`${id}-label`);
+    if (input?.matches(':enabled')) {
+      event.preventDefault();
+      input.focus();
+    }
+  }
+  function restoreFocus(event: Event) {
+    event.preventDefault();
+    const origin = originRef.current;
+    const buttons = Array.from(
+      sectionRef.current?.querySelectorAll('button') ?? []
+    ).filter((button) => !button.disabled);
+    const named = (name: string) =>
+      buttons.find(
+        (button) =>
+          (button.getAttribute('aria-label') ?? button.textContent) === name
+      );
+    // A save can move the rule to another page, and a conflict disables both.
+    const target =
+      buttons.find((button) => button === origin?.element) ??
+      named(origin?.name ?? '') ??
+      named('New rule') ??
+      buttons[0];
+    target?.focus();
+  }
   function newRule() {
     if (!canReveal() || !discardDraft()) return;
+    rememberOrigin('New rule');
     setError('');
     onDraft(createBlankRule());
   }
   function editRule(rule: MerchantRule) {
     if (canReveal() && discardDraft()) {
+      rememberOrigin(`Edit rule ${rule.label}`);
       onDraft({ ...rule });
       setError('');
     }
@@ -141,8 +187,207 @@ export function MerchantRuleManager({
           ]).status !== 'none'
       )
     : [];
+  const dialogOpen = isPage && draft !== null && !hidden;
+  const pageStatus = dialogOpen ? '' : statusText;
+  const recovery = !hidden && (
+    <>
+      {rulebook.stage === 'error' && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void rulebook.load()}
+        >
+          Load rules again
+        </Button>
+      )}
+      {rulebook.stage === 'unconfirmed' && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={rulebook.busy}
+          onClick={async () => {
+            if (await rulebook.check()) onDraft(null);
+          }}
+        >
+          Check saved rules
+        </Button>
+      )}
+      {rulebook.stage === 'conflict' && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            if (canReveal() && discardDraft()) {
+              onDraft(null);
+              void rulebook.load();
+            }
+          }}
+        >
+          Reload latest rules
+        </Button>
+      )}
+    </>
+  );
+  const form = draft && (
+    <fieldset
+      disabled={!rulebook.canEdit}
+      className={inline ? 'space-y-3' : 'space-y-3 rounded-md border p-3'}
+    >
+      <legend className={inline ? 'sr-only' : 'px-1 text-sm'}>
+        {draftTitle}
+      </legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-label`}>Rule name</Label>
+          <Input
+            id={`${id}-label`}
+            maxLength={256}
+            value={draft.label}
+            onChange={(e) => change({ label: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-bank`}>Bank scope</Label>
+          <Select
+            value={draft.bank ?? ALL}
+            onValueChange={(value) =>
+              change({
+                bank: MERCHANT_BANKS.find((bank) => bank === value) ?? null,
+              })
+            }
+          >
+            <SelectTrigger id={`${id}-bank`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All banks</SelectItem>
+              {MERCHANT_BANKS.map((bank) => (
+                <SelectItem key={bank} value={bank}>
+                  {bank.toUpperCase()}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-match`}>Matching words</Label>
+          <Input
+            id={`${id}-match`}
+            maxLength={256}
+            value={draft.matchText}
+            onChange={(e) => change({ matchText: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-mode`}>Match type</Label>
+          <Select
+            value={draft.matchMode}
+            onValueChange={(value) => {
+              const mode = MERCHANT_MATCH_MODES.find((m) => m === value);
+              if (mode) change({ matchMode: mode });
+            }}
+          >
+            <SelectTrigger id={`${id}-mode`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MERCHANT_MATCH_MODES.map((mode) => (
+                <SelectItem key={mode} value={mode}>
+                  {MERCHANT_MATCH_MODE_LABELS[mode]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-muted-foreground text-xs">
+            &quot;Starts with word&quot; matches &quot;mcdonald&quot; in
+            MCDONALDS and McDonald&apos;s.
+          </p>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-display`}>Item / Brand</Label>
+          <Input
+            id={`${id}-display`}
+            maxLength={256}
+            value={draft.displayName ?? ''}
+            onChange={(e) => change({ displayName: e.target.value || null })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-category`}>Suggested category</Label>
+          <Select
+            value={draft.category ?? ALL}
+            onValueChange={(value) => {
+              const category = Object.keys(EXPENSE_TYPE_LABELS).find(
+                (key) => key === value
+              ) as MerchantRule['category'] | undefined;
+              change({ category: category ?? null });
+            }}
+          >
+            <SelectTrigger id={`${id}-category`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Keep current category</SelectItem>
+              {Object.entries(EXPENSE_TYPE_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {rules.some((rule) => rule.id === draft.id) && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={draft.enabled}
+            onChange={(e) => change({ enabled: e.target.checked })}
+          />
+          Apply this rule automatically
+        </label>
+      )}
+      <p className="text-muted-foreground text-sm">
+        Rule name identifies this rule. Item / Brand is shown on the expense;
+        leave it blank to keep the extracted name. Matching ignores case and
+        repeated spaces.
+      </p>
+      {examples.length > 0 && (
+        <div className="space-y-1 text-sm">
+          <p>{matches.length} matching source rows in this statement:</p>
+          <ul className="list-inside list-disc">
+            {matches.slice(0, 5).map((match, index) => (
+              <li key={index} className="break-words">
+                {match.description}
+              </li>
+            ))}
+          </ul>
+          {matches.length > 5 && (
+            <p>
+              More matches are present. Review the source rows before saving a
+              broad rule.
+            </p>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-destructive text-sm">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => void saveDraft()}>
+          Save rule
+        </Button>
+        <Button type="button" variant="outline" onClick={cancelDraft}>
+          Cancel rule edit
+        </Button>
+      </div>
+    </fieldset>
+  );
   return (
     <section
+      ref={sectionRef}
       className={isPage ? 'space-y-3' : 'space-y-3 border-t pt-4'}
       aria-label="Merchant rules"
     >
@@ -168,49 +413,15 @@ export function MerchantRuleManager({
         </p>
       )}
       {!hidden && (
-        // A live region announces only changes made while it is mounted.
+        // Stays mounted under the dialog, so the result of a save is announced.
         <p
           role="status"
-          className={isPage && !statusText ? 'sr-only' : 'text-sm'}
+          className={isPage && !pageStatus ? 'sr-only' : 'text-sm'}
         >
-          {statusText}
+          {pageStatus}
         </p>
       )}
-      {!hidden && rulebook.stage === 'error' && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void rulebook.load()}
-        >
-          Load rules again
-        </Button>
-      )}
-      {!hidden && rulebook.stage === 'unconfirmed' && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={rulebook.busy}
-          onClick={async () => {
-            if (await rulebook.check()) onDraft(null);
-          }}
-        >
-          Check saved rules
-        </Button>
-      )}
-      {!hidden && rulebook.stage === 'conflict' && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            if (canReveal() && discardDraft()) {
-              onDraft(null);
-              void rulebook.load();
-            }
-          }}
-        >
-          Reload latest rules
-        </Button>
-      )}
+      {!dialogOpen && recovery}
       {!hidden && (expanded || draft !== null) && (
         <div id={`${id}-manager`} className="space-y-4">
           {!isPage && (
@@ -222,15 +433,6 @@ export function MerchantRuleManager({
                 <RuleLimitsText />
               </div>
             </details>
-          )}
-          {isPage && draft && (
-            <div className="flex items-center justify-between gap-2">
-              {/* The fieldset legend already names the form for screen readers. */}
-              <p aria-hidden="true" className="font-semibold">
-                {draftTitle}
-              </p>
-              <RuleLimitsInfo />
-            </div>
           )}
           {!isPage && (!embedded || !draft) && (
             <>
@@ -329,7 +531,7 @@ export function MerchantRuleManager({
               )}
             </>
           )}
-          {isPage && !draft && (
+          {isPage && (
             <>
               <RuleToolbar
                 filters={table.filters}
@@ -354,181 +556,36 @@ export function MerchantRuleManager({
               )}
             </>
           )}
-          {draft && (
-            <fieldset
-              disabled={!rulebook.canEdit}
-              className={
-                inline ? 'space-y-3' : 'space-y-3 rounded-md border p-3'
-              }
-            >
-              <legend className={inline ? 'sr-only' : 'px-1 text-sm'}>
-                {draftTitle}
-              </legend>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor={`${id}-label`}>Rule name</Label>
-                  <Input
-                    id={`${id}-label`}
-                    maxLength={256}
-                    value={draft.label}
-                    onChange={(e) => change({ label: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`${id}-bank`}>Bank scope</Label>
-                  <Select
-                    value={draft.bank ?? ALL}
-                    onValueChange={(value) =>
-                      change({
-                        bank:
-                          MERCHANT_BANKS.find((bank) => bank === value) ?? null,
-                      })
-                    }
-                  >
-                    <SelectTrigger id={`${id}-bank`} className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL}>All banks</SelectItem>
-                      {MERCHANT_BANKS.map((bank) => (
-                        <SelectItem key={bank} value={bank}>
-                          {bank.toUpperCase()}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`${id}-match`}>Matching words</Label>
-                  <Input
-                    id={`${id}-match`}
-                    maxLength={256}
-                    value={draft.matchText}
-                    onChange={(e) => change({ matchText: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`${id}-mode`}>Match type</Label>
-                  <Select
-                    value={draft.matchMode}
-                    onValueChange={(value) => {
-                      const mode = MERCHANT_MATCH_MODES.find(
-                        (m) => m === value
-                      );
-                      if (mode) change({ matchMode: mode });
-                    }}
-                  >
-                    <SelectTrigger id={`${id}-mode`} className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MERCHANT_MATCH_MODES.map((mode) => (
-                        <SelectItem key={mode} value={mode}>
-                          {MERCHANT_MATCH_MODE_LABELS[mode]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-muted-foreground text-xs">
-                    &quot;Starts with word&quot; matches &quot;mcdonald&quot; in
-                    MCDONALDS and McDonald&apos;s.
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`${id}-display`}>Item / Brand</Label>
-                  <Input
-                    id={`${id}-display`}
-                    maxLength={256}
-                    value={draft.displayName ?? ''}
-                    onChange={(e) =>
-                      change({ displayName: e.target.value || null })
-                    }
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`${id}-category`}>Suggested category</Label>
-                  <Select
-                    value={draft.category ?? ALL}
-                    onValueChange={(value) => {
-                      const category = Object.keys(EXPENSE_TYPE_LABELS).find(
-                        (key) => key === value
-                      ) as MerchantRule['category'] | undefined;
-                      change({ category: category ?? null });
-                    }}
-                  >
-                    <SelectTrigger id={`${id}-category`} className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL}>Keep current category</SelectItem>
-                      {Object.entries(EXPENSE_TYPE_LABELS).map(
-                        ([key, label]) => (
-                          <SelectItem key={key} value={key}>
-                            {label}
-                          </SelectItem>
-                        )
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              {rules.some((rule) => rule.id === draft.id) && (
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={draft.enabled}
-                    onChange={(e) => change({ enabled: e.target.checked })}
-                  />
-                  Apply this rule automatically
-                </label>
-              )}
-              <p className="text-muted-foreground text-sm">
-                Rule name identifies this rule. Item / Brand is shown on the
-                expense; leave it blank to keep the extracted name. Matching
-                ignores case and repeated spaces.
-              </p>
-              {examples.length > 0 && (
-                <div className="space-y-1 text-sm">
-                  <p>
-                    {matches.length} matching source rows in this statement:
-                  </p>
-                  <ul className="list-inside list-disc">
-                    {matches.slice(0, 5).map((match, index) => (
-                      <li key={index} className="break-words">
-                        {match.description}
-                      </li>
-                    ))}
-                  </ul>
-                  {matches.length > 5 && (
-                    <p>
-                      More matches are present. Review the source rows before
-                      saving a broad rule.
-                    </p>
-                  )}
-                </div>
-              )}
-              {error && (
-                <p role="alert" className="text-destructive text-sm">
-                  {error}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" onClick={() => void saveDraft()}>
-                  Save rule
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (canReveal() && discardDraft()) onDraft(null);
-                  }}
-                >
-                  Cancel rule edit
-                </Button>
-              </div>
-            </fieldset>
-          )}
+          {!isPage && form}
         </div>
+      )}
+      {dialogOpen && (
+        <Dialog
+          open
+          onOpenChange={(next) => {
+            // A save in flight keeps the dialog, or its outcome would be lost.
+            if (!next && !rulebook.busy) cancelDraft();
+          }}
+        >
+          <DialogContent
+            aria-describedby={undefined}
+            className="max-h-[85dvh] grid-cols-1 overflow-y-auto sm:max-w-2xl"
+            onOpenAutoFocus={focusName}
+            onCloseAutoFocus={restoreFocus}
+          >
+            <DialogHeader>
+              <div className="flex items-center justify-center gap-2 px-8 sm:justify-start sm:pl-0">
+                <DialogTitle>{draftTitle}</DialogTitle>
+                <RuleLimitsInfo />
+              </div>
+            </DialogHeader>
+            <p role="status" className={statusText ? 'text-sm' : 'sr-only'}>
+              {statusText}
+            </p>
+            {recovery}
+            {form}
+          </DialogContent>
+        </Dialog>
       )}
     </section>
   );

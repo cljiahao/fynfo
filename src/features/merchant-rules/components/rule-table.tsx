@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -16,7 +15,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PaginationControls, SortableHeader } from '@/components/widgets';
+import {
+  PaginationControls,
+  RowActions,
+  SortableHeader,
+  TableFrame,
+} from '@/components/widgets';
 import type { ReactNode } from 'react';
 import { MERCHANT_MATCH_MODE_SHORT_LABELS } from '../constants';
 import type { useRuleTable } from '../hooks/use-rule-table';
@@ -76,7 +80,6 @@ export function RuleTable({ view, canEdit, onEdit, onDelete }: Props) {
         activeKey={sort.key}
         direction={sort.direction}
         onSort={sortBy}
-        className="text-left"
       />
     );
   }
@@ -111,10 +114,24 @@ export function RuleTable({ view, canEdit, onEdit, onDelete }: Props) {
           </SelectContent>
         </Select>
       </div>
-      <div className="md:overflow-hidden md:rounded-lg md:border">
+      <TableFrame
+        // Phone cards carry their own borders.
+        className="max-md:[&>[data-slot=table-frame-box]]:border-0"
+        footer={
+          <PaginationControls
+            page={view.page}
+            pageSize={view.pageSize}
+            pageSizes={PAGE_SIZES}
+            total={view.total}
+            itemLabel="rule"
+            onPageChange={view.setPage}
+            onPageSizeChange={view.setPageSize}
+          />
+        }
+      >
         <Table className="max-md:block">
           <TableHeader className="max-md:hidden">
-            <TableRow className="bg-muted/50 hover:bg-muted/50">
+            <TableRow>
               {header('rule')}
               {header('matches')}
               {header('category', 'Fills in')}
@@ -147,43 +164,24 @@ export function RuleTable({ view, canEdit, onEdit, onDelete }: Props) {
                 <Cell label="Bank">{ruleBankLabel(rule)}</Cell>
                 <Cell label="Status">{ruleStatusLabel(rule)}</Cell>
                 <Cell>
-                  <div className="flex gap-2 md:justify-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!canEdit}
-                      aria-label={`Edit rule ${rule.label}`}
-                      onClick={() => onEdit(rule)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!canEdit}
-                      aria-label={`Delete rule ${rule.label}`}
-                      onClick={() => onDelete(rule)}
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                  <RowActions
+                    edit={{
+                      label: `Edit rule ${rule.label}`,
+                      onClick: () => onEdit(rule),
+                      disabled: !canEdit,
+                    }}
+                    remove={{
+                      label: `Delete rule ${rule.label}`,
+                      onClick: () => onDelete(rule),
+                      disabled: !canEdit,
+                    }}
+                  />
                 </Cell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-      </div>
-      <PaginationControls
-        page={view.page}
-        pageSize={view.pageSize}
-        pageSizes={PAGE_SIZES}
-        total={view.total}
-        itemLabel="rule"
-        onPageChange={view.setPage}
-        onPageSizeChange={view.setPageSize}
-      />
+      </TableFrame>
     </div>
   );
 }
