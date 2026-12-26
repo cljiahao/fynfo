@@ -868,9 +868,9 @@ describe('tax reliefs total and pencil', () => {
     const triggers = await screen.findAllByRole('button', {
       name: 'Relief breakdown',
     });
-    expect(triggers[0].closest('.flex.items-center')!.textContent).toBe(
-      'Relief breakdown'
-    );
+    expect(
+      triggers[0].closest('[data-slot="accordion-item"]')!.textContent
+    ).toBe('Relief breakdown');
     expect(edit()).toBeNull();
     fireEvent.click(triggers[0]);
     expect(screen.getByText('No personal reliefs')).toBeTruthy();
