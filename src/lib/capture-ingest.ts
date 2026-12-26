@@ -1,8 +1,9 @@
 import 'server-only';
 
 import {
-  captureAmountSchema,
+  captureAmountTextSchema,
   captureAtSchema,
+  captureCurrencyOf,
   captureCurrencySchema,
   captureMerchantSchema,
 } from '@/lib/capture-fields';
@@ -18,7 +19,7 @@ const BEARER_PATTERN = /^Bearer (fynfo_cap_[A-Za-z0-9_-]{43})$/i;
 const SINGAPORE_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 export const captureBodySchema = z.strictObject({
-  amt: captureAmountSchema,
+  amt: captureAmountTextSchema,
   cur: captureCurrencySchema,
   merchant: captureMerchantSchema,
   at: captureAtSchema,
@@ -57,8 +58,8 @@ function singaporeTimestamp(now: Date = new Date()): string {
 export function toCapturePayload(body: CaptureBody): CapturePayload {
   return {
     v: 1,
-    amountCents: body.amt,
-    cur: body.cur ?? 'SGD',
+    amountCents: body.amt.cents,
+    cur: captureCurrencyOf(body.amt.currency, body.cur),
     merchant: body.merchant,
     at: body.at ?? singaporeTimestamp(),
     ...(body.cat === undefined ? {} : { cat: body.cat }),

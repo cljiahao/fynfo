@@ -20,6 +20,14 @@ const REASON_LABEL: Record<CaptureHeldEntry['reason'], string> = {
   unreadable: 'Could not be read',
 };
 
+function foreignAmount(currency: string, amountCents: number): string {
+  const figure = (amountCents / 100).toFixed(2);
+  // XXX is the ISO 4217 code for no currency, which means nothing on screen.
+  return currency === 'XXX'
+    ? `${figure} foreign currency`
+    : `${currency} ${figure}`;
+}
+
 interface HeldRowProps {
   entry: CaptureHeldEntry;
   busy: boolean;
@@ -48,7 +56,7 @@ function HeldRow({ entry, busy, failed, onAdd, onDiscard }: HeldRowProps) {
           {tap &&
             `${mask(
               foreign
-                ? `${tap.currency} ${(tap.amountCents / 100).toFixed(2)}`
+                ? foreignAmount(tap.currency, tap.amountCents)
                 : formatSGD(tap.amountCents / 100)
             )} · ${format(parseISO(tap.at.slice(0, 10)), 'd MMM')} · `}
           {REASON_LABEL[reason]}

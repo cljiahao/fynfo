@@ -71,6 +71,11 @@ export function CaptureShortcutHelp({
           </pre>
         </li>
         <li>
+          Add If Merchant has any value and put the steps below inside it, so
+          public transport taps, which carry no merchant, are skipped. Fares
+          come in with the statement import.
+        </li>
+        <li>
           Add Get Contents of URL with{' '}
           <code className="break-all">
             {'https://<your Fynfo address>'}
@@ -80,9 +85,10 @@ export function CaptureShortcutHelp({
           <code>{'Bearer <your capture key>'}</code>.
         </li>
         <li>
-          Request Body JSON with three Text fields: <code>amt</code> = Amount,{' '}
-          <code>cur</code> = Currency, <code>merchant</code> = Merchant. If you
-          added Use Model, add a fourth field <code>cat</code> with its text.
+          Request Body JSON with two Text fields: <code>amt</code> = Amount,{' '}
+          <code>merchant</code> = Merchant. Send Amount as it is. Do not strip
+          the currency symbol: it may be the only sign that a tap is foreign. If
+          you added Use Model, add a third field <code>cat</code> with its text.
         </li>
         <li>
           Add Get Dictionary Value for the key <code>result</code> from Contents
@@ -90,8 +96,9 @@ export function CaptureShortcutHelp({
         </li>
         <li>
           Add If that value is not <code>ok</code> (or has no value), then Show
-          Notification &quot;Fynfo did not save this tap&quot;. Remove any old
-          Open URLs action.
+          Notification &quot;Fynfo did not save this tap&quot; followed by the
+          Amount and Merchant variables, so you can see what was sent. Never add
+          your capture key to it. Remove any old Open URLs action.
         </li>
       </ol>
       <p className="text-muted-foreground mt-4">

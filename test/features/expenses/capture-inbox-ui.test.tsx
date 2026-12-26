@@ -213,6 +213,24 @@ describe('CaptureInbox', () => {
     expect(screen.getByText(/Possible duplicate/)).toBeTruthy();
   });
 
+  it('words an unknown currency instead of showing its code', async () => {
+    actions.run.mockResolvedValue(result({ held: [held('a', 'XXX')] }));
+    render(tree(false));
+    await wait();
+    expect(screen.getByText(/12\.30 foreign currency/)).toBeTruthy();
+    expect(screen.queryByText(/XXX/)).toBeNull();
+    expect(screen.getByLabelText('SGD amount for Shop a')).toBeTruthy();
+  });
+
+  it('hides the amount of an unknown-currency tap', async () => {
+    amountsHidden = true;
+    actions.run.mockResolvedValue(result({ held: [held('a', 'XXX')] }));
+    render(tree(false));
+    await wait();
+    expect(screen.getByText(/Hidden/)).toBeTruthy();
+    expect(screen.queryByText(/12\.30|foreign currency/)).toBeNull();
+  });
+
   it('keeps the row and says so when an action fails', async () => {
     actions.run.mockResolvedValue(result({ held: [held('a')] }));
     actions.discard.mockRejectedValue(new Error('nope'));

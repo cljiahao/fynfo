@@ -66,21 +66,21 @@ In Fynfo, open the capture page, expand "Set up the Apple Pay Shortcut" and tap 
 Add one Text action and paste it. Then replace each `<...>` part with the matching variable from the Transaction (and, if you did step 2, the Use Model result):
 
 ```text
-https://<your-fynfo-domain>/dashboard/expenses/capture#amt=<Amount>&cur=<Currency>&merchant=<Merchant>&card=<Card or Pass>
+https://<your-fynfo-domain>/dashboard/expenses/capture#amt=<Amount>&merchant=<Merchant>
 ```
 
-Only if you did step 2, add `&cat=<Model result>` after the card part.
+Only if you did step 2, add `&cat=<Model result>` after the merchant part.
+
+Insert Amount as it is, currency symbol included. Do not strip it to digits: it may be the only sign that a tap is foreign.
 
 | Part       | Insert this variable           |
 | ---------- | ------------------------------ |
 | `amt`      | Amount                         |
-| `cur`      | Currency                       |
 | `merchant` | Merchant                       |
-| `card`     | Card or Pass                   |
 | `cat`      | Optional. The Use Model result |
 | `at`       | Optional, see below            |
 
-You no longer need URL Encode actions or a date action. Fynfo reads merchant and card names as typed, including `&`, `+`, `%` and spaces. If `at` is left out, Fynfo uses the time the page opened, which is normally seconds after the tap.
+You no longer need URL Encode actions or a date action. Fynfo reads merchant names as typed, including `&`, `+`, `%` and spaces. If `at` is left out, Fynfo uses the time the page opened, which is normally seconds after the tap.
 
 Older Shortcuts keep working: links that URL Encode the values and end with `&at=<Current Date, ISO 8601>` are still accepted. An `at` value, if you include one, must be ISO 8601 with the time zone offset (for example `+08:00`) or it is rejected.
 
@@ -101,16 +101,16 @@ If the same tap was already saved, Fynfo says "Already saved". You can choose "S
 
 If any required value is missing or invalid, the page shows "Nothing to capture" and saves nothing.
 
-| Field      | Rule                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------ |
-| `amt`      | A number with up to 2 decimal places, greater than 0                                                   |
-| `cur`      | 3 letters, for example SGD. If empty, it is treated as SGD                                             |
-| `merchant` | 1 to 256 characters                                                                                    |
-| `card`     | 1 to 128 characters                                                                                    |
-| `cat`      | One of the allowed categories in the prompt. Anything else becomes `other`                             |
-| `at`       | Optional. ISO 8601 date and time with offset, at most 1 day ahead and 400 days back. Missing means now |
+| Field      | Rule                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `amt`      | Greater than 0, up to 12 whole digits and 2 decimals, commas allowed between thousands. It may carry one currency symbol or code, such as `$`, `S$`, `US$` or `SGD` |
+| `cur`      | Optional, for older links. A currency symbol or code. Anything unrecognised counts as a foreign currency                                                            |
+| `merchant` | 1 to 256 characters                                                                                                                                                 |
+| `card`     | Optional, sent by older links. Up to 128 characters                                                                                                                 |
+| `cat`      | One of the allowed categories in the prompt. Anything else becomes `other`                                                                                          |
+| `at`       | Optional. ISO 8601 date and time with offset, at most 1 day ahead and 400 days back. Missing means now                                                              |
 
-The whole link after the `#` must be 2048 characters or fewer. A tap in a foreign currency is not saved automatically. Fynfo flags it for review so you can fill in the SGD amount.
+The whole link after the `#` must be 2048 characters or fewer. A tap is in SGD unless `amt` or `cur` names another currency; a plain `$` counts as SGD. A tap in a foreign currency is not saved automatically. Fynfo flags it for review so you can fill in the SGD amount.
 
 ## How it works with statement import
 
@@ -136,12 +136,12 @@ After the import, any captured expense inside the statement period that has no s
 
 ## Troubleshooting
 
-| What you see                                                                  | What it means                                                                       | What to do                                                                                                                                         |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Nothing to capture. This page saves an Apple Pay tap sent by your Shortcut." | The page opened with no valid data, or a value was rejected                         | Open the Shortcut and check the link in the Text action. Check the date has a timezone offset, the amount is a plain number, and no value is empty |
-| "Check the amount, merchant and card."                                        | A field was edited to something invalid before saving                               | Fix the amount (above 0, up to 2 decimals), merchant and card, then try again                                                                      |
-| "Could not save right now. Try again."                                        | The save failed, often a locked vault or a network problem                          | Unlock with your PIN, check your connection, and try again                                                                                         |
-| Category is always `other`                                                    | The merchant has no past expenses, or the Use Model result did not match a category | Save it once with the right category; later taps at that merchant reuse it. If using Use Model, check the prompt and Merchant variable             |
-| Merchant looks cut off or garbled                                             | The name contains `&` followed by a word and `=`; URL Encode that value             | Add URL Encode for Merchant, Card and category                                                                                                     |
-| A tap was not captured                                                        | The automation did not fire or the phone was offline                                | Add the expense by hand, or leave it for the statement import                                                                                      |
-| Statement row was not auto-matched                                            | Different amount, date more than 3 days apart, or foreign currency                  | Review the row normally                                                                                                                            |
+| What you see                                                                  | What it means                                                                       | What to do                                                                                                                                                                              |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Nothing to capture. This page saves an Apple Pay tap sent by your Shortcut." | The page opened with no valid data, or a value was rejected                         | Open the Shortcut and check the link in the Text action. Check the date has a timezone offset, the amount is one number with at most one currency symbol or code, and no value is empty |
+| "Check the amount, merchant and card."                                        | A field was edited to something invalid before saving                               | Fix the amount (above 0, up to 2 decimals), merchant and card, then try again                                                                                                           |
+| "Could not save right now. Try again."                                        | The save failed, often a locked vault or a network problem                          | Unlock with your PIN, check your connection, and try again                                                                                                                              |
+| Category is always `other`                                                    | The merchant has no past expenses, or the Use Model result did not match a category | Save it once with the right category; later taps at that merchant reuse it. If using Use Model, check the prompt and Merchant variable                                                  |
+| Merchant looks cut off or garbled                                             | The name contains `&` followed by a word and `=`; URL Encode that value             | Add URL Encode for Merchant, Card and category                                                                                                                                          |
+| A tap was not captured                                                        | The automation did not fire or the phone was offline                                | Add the expense by hand, or leave it for the statement import                                                                                                                           |
+| Statement row was not auto-matched                                            | Different amount, date more than 3 days apart, or foreign currency                  | Review the row normally                                                                                                                                                                 |

@@ -246,8 +246,10 @@ describe('POST /api/capture', () => {
     ['an unknown field', { ...tap, card: 'x' }],
     ['a numeric amount', { ...tap, amt: 12 }],
     ['a zero amount', { ...tap, amt: '0' }],
-    ['a symbol in the amount', { ...tap, amt: '$12' }],
-    ['a bad currency', { ...tap, cur: 'S$' }],
+    ['a signed amount', { ...tap, amt: '-$12' }],
+    ['two currency tokens', { ...tap, amt: 'US$12 USD' }],
+    ['an over-long amount', { ...tap, amt: '$12'.padEnd(65) }],
+    ['an over-long currency', { ...tap, cur: 'x'.repeat(65) }],
     ['a blank merchant', { ...tap, merchant: '  ' }],
     ['a stale time', { ...tap, at: '2000-01-01T00:00:00+08:00' }],
     ['a long category', { ...tap, cat: 'c'.repeat(65) }],
@@ -258,6 +260,38 @@ describe('POST /api/capture', () => {
   ])('rejects %s with 400', async (_name, body) => {
     await expectReply(await POST(request(body)), 400);
     expect(boundary.ingest).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['$12', undefined, 1200, 'SGD'],
+    ['S$12', undefined, 1200, 'SGD'],
+    ['12.50', 'S$', 1250, 'SGD'],
+    ['$1,234.50', '$', 123450, 'SGD'],
+    ['US$12.34', undefined, 1234, 'USD'],
+    ['US$12.34', 'SGD', 1234, 'USD'],
+    ['$12.34', 'usd', 1234, 'USD'],
+    ['\u00a51200', undefined, 120000, 'XXX'],
+    ['$12.34', 'Euros', 1234, 'XXX'],
+    ['\u20ac12.34', 'GBP', 1234, 'XXX'],
+  ])('seals %j with cur %j', async (amt, cur, amountCents, currency) => {
+    await expectReply(await POST(request({ ...tap, amt, cur })), 200);
+    expect(opened().payload).toMatchObject({ amountCents, cur: currency });
+  });
+
+  it('never logs raw amount text, accepted or refused', async () => {
+    await POST(request({ ...tap, amt: 'US$9,876.54' }));
+    await POST(request({ ...tap, amt: 'US$9,876.54 USD' }));
+    boundary.ingest.mockRejectedValue(new Error('insert failed'));
+    await POST(request({ ...tap, amt: 'US$9,876.54' }));
+    const logs = JSON.stringify([
+      boundary.info.mock.calls,
+      boundary.warn.mock.calls,
+      boundary.error.mock.calls,
+    ]);
+    expect(boundary.error).toHaveBeenCalled();
+    for (const value of ['9,876', '9876', '987654', 'US$']) {
+      expect(logs).not.toContain(value);
+    }
   });
 
   it('never logs the key or what was sent', async () => {

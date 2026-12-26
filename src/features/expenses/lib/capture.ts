@@ -1,6 +1,7 @@
 import {
-  captureAmountSchema,
+  captureAmountTextSchema,
   captureAtSchema,
+  captureCurrencyOf,
   captureCurrencySchema,
   captureMerchantSchema,
   withinCaptureWindow,
@@ -63,9 +64,7 @@ export function resolveCaptureCategory(
 
 export const captureFragmentSchema = z
   .strictObject({
-    amt: captureAmountSchema,
-    // A missing code means the Shortcut could not read one; treat it as SGD
-    // rather than refusing the capture.
+    amt: captureAmountTextSchema,
     cur: captureCurrencySchema,
     merchant: captureMerchantSchema,
     // Still sent by older Shortcuts; kept only as an input to the capture id.
@@ -80,8 +79,8 @@ export const captureFragmentSchema = z
     ...rest,
     // Without `at` the capture is stamped once, when the page first parses it.
     at: at ?? captureTimestamp(),
-    amountCents: amt,
-    sgd: (cur ?? 'SGD') === 'SGD',
+    amountCents: amt.cents,
+    sgd: captureCurrencyOf(amt.currency, cur) === 'SGD',
   }));
 
 export type CaptureDraft = z.output<typeof captureFragmentSchema>;
@@ -152,7 +151,7 @@ word only, in lowercase, no punctuation.
 Allowed: ${EXPENSE_TYPES.join(', ')}.
 Merchant: {Merchant}`;
 
-export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>`;
+export const CAPTURE_SHORTCUT_URL_TEMPLATE = `${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&merchant=<Merchant>`;
 
 /** The pasted link carries bracketed names the owner swaps for Shortcut variables. */
 export function buildCaptureLinkTemplate(origin: string): string {

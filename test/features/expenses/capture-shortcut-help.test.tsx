@@ -46,7 +46,17 @@ describe('CaptureShortcutHelp copy', () => {
     expect(text).toContain('/api/capture');
     expect(text).toContain('Bearer <your capture key>');
     expect(text).toContain('Fynfo did not save this tap');
-    expect(container.querySelector('ol')?.children).toHaveLength(7);
+    expect(container.querySelector('ol')?.children).toHaveLength(8);
+  });
+
+  it('sends the amount untouched, skips empty taps and reports failures', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('If Merchant has any value');
+    expect(text).toContain('Do not strip the currency symbol');
+    expect(text).toContain('Amount and Merchant variables');
+    expect(text).toContain('Never add your capture key');
+    expect(text).not.toContain('Currency');
   });
 
   it('lists the steps in the order Shortcuts runs them', () => {
@@ -54,6 +64,7 @@ describe('CaptureShortcutHelp copy', () => {
     const text = container.textContent ?? '';
     const positions = [
       'Use Model',
+      'If Merchant has any value',
       'Get Contents of URL',
       'Get Dictionary Value',
     ].map((step) => text.indexOf(step));
@@ -93,7 +104,7 @@ describe('CaptureShortcutHelp placement', () => {
 });
 
 describe('CaptureShortcutHelp link copy', () => {
-  const link = `${window.location.origin}${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&cur=<Currency>&merchant=<Merchant>`;
+  const link = `${window.location.origin}${PAGE_ROUTES.EXPENSE_CAPTURE}#amt=<Amount>&merchant=<Merchant>`;
 
   it('shows the link with the local origin and no at parameter', () => {
     render(<CaptureShortcutHelp installUrl="" />);

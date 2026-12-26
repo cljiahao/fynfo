@@ -44,6 +44,35 @@ describe('parseCaptureFragment', () => {
     expect(parseCaptureFragment(hash({ cur: 'usd' }))?.sgd).toBe(false);
   });
 
+  it.each(['$12.30', 'S$12.30', '12.30 SGD', '$\u00a012.30'])(
+    'reads %j as Singapore dollars',
+    (amt) => {
+      expect(parseCaptureFragment(hash({ amt, cur: undefined }))).toMatchObject(
+        { amountCents: 1230, sgd: true }
+      );
+    }
+  );
+
+  it.each([
+    ['US$12.30', undefined],
+    ['US$12.30', 'SGD'],
+    ['$12.30', 'USD'],
+    ['\u00a512.30', undefined],
+    ['$12.30', 'Euros'],
+    ['12.30', 'US'],
+  ])('flags %j with cur %j as foreign', (amt, cur) => {
+    expect(parseCaptureFragment(hash({ amt, cur }))).toMatchObject({
+      amountCents: 1230,
+      sgd: false,
+    });
+  });
+
+  it('reads symbol amounts pasted without encoding', () => {
+    expect(
+      parseCaptureFragment('#amt=US$1,234.50&merchant=Cafe')
+    ).toMatchObject({ amountCents: 123450, sgd: false });
+  });
+
   it.each([undefined, 'abc', '-5', '0', '0.00', '1.234', '1234567890123'])(
     'rejects amount %s',
     (amt) => {
