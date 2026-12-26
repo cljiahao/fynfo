@@ -121,7 +121,8 @@ export function DividendTable({ dividends, onEdit }: DividendTableProps) {
         columns={[
           {
             header: 'Date',
-            className: 'whitespace-nowrap',
+            // Wraps on a phone so the delete button needs no sideways scroll.
+            className: 'whitespace-normal sm:whitespace-nowrap',
             cell: (d) => format(new Date(d.date), 'dd MMM yyyy'),
           },
           {
