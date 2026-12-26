@@ -99,4 +99,27 @@ describe('PageViews', () => {
       'whitespace-nowrap'
     );
   });
+
+  it('renders the tab group alone and bordered without an action', () => {
+    setup();
+    const group = screen.getByRole('group', { name: 'Views' });
+    expect(group).toHaveClass('border-b');
+    expect(group.nextElementSibling?.tagName).toBe('SECTION');
+  });
+
+  it('puts an action beside the tab group and keeps the tabs when it goes', () => {
+    const views = [{ id: 'a', label: 'A', content: null }];
+    const { rerender } = render(
+      <PageViews label="Views" views={views} action={<button>Go</button>} />
+    );
+    const group = screen.getByRole('group', { name: 'Views' });
+    const tab = screen.getByRole('button', { name: 'A' });
+    expect(group).not.toContainElement(
+      screen.getByRole('button', { name: 'Go' })
+    );
+    expect(group.parentElement).toHaveClass('border-b');
+    rerender(<PageViews label="Views" views={views} action={null} />);
+    expect(screen.queryByRole('button', { name: 'Go' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'A' })).toBe(tab);
+  });
 });

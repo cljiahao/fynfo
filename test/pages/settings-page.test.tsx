@@ -27,9 +27,6 @@ vi.mock('@/app/dashboard/settings/_sections/profile-section', () => ({
 vi.mock('@/app/dashboard/settings/_sections/advanced-section', () => ({
   AdvancedSection: () => <div>advanced body</div>,
 }));
-vi.mock('@/app/dashboard/settings/_sections/help-section', () => ({
-  HelpSection: () => <div>help body</div>,
-}));
 
 beforeEach(() => {
   h.redirect.mockClear();
@@ -41,13 +38,13 @@ async function renderSettings(params: Record<string, string> = {}) {
   render(await SettingsPage({ searchParams: Promise.resolve(params) }));
 }
 
-it('lists exactly Profile, Data, Advanced and Help', async () => {
+it('lists exactly Profile, Data and Advanced', async () => {
   await renderSettings();
   const labels = screen
     .getAllByRole('link')
     .map((link) => link.textContent?.trim());
-  expect(labels).toEqual(['Profile', 'Data', 'Advanced', 'Help']);
-  expect(SETTINGS_SECTIONS).toHaveLength(4);
+  expect(labels).toEqual(['Profile', 'Data', 'Advanced']);
+  expect(SETTINGS_SECTIONS).toHaveLength(3);
 });
 
 it('defaults to Profile and passes the account name', async () => {
@@ -64,7 +61,6 @@ it('prefers the full name over the email local part', async () => {
 it.each([
   ['data', 'data body'],
   ['advanced', 'advanced body'],
-  ['help', 'help body'],
 ])('honors ?section=%s', async (section, text) => {
   await renderSettings({ section });
   expect(screen.getByText(text)).toBeTruthy();
@@ -87,6 +83,12 @@ it.each([
 ])('redirects retired section %s with %j', async (section, extra, target) => {
   await renderSettings({ section, ...extra });
   expect(h.redirect).toHaveBeenCalledWith(target);
+});
+
+it('shows Profile for an old help link', async () => {
+  await renderSettings({ section: 'help' });
+  expect(screen.getByText('profile body jo')).toBeTruthy();
+  expect(h.redirect).not.toHaveBeenCalled();
 });
 
 it('falls back to Profile for an unknown section', () => {

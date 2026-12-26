@@ -79,10 +79,11 @@ it('conceals selected monetary relief tiers and counts while preserving fixed as
   for (const trigger of triggers) fireEvent.click(trigger);
   expect(screen.getAllByText('Parent Relief — Not staying')).toHaveLength(2);
   expect(view.container.textContent).toContain('×3');
-  // 1,000 earned income + 5,500 parent + 12,000 child.
-  expect(screen.getByText('$18,500.00')).toBeInTheDocument();
+  // 1,000 earned income + 5,500 parent + 12,000 child. Each column shows it on
+  // the breakdown row and again as the closing row.
+  expect(screen.getAllByText('-$18,500.00')).toHaveLength(4);
   fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
-  expect(screen.queryByText('$18,500.00')).toBeNull();
+  expect(view.container.textContent).not.toContain('18,500.00');
   fireEvent.click(screen.getByRole('button', { name: 'Edit tax reliefs' }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getAllByText('Parent Relief')).toHaveLength(2);

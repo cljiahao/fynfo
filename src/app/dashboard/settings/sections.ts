@@ -2,7 +2,6 @@ export const SETTINGS_SECTIONS = [
   { key: 'profile', label: 'Profile' },
   { key: 'data', label: 'Data' },
   { key: 'advanced', label: 'Advanced' },
-  { key: 'help', label: 'Help' },
 ] as const;
 
 export type SettingsSectionKey = (typeof SETTINGS_SECTIONS)[number]['key'];

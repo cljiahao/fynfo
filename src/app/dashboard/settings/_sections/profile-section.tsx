@@ -37,12 +37,12 @@ function DisplayNameCard({ accountName }: { accountName: string | null }) {
   );
 }
 
-function HouseholdRow() {
+/** The only way in for a user without a household; members have the navbar. */
+function HouseholdSetupRow() {
   const household = useHousehold();
-  const hasHousehold = Boolean(household.data);
 
   // Until the query settles, no data is indistinguishable from no household.
-  if (household.isPending || household.isError) return null;
+  if (household.isPending || household.isError || household.data) return null;
 
   return (
     <Card>
@@ -50,15 +50,11 @@ function HouseholdRow() {
         <div className="space-y-0.5">
           <p className="text-sm font-medium">Household</p>
           <p className="text-muted-foreground text-sm">
-            {hasHousehold
-              ? 'Goals, spending and invites live on the Household page.'
-              : 'Share goals and spending with up to four people.'}
+            Share goals and spending with up to four people.
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link href={PAGE_ROUTES.HOUSEHOLD}>
-            {hasHousehold ? 'Open Household' : 'Set up household'}
-          </Link>
+          <Link href={PAGE_ROUTES.HOUSEHOLD}>Set up household</Link>
         </Button>
       </CardContent>
     </Card>
@@ -74,7 +70,7 @@ export function ProfileSection({
     <div className="space-y-4">
       <DisplayNameCard accountName={accountName} />
       <ProfileForm />
-      <HouseholdRow />
+      <HouseholdSetupRow />
     </div>
   );
 }

@@ -6,7 +6,6 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AdvancedSection } from './_sections/advanced-section';
-import { HelpSection } from './_sections/help-section';
 import { DataSection, ProfileSection } from './_sections/profile-section';
 import { retiredSectionHref } from './redirects';
 import {
@@ -23,7 +22,6 @@ const SECTION_DESCRIPTIONS: Record<SettingsSectionKey, string> = {
     'Your name and personal details for accurate tax and CPF calculations.',
   data: 'Export your data or back it up with a passphrase.',
   advanced: 'API callers for the investment API.',
-  help: 'Questions and answers.',
 };
 
 function renderSection(key: SettingsSectionKey, accountName: string | null) {
@@ -34,8 +32,6 @@ function renderSection(key: SettingsSectionKey, accountName: string | null) {
       return <DataSection />;
     case 'advanced':
       return <AdvancedSection />;
-    case 'help':
-      return <HelpSection />;
   }
 }
 

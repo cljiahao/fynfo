@@ -10,7 +10,11 @@ import { TradeTable } from '@/features/equity/components/trade-table';
 import { YieldOnCostTable } from '@/features/equity/components/yield-on-cost-table';
 import { useTrades } from '@/features/equity/hooks/use-equity';
 import type { DividendData, EquityTradeData } from '@/features/equity/types';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -778,7 +782,7 @@ describe('real equity tables and calculations', () => {
   });
   it('renders portfolio value and exposes quote loading/errors', async () => {
     const view = mount(<PortfolioSummary trades={[trade]} />);
-    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.getByText('Checking prices…')).toBeTruthy();
     await screen.findAllByText('$1,200.00');
     expect(screen.getAllByText('+$200.00').length).toBeGreaterThan(0);
     view.unmount();
@@ -1034,4 +1038,75 @@ it('shows Total Invested as average cost x shares after a partial sell', async (
   expect(screen.getAllByText('$600.00').length).toBeGreaterThan(0);
   expect(screen.getAllByText('+$120.00').length).toBeGreaterThan(0);
   expect(screen.queryByText('$1,000.00')).toBeNull();
+});
+
+describe('portfolio price line', () => {
+  const year = new Date().getFullYear();
+  const quote = (asOf?: string) => ({
+    DBS: { price: 12, currency: 'SGD', asOf },
+  });
+  const openDetails = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'About these prices' }));
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('dates the line by the oldest quote in Singapore time', async () => {
+    api.fetchStockPrices.mockResolvedValue({
+      // 24 December in Singapore, still the 23rd in UTC.
+      DBS: { price: 12, currency: 'SGD', asOf: `${year}-12-23T22:04:00Z` },
+      OCBC: { price: 12, currency: 'SGD', asOf: `${year}-12-25T01:00:00Z` },
+    });
+    mount(<PortfolioSummary trades={[trade, { ...trade, ticker: 'OCBC' }]} />);
+    await screen.findByText('Prices from 24 Dec, may be delayed');
+    openDetails();
+    expect(
+      screen.getByText(`Oldest provider quote: 24 Dec ${year}, 6:04 am`)
+    ).toBeTruthy();
+    expect(screen.getByText(/^Last checked: /)).toBeTruthy();
+    expect(
+      screen.getByText(/Returns exclude dividends and currency movements/)
+    ).toBeTruthy();
+    expect(screen.queryByText(/waiting to refresh/)).toBeNull();
+  });
+
+  it('adds the year to a quote from another year', async () => {
+    api.fetchStockPrices.mockResolvedValue(quote('2001-03-05T02:00:00Z'));
+    mount(<PortfolioSummary trades={[trade]} />);
+    await screen.findByText('Prices from 5 Mar 2001, may be delayed');
+  });
+
+  it('says the date is unknown when the provider gives no time', async () => {
+    api.fetchStockPrices.mockResolvedValue(quote());
+    mount(<PortfolioSummary trades={[trade]} />);
+    await screen.findByText('Price date unknown, may be delayed');
+    openDetails();
+    expect(screen.getByText('Provider quote time unavailable.')).toBeTruthy();
+  });
+
+  it('marks cached prices that are waiting to refresh', async () => {
+    onlineManager.setOnline(false);
+    const client = new QueryClient();
+    client.setQueryData(
+      ['stock-prices', 'SG:DBS'],
+      quote(`${year}-12-24T02:00:00Z`),
+      { updatedAt: 1 }
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <PortfolioSummary trades={[trade]} />
+      </QueryClientProvider>
+    );
+    expect(
+      screen.getByText(
+        'Prices from 24 Dec, may be delayed · waiting to refresh'
+      )
+    ).toBeTruthy();
+  });
+
+  it('shows nothing without holdings', () => {
+    mount(<PortfolioSummary trades={[]} />);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'About these prices' })
+    ).toBeNull();
+  });
 });

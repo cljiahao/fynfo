@@ -45,7 +45,7 @@ export function OwedSummary({ expenses }: OwedSummaryProps) {
   if (groups.length === 0) return null;
 
   return (
-    <Card>
+    <Card className="lg:h-full">
       <CardHeader className="pb-3">
         <div className="flex-between">
           <CardTitle className="flex items-center gap-2 text-base">
@@ -59,14 +59,10 @@ export function OwedSummary({ expenses }: OwedSummaryProps) {
           )}
         </div>
       </CardHeader>
-      <CardContent className="pt-0">
-        <Accordion type="multiple" className="w-full">
+      <CardContent className="pt-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        <Accordion type="multiple" className="w-full space-y-2">
           {groups.map((group) => (
-            <AccordionItem
-              key={group.person}
-              value={group.person}
-              className="border-b last:border-0"
-            >
+            <AccordionItem key={group.person} value={group.person}>
               <AccordionTrigger className="py-2 hover:no-underline">
                 <div className="flex-between w-full pr-2">
                   <span className="text-sm font-medium">

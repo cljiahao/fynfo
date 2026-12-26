@@ -2,8 +2,15 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { formatCurrency } from '@/lib/utils/currency';
+import { Info } from 'lucide-react';
 import { useMemo } from 'react';
 import { VALUATION_MARKETS } from '../constants';
 import { useStockPrices } from '../hooks/use-prices';
@@ -15,6 +22,34 @@ import {
 import { buildCashFlows, verifiedIRR } from '../lib/mwr';
 import { marketValue, nativeCurrency } from '../lib/valuation';
 import type { EquityTradeData } from '../types';
+
+const TIME_ZONE = 'Asia/Singapore';
+
+function formatPriceDay(time: string): string {
+  const year = new Intl.DateTimeFormat('en-SG', {
+    timeZone: TIME_ZONE,
+    year: 'numeric',
+  });
+  const date = new Date(time);
+  return date.toLocaleDateString('en-SG', {
+    timeZone: TIME_ZONE,
+    day: 'numeric',
+    month: 'short',
+    year: year.format(date) === year.format(new Date()) ? undefined : 'numeric',
+  });
+}
+
+function formatPriceTime(time: string | number): string {
+  return new Date(time).toLocaleString('en-SG', {
+    timeZone: TIME_ZONE,
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
 
 interface PortfolioSummaryProps {
   trades: EquityTradeData[];
@@ -95,36 +130,49 @@ export function PortfolioSummary({ trades }: PortfolioSummaryProps) {
 
   return (
     <div className="space-y-4">
-      <p className="text-muted-foreground text-sm">
-        SGD and USD are shown separately. Returns exclude dividends and currency
-        movements.
-      </p>
-      {isLoading && holdings.length > 0 ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Loading…
-        </p>
-      ) : unavailable ? (
-        <p role="status" className="text-warning text-sm">
-          Prices unavailable for some holdings. Incomplete market values and
-          returns are hidden.
-        </p>
-      ) : null}
-      {holdings.length > 0 && dataUpdatedAt > 0 && (
-        <p className="text-muted-foreground text-sm">
-          Quote check: {new Date(dataUpdatedAt).toLocaleString()}.
-          {isFetching
-            ? ' Updating quotes…'
-            : isStale
-              ? ' Cached quotes await refresh.'
-              : ''}
-        </p>
-      )}
-      {holdings.length > 0 && prices && (
-        <p className="text-muted-foreground text-sm">
-          {oldestSource
-            ? `Oldest provider quote: ${new Date(oldestSource).toLocaleString()}. Quotes may be delayed.`
-            : 'Provider quote time unavailable. Quotes may be delayed.'}
-        </p>
+      {holdings.length > 0 && (
+        <div className="flex items-center gap-1">
+          <p
+            role="status"
+            className={`text-sm ${!isLoading && unavailable ? 'text-warning' : 'text-muted-foreground'}`}
+          >
+            {isLoading
+              ? 'Checking prices…'
+              : unavailable
+                ? 'Prices unavailable for some holdings. Incomplete market values and returns are hidden.'
+                : `${oldestSource ? `Prices from ${formatPriceDay(oldestSource)}` : 'Price date unknown'}, may be delayed${isStale && !isFetching ? ' · waiting to refresh' : ''}`}
+          </p>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="About these prices"
+                className="text-muted-foreground relative after:absolute after:-inset-2.5 after:content-['']"
+              >
+                <Info />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="space-y-2 text-sm">
+              {dataUpdatedAt > 0 && (
+                <p>Last checked: {formatPriceTime(dataUpdatedAt)}</p>
+              )}
+              {prices && (
+                <p>
+                  {oldestSource
+                    ? `Oldest provider quote: ${formatPriceTime(oldestSource)}`
+                    : 'Provider quote time unavailable.'}
+                </p>
+              )}
+              {isFetching && <p>Updating quotes…</p>}
+              <p className="text-muted-foreground">
+                SGD and USD are shown separately. Returns exclude dividends and
+                currency movements.
+              </p>
+            </PopoverContent>
+          </Popover>
+        </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
