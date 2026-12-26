@@ -146,3 +146,39 @@ it('shows the ticker message with the shares and price messages', async () => {
   expect(screen.getByText('Price must be greater than 0')).toBeInTheDocument();
   expect(api.createTrade).not.toHaveBeenCalled();
 });
+
+it.each(['12 dollars', 'US$12', '1,20'])(
+  'does not save a trade with the unreadable fee %s',
+  async (text) => {
+    const { user } = setup();
+    await fillCalculable(user);
+    await user.clear(fees());
+    await user.type(fees(), text);
+    await user.tab();
+    expect(fees()).toHaveValue(text);
+    expect(fees()).toBeInvalid();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a number only');
+
+    await user.click(screen.getByRole('button', { name: 'Add Trade' }));
+    await user.type(fees(), '{Enter}');
+    expect(fees()).toHaveValue(text);
+    expect(api.createTrade).not.toHaveBeenCalled();
+  }
+);
+
+it('saves grouped and dollar-signed figures as numbers', async () => {
+  const { user } = setup();
+  await selectValue(screen.getByLabelText('Broker'), 'Moomoo');
+  await user.type(screen.getByLabelText('Shares'), '1,200');
+  await user.type(screen.getByLabelText('Price per Share'), '$1,200');
+  await chooseTicker(user, /D05/);
+  await user.clear(fees());
+  await user.type(fees(), '$7.5');
+  await user.click(screen.getByRole('button', { name: 'Add Trade' }));
+  await waitFor(() => expect(api.createTrade).toHaveBeenCalled());
+  expect(api.createTrade.mock.calls[0][0]).toMatchObject({
+    shares: 1200,
+    price: 1200,
+    fees: 7.5,
+  });
+});

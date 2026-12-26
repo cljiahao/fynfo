@@ -165,3 +165,53 @@ it('keeps a typed "0" so "0.5" can be entered, and an emptied field stores 0', a
   expect(input).toHaveValue('0.5');
   expect(updates.at(-1)).toBe(0.5);
 });
+
+function EditableRow({ onAmount }: { onAmount: (amount: number) => void }) {
+  const [state, setState] = useState({
+    enabled: true,
+    amount: 0,
+    count: 1,
+    variant: '',
+  });
+  return (
+    <TooltipProvider>
+      <ReliefRow
+        def={standardDef}
+        state={state}
+        onUpdate={(update) => {
+          if (update.amount !== undefined) onAmount(update.amount);
+          setState((current) => ({ ...current, ...update }));
+        }}
+      />
+    </TooltipProvider>
+  );
+}
+
+it.each([
+  ['1,200', '1200', 1200],
+  ['$1,200', '1200', 1200],
+  ['S$12', '12', 12],
+])('reads the typed relief %s', async (text, shown, amount) => {
+  const user = userEvent.setup();
+  const onAmount = vi.fn();
+  render(<EditableRow onAmount={onAmount} />);
+  await user.type(screen.getByRole('textbox'), text);
+  await user.tab();
+  expect(screen.getByRole('textbox')).toHaveValue(shown);
+  expect(onAmount).toHaveBeenLastCalledWith(amount);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it.each(['US$12', '12 dollars', '1,20'])(
+  'counts the unreadable relief %s as 0 and says so',
+  async (text) => {
+    const user = userEvent.setup();
+    const onAmount = vi.fn();
+    render(<EditableRow onAmount={onAmount} />);
+    await user.type(screen.getByRole('textbox'), text);
+    await user.tab();
+    expect(screen.getByRole('textbox')).toHaveValue(text);
+    expect(onAmount).toHaveBeenLastCalledWith(0);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  }
+);

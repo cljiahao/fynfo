@@ -209,6 +209,7 @@ export function ReliefRow({ def, state: rawState, onUpdate }: ReliefRowProps) {
         </Label>
         <NumericInput
           aria-label={`${def.label} amount (SGD)`}
+          currency="SGD"
           className="h-8 w-24 text-sm"
           disabled={hidden || !state.enabled}
           value={
