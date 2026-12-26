@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useReturnFocus } from '@/components/widgets';
 import { useAmountVisibility } from '@/features/privacy';
 import { BookMarked } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
@@ -37,6 +38,7 @@ export function MerchantRulesDialog({
   onCloseAutoFocus,
 }: Props) {
   const { hidden } = useAmountVisibility();
+  const returnFocus = useReturnFocus();
   function changeOpen(next: boolean) {
     if (next) return onOpenChange(true);
     if (
@@ -52,7 +54,8 @@ export function MerchantRulesDialog({
     <Dialog open={open && !hidden} onOpenChange={changeOpen}>
       <DialogContent
         className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
-        onCloseAutoFocus={onCloseAutoFocus}
+        onOpenAutoFocus={returnFocus.onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus ?? returnFocus.onCloseAutoFocus}
       >
         <DialogHeader>
           <DialogTitle>

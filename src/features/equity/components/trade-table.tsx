@@ -17,7 +17,6 @@ import { TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useDeleteTrade } from '../hooks/use-equity';
-import { useReturnFocus } from '../hooks/use-return-focus';
 import { resolveMarket } from '../lib/ticker-map';
 import type { EquityTradeData } from '../types';
 
@@ -36,7 +35,6 @@ function TradeActionButtons({
   const { hidden, mask, canReveal } = useAmountVisibility();
   const [open, setOpen] = useState(false);
   const deleteMutation = useDeleteTrade();
-  const rememberOpener = useReturnFocus(open);
 
   return (
     <>
@@ -55,7 +53,6 @@ function TradeActionButtons({
               toast.info('Show amounts before editing.');
               return;
             }
-            rememberOpener();
             setOpen(true);
           },
         }}

@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import WealthPage from '@/app/dashboard/wealth/page';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const nav = vi.hoisted(() => ({ query: '' }));
@@ -113,5 +119,18 @@ describe('wealth page', () => {
     render(<WealthPage />);
     expect(screen.queryByText(/snapshot-form/)).toBeNull();
     expect(screen.queryByText('trade-dialog')).toBeNull();
+  });
+
+  it('returns focus to what opened the snapshot dialog', async () => {
+    nav.query = 'view=history';
+    const { rerender } = render(<WealthPage />);
+    const opener = screen.getByRole('button', { name: 'Balances' });
+    opener.focus();
+    nav.query = 'view=history&add=snapshot';
+    rerender(<WealthPage />);
+    expect(screen.getByText('snapshot-form new')).toBeVisible();
+    nav.query = 'view=history';
+    rerender(<WealthPage />);
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 });

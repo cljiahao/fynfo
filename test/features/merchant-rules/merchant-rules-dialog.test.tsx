@@ -119,3 +119,16 @@ it('asks before closing with an unsaved rule and keeps it when declined', async 
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it('returns focus to the Merchant rules button when closed', async () => {
+  render(
+    <AmountVisibilityProvider>
+      <MerchantRulesButton />
+    </AmountVisibilityProvider>
+  );
+  const opener = screen.getByRole('button', { name: 'Merchant rules' });
+  opener.focus();
+  fireEvent.click(opener);
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(opener).toHaveFocus());
+});

@@ -192,11 +192,15 @@ it('steps back a page when a delete empties the last one', async () => {
   seed(26);
   await open();
   click('Next page');
+  const bin = screen.getByRole('button', { name: 'Delete rule Shop 26' });
+  bin.focus();
+  const frame = bin.closest('[data-slot="table-frame"]');
   click('Delete rule Shop 26');
   await waitFor(() =>
     expect(screen.getByText('Showing 1–25 of 25 rules')).toBeInTheDocument()
   );
   expect(mocks.save.mock.calls[0][0].payload.rules).toHaveLength(25);
+  await waitFor(() => expect(document.activeElement).toBe(frame));
 });
 
 it('keeps the recovery button after a save conflict', async () => {

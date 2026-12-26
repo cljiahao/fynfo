@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useReturnFocus } from '@/components/widgets';
 import { localMonth } from '@/lib/dates';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, type FormEvent } from 'react';
@@ -81,6 +82,7 @@ export function SalaryFormDialog({
 }: SalaryFormDialogProps) {
   const { hidden, canReveal, getHideEpoch } = useAmountVisibility();
   const fieldId = useId();
+  const returnFocus = useReturnFocus();
   const {
     data: existing,
     isLoading: loadingExisting,
@@ -190,7 +192,7 @@ export function SalaryFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl" {...returnFocus}>
         <DialogHeader>
           <DialogTitle>{editId ? 'Edit' : 'New'} Salary Record</DialogTitle>
           <DialogDescription>

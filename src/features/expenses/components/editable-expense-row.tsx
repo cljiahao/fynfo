@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { TableCell, TableRow } from '@/components/ui/table';
-import { RowActions } from '@/components/widgets';
+import { returnFocusTo, RowActions } from '@/components/widgets';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns/format';
 import { CalendarIcon, Copy, Users, X } from 'lucide-react';
@@ -532,7 +532,11 @@ export function EditableRow({
                     label: 'Delete expense',
                     disabled: hidden,
                     onClick: () => {
-                      if (canReveal()) onDelete(data.id);
+                      if (!canReveal()) return;
+                      // The row goes at once and takes the focused bin.
+                      if (document.activeElement instanceof HTMLElement)
+                        returnFocusTo(document.activeElement)();
+                      onDelete(data.id);
                     },
                   }}
                 />

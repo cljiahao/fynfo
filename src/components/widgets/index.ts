@@ -15,3 +15,4 @@ export { SectionHeader } from './section-header';
 export { SortableHeader, type SortDirection } from './sortable-header';
 export { StatCard } from './stat-card';
 export { TableFrame } from './table-frame';
+export { returnFocusTo, useReturnFocus } from './use-return-focus';

@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { selectValue } from '../import-review/select-helpers';
 
@@ -250,4 +251,28 @@ it('calculates for a new trade after closing on unreadable text', async () => {
   show(true);
   await fillCalculable(user);
   expect(Number(fees().value)).toBeGreaterThan(0);
+});
+
+it('returns focus to what opened it', async () => {
+  function Page() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Open trade</button>
+        <TradeFormDialog open={open} onOpenChange={setOpen} />
+      </>
+    );
+  }
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AmountVisibilityProvider>
+        <Page />
+      </AmountVisibilityProvider>
+    </QueryClientProvider>
+  );
+  const opener = screen.getByRole('button', { name: 'Open trade' });
+  await user.click(opener);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(opener));
 });

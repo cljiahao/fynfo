@@ -18,7 +18,6 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useDividends } from '../hooks/use-dividends';
 import { useExchangeRate } from '../hooks/use-prices';
-import { useReturnFocus } from '../hooks/use-return-focus';
 import { totalSGD } from '../lib/dividend-metrics';
 import { validExchangeRate } from '../lib/valuation';
 import type { DividendData, EquityTradeData } from '../types';
@@ -48,7 +47,6 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editDividend, setEditDividend] = useState<DividendData | undefined>();
-  const rememberFormOpener = useReturnFocus(formOpen);
 
   const requiresRate = rows.some((row) => row.currency === 'USD');
   const convertedTotal =
@@ -66,7 +64,6 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
       return;
     }
     setEditDividend(undefined);
-    rememberFormOpener();
     setFormOpen(true);
   }
 
@@ -76,7 +73,6 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
       return;
     }
     setEditDividend(dividend);
-    rememberFormOpener();
     setFormOpen(true);
   }
 
@@ -179,7 +175,6 @@ function DistributionScan({
 }) {
   const { canReveal } = useAmountVisibility();
   const [open, setOpen] = useState(false);
-  const rememberOpener = useReturnFocus(open);
   return (
     <>
       <Button
@@ -190,7 +185,6 @@ function DistributionScan({
             toast.info('Show amounts before editing.');
             return;
           }
-          rememberOpener();
           setOpen(true);
         }}
         disabled={!ready || trades.length === 0}

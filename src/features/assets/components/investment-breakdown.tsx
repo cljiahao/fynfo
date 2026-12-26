@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { formatSGD } from '@/lib/utils/currency';
+import { formatSGD, formatSGDWhole } from '@/lib/utils/currency';
 import { saveLocal } from '@/lib/utils/local-store';
 import { useEffect, useState } from 'react';
 import {
@@ -170,8 +170,8 @@ export function InvestmentBreakdown({
         <CardHeader>
           <CardTitle>Investment Breakdown</CardTitle>
           <CardDescription>
-            How your monthly {mask(formatSGD(investmentAmount))} is split and
-            tracked
+            How your monthly {mask(formatSGDWhole(investmentAmount))} is split
+            and tracked
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">

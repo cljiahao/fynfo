@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { returnFocusTo } from '@/components/widgets';
 import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
 import { useId, useRef, useState } from 'react';
@@ -165,8 +166,11 @@ export function MerchantRuleManager({
       window.confirm(
         'Delete this merchant rule? Existing expenses will stay unchanged.'
       )
-    )
+    ) {
+      if (document.activeElement instanceof HTMLElement)
+        returnFocusTo(document.activeElement)();
       void rulebook.save(rules.filter((entry) => entry.id !== rule.id));
+    }
   }
   const draftTitle = rules.some((rule) => rule.id === draft?.id)
     ? 'Edit rule'

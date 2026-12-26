@@ -16,7 +16,6 @@ import { Coins } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useDeleteDividend } from '../hooks/use-dividends';
-import { useReturnFocus } from '../hooks/use-return-focus';
 import type { DividendData } from '../types';
 
 interface DividendTableProps {
@@ -34,7 +33,6 @@ function DividendActionButtons({
   const { hidden, mask, canReveal } = useAmountVisibility();
   const [open, setOpen] = useState(false);
   const deleteMutation = useDeleteDividend();
-  const rememberOpener = useReturnFocus(open);
 
   return (
     <>
@@ -53,7 +51,6 @@ function DividendActionButtons({
               toast.info('Show amounts before editing.');
               return;
             }
-            rememberOpener();
             setOpen(true);
           },
         }}

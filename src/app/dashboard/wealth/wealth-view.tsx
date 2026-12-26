@@ -14,7 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { PageHeader, PageViews } from '@/components/widgets';
+import { PageHeader, PageViews, useReturnFocus } from '@/components/widgets';
 import {
   AssetLineChart,
   calculateTotal,
@@ -69,6 +69,7 @@ export function WealthView() {
     refetch: refetchTrades,
   } = useTrades();
   const [editTrade, setEditTrade] = useState<EquityTradeData | undefined>();
+  const returnFocus = useReturnFocus();
 
   const snapshotsWithTotals = (snapshots ?? []).map((s) => ({
     ...s,
@@ -202,7 +203,10 @@ export function WealthView() {
           if (!next) closeDialogs();
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent
+          className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"
+          {...returnFocus}
+        >
           <DialogTitle className="sr-only">Monthly balance entry</DialogTitle>
           <DialogDescription className="sr-only">
             Record your account balances for a month

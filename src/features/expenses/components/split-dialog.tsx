@@ -22,10 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { RowActions, TableFrame } from '@/components/widgets';
+import { RowActions, TableFrame, useReturnFocus } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
 import { Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   allocateEvenSplits,
   getSplitAllocationError,
@@ -54,8 +54,7 @@ export function SplitDialog({
   const [newName, setNewName] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [paidFor, setPaidFor] = useState(false);
-  // There is no DialogTrigger, so the dialog cannot return focus by itself.
-  const openerRef = useRef<Element | null>(null);
+  const returnFocus = useReturnFocus();
 
   // Reset reused drafts on opening without an effect-triggered extra render.
   const [prevOpen, setPrevOpen] = useState(open);
@@ -140,16 +139,7 @@ export function SplitDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="top-8 max-h-[calc(100vh-4rem)] translate-y-0 grid-cols-1 overflow-y-auto sm:max-w-md"
-        onOpenAutoFocus={() => {
-          openerRef.current = document.activeElement;
-        }}
-        onCloseAutoFocus={(event) => {
-          const opener = openerRef.current;
-          if (opener instanceof HTMLElement && opener.isConnected) {
-            event.preventDefault();
-            opener.focus();
-          }
-        }}
+        {...returnFocus}
       >
         <DialogHeader>
           <DialogTitle>Split Expense</DialogTitle>

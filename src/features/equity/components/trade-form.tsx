@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useReturnFocus } from '@/components/widgets';
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -51,6 +52,7 @@ export function TradeFormDialog({
   const { hidden, canReveal, getHideEpoch, showAmounts } =
     useAmountVisibility();
   const fieldId = useId();
+  const returnFocus = useReturnFocus();
   const create = useCreateTrade();
   const update = useUpdateTrade();
   const isPending = create.isPending || update.isPending;
@@ -225,7 +227,7 @@ export function TradeFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl" {...returnFocus}>
         <DialogHeader>
           <DialogTitle>{editTrade ? 'Edit' : 'New'} Trade</DialogTitle>
           <DialogDescription>Record a stock trade</DialogDescription>

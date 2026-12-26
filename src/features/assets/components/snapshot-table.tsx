@@ -107,7 +107,7 @@ function SnapshotActionButtons({ snapshot }: { snapshot: SnapshotRecord }) {
           onClick: () => {
             if (canReveal())
               router.push(
-                `${PAGE_ROUTES.WEALTH}?add=snapshot&edit=${encodeURIComponent(id)}`
+                `${PAGE_ROUTES.WEALTH}?view=history&add=snapshot&edit=${encodeURIComponent(id)}`
               );
           },
         }}

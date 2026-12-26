@@ -262,7 +262,7 @@ it('renders desktop categories and mobile combined investments, and sends edit/d
     within(tables[0]).getByRole('button', { name: 'Edit monthly balance' })
   );
   expect(external.push).toHaveBeenCalledWith(
-    '/dashboard/wealth?add=snapshot&edit=2026-01'
+    '/dashboard/wealth?view=history&add=snapshot&edit=2026-01'
   );
   fireEvent.click(
     within(tables[1]).getByRole('button', { name: 'Delete monthly balance' })

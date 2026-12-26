@@ -35,6 +35,8 @@ vi.mock('@/features/equity/hooks/use-dividends', () => ({
     refetch: vi.fn(),
   }),
   useDeleteDividend: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useCreateDividend: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useUpdateDividend: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useCreateDividends: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 vi.mock('@/features/equity/hooks/use-prices', () => ({
@@ -47,18 +49,6 @@ vi.mock('@/features/equity/hooks/use-prices', () => ({
 }));
 vi.mock('@/features/equity/components/dividend-income-chart', () => ({
   DividendIncomeChart: () => null,
-}));
-vi.mock('@/features/equity/components/dividend-form', () => ({
-  DividendFormDialog: ({
-    open,
-    onOpenChange,
-  }: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-  }) =>
-    open ? (
-      <button onClick={() => onOpenChange(false)}>Close form</button>
-    ) : null,
 }));
 
 afterEach(() => {
@@ -201,7 +191,7 @@ describe('equity tables', () => {
       const opener = screen.getByRole('button', { name });
       opener.focus();
       await user.keyboard('{Enter}');
-      await user.click(screen.getByRole('button', { name: 'Close form' }));
+      await user.click(screen.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(document.activeElement).toBe(opener));
     }
     const scan = screen.getByRole('button', { name: 'Scan' });

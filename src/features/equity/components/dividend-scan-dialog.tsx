@@ -13,7 +13,12 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import { DataTable, EmptyState, TableFrame } from '@/components/widgets';
+import {
+  DataTable,
+  EmptyState,
+  TableFrame,
+  useReturnFocus,
+} from '@/components/widgets';
 import { format } from 'date-fns/format';
 import { parseISO } from 'date-fns/parseISO';
 import { Coins } from 'lucide-react';
@@ -52,6 +57,7 @@ export function DividendScanDialog({
 }: DividendScanDialogProps) {
   const { hidden, mask, canReveal, getHideEpoch, showAmounts } =
     useAmountVisibility();
+  const returnFocus = useReturnFocus();
   const createMany = useCreateDividends();
   const [scanning, setScanning] = useState(false);
   const [scanFailed, setScanFailed] = useState(false);
@@ -175,7 +181,10 @@ export function DividendScanDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="max-h-[85vh] overflow-y-auto sm:max-w-2xl"
+        {...returnFocus}
+      >
         <DialogHeader>
           <DialogTitle>Scan distributions</DialogTitle>
           <DialogDescription>

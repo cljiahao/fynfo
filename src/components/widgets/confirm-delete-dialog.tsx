@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { useRef, useState, type ReactNode } from 'react';
+import { useReturnFocus } from './use-return-focus';
 
 interface ConfirmDeleteDialogProps {
   open: boolean;
@@ -41,6 +42,7 @@ export function ConfirmDeleteDialog({
   // State alone lags a synchronous second click; the ref closes that window.
   const inFlightRef = useRef(false);
   const busy = isPending || inFlight;
+  const returnFocus = useReturnFocus();
 
   async function handleConfirm() {
     if (busy || inFlightRef.current) return;
@@ -64,7 +66,7 @@ export function ConfirmDeleteDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent>
+      <DialogContent {...returnFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription asChild>

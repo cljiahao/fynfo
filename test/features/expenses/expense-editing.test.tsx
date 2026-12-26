@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import {
   afterEach,
   beforeEach,
@@ -703,4 +704,34 @@ it('shows a Captured badge only for captured rows and keeps the marker on save',
   fireEvent.change(amount, { target: { value: '91' } });
   fireEvent.keyDown(amount, { key: 'Enter' });
   expect(save).toHaveBeenCalledWith({ ...row, amount: 91, capture });
+});
+
+it('moves focus to the table when a deleted row takes its bin', async () => {
+  function Rows() {
+    const [present, setPresent] = useState(true);
+    return (
+      <div data-slot="table-frame">
+        <table>
+          <tbody>
+            {present && (
+              <EditableRow
+                row={row}
+                isNew={false}
+                peopleSuggestions={[]}
+                onSave={vi.fn()}
+                onDelete={() => setPresent(false)}
+              />
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  const { container } = render(<Rows />);
+  const bin = screen.getByRole('button', { name: 'Delete expense' });
+  bin.focus();
+  fireEvent.click(bin);
+  await waitFor(() =>
+    expect(document.activeElement).toBe(container.firstChild)
+  );
 });

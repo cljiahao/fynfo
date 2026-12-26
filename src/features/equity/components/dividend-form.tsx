@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useReturnFocus } from '@/components/widgets';
 import { localToday } from '@/lib/dates';
 import { Sparkles } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -85,6 +86,7 @@ function DividendFormEditor({
 }: Omit<DividendFormDialogProps, 'open'>) {
   const { hidden, canReveal, getHideEpoch, showAmounts } =
     useAmountVisibility();
+  const returnFocus = useReturnFocus();
   const create = useCreateDividend();
   const update = useUpdateDividend();
   const isPending = create.isPending || update.isPending;
@@ -199,7 +201,7 @@ function DividendFormEditor({
   }
 
   return (
-    <DialogContent>
+    <DialogContent {...returnFocus}>
       <DialogHeader>
         <DialogTitle>
           {editDividend ? 'Edit Distribution' : 'Add Distribution'}
