@@ -1,3 +1,5 @@
+import { amountFromText } from '@/lib/amount-text';
+import { toCents } from '@/lib/money';
 import type { StatementLine } from '../../types';
 import { isoDate, type DetectedStatementPeriod } from '../statement-dates';
 import type { StatementLayout } from './types';
@@ -41,7 +43,7 @@ interface Block {
 }
 
 function cents(amount: string): number {
-  return Math.round(Number(amount.replaceAll(',', '')) * 100);
+  return toCents(amountFromText(amount));
 }
 
 /** True when the line has no word positions, or its trailing currency and

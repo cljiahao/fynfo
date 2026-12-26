@@ -1,3 +1,5 @@
+import { amountFromText } from '@/lib/amount-text';
+import { toCents } from '@/lib/money';
 import type { MerchantGroup, RowReadiness, StatementCandidate } from '../types';
 import { merchantKey } from './merchant-key';
 
@@ -24,8 +26,7 @@ export function groupByMerchant(
     group.rowIds.push(row.id);
     group.count += 1;
     // A line can be half typed while its card is held in place.
-    group.totalCents +=
-      Math.round(Number(row.amount.replaceAll(',', '')) * 100) || 0;
+    group.totalCents += toCents(amountFromText(row.amount)) || 0;
     group.suggestedCategory ??= readiness.suggestedCategory;
   }
   return [...groups.values()];

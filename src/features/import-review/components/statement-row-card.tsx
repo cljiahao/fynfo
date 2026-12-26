@@ -28,6 +28,7 @@ import {
   type useMerchantRulebook,
 } from '@/features/merchant-rules';
 import { useAmountVisibility } from '@/features/privacy';
+import { amountFromText } from '@/lib/amount-text';
 import { Info, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -112,7 +113,7 @@ export function StatementRowCard({
 }: StatementRowCardProps) {
   const { hidden, canReveal, mask } = useAmountVisibility();
   const [splitOpen, setSplitOpen] = useState(false);
-  const total = Number(row.amount.replaceAll(',', ''));
+  const total = amountFromText(row.amount);
   const splits = row.splits ?? [];
   const splitError = splits.length
     ? getSplitAllocationError(total, splits)

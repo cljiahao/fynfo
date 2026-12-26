@@ -1,3 +1,5 @@
+import { amountFromText } from '@/lib/amount-text';
+import { toCents } from '@/lib/money';
 import type { StatementLine } from '../../types';
 import {
   agreedPeriod,
@@ -80,9 +82,7 @@ function labelText(line: StatementLine): string {
 }
 
 function signedCents(amount: string, credit: string | undefined): number {
-  return (
-    Math.round(Number(amount.replaceAll(',', '')) * 100) * (credit ? -1 : 1)
-  );
+  return toCents(amountFromText(amount)) * (credit ? -1 : 1);
 }
 
 /** `1,234.56`, `1,234.56CR` or `1,234.56 CR` at the end of the tokens. */

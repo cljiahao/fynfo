@@ -2,6 +2,9 @@ import {
   importedExpenseSchema,
   type ImportedExpenseInput,
 } from '@/features/expenses';
+import { amountFromText } from '@/lib/amount-text';
+import { normalizeMerchant } from '@/lib/merchant-name';
+import { toCents } from '@/lib/money';
 import { STATEMENT_DUPLICATE_ISSUE } from '../constants';
 import type {
   StatementBank,
@@ -37,7 +40,7 @@ export function createImportInput(
     date: row.date,
     type: row.category,
     description: row.description,
-    cents: Math.round(Number(row.amount.replaceAll(',', '')) * 100),
+    cents: toCents(amountFromText(row.amount)),
     note: importNote(row),
     splits:
       row.classification === 'expense' && row.splits?.length
@@ -57,12 +60,10 @@ function samePurchase(
   a: { date: string; cents: number; description: string },
   b: { date: string; cents: number; description: string }
 ): boolean {
-  const normalize = (value: string) =>
-    value.trim().replace(/\s+/g, ' ').toLowerCase();
   return (
     a.date.slice(0, 10) === b.date.slice(0, 10) &&
     a.cents === b.cents &&
-    normalize(a.description) === normalize(b.description)
+    normalizeMerchant(a.description) === normalizeMerchant(b.description)
   );
 }
 
@@ -87,8 +88,8 @@ const PAIR_WINDOW_DAYS = 3;
 const DAY_MS = 86_400_000;
 
 function pairCents(row: StatementCandidate): number | null {
-  const value = Number(row.amount.replaceAll(',', ''));
-  return row.amount && Number.isFinite(value) ? Math.round(value * 100) : null;
+  const value = amountFromText(row.amount);
+  return row.amount && Number.isFinite(value) ? toCents(value) : null;
 }
 
 /** Flags a debit and a credit of equal amount within a few days of each other

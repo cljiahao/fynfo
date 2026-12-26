@@ -1,3 +1,5 @@
+import { amountFromText } from '@/lib/amount-text';
+import { toCents } from '@/lib/money';
 import { OCR_CONFIDENCE_THRESHOLD } from '../constants';
 import type { StatementCandidate, StatementTotalBlock } from '../types';
 
@@ -49,7 +51,7 @@ export function allowsAutomaticTicks(
 }
 
 function amountCents(amount: string): number {
-  return amount ? Math.round(Number(amount.replaceAll(',', '')) * 100) : 0;
+  return amount ? toCents(amountFromText(amount)) : 0;
 }
 
 const SOURCE_CREDIT = /(\d[\d,]*\.\d{2})\s*CR\b/gi;

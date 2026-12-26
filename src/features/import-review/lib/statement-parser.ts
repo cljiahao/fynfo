@@ -1,3 +1,6 @@
+import { amountFromText } from '@/lib/amount-text';
+import { normalizeMerchant } from '@/lib/merchant-name';
+import { toCents } from '@/lib/money';
 import { z } from 'zod';
 import {
   STATEMENT_BANKS,
@@ -153,8 +156,8 @@ function statementDate(
 function positiveStatementAmount(value: string): boolean {
   return (
     /^(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)\.\d{2}$/.test(value) &&
-    Number(value.replaceAll(',', '')) > 0 &&
-    Number.isSafeInteger(Math.round(Number(value.replaceAll(',', '')) * 100))
+    amountFromText(value) > 0 &&
+    Number.isSafeInteger(toCents(amountFromText(value)))
   );
 }
 
@@ -500,7 +503,7 @@ export function parseStatementLines(
     const key = JSON.stringify([
       row.date,
       row.amount,
-      row.description.toLowerCase().replace(/\s+/g, ' '),
+      normalizeMerchant(row.description),
     ]);
     const duplicate = seen.get(key);
     if (duplicate) {

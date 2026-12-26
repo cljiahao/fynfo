@@ -179,6 +179,20 @@ describe('statementImportMatches', () => {
   });
 });
 
+describe('merchant name comparison', () => {
+  it('pairs a decomposed accent with the composed spelling', () => {
+    const [composed, decomposed] = parse(
+      '20 DEC CAF\u00c9 SGD 4.00',
+      '20 DEC CAFE\u0301 SGD 4.00'
+    ).map((row) => createImportInput(row, 'uob', period, ID));
+    const matches = statementImportMatches([
+      { key: 'composed', input: composed! },
+      { key: 'decomposed', input: decomposed! },
+    ]);
+    expect(matches.get('composed')).toBe('decomposed');
+  });
+});
+
 describe('transferPairHints', () => {
   it('pairs a debit and a credit of equal amount within three days', () => {
     const rows = parse('20 DEC SHOP A SGD 40.00', '23 DEC SHOP B SGD 40.00 CR');

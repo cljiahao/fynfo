@@ -1,5 +1,6 @@
 import type { ExpenseData, ImportedExpenseInput } from '@/features/expenses';
 import { merchantOverlap } from '@/features/merchant-rules';
+import { toCents } from '@/lib/money';
 import type { DuplicateMatch, StatementCandidate } from '../types';
 
 export type AutoMatch = Extract<DuplicateMatch, { kind: 'auto' }>;
@@ -116,7 +117,7 @@ export function matchSavedExpenses(
         ? CAPTURE_FLAG_WINDOW_DAYS
         : MATCH_WINDOW_DAYS;
       if (
-        entry.input.cents === Math.round(expense.amount * 100) &&
+        entry.input.cents === toCents(expense.amount) &&
         gap <= limit * DAY_MS
       )
         edges.push({ entry, order, saved: expense, gap });
