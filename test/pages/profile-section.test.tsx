@@ -27,7 +27,7 @@ it('shows the editable household name when the household is unlocked', () => {
   render(<ProfileSection accountName="Jo" />);
   expect(screen.getByText('editable household name')).toBeTruthy();
   expect(screen.queryByText('Jo')).toBeNull();
-  expect(screen.getByRole('link', { name: 'Open Household' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /household/i })).toBeNull();
 });
 
 it('shows the read-only account name when the household is locked', () => {
@@ -35,6 +35,7 @@ it('shows the read-only account name when the household is locked', () => {
   render(<ProfileSection accountName="Jo" />);
   expect(screen.getByText('Jo')).toBeTruthy();
   expect(screen.queryByText('editable household name')).toBeNull();
+  expect(screen.queryByRole('link', { name: /household/i })).toBeNull();
 });
 
 it('offers household setup when none exists', () => {
