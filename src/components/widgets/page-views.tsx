@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 
 /**
@@ -13,11 +14,17 @@ export function PageViews({
   views,
   value,
   onValueChange,
+  action,
 }: {
   value?: string;
   onValueChange?: (value: string) => void;
   label: string;
   views: { id: string; label: string; content: ReactNode }[];
+  /**
+   * Sits at the right end of the tab row. Pass `null`, not `undefined`, on a
+   * view without one so the tab buttons are not remounted and keep focus.
+   */
+  action?: ReactNode;
 }) {
   const [internalSelected, setSelected] = useState(views[0]?.id);
   const selected = value ?? internalSelected;
@@ -33,31 +40,44 @@ export function PageViews({
       .getElementById(`${id}-${selected}-button`)
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [id, selected]);
+  const tabs = (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        'no-scrollbar flex flex-nowrap gap-1 overflow-x-auto px-1 pt-1 pb-3',
+        action === undefined ? 'border-b' : 'min-w-0 flex-1'
+      )}
+    >
+      {views.map((view) => (
+        <Button
+          key={view.id}
+          id={`${id}-${view.id}-button`}
+          type="button"
+          className="shrink-0 whitespace-nowrap"
+          variant={selected === view.id ? 'secondary' : 'ghost'}
+          aria-pressed={selected === view.id}
+          aria-controls={`${id}-${view.id}`}
+          onClick={() => {
+            setSelected(view.id);
+            onValueChange?.(view.id);
+          }}
+        >
+          {view.label}
+        </Button>
+      ))}
+    </div>
+  );
   return (
     <div className="space-y-6">
-      <div
-        role="group"
-        aria-label={label}
-        className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto border-b px-1 pt-1 pb-3"
-      >
-        {views.map((view) => (
-          <Button
-            key={view.id}
-            id={`${id}-${view.id}-button`}
-            type="button"
-            className="shrink-0 whitespace-nowrap"
-            variant={selected === view.id ? 'secondary' : 'ghost'}
-            aria-pressed={selected === view.id}
-            aria-controls={`${id}-${view.id}`}
-            onClick={() => {
-              setSelected(view.id);
-              onValueChange?.(view.id);
-            }}
-          >
-            {view.label}
-          </Button>
-        ))}
-      </div>
+      {action === undefined ? (
+        tabs
+      ) : (
+        <div className="flex items-start gap-2 border-b">
+          {tabs}
+          <div className="shrink-0 px-1 pt-1 pb-3">{action}</div>
+        </div>
+      )}
       {views.map((view) => (
         <section
           key={view.id}

@@ -112,6 +112,20 @@ export function SpendingView() {
             label="Spending views"
             value={view}
             onValueChange={(next) => changeView(parseSpendingView(next))}
+            action={
+              view === 'overview' ? (
+                <Button
+                  variant="outline"
+                  // Icon only on a phone to fit beside the tabs; the overlay
+                  // widens its touch area to 44px.
+                  className="relative after:absolute after:-inset-1 after:content-[''] max-sm:w-9 max-sm:has-[>svg]:px-0 sm:after:hidden"
+                  onClick={() => changeReview(true)}
+                >
+                  <ClipboardCheck className="size-4 sm:mr-2" />
+                  <span className="max-sm:sr-only">Review month</span>
+                </Button>
+              ) : null
+            }
             views={[
               {
                 id: 'overview',
@@ -119,27 +133,30 @@ export function SpendingView() {
                 content: (
                   <>
                     <CaptureQueueBanner />
-                    <div className="flex justify-end">
-                      <Button
-                        variant="outline"
-                        onClick={() => changeReview(true)}
-                      >
-                        <ClipboardCheck className="mr-2 size-4" />
-                        Review month
-                      </Button>
-                    </div>
                     <div
                       className={cn(
                         'grid items-start gap-6',
-                        hasOwed && 'lg:grid-cols-3'
+                        hasOwed && 'lg:grid-cols-3 lg:items-stretch'
                       )}
                     >
                       <div
-                        className={cn('min-w-0', hasOwed && 'lg:col-span-2')}
+                        className={cn(
+                          'min-w-0',
+                          hasOwed &&
+                            'lg:col-span-2 lg:flex lg:min-h-80 lg:flex-col lg:*:flex-1'
+                        )}
                       >
                         <ExpenseChart expenses={expenses ?? []} />
                       </div>
-                      <OwedSummary expenses={expenses ?? []} />
+                      {hasOwed && (
+                        // Taking the list out of flow lets the chart alone set
+                        // the row height, so a long list scrolls instead.
+                        <div className="relative min-w-0">
+                          <div className="lg:absolute lg:inset-0">
+                            <OwedSummary expenses={expenses ?? []} />
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </>
                 ),

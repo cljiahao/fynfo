@@ -94,6 +94,19 @@ describe('SpendingView', () => {
     expect(screen.queryByText(/Apple Pay/)).toBeNull();
   });
 
+  it('puts Review month on the tab row, on Overview only', async () => {
+    const { rerender } = render(<SpendingView />);
+    const button = screen.getByRole('button', { name: 'Review month' });
+    const tabs = screen.getByRole('group', { name: 'Spending views' });
+    expect(tabs).not.toContainElement(button);
+    expect(tabs.parentElement).toContainElement(button);
+    for (const view of ['transactions', 'rules']) {
+      nav.params = new URLSearchParams(`view=${view}`);
+      rerender(<SpendingView />);
+      expect(screen.queryByRole('button', { name: 'Review month' })).toBeNull();
+    }
+  });
+
   it('gives the chart two thirds only when someone owes', () => {
     const { rerender } = render(<SpendingView />);
     const wrapper = () => screen.getByText('chart').parentElement!;
