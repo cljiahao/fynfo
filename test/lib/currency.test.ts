@@ -1,7 +1,10 @@
 import {
+  formatAmount,
   formatCount,
   formatCurrency,
   formatSGD,
+  formatSGDCents,
+  formatSGDCode,
   formatSGDWhole,
   formatUSD,
 } from '@/lib/utils/currency';
@@ -101,5 +104,55 @@ describe('formatCount', () => {
     expect(formatCount(0.4)).toBe('0.4');
     expect(formatCount(1234.5678)).toBe('1,234.568');
     expect(formatCount(0)).toBe('0');
+  });
+});
+
+describe('formatAmount and formatSGDCode', () => {
+  it.each([0, -0, 12.5, -12.5, 999.99, NaN])(
+    'matches toFixed(2) below a thousand for %d',
+    (value) => {
+      expect(formatAmount(value)).toBe(value.toFixed(2));
+      expect(formatSGDCode(value)).toBe(`SGD ${value.toFixed(2)}`);
+    }
+  );
+
+  it('groups thousands', () => {
+    expect(formatAmount(1200)).toBe('1,200.00');
+    expect(formatAmount(1200.5)).toBe('1,200.50');
+    expect(formatAmount(999999999999.99)).toBe('999,999,999,999.99');
+    expect(formatSGDCode(1200)).toBe('SGD 1,200.00');
+  });
+
+  // toFixed rounds the binary value instead; the two differ only past cents.
+  it('rounds a third decimal half up', () => {
+    expect(formatAmount(1.005)).toBe('1.01');
+  });
+});
+
+describe('formatSGDCents', () => {
+  // The copy this replaces.
+  const formatCents = (cents: number) => {
+    const value = BigInt(cents);
+    const whole = formatCount(Number(value / BigInt(100)));
+    return `SGD ${whole}.${String(value % BigInt(100)).padStart(2, '0')}`;
+  };
+
+  it.each([0, -0, 5, 100, 120050, 99999999999999, Number.MAX_SAFE_INTEGER])(
+    'matches the old expression for %d',
+    (cents) => {
+      expect(formatSGDCents(cents)).toBe(formatCents(cents));
+    }
+  );
+
+  it('keeps every cent', () => {
+    expect(formatSGDCents(120050)).toBe('SGD 1,200.50');
+    expect(formatSGDCents(Number.MAX_SAFE_INTEGER)).toBe(
+      'SGD 90,071,992,547,409.91'
+    );
+  });
+
+  it.each([NaN, 1.5])('throws on %d, as the old expression does', (cents) => {
+    expect(() => formatSGDCents(cents)).toThrow(RangeError);
+    expect(() => formatCents(cents)).toThrow(RangeError);
   });
 });

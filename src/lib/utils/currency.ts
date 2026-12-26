@@ -52,3 +52,25 @@ const COUNT_FORMATTER = new Intl.NumberFormat('en-SG', {
 export function formatCount(n: number): string {
   return COUNT_FORMATTER.format(n);
 }
+
+const AMOUNT_FORMATTER = new Intl.NumberFormat('en-SG', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** `1,200.00`: two decimals, grouped, no symbol. */
+export function formatAmount(n: number): string {
+  // `+ 0` so a negative zero never shows as `-0.00`.
+  return AMOUNT_FORMATTER.format(n + 0);
+}
+
+export function formatSGDCode(n: number): string {
+  return `SGD ${formatAmount(n)}`;
+}
+
+/** Integer arithmetic, so large totals keep every cent. Not for negatives. */
+export function formatSGDCents(cents: number): string {
+  const value = BigInt(cents);
+  const whole = formatCount(Number(value / BigInt(100)));
+  return `SGD ${whole}.${String(value % BigInt(100)).padStart(2, '0')}`;
+}
