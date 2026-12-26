@@ -2,12 +2,12 @@
 id: '239'
 slug: vault-check-write-lock
 area: security
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-25
 approved: 2026-12-25
-shipped:
-impl_pr:
+shipped: 2026-12-26
+impl_pr: 'direct to main, c8ce24e, 628721f, 07639bd, 888357a'
 supersedes:
 constitution_satisfies:
   - '§2.1'
@@ -157,7 +157,7 @@ WHERE oid = 'public.users_profile'::regclass;
 - [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci` and `pnpm build` green
 - Test-only: the time limit in `statement-review.test.tsx` is raised to 30s, with the owner's OK
   (2026-12-25), so the `test:ci` gate can pass.
-- [ ] Vitest (`test/api/vault.test.ts`):
+- [x] Vitest (`test/api/vault.test.ts`):
   - the vault route uses the RPCs and never writes `users_profile` through the session client
   - reset with a stale sign-in, or when rate limited, is refused without calling the RPC
   - first unlock works
@@ -175,9 +175,9 @@ WHERE oid = 'public.users_profile'::regclass;
   - two concurrent initializers leave one winner and both get the same check
   - reset fires the capture purge
   - the migration B guard raises when a grant survives
-- [ ] The existing 233 database test still passes
-- [ ] `grep` confirms no other app or SQL writer of the closed columns
-- [ ] Manual (owner): grants query before and after, unlock, profile save
+- [x] The existing 233 database test still passes
+- [x] `grep` confirms no other app or SQL writer of the closed columns
+- [x] Manual (owner): grants query before and after, unlock, profile save
 
 ## Risk & reversibility
 
