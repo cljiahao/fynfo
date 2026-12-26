@@ -2,10 +2,10 @@
 id: '241'
 slug: shared-data-rules
 area: refactor
-status: draft # draft | approved | shipped | superseded
+status: approved # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-26
-approved: # YYYY-MM-DD, set on approval
+approved: 2026-12-26 # YYYY-MM-DD, set on approval
 shipped: # YYYY-MM-DD, set on impl merge
 impl_pr: # link to impl PR, set on shipped
 supersedes:
@@ -212,11 +212,15 @@ result.
 
 ## Open questions
 
-- [ ] Q: Keep the `SGD` prefix on import screens (`SGD 1,200.00`) or switch to `$1,200.00`? —
-      Owner: Clarence — Recommended: keep `SGD`.
-- [ ] Q: Should trade price and fees accept `US$` or `S$` matching the market? It needs
+- [x] Q: Keep the `SGD` prefix on import screens (`SGD 1,200.00`) or switch to `$1,200.00`? —
+      Owner: Clarence — Recommended: keep `SGD`. — A: Keep the `SGD` prefix (approved 2026-12-26,
+      "Approve 241").
+- [x] Q: Should trade price and fees accept `US$` or `S$` matching the market? It needs
       `currency={currency}` at `trade-form.tsx:449` and `:480`, and `currency` support is already
-      built. — Owner: Clarence — Recommended: not now; add it after spec 242.
-- [ ] Q: Let the Shortcut's `cat` use label prefixes too, as paste does? — Owner: Clarence —
-      Recommended: yes, one rule.
-- [ ] Q: Approve spec 241? — Owner: Clarence — Recommended: yes, after 240 ships.
+      built. — Owner: Clarence — Recommended: not now; add it after spec 242. — A: Not yet
+      (approved 2026-12-26, "Approve 241").
+- [x] Q: Let the Shortcut's `cat` use label prefixes too, as paste does? — Owner: Clarence —
+      Recommended: yes, one rule. — A: Yes, label prefixes (approved 2026-12-26, "Approve 241").
+- [x] Q: Approve spec 241? — Owner: Clarence — Recommended: yes, after 240 ships. — A: "Approve
+      241" (2026-12-26), in reply to "Do you approve spec 241 for building, with those three
+      answers?".
