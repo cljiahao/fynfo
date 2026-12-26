@@ -170,7 +170,7 @@ export function ExpenseTable({
   };
 
   const handleSave = async (data: ExpenseData) => {
-    if (!canReveal()) return;
+    if (!canReveal()) return false;
     const instance = lifetime.current;
     pin(data.id);
     try {
@@ -189,6 +189,7 @@ export function ExpenseTable({
       }
     } catch {
       if (instance.active) toast.error('Failed to save expense');
+      return false;
     } finally {
       if (instance.active) unpin(data.id);
     }
@@ -321,7 +322,7 @@ export function ExpenseTable({
             })}
             {filtered.length === 0 &&
               (newRows.length === 0 || hiddenMatches > 0) && (
-                <TableRow className="hover:bg-transparent max-md:block">
+                <TableRow className="hover:!bg-transparent max-md:block">
                   <TableCell colSpan={7} className="py-10 max-md:block">
                     {(expenses ?? []).length === 0 ? (
                       <EmptyState

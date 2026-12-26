@@ -56,7 +56,8 @@ interface EditableRowProps {
   row: ExpenseData;
   isNew: boolean;
   peopleSuggestions: string[];
-  onSave: (data: ExpenseData) => void | Promise<void>;
+  /** Resolve `false` when nothing was stored, so leaving the row tries again. */
+  onSave: (data: ExpenseData) => unknown;
   onDelete: (id: string) => void;
   onCancel?: () => void;
   onReuse?: (expense: ExpenseData, origin: HTMLButtonElement) => void;
@@ -101,6 +102,12 @@ export function EditableRow({
     setSplitSelectOpenState(open);
   };
   const skipNextBlurRef = useRef(false);
+  // What was last stored or handed over to be stored. Leaving a row that still
+  // matches it writes nothing.
+  const submittedRef = useRef<ExpenseData | null>(row);
+  // Closing the split dialog puts focus back in the row. Leaving a blank new row
+  // straight after that must not discard it.
+  const backFromSplitRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     const instance = { active: true };
@@ -113,8 +120,25 @@ export function EditableRow({
 
   const update = (patch: Partial<ExpenseData>) => {
     if (!canReveal() || savingRef.current) return;
+    backFromSplitRef.current = false;
     setData((prev) => ({ ...prev, ...patch }));
   };
+
+  const submit = async (draft: ExpenseData) => {
+    submittedRef.current = draft;
+    let stored = false;
+    try {
+      stored = (await onSave(draft)) !== false;
+    } finally {
+      // A later submission outranks this one's failure.
+      if (!stored && submittedRef.current === draft)
+        submittedRef.current = null;
+    }
+  };
+
+  const isSubmitted = (draft: ExpenseData) =>
+    submittedRef.current !== null &&
+    sameExpenseValues(draft, submittedRef.current);
 
   const handleRowKeyDown = (e: React.KeyboardEvent) => {
     if (!canReveal() || savingRef.current) {
@@ -161,7 +185,8 @@ export function EditableRow({
     if (!canReveal() || savingRef.current) return;
     const { next, shouldSave } = resolveSplitConfirm(data, isNew, splits);
     setData(next);
-    if (shouldSave) onSave(next);
+    // The caller reports a failed save; `submit` only has to forget it.
+    if (shouldSave) void submit(next).catch(() => {});
   };
 
   const saveDraft = async (draft: ExpenseData) => {
@@ -183,7 +208,7 @@ export function EditableRow({
       setSplitDialogOpen(false);
     }
     try {
-      await onSave({ ...draft, id: draft.id || generateId() });
+      await submit({ ...draft, id: draft.id || generateId() });
     } catch {
       return;
     } finally {
@@ -214,7 +239,10 @@ export function EditableRow({
     )
       return;
     if (!canReveal() || savingRef.current) return;
-    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+    if (e.currentTarget.contains(e.relatedTarget as Node)) {
+      backFromSplitRef.current = false;
+      return;
+    }
     if (skipNextBlurRef.current) {
       skipNextBlurRef.current = false;
       return;
@@ -232,7 +260,14 @@ export function EditableRow({
       return;
     }
     if (!data.date || data.amount <= 0) {
-      if (isNew && onCancel) onCancel();
+      if (isNew && onCancel && !backFromSplitRef.current) onCancel();
+      backFromSplitRef.current = false;
+      return;
+    }
+    if (isSubmitted(data)) {
+      // An edit that was put back must not leave its own save waiting.
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
       return;
     }
     const snapshot = { ...data };
@@ -240,7 +275,8 @@ export function EditableRow({
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
-      if (getHideEpoch() === draftEpoch) saveDraft(snapshot);
+      if (getHideEpoch() === draftEpoch && !isSubmitted(snapshot))
+        saveDraft(snapshot);
     }, 400);
   };
 
@@ -258,6 +294,9 @@ export function EditableRow({
         aria-busy={saving || undefined}
         onKeyDown={handleRowKeyDown}
         onBlur={handleRowBlur}
+        onPointerDown={() => {
+          backFromSplitRef.current = false;
+        }}
       >
         <TableCell className="max-md:p-0">
           <Popover
@@ -549,7 +588,9 @@ export function EditableRow({
       <SplitDialog
         open={splitDialogOpen && !saving}
         onOpenChange={(open) => {
-          if (canReveal() && !savingRef.current) setSplitDialogOpen(open);
+          if (!canReveal() || savingRef.current) return;
+          if (!open) backFromSplitRef.current = true;
+          setSplitDialogOpen(open);
         }}
         totalAmount={data.amount}
         initialSplits={data.splits}

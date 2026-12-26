@@ -295,14 +295,20 @@ describe('expense inline row behavioral commits', () => {
     });
     vi.advanceTimersByTime(400);
     expect(save).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByPlaceholderText('Brand'), {
+      target: { value: 'Kopi' },
+    });
     fireEvent.blur(screen.getByPlaceholderText('Brand'), {
       relatedTarget: null,
     });
     vi.advanceTimersByTime(399);
     expect(save).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(save).toHaveBeenCalledWith(row);
+    expect(save).toHaveBeenCalledWith({ ...row, item: 'Kopi' });
     save.mockClear();
+    fireEvent.change(screen.getByPlaceholderText('Brand'), {
+      target: { value: 'Teh' },
+    });
     fireEvent.blur(screen.getByPlaceholderText('Brand'), {
       relatedTarget: null,
     });
@@ -520,6 +526,9 @@ describe('kind selector round trips', () => {
 
   it('still saves when focus leaves from the open category list', async () => {
     const { save, outside } = renderWithOutside();
+    fireEvent.change(screen.getByPlaceholderText('Brand'), {
+      target: { value: 'Kopi' },
+    });
     act(() => screen.getByPlaceholderText('Category').focus());
     act(() => outside.focus());
     await pastBlurSave();
@@ -733,5 +742,120 @@ it('moves focus to the table when a deleted row takes its bin', async () => {
   fireEvent.click(bin);
   await waitFor(() =>
     expect(document.activeElement).toBe(container.firstChild)
+  );
+});
+
+describe('leaving a row', () => {
+  const shared: ExpenseData = {
+    ...row,
+    splitType: 'shared',
+    splits: [{ person: 'Alex', amount: 5, settled: false }],
+  };
+
+  function mountRow({
+    initial = shared,
+    isNew = false,
+    save = vi.fn<(data: ExpenseData) => unknown>(),
+  }: {
+    initial?: ExpenseData;
+    isNew?: boolean;
+    save?: ReturnType<typeof vi.fn<(data: ExpenseData) => unknown>>;
+  } = {}) {
+    const cancel = vi.fn();
+    render(
+      <>
+        <table>
+          <tbody>
+            <EditableRow
+              row={initial}
+              isNew={isNew}
+              peopleSuggestions={[]}
+              onSave={save}
+              onDelete={vi.fn()}
+              onCancel={cancel}
+            />
+          </tbody>
+        </table>
+        <button>Outside</button>
+      </>
+    );
+    return { save, cancel };
+  }
+  const item = () => screen.getByDisplayValue('Cafe');
+  /** Waits out the row's delayed save. */
+  const leave = async () => {
+    await act(async () => {
+      screen.getByRole('button', { name: 'Outside' }).focus();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+  };
+  const closeSplit = async (action: 'Confirm' | 'Cancel' | 'Close') => {
+    const people = screen.getByRole('button', { name: /Alex|Add/ });
+    await userEvent.click(people);
+    await userEvent.click(screen.getByRole('button', { name: action }));
+    await waitFor(() => expect(document.activeElement).toBe(people));
+  };
+
+  it('does not save again after the split is confirmed', async () => {
+    const { save } = mountRow();
+    await closeSplit('Confirm');
+    await leave();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not write an unchanged row after the split is cancelled', async () => {
+    const { save, cancel } = mountRow();
+    await closeSplit('Cancel');
+    await leave();
+    expect(save).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('saves a real edit once', async () => {
+    const { save } = mountRow();
+    await userEvent.type(item(), ' two');
+    await leave();
+    screen.getByDisplayValue('Cafe two').focus();
+    await leave();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not submit again while a save is in flight', async () => {
+    const { save } = mountRow({
+      save: vi.fn(() => new Promise<void>(() => {})),
+    });
+    await userEvent.type(item(), ' two{Enter}');
+    await leave();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['reports failure', () => Promise.resolve(false)],
+    ['rejects', () => Promise.reject(new Error('offline'))],
+  ])('retries on leaving when the save %s', async (_, fail) => {
+    const { save } = mountRow({ save: vi.fn().mockImplementationOnce(fail) });
+    await userEvent.type(item(), ' two');
+    await leave();
+    screen.getByDisplayValue('Cafe two').focus();
+    await leave();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['Cancel', 'Close'] as const)(
+    'keeps a new blank row left straight after %s in the split',
+    async (action) => {
+      const { save, cancel } = mountRow({
+        isNew: true,
+        initial: { ...shared, amount: 0, splits: [] },
+      });
+      await closeSplit(action);
+      await leave();
+      expect(cancel).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      // Back in a field, leaving discards it as usual.
+      await userEvent.click(item());
+      await leave();
+      expect(cancel).toHaveBeenCalledTimes(1);
+    }
   );
 });
