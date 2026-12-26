@@ -165,6 +165,11 @@ describe('captured amount text', () => {
     'Euros 12',
     '.50',
     '$.50',
+    '$ .50',
+    'S$.50',
+    's$.50',
+    'SGD.50',
+    'sgd.50',
     '12.',
     '1234567890123',
     '1,234,567,890,123',
@@ -173,10 +178,14 @@ describe('captured amount text', () => {
     expect(captureAmountTextSchema.safeParse(amt).success).toBe(false);
   });
 
-  it('accepts a token ending in a dot when a space separates it', () => {
-    expect(read('$. 12')).toEqual([1200, 'SGD']);
-    expect(read('12 SGD.')).toEqual([1200, 'SGD']);
-    expect(read('Rs.50')).toEqual([5000, 'XXX']);
+  it.each([
+    ['$. 12', 1200, 'SGD'],
+    ['12 SGD.', 1200, 'SGD'],
+    ['SGD. 12', 1200, 'SGD'],
+    ['Rs.50', 5000, 'XXX'],
+    ['RM.50', 5000, 'MYR'],
+  ])('reads the dot in %j as part of the token', (amt, cents, currency) => {
+    expect(read(amt)).toEqual([cents, currency]);
   });
 
   it('accepts twelve whole digits, grouped or not', () => {

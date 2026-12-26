@@ -8,8 +8,8 @@ const MONEY_TEXT_MAX = 64;
 const SPLIT_PATTERN = /^(\D*)(\d(?:[\d.,]*\d)?)(\D*)$/;
 const NUMBER_PATTERN = /^(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/;
 const TOKEN_PATTERN = /^[\p{L}\p{Sc}]{1,4}\.?$/u;
-/** `$.50` is most likely half a dollar, whereas the dot in `Rs.50` abbreviates. */
-const LEADING_DECIMAL_PATTERN = /[^\p{L}]\.$/u;
+/** `$.50` or `SGD.50` is likely half a dollar, whereas the dot in `Rs.50` abbreviates. */
+const LEADING_DECIMAL_PATTERN = /(?:[^\p{L}]|sgd)\.$/iu;
 const MAX_WHOLE_DIGITS = 12;
 const UNKNOWN_CURRENCY = 'XXX';
 const TOKEN_CURRENCIES = new Map<string, string | undefined>([
