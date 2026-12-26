@@ -818,7 +818,7 @@ describe('saved relief readiness across salary displays', () => {
   });
 });
 
-describe('tax reliefs line', () => {
+describe('tax reliefs total and pencil', () => {
   const edit = () => screen.queryByRole('button', { name: 'Edit tax reliefs' });
   const profile = (over: Record<string, unknown> = {}) => ({
     birthYear: 1990,
@@ -833,25 +833,50 @@ describe('tax reliefs line', () => {
     ]);
     mount(<SalarySummary records={[]} />);
     // 1,000 earned income + 1,500 NSman + 100 SRS.
-    expect(await screen.findByText('$2,600.00')).toBeTruthy();
+    expect(await screen.findAllByText('-$2,600.00')).toHaveLength(2);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getAllByRole('button', { name: /reliefs/i })).toHaveLength(1);
     fireEvent.click(edit()!);
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
-  it('tells a non-resident that no reliefs apply', async () => {
+  it('closes the breakdown with the total the row shows', async () => {
+    mount(<SalarySummary records={[]} />);
+    const trigger = (
+      await screen.findAllByRole('button', { name: 'Relief breakdown' })
+    )[0];
+    // 1,000 earned income + 1,500 NSman, on the row of each column.
+    expect(screen.getAllByText('-$2,500.00')).toHaveLength(2);
+    fireEvent.click(edit()!);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.contains(edit())).toBe(false);
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Close',
+      })
+    );
+    fireEvent.click(trigger);
+    const closing = screen.getByText('Requested reliefs (excluding CPF)');
+    expect(closing.parentElement!.textContent).toContain('-$2,500.00');
+  });
+
+  it('gives a non-resident no total or pencil', async () => {
     actions.getProfile.mockResolvedValue(
       profile({ residencyStatus: 'non_resident' })
     );
     mount(<SalarySummary records={[]} />);
-    expect(
-      await screen.findByText('No personal reliefs apply to non-residents.')
-    ).toBeTruthy();
+    const triggers = await screen.findAllByRole('button', {
+      name: 'Relief breakdown',
+    });
+    expect(triggers[0].closest('.flex.items-center')!.textContent).toBe(
+      'Relief breakdown'
+    );
     expect(edit()).toBeNull();
+    fireEvent.click(triggers[0]);
+    expect(screen.getByText('No personal reliefs')).toBeTruthy();
   });
 
-  it('waits for the reliefs before offering the line', async () => {
+  it('waits for the reliefs before offering the pencil', async () => {
     actions.getTaxReliefs.mockReturnValue(new Promise(() => {}));
     mount(<SalarySummary records={[]} />);
     expect(
@@ -860,7 +885,7 @@ describe('tax reliefs line', () => {
     expect(edit()).toBeNull();
   });
 
-  it('offers retry instead of the line when the reliefs fail to load', async () => {
+  it('offers retry instead of the pencil when the reliefs fail to load', async () => {
     actions.getTaxReliefs.mockRejectedValue(new Error('private detail'));
     mount(<SalarySummary records={[]} />);
     expect(
@@ -873,8 +898,12 @@ describe('tax reliefs line', () => {
     const year = new Date().getFullYear();
     // A negative month is outside what the CPF estimate supports.
     mount(<SalarySummary records={[salaryRow(`${year}-01`, -5000, 0)]} />);
-    expect(await screen.findByText('Total unavailable')).toBeTruthy();
-    expect(screen.getByText('Tax and CPF estimates unavailable')).toBeTruthy();
+    expect(
+      await screen.findByText('Tax and CPF estimates unavailable')
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: 'Edit tax reliefs' })
+    ).toHaveLength(1);
     fireEvent.click(edit()!);
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });

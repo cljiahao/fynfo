@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { formatSGD } from '@/lib/utils/currency';
+import { Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import {
@@ -74,6 +75,7 @@ function SummaryColumn({
   subtitle,
   summary,
   reliefItems,
+  onEditReliefs,
   months = 12,
   incomeLabel = 'Projected annual gross',
   breakdown,
@@ -85,7 +87,10 @@ function SummaryColumn({
   months?: number;
   incomeLabel?: string;
   breakdown: { recurring: number; bonus: number; oneTime: number };
+  /** Present on the one column that carries the edit control. */
+  onEditReliefs?: () => void;
 }) {
+  const { mask } = useAmountVisibility();
   return (
     <Card>
       <CardHeader>
@@ -140,11 +145,37 @@ function SummaryColumn({
         <p className="text-muted-foreground pb-1 text-sm font-medium">Tax</p>
         <Accordion type="single" collapsible>
           <AccordionItem value="tax-reliefs" className="border-none">
-            <AccordionTrigger className="p-0 hover:no-underline">
-              <span className="text-muted-foreground text-xs">
-                Relief breakdown
-              </span>
-            </AccordionTrigger>
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <AccordionTrigger className="justify-start gap-1 p-0 hover:no-underline">
+                  <span className="text-muted-foreground text-xs">
+                    Relief breakdown
+                  </span>
+                </AccordionTrigger>
+              </div>
+              {!summary.isNonResident && (
+                <>
+                  <span className="text-muted-foreground text-sm tabular-nums">
+                    {mask(`-${formatSGD(summary.taxReliefs)}`)}
+                  </span>
+                  {onEditReliefs ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="Edit tax reliefs"
+                      className="relative after:absolute after:-inset-2.5 after:content-['']"
+                      onClick={onEditReliefs}
+                    >
+                      <Pencil />
+                    </Button>
+                  ) : (
+                    // Keeps the totals of both columns in line.
+                    <span aria-hidden className="size-6 shrink-0" />
+                  )}
+                </>
+              )}
+            </div>
             <AccordionContent className="!px-0 pt-1 pb-0">
               {summary.isNonResident ? (
                 <Row
@@ -224,7 +255,7 @@ export function SalarySummary({
   profile,
   onSaveNsman,
 }: SalarySummaryProps) {
-  const { hidden, mask, canReveal } = useAmountVisibility();
+  const { hidden, canReveal } = useAmountVisibility();
   const [reliefDialogOpen, setReliefDialogOpen] = useState(false);
   const {
     currentYear,
@@ -294,47 +325,27 @@ export function SalarySummary({
     );
 
   const isNonResident = taxProfile.residencyStatus === 'non_resident';
+  const editReliefs = () => {
+    if (canReveal()) setReliefDialogOpen(true);
+  };
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <span className="font-medium">Tax reliefs</span>
-        {isNonResident ? (
-          <span className="text-muted-foreground">
-            No personal reliefs apply to non-residents.
-          </span>
-        ) : (
-          <>
-            <span className="text-muted-foreground tabular-nums">
-              {estSummary === null
-                ? 'Total unavailable'
-                : mask(formatSGD(estSummary.taxReliefs))}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label="Edit tax reliefs"
-              onClick={() => {
-                if (canReveal()) setReliefDialogOpen(true);
-              }}
-            >
-              Edit
-            </Button>
-          </>
-        )}
-      </div>
-
       {estSummary === null || trueSummary === null ? (
         <Card>
           <CardHeader>
             <CardTitle>Tax and CPF estimates unavailable</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             <p role="status">
               Recorded income remains available. CPF rules or amounts are
               unsupported for this estimate.
             </p>
+            {!isNonResident && (
+              <Button type="button" variant="outline" onClick={editReliefs}>
+                Edit tax reliefs
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -354,6 +365,7 @@ export function SalarySummary({
                 oneTime: ytdOneTime,
               }}
               reliefItems={reliefItems}
+              onEditReliefs={editReliefs}
             />
             <SummaryColumn
               title={`Recorded YTD (${currentYear})`}
