@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { useEffect, useId, useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useCreateTrade, useTrades, useUpdateTrade } from '../hooks/use-equity';
@@ -58,6 +58,8 @@ export function TradeFormDialog({
   const form = useForm<TradeFormValues>({
     defaultValues: buildTradeFormDefaults(),
   });
+  // A fee the user typed outranks the calculated one until the box is cleared.
+  const feeTyped = useRef(false);
 
   useEffect(() => {
     if (editTrade) {
@@ -67,6 +69,7 @@ export function TradeFormDialog({
 
   useEffect(() => {
     if (open && !editTrade) {
+      feeTyped.current = false;
       form.reset(buildTradeFormDefaults());
     }
   }, [open, editTrade, form]);
@@ -118,7 +121,7 @@ export function TradeFormDialog({
 
   // Auto-populate fees when calculation inputs change (via event handlers below)
   const autoFillFees = () => {
-    if (!canReveal()) return;
+    if (!canReveal() || feeTyped.current) return;
     const fees = resolveTradeFees({
       ticker: form.getValues('ticker'),
       market: form.getValues('market'),
@@ -153,7 +156,10 @@ export function TradeFormDialog({
 
   const handleTickerChange = (next: { ticker: string; market?: Market }) => {
     if (!canReveal()) return;
-    form.setValue('ticker', next.ticker, { shouldDirty: true });
+    form.setValue('ticker', next.ticker, {
+      shouldDirty: true,
+      shouldValidate: form.formState.isSubmitted,
+    });
     form.setValue('market', next.market, { shouldDirty: true });
     form.clearErrors('market');
     const brokerVal = form.getValues('broker');
@@ -255,13 +261,23 @@ export function TradeFormDialog({
             <div className="space-y-4">
               <div className="space-y-2" data-testid="trade-ticker-row">
                 <Label htmlFor={`${fieldId}-ticker`}>Ticker</Label>
-                <TickerCombobox
-                  id={`${fieldId}-ticker`}
-                  options={tickerOptions}
-                  value={{ ticker: ticker ?? '', market }}
-                  onChange={handleTickerChange}
-                  disabled={hidden}
-                  error={form.formState.errors.market?.message}
+                <Controller
+                  name="ticker"
+                  control={form.control}
+                  rules={{
+                    validate: (v) => v.trim() !== '' || 'Enter a ticker',
+                  }}
+                  render={({ fieldState }) => (
+                    <TickerCombobox
+                      id={`${fieldId}-ticker`}
+                      options={tickerOptions}
+                      value={{ ticker: ticker ?? '', market }}
+                      onChange={handleTickerChange}
+                      disabled={hidden}
+                      tickerError={fieldState.error?.message}
+                      error={form.formState.errors.market?.message}
+                    />
+                  )}
                 />
               </div>
               <div className="space-y-2" data-testid="trade-action-row">
@@ -485,10 +501,15 @@ export function TradeFormDialog({
                         value={hidden ? null : field.value}
                         onValueChange={(next) => {
                           if (!canReveal()) return;
+                          feeTyped.current = next !== null;
                           field.onChange(next);
                         }}
                         onBlur={() => {
-                          if (canReveal()) field.onBlur();
+                          if (!canReveal()) return;
+                          field.onBlur();
+                          // Refilled on leaving, not on each keystroke, so a
+                          // cleared box can still be retyped.
+                          if (field.value === null) autoFillFees();
                         }}
                       />
                       {fieldState.error && (

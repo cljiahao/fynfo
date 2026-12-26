@@ -100,6 +100,15 @@ it('asks before closing with an unsaved rule and keeps it when declined', async 
     expect(screen.getByRole('button', { name: 'New rule' })).toBeEnabled()
   );
   fireEvent.click(screen.getByRole('button', { name: 'New rule' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(window.confirm).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Merchant rules' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'New rule' })).toBeEnabled()
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'New rule' }));
   fireEvent.change(screen.getByLabelText('Rule name'), {
     target: { value: 'Draft' },
   });

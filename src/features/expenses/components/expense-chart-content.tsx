@@ -92,7 +92,12 @@ export function ExpenseChart({ expenses }: ExpenseChartProps) {
         ) : (
           <div className="expenses-bar-chart h-[240px] w-full sm:h-[350px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} barCategoryGap="15%">
+              <BarChart
+                data={chartData}
+                barCategoryGap="15%"
+                // Room for the Avg label when the line is at the top of the plot.
+                margin={{ top: 20, right: 5, bottom: 5, left: 5 }}
+              >
                 <XAxis
                   dataKey="month"
                   fontSize={11}
@@ -170,7 +175,7 @@ export function ExpenseChart({ expenses }: ExpenseChartProps) {
                   strokeDasharray="4 4"
                   label={{
                     value: `Avg ${formatSGDWhole(avgExpense)}`,
-                    position: 'insideTopRight',
+                    position: 'insideBottomRight',
                     fontSize: 11,
                     fill: 'currentColor',
                   }}
