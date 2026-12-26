@@ -62,9 +62,9 @@ it('labels gross value and preserves buy/sell multiplication separately from fee
   expect(cells('OCBC')[6].textContent).toBe('$3.00');
 });
 
-it('retains the actual zero-fee dash convention', () => {
+it('shows a zero fee as the missing-value dash', () => {
   render(<TradeTable trades={[{ ...trade, ticker: 'DBS', fees: 0 }]} />);
-  expect(cells('DBS')[6].textContent).toBe('-');
+  expect(cells('DBS')[6].textContent).toBe('—');
   expect(cells('DBS')[7].textContent).toBe('$200.00');
 });
 

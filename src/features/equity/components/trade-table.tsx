@@ -3,26 +3,21 @@
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
 
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   ConfirmDeleteDialog,
   DataTable,
   EmptyState,
   PaginationControls,
+  RowActions,
+  TableFrame,
 } from '@/components/widgets';
 import { formatCurrency } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
-import { Pencil, Trash2, TrendingUp } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useDeleteTrade } from '../hooks/use-equity';
+import { useReturnFocus } from '../hooks/use-return-focus';
 import { resolveMarket } from '../lib/ticker-map';
 import type { EquityTradeData } from '../types';
 
@@ -41,31 +36,30 @@ function TradeActionButtons({
   const { hidden, mask, canReveal } = useAmountVisibility();
   const [open, setOpen] = useState(false);
   const deleteMutation = useDeleteTrade();
+  const rememberOpener = useReturnFocus(open);
 
   return (
-    <div className="flex justify-center gap-1">
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          if (canReveal()) onEdit?.(trade);
-          else toast.info('Show amounts before editing.');
+    <>
+      <RowActions
+        edit={{
+          label: 'Edit trade',
+          onClick: () => {
+            if (canReveal()) onEdit?.(trade);
+            else toast.info('Show amounts before editing.');
+          },
         }}
-        aria-label="Edit trade"
-      >
-        <Pencil className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          if (canReveal()) setOpen(true);
-          else toast.info('Show amounts before editing.');
+        remove={{
+          label: 'Delete trade',
+          onClick: () => {
+            if (!canReveal()) {
+              toast.info('Show amounts before editing.');
+              return;
+            }
+            rememberOpener();
+            setOpen(true);
+          },
         }}
-        aria-label="Delete trade"
-      >
-        <Trash2 className="text-destructive size-4" />
-      </Button>
+      />
       <ConfirmDeleteDialog
         open={open}
         onOpenChange={setOpen}
@@ -90,7 +84,7 @@ function TradeActionButtons({
           }
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -115,95 +109,84 @@ export function TradeTable({ trades, onEdit }: TradeTableProps) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Trades</CardTitle>
-        <CardDescription>
-          Currency inferred from ticker mapping (SGD/USD); check your trade
-          statement. No FX conversion.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <DataTable
-          rows={paged}
-          getRowKey={(t) => t.id ?? `${t.ticker}-${t.date}-${t.action}`}
-          columns={[
-            {
-              header: 'Date',
-              className: 'font-medium',
-              cell: (t) => format(new Date(t.date), 'dd MMM yyyy'),
-            },
-            {
-              header: 'Broker',
-              align: 'center',
-              cell: (t) => mask(t.broker),
-            },
-            {
-              header: 'Ticker',
-              align: 'center',
-              className: 'font-mono font-medium',
-              cell: (t) => t.ticker,
-            },
-            {
-              header: 'Action',
-              align: 'center',
-              cell: (t) => (
-                <Badge variant={t.action === 'buy' ? 'gain' : 'loss'}>
-                  {t.action.toUpperCase()}
-                </Badge>
-              ),
-            },
-            {
-              header: 'Shares',
-              align: 'center',
-              className: 'tabular-nums',
-              cell: (t) => mask(t.shares),
-            },
-            {
-              header: 'Price',
-              align: 'center',
-              className: 'tabular-nums',
-              cell: (t) => mask(formatCurrency(t.price, tradeCurrency(t))),
-            },
-            {
-              header: 'Fees',
-              align: 'center',
-              className: 'tabular-nums',
-              cell: (t) =>
-                mask(
-                  t.fees > 0 ? formatCurrency(t.fees, tradeCurrency(t)) : '-'
-                ),
-            },
-            {
-              header: 'Gross value',
-              align: 'center',
-              className: 'font-semibold tabular-nums',
-              cell: (t) => {
-                const total = t.shares * t.price;
-                return Number.isFinite(total)
-                  ? mask(formatCurrency(total, tradeCurrency(t)))
-                  : 'Unavailable';
-              },
-            },
-            {
-              header: 'Actions',
-              align: 'center',
-              cell: (t) => <TradeActionButtons trade={t} onEdit={onEdit} />,
-            },
-          ]}
+    <TableFrame
+      title="Trades"
+      note="Currency inferred from ticker mapping (SGD/USD); check your trade statement. No FX conversion."
+      footer={
+        <PaginationControls
+          page={page}
+          pageSize={pageSize}
+          total={trades.length}
+          itemLabel="trade"
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
         />
-
-        {trades.length > 0 && (
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            total={trades.length}
-            itemLabel="trade"
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        )}
-      </CardContent>
-    </Card>
+      }
+    >
+      <DataTable
+        rows={paged}
+        getRowKey={(t) => t.id ?? `${t.ticker}-${t.date}-${t.action}`}
+        columns={[
+          {
+            header: 'Date',
+            className: 'whitespace-nowrap',
+            cell: (t) => format(new Date(t.date), 'dd MMM yyyy'),
+          },
+          {
+            header: 'Broker',
+            cell: (t) => mask(t.broker),
+          },
+          {
+            header: 'Ticker',
+            cell: (t) => (
+              <span className="font-mono font-medium">{t.ticker}</span>
+            ),
+          },
+          {
+            header: 'Action',
+            cell: (t) => (
+              <Badge variant={t.action === 'buy' ? 'gain' : 'loss'}>
+                {t.action.toUpperCase()}
+              </Badge>
+            ),
+          },
+          {
+            header: 'Shares',
+            align: 'right',
+            cell: (t) => mask(t.shares),
+          },
+          {
+            header: 'Price',
+            align: 'right',
+            cell: (t) => mask(formatCurrency(t.price, tradeCurrency(t))),
+          },
+          {
+            header: 'Fees',
+            align: 'right',
+            cell: (t) =>
+              mask(t.fees > 0 ? formatCurrency(t.fees, tradeCurrency(t)) : '—'),
+          },
+          {
+            header: 'Gross value',
+            align: 'right',
+            cell: (t) => {
+              const total = t.shares * t.price;
+              return Number.isFinite(total) ? (
+                <span className="font-semibold">
+                  {mask(formatCurrency(total, tradeCurrency(t)))}
+                </span>
+              ) : (
+                'Unavailable'
+              );
+            },
+          },
+          {
+            header: 'Actions',
+            actions: true,
+            cell: (t) => <TradeActionButtons trade={t} onEdit={onEdit} />,
+          },
+        ]}
+      />
+    </TableFrame>
   );
 }

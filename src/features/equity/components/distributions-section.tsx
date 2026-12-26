@@ -18,6 +18,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useDividends } from '../hooks/use-dividends';
 import { useExchangeRate } from '../hooks/use-prices';
+import { useReturnFocus } from '../hooks/use-return-focus';
 import { totalSGD } from '../lib/dividend-metrics';
 import { validExchangeRate } from '../lib/valuation';
 import type { DividendData, EquityTradeData } from '../types';
@@ -47,6 +48,7 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editDividend, setEditDividend] = useState<DividendData | undefined>();
+  const rememberFormOpener = useReturnFocus(formOpen);
 
   const requiresRate = rows.some((row) => row.currency === 'USD');
   const convertedTotal =
@@ -64,6 +66,7 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
       return;
     }
     setEditDividend(undefined);
+    rememberFormOpener();
     setFormOpen(true);
   }
 
@@ -73,6 +76,7 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
       return;
     }
     setEditDividend(dividend);
+    rememberFormOpener();
     setFormOpen(true);
   }
 
@@ -144,15 +148,12 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
 
             <DividendTable dividends={rows} onEdit={handleEdit} />
 
-            <div>
-              <h3 className="mb-2 text-sm font-semibold">Yield on cost</h3>
-              <YieldOnCostTable
-                trades={trades}
-                dividends={rows}
-                usdSgdRate={usdSgdRate}
-                asOf={asOf}
-              />
-            </div>
+            <YieldOnCostTable
+              trades={trades}
+              dividends={rows}
+              usdSgdRate={usdSgdRate}
+              asOf={asOf}
+            />
           </>
         )}
       </CardContent>
@@ -178,14 +179,19 @@ function DistributionScan({
 }) {
   const { canReveal } = useAmountVisibility();
   const [open, setOpen] = useState(false);
+  const rememberOpener = useReturnFocus(open);
   return (
     <>
       <Button
         size="sm"
         variant="outline"
         onClick={() => {
-          if (canReveal()) setOpen(true);
-          else toast.info('Show amounts before editing.');
+          if (!canReveal()) {
+            toast.info('Show amounts before editing.');
+            return;
+          }
+          rememberOpener();
+          setOpen(true);
         }}
         disabled={!ready || trades.length === 0}
       >

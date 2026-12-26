@@ -13,7 +13,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import { DataTable, EmptyState } from '@/components/widgets';
+import { DataTable, EmptyState, TableFrame } from '@/components/widgets';
+import { format } from 'date-fns/format';
+import { parseISO } from 'date-fns/parseISO';
 import { Coins } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -236,62 +238,68 @@ export function DividendScanDialog({
           />
         ) : (
           <>
-            <DataTable
-              rows={rows}
-              getRowKey={(r) => `${r.ticker}-${r.date}`}
-              columns={[
-                {
-                  header: '',
-                  className: 'w-8',
-                  cell: (r) => (
-                    <Checkbox
-                      checked={r.selected}
-                      disabled={hidden}
-                      onCheckedChange={() => toggle(rows.indexOf(r))}
-                      aria-label={`Include ${r.ticker} ${r.date}`}
-                    />
-                  ),
-                },
-                {
-                  header: 'Ticker',
-                  className: 'font-medium',
-                  cell: (r) => r.ticker,
-                },
-                { header: 'Ex-date', cell: (r) => r.date },
-                {
-                  header: 'Shares',
-                  align: 'right',
-                  className: 'tabular-nums',
-                  cell: (r) => mask(r.shares),
-                },
-                {
-                  header: 'Amount',
-                  align: 'right',
-                  cell: (r) => (
-                    <div className="flex items-center justify-end gap-1">
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={hidden ? '' : r.amount}
+            <TableFrame>
+              <DataTable
+                rows={rows}
+                getRowKey={(r) => `${r.ticker}-${r.date}`}
+                columns={[
+                  {
+                    header: '',
+                    className: 'w-8',
+                    cell: (r) => (
+                      <Checkbox
+                        checked={r.selected}
                         disabled={hidden}
-                        onChange={(e) =>
-                          setAmount(
-                            rows.indexOf(r),
-                            Number(e.target.value) || 0
-                          )
-                        }
-                        className="h-8 w-24 text-right"
-                        aria-label={`Amount for ${r.ticker} ${r.date}`}
+                        onCheckedChange={() => toggle(rows.indexOf(r))}
+                        aria-label={`Include ${r.ticker} ${r.date}`}
                       />
-                      <span className="text-muted-foreground text-xs">
-                        {r.currency}
-                      </span>
-                    </div>
-                  ),
-                },
-              ]}
-            />
+                    ),
+                  },
+                  {
+                    header: 'Ticker',
+                    cell: (r) => (
+                      <span className="font-medium">{r.ticker}</span>
+                    ),
+                  },
+                  {
+                    header: 'Ex-date',
+                    className: 'whitespace-nowrap',
+                    cell: (r) => format(parseISO(r.date), 'dd MMM yyyy'),
+                  },
+                  {
+                    header: 'Shares',
+                    align: 'right',
+                    cell: (r) => mask(r.shares),
+                  },
+                  {
+                    header: 'Amount',
+                    align: 'right',
+                    cell: (r) => (
+                      <div className="flex items-center justify-end gap-1">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={hidden ? '' : r.amount}
+                          disabled={hidden}
+                          onChange={(e) =>
+                            setAmount(
+                              rows.indexOf(r),
+                              Number(e.target.value) || 0
+                            )
+                          }
+                          className="h-8 w-24 text-right"
+                          aria-label={`Amount for ${r.ticker} ${r.date}`}
+                        />
+                        <span className="text-muted-foreground text-xs">
+                          {r.currency}
+                        </span>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            </TableFrame>
 
             <Button
               onClick={handleImport}

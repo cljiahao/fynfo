@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { DataTable } from '@/components/widgets';
+import { DataTable, TableFrame } from '@/components/widgets';
+import { cn } from '@/lib/utils';
 import { formatCount, formatCurrency } from '@/lib/utils/currency';
 import { useMemo, useState } from 'react';
 import { useExchangeRate, useStockPrices } from '../hooks/use-prices';
@@ -53,32 +54,30 @@ function MarketTable({
       columns={[
         {
           header: 'Ticker',
-          className: 'font-mono font-medium',
-          cell: (h) => h.ticker,
+          cell: (h) => (
+            <span className="font-mono font-medium">{h.ticker}</span>
+          ),
         },
         {
           header: 'Price',
-          align: 'center',
-          className: 'tabular-nums',
+          align: 'right',
           cell: (h) => {
             const price = holdingPrice(h, prices);
             return price !== null && rate !== null
               ? finiteProduct(price, rate) === null
                 ? '—'
                 : mask(formatCurrency(price * rate, displayCurrency))
-              : '-';
+              : '—';
           },
         },
         {
           header: 'Shares',
-          align: 'center',
-          className: 'tabular-nums',
+          align: 'right',
           cell: (h) => mask(formatCount(h.shares)),
         },
         {
           header: 'Avg Cost',
-          align: 'center',
-          className: 'tabular-nums',
+          align: 'right',
           cell: (h) =>
             rate === null
               ? '—'
@@ -88,8 +87,7 @@ function MarketTable({
         },
         {
           header: 'Win/Lose',
-          align: 'center',
-          className: 'font-medium tabular-nums',
+          align: 'right',
           cell: (h) => {
             const price = holdingPrice(h, prices);
             const rawWinLose =
@@ -102,17 +100,16 @@ function MarketTable({
                 : null;
             return (
               <span
-                className={
-                  hidden || winLose === null
-                    ? ''
-                    : winLose >= 0
-                      ? 'text-gain'
-                      : 'text-loss'
-                }
+                className={cn(
+                  'font-medium whitespace-nowrap',
+                  !hidden &&
+                    winLose !== null &&
+                    (winLose >= 0 ? 'text-gain' : 'text-loss')
+                )}
               >
                 {price !== null && rate !== null && winLose !== null
                   ? mask(`${winLose >= 0 ? '▲' : '▼'} ${formatPct(winLose)}`)
-                  : '-'}
+                  : '—'}
               </span>
             );
           },
@@ -147,7 +144,7 @@ function MarketCard({
   const accordionValue = expanded ? title : '';
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <Accordion
         type="single"
         collapsible
@@ -169,14 +166,14 @@ function MarketCard({
             </div>
           </AccordionTrigger>
           <AccordionContent className="!px-0 pb-0">
-            <div className="overflow-x-auto px-6 pb-6">
+            <TableFrame flush>
               <MarketTable
                 holdings={holdings}
                 prices={prices}
                 displayCurrency={displayCurrency}
                 rate={rate}
               />
-            </div>
+            </TableFrame>
           </AccordionContent>
         </AccordionItem>
       </Accordion>

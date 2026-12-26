@@ -2,19 +2,21 @@
 
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
 
-import { Button } from '@/components/ui/button';
 import {
   ConfirmDeleteDialog,
   DataTable,
   EmptyState,
   PaginationControls,
+  RowActions,
+  TableFrame,
 } from '@/components/widgets';
 import { formatCurrency } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
-import { Coins, Pencil, Trash2 } from 'lucide-react';
+import { Coins } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useDeleteDividend } from '../hooks/use-dividends';
+import { useReturnFocus } from '../hooks/use-return-focus';
 import type { DividendData } from '../types';
 
 interface DividendTableProps {
@@ -22,7 +24,7 @@ interface DividendTableProps {
   onEdit?: (dividend: DividendData) => void;
 }
 
-function RowActions({
+function DividendActionButtons({
   dividend,
   onEdit,
 }: {
@@ -32,31 +34,30 @@ function RowActions({
   const { hidden, mask, canReveal } = useAmountVisibility();
   const [open, setOpen] = useState(false);
   const deleteMutation = useDeleteDividend();
+  const rememberOpener = useReturnFocus(open);
 
   return (
-    <div className="flex justify-end gap-1">
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          if (canReveal()) onEdit?.(dividend);
-          else toast.info('Show amounts before editing.');
+    <>
+      <RowActions
+        edit={{
+          label: 'Edit distribution',
+          onClick: () => {
+            if (canReveal()) onEdit?.(dividend);
+            else toast.info('Show amounts before editing.');
+          },
         }}
-        aria-label="Edit distribution"
-      >
-        <Pencil className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          if (canReveal()) setOpen(true);
-          else toast.info('Show amounts before editing.');
+        remove={{
+          label: 'Delete distribution',
+          onClick: () => {
+            if (!canReveal()) {
+              toast.info('Show amounts before editing.');
+              return;
+            }
+            rememberOpener();
+            setOpen(true);
+          },
         }}
-        aria-label="Delete distribution"
-      >
-        <Trash2 className="text-destructive size-4" />
-      </Button>
+      />
       <ConfirmDeleteDialog
         open={open}
         onOpenChange={setOpen}
@@ -82,7 +83,7 @@ function RowActions({
           }
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -104,41 +105,43 @@ export function DividendTable({ dividends, onEdit }: DividendTableProps) {
   }
 
   return (
-    <>
+    <TableFrame
+      footer={
+        <PaginationControls
+          page={page}
+          pageSize={pageSize}
+          total={dividends.length}
+          itemLabel="distribution"
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
+      }
+    >
       <DataTable
         rows={paged}
         getRowKey={(d) => d.id ?? `${d.ticker}-${d.date}`}
         columns={[
           {
             header: 'Date',
+            className: 'whitespace-nowrap',
             cell: (d) => format(new Date(d.date), 'dd MMM yyyy'),
           },
           {
             header: 'Ticker',
-            className: 'font-medium',
-            cell: (d) => d.ticker,
+            cell: (d) => <span className="font-medium">{d.ticker}</span>,
           },
           {
             header: 'Amount',
             align: 'right',
-            className: 'tabular-nums',
             cell: (d) => mask(formatCurrency(d.amount, d.currency)),
           },
           {
             header: 'Actions',
-            align: 'right',
-            cell: (d) => <RowActions dividend={d} onEdit={onEdit} />,
+            actions: true,
+            cell: (d) => <DividendActionButtons dividend={d} onEdit={onEdit} />,
           },
         ]}
       />
-      <PaginationControls
-        page={page}
-        pageSize={pageSize}
-        total={dividends.length}
-        itemLabel="distribution"
-        onPageChange={setPage}
-        onPageSizeChange={setPageSize}
-      />
-    </>
+    </TableFrame>
   );
 }

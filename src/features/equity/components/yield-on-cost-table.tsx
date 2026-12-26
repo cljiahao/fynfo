@@ -6,13 +6,17 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { EmptyState } from '@/components/widgets';
+import {
+  EmptyState,
+  SortableHeader,
+  TableFrame,
+  type SortDirection,
+} from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
-import { ArrowDown, ArrowUp, ArrowUpDown, PiggyBank } from 'lucide-react';
+import { PiggyBank } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ttmDistributionsSGD, yieldOnCost } from '../lib/dividend-metrics';
 import { computeHoldings } from '../lib/holdings';
@@ -28,7 +32,6 @@ interface YieldOnCostTableProps {
 }
 
 type SortKey = 'ticker' | 'income' | 'yield';
-type SortDir = 'asc' | 'desc';
 
 export function YieldOnCostTable({
   trades,
@@ -38,7 +41,7 @@ export function YieldOnCostTable({
 }: YieldOnCostTableProps) {
   const { mask } = useAmountVisibility();
   const [sortKey, setSortKey] = useState<SortKey>('yield');
-  const [sortDir, setSortDir] = useState<SortDir>('desc');
+  const [sortDir, setSortDir] = useState<SortDirection>('desc');
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -117,68 +120,59 @@ export function YieldOnCostTable({
 
   if (rows.length === 0) {
     return (
-      <EmptyState
-        icon={PiggyBank}
-        title="No yield-on-cost yet"
-        description="Record distributions for tickers you still hold to see yield-on-cost."
-        className="border-0"
-      />
+      <TableFrame title="Yield on cost" flush>
+        <EmptyState
+          icon={PiggyBank}
+          title="No yield-on-cost yet"
+          description="Record distributions for tickers you still hold to see yield-on-cost."
+          className="border-0"
+        />
+      </TableFrame>
     );
   }
 
-  const renderSortHeader = (
-    label: string,
-    col: SortKey,
-    align: 'left' | 'right'
-  ) => {
-    const active = sortKey === col;
-    return (
-      <TableHead
-        className={`hover:text-foreground cursor-pointer select-none ${align === 'left' ? 'text-left' : 'text-right'}`}
-        onClick={() => toggleSort(col)}
-      >
-        <span
-          className={`inline-flex items-center gap-0.5 ${align === 'right' ? 'justify-end' : ''}`}
-        >
-          {label}
-          {active ? (
-            sortDir === 'asc' ? (
-              <ArrowUp className="size-3" />
-            ) : (
-              <ArrowDown className="size-3" />
-            )
-          ) : (
-            <ArrowUpDown className="size-3 opacity-30" />
-          )}
-        </span>
-      </TableHead>
-    );
+  const sort = {
+    activeKey: sortKey,
+    direction: sortDir,
+    onSort: toggleSort,
   };
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {renderSortHeader('Ticker', 'ticker', 'left')}
-          {renderSortHeader('Income (12m)', 'income', 'right')}
-          {renderSortHeader('Yield on Cost', 'yield', 'right')}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((r) => (
-          <TableRow key={r.ticker}>
-            <TableCell className="font-medium">{r.ticker}</TableCell>
-            <TableCell className="text-right tabular-nums">
-              {r.ttm === null
-                ? 'Calculation unavailable'
-                : mask(formatSGD(r.ttm))}
-            </TableCell>
-            <TableCell className="text-gain text-right font-semibold tabular-nums">
-              {r.yoc === null ? '—' : mask(`${(r.yoc * 100).toFixed(2)}%`)}
-            </TableCell>
+    <TableFrame title="Yield on cost">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <SortableHeader {...sort} label="Ticker" sortKey="ticker" />
+            <SortableHeader
+              {...sort}
+              label="Income (12m)"
+              sortKey="income"
+              align="right"
+            />
+            <SortableHeader
+              {...sort}
+              label="Yield on Cost"
+              sortKey="yield"
+              align="right"
+            />
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.ticker}>
+              <TableCell className="font-medium">{r.ticker}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {r.ttm === null
+                  ? 'Calculation unavailable'
+                  : mask(formatSGD(r.ttm))}
+              </TableCell>
+              <TableCell className="text-gain text-right font-semibold tabular-nums">
+                {r.yoc === null ? '—' : mask(`${(r.yoc * 100).toFixed(2)}%`)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableFrame>
   );
 }

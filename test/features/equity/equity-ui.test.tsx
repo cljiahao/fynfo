@@ -614,7 +614,7 @@ describe('real equity tables and calculations', () => {
     const view = mount(<HoldingsTable trades={[trade]} />);
     await waitFor(() => expect(api.fetchStockPrices).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: /SG Stocks/ }));
-    expect(screen.getAllByText('-')).toHaveLength(2);
+    expect(screen.getAllByText('—')).toHaveLength(2);
     view.unmount();
     api.fetchStockPrices.mockResolvedValue({
       DBS: { price: 5, currency: 'SGD' },

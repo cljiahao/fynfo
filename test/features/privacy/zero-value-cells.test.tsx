@@ -102,13 +102,13 @@ describe('uniform hidden finite financial cells', () => {
       </AmountVisibilityProvider>
     );
     const rows = Array.from(container.querySelectorAll('tbody tr'));
-    expect(rows[0].querySelectorAll('td')[6].textContent).toBe('-');
+    expect(rows[0].querySelectorAll('td')[6].textContent).toBe('—');
     expect(rows[1].querySelectorAll('td')[6].textContent).toContain('12.34');
     hide();
     for (const row of rows)
       expect(row.querySelectorAll('td')[6].textContent).toBe('Hidden');
     show();
-    expect(rows[0].querySelectorAll('td')[6].textContent).toBe('-');
+    expect(rows[0].querySelectorAll('td')[6].textContent).toBe('—');
   });
   it('conceals zero allocation and zero shares-to-buy alongside positive financial targets', () => {
     const holdings = ['DBS', 'UOB', 'OCBC'].map((ticker) => ({
