@@ -3,7 +3,7 @@
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { usePageHydrated } from '@/lib/page-hydration';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { usePublishSummaryOnUnlock } from '../hooks/use-publish-on-unlock';
 
 /**
@@ -37,9 +37,9 @@ function SummaryPublisher({ userId }: { userId: string }) {
 }
 
 /**
- * Longest the publisher waits for Home's prefetched payload; a page segment that never arrives
- * must not starve the summary. Long enough to outlast a cold start, because releasing early
- * fetches again what is about to hydrate.
+ * Longest the publisher waits for the page to hydrate; a page segment that never arrives must
+ * not starve the summary. Long enough to outlast a cold start, because releasing early fetches
+ * again what is about to hydrate.
  */
 const HYDRATION_FALLBACK_MS = 10_000;
 
@@ -48,16 +48,17 @@ type GateRelease = 'signal' | 'fallback';
 
 /**
  * Renders nothing; mounted once inside the unlocked dashboard so the summary stays fresh.
- * Its reads are serialised behind every other server action, so on Home they wait until Home
- * has painted and its prefetched payload has hydrated. Mounting earlier would fetch the five
- * prefetched keys again, because hydration cannot cancel a fetch already in flight.
+ * It waits for the page to hydrate: a read that lands first changes what the page's first
+ * render shows, away from the server's markup. Its reads are also serialised behind every
+ * other server action, so on Home they wait for first paint too, and mounting earlier there
+ * would fetch the prefetched keys again, because hydration cannot cancel a fetch in flight.
  */
 export function TimelineSummaryPublisher({ userId }: { userId: string }) {
   const onHome = usePathname() === PAGE_ROUTES.DASHBOARD;
   const painted = useAfterFirstPaint();
   const hydrated = usePageHydrated();
-  const gated = onHome && !(painted && hydrated);
-  // 'ungated' covers starting or moving off Home, where there is no gate to report on.
+  const gated = !hydrated || (onHome && !painted);
+  // 'ungated' covers a start off Home, which the Home timing mark must not report.
   const [released, setReleased] = useState<GateRelease | 'ungated' | null>(
     null
   );
@@ -65,12 +66,13 @@ export function TimelineSummaryPublisher({ userId }: { userId: string }) {
   // Latched so leaving and re-entering Home never unmounts a publisher that already started.
   if (!gated && !released) setReleased(onHome ? 'signal' : 'ungated');
 
+  const releaseByFallback = useEffectEvent(() =>
+    setReleased((current) => current ?? (onHome ? 'fallback' : 'ungated'))
+  );
+
   useEffect(() => {
     if (!gated) return;
-    const timer = setTimeout(
-      () => setReleased((current) => current ?? 'fallback'),
-      HYDRATION_FALLBACK_MS
-    );
+    const timer = setTimeout(releaseByFallback, HYDRATION_FALLBACK_MS);
     return () => clearTimeout(timer);
   }, [gated]);
 

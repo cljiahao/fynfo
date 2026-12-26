@@ -44,8 +44,12 @@ export const HOUSEHOLD_KEY = ['household'] as const;
 export const GOALS_KEY = ['household-goals'] as const;
 export const SPACES_KEY = ['household-spaces'] as const;
 
-export function useHousehold() {
-  return useQuery({ queryKey: HOUSEHOLD_KEY, queryFn: getHousehold });
+export function useHousehold(enabled = true) {
+  return useQuery({
+    queryKey: HOUSEHOLD_KEY,
+    queryFn: getHousehold,
+    enabled,
+  });
 }
 
 /**

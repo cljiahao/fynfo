@@ -1,6 +1,7 @@
 import { PageHeader, SectionHeader } from '@/components/widgets';
 import { createSupabaseServerClient } from '@/integrations/services/supabase';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { HydrationReady } from '@/lib/page-hydration';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -70,6 +71,7 @@ export default async function SettingsPage({
 
   return (
     <div className="max-w-site mx-auto w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <HydrationReady />
       <PageHeader title="Settings" />
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
         <nav aria-label="Settings sections" className="md:w-52 md:shrink-0">

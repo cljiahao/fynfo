@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { DashboardNavbar } from '@/components/layout/dashboard-navbar';
 import '@/features/search/components/record-search-task';
+import { HydrationReady, PageHydrationProvider } from '@/lib/page-hydration';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -91,6 +92,25 @@ it('adds Household only once the user is in a household', async () => {
   mountNavbar();
   const link = await screen.findByRole('link', { name: 'Household' });
   expect(link).toHaveAttribute('href', '/dashboard/household');
+});
+it('reads the household only once the page has hydrated', async () => {
+  household.getHousehold.mockResolvedValueOnce({ id: 'h1' });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = (ready: boolean) => (
+    <QueryClientProvider client={client}>
+      <PageHydrationProvider>
+        <DashboardNavbar />
+        {ready ? <HydrationReady /> : null}
+      </PageHydrationProvider>
+    </QueryClientProvider>
+  );
+  const view = render(tree(false));
+  await Promise.resolve();
+  expect(household.getHousehold).not.toHaveBeenCalled();
+  view.rerender(tree(true));
+  expect(
+    await screen.findByRole('link', { name: 'Household' })
+  ).toBeInTheDocument();
 });
 it.each([
   ['/dashboard', 'Home'],
