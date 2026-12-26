@@ -7,6 +7,7 @@ import {
 import { ReliefRow } from '@/features/salary/components/relief-row';
 import { SalaryChart } from '@/features/salary/components/salary-chart-content';
 import { SalaryFormDialog } from '@/features/salary/components/salary-form';
+import { SalarySummaryCards } from '@/features/salary/components/salary-summary-cards';
 import { SalaryTable } from '@/features/salary/components/salary-table';
 import { RELIEF_CATALOG } from '@/features/salary/constants';
 import {
@@ -105,12 +106,26 @@ it('conceals salary table totals and blocks editing and deletion while preservin
   );
   expect(document.body.textContent).not.toContain('12,345.67');
   expect(document.body.textContent).not.toContain('789.12');
-  expect(screen.getAllByText('Hidden')).toHaveLength(4);
+  expect(screen.getAllByText('Hidden')).toHaveLength(3);
   fireEvent.click(screen.getByRole('button', { name: 'Edit salary record' }));
   fireEvent.click(screen.getByRole('button', { name: 'Delete salary record' }));
   expect(edit).not.toHaveBeenCalled();
   expect(state.remove).not.toHaveBeenCalled();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('masks all three summary cards while amounts are hidden', () => {
+  render(
+    <AmountVisibilityProvider>
+      <Controls />
+      <SalarySummaryCards records={state.records} />
+    </AmountVisibilityProvider>
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Hide amounts', hidden: true })
+  );
+  expect(screen.getAllByText('Hidden')).toHaveLength(3);
+  expect(document.body.textContent).not.toContain('$');
 });
 
 it('removes financial chart geometry and axes while amounts are hidden', () => {

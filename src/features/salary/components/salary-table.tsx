@@ -39,24 +39,27 @@ const TYPE_LABELS: Record<IncomeLineType, string> = {
 };
 
 /**
- * Months whose salary lines differ from the previous recorded month's, by
- * employer (normalized label) or amount. Months without salary lines are
- * skipped so a bonus-only month is not read as a pay change.
+ * Months whose salary lines differ by employer (normalized label) or amount
+ * from the previous month that has any, keyed to that month. Months without
+ * salary lines are skipped so a bonus-only month is not read as a pay change.
  */
 export function salaryChangedMonths(
   records: readonly SalaryData[]
-): Set<string> {
-  const changed = new Set<string>();
-  for (let i = 1; i < records.length; i += 1) {
-    const current = recurringByEmployer(records[i].lines);
-    if (current.size === 0) continue;
-    const previous = recurringByEmployer(records[i - 1].lines);
+): Map<string, string> {
+  const changed = new Map<string, string>();
+  let previous: { id: string; pay: Map<string, number> } | undefined;
+  for (const { id, lines } of records) {
+    const pay = recurringByEmployer(lines);
+    if (pay.size === 0) continue;
+    const before = previous;
+    previous = { id, pay };
+    if (!before) continue;
     const same =
-      current.size === previous.size &&
-      [...current].every(
-        ([employer, amount]) => previous.get(employer) === amount
+      pay.size === before.pay.size &&
+      [...pay].every(
+        ([employer, amount]) => before.pay.get(employer) === amount
       );
-    if (!same) changed.add(records[i].id);
+    if (!same) changed.set(id, before.id);
   }
   return changed;
 }
@@ -168,9 +171,8 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
           <TableHeader>
             <TableRow>
               <TableHead>Month</TableHead>
-              <TableHead className="text-right">Recurring</TableHead>
-              <TableHead className="text-right">Bonus</TableHead>
-              <TableHead className="text-right">One-time</TableHead>
+              <TableHead className="text-right">Salary</TableHead>
+              <TableHead className="text-right">Extras</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
@@ -181,6 +183,8 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
             {paged.map((r) => {
               const isOpen = expanded.has(r.id);
               const month = formatRecordedMonth(r.id);
+              const comparedWith = changed.get(r.id);
+              const extras = r.bonus + r.oneTime;
               return (
                 <Fragment key={r.id}>
                   <TableRow>
@@ -189,9 +193,9 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-auto gap-1 p-0 font-medium whitespace-nowrap hover:bg-transparent has-[>svg]:px-0 pointer-coarse:min-h-11"
+                        className="h-auto gap-1 p-0 text-left font-medium whitespace-nowrap hover:bg-transparent has-[>svg]:px-0 pointer-coarse:min-h-11"
                         aria-expanded={isOpen}
-                        aria-label={`${isOpen ? 'Hide' : 'Show'} income lines for ${month}`}
+                        aria-label={`${isOpen ? 'Hide' : 'Show'} income lines for ${month}${comparedWith ? ', salary changed' : ''}`}
                         onClick={() =>
                           setExpanded((prev) => {
                             const next = new Set(prev);
@@ -205,26 +209,19 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
                         ) : (
                           <ChevronRight className="size-4" />
                         )}
-                        {month}
+                        <span className="flex flex-col items-start gap-1 sm:flex-row sm:items-center">
+                          {month}
+                          {comparedWith && (
+                            <Badge variant="secondary">Salary changed</Badge>
+                          )}
+                        </span>
                       </Button>
-                      {changed.has(r.id) && (
-                        <Badge
-                          variant="secondary"
-                          className="ml-1"
-                          title="Salary amount or employer differs from the previous month"
-                        >
-                          Salary changed
-                        </Badge>
-                      )}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {mask(formatSGD(r.recurring))}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {mask(r.bonus > 0 ? formatSGD(r.bonus) : '—')}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {mask(r.oneTime > 0 ? formatSGD(r.oneTime) : '—')}
+                      {mask(extras > 0 ? formatSGD(extras) : '—')}
                     </TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">
                       {mask(formatSGD(r.total))}
@@ -233,6 +230,14 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
                       <SalaryActionButtons id={r.id} onEdit={onEdit} />
                     </TableCell>
                   </TableRow>
+                  {isOpen && comparedWith && (
+                    <TableRow className="text-muted-foreground text-xs">
+                      <TableCell colSpan={5} className="pl-6 whitespace-normal">
+                        Salary amount or employer differs from{' '}
+                        {formatRecordedMonth(comparedWith)}.
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {isOpen &&
                     r.lines.map((line) => (
                       <TableRow
@@ -242,7 +247,7 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
                         <TableCell className="pl-6">
                           {TYPE_LABELS[line.type]}
                         </TableCell>
-                        <TableCell colSpan={3}>{mask(line.label)}</TableCell>
+                        <TableCell colSpan={2}>{mask(line.label)}</TableCell>
                         <TableCell className="text-right tabular-nums">
                           {mask(formatSGD(line.amount))}
                         </TableCell>

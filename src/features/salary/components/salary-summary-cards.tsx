@@ -2,136 +2,69 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
-import { Button } from '@/components/ui/button';
 import { StatCard } from '@/components/widgets';
 import { formatSGDWhole } from '@/lib/utils/currency';
-import { Banknote, Calculator, Receipt, TrendingUp } from 'lucide-react';
-import {
-  useSalaryYtdStats,
-  type ProfileSource,
-} from '../hooks/use-salary-ytd-stats';
+import { formatRecordedMonth } from '@/lib/utils/month';
+import { monthlyTakeHome } from '../lib/take-home';
 import type { SalaryData } from '../types';
 
 interface SalarySummaryCardsProps {
   records: SalaryData[];
-  profile: ProfileSource;
-  compact?: boolean;
 }
 
-function formatIncome(value: number): string {
-  return Number.isFinite(value) ? formatSGDWhole(value) : '—';
-}
-
-export function SalarySummaryCards({
-  records,
-  profile,
-  compact = false,
-}: SalarySummaryCardsProps) {
+export function SalarySummaryCards({ records }: SalarySummaryCardsProps) {
   const { mask } = useAmountVisibility();
-  const latest = records[records.length - 1];
-  const {
-    currentYear,
-    currentYearRecords,
-    monthsRecorded,
-    ytdSalary,
-    ytdBonus,
-    ytdOneTime,
-    estSummary,
-    profileState,
-    reliefState,
-    retryReliefs,
-  } = useSalaryYtdStats(records, profile);
+  const amount = (value: number | null) =>
+    value !== null && Number.isFinite(value)
+      ? mask(formatSGDWhole(value))
+      : '—';
+
+  // A bonus-only month has no salary to show, so both monthly cards skip it.
+  const latest = records.findLast((r) =>
+    r.lines.some((line) => line.type === 'salary')
+  );
+  const month = latest ? formatRecordedMonth(latest.id) : null;
+  const takeHome = latest ? monthlyTakeHome(records, latest.id) : null;
+  const takeHomeHint = !latest
+    ? 'No records'
+    : takeHome === null
+      ? `Can't estimate CPF for ${month}`
+      : [
+          month,
+          'before income tax',
+          latest.bonus > 0 || latest.oneTime > 0 ? 'includes extras' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+
+  const year = new Date().getFullYear();
+  const yearRecords = records.filter((r) => r.id.startsWith(`${year}-`));
+  const count = yearRecords.length;
 
   return (
-    <div
-      className={
+    <div className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
+      <StatCard
         compact
-          ? 'grid grid-cols-2 gap-x-6 gap-y-2 lg:grid-cols-4'
-          : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-4'
-      }
-    >
-      <StatCard
-        compact={compact}
-        label="Current Salary"
-        value={mask(latest ? formatIncome(latest.recurring) : '-')}
-        icon={Banknote}
-        hint={latest?.id ?? 'No records'}
+        label="Monthly salary"
+        value={amount(latest?.recurring ?? null)}
+        hint={month ?? 'No records'}
       />
       <StatCard
-        compact={compact}
-        label="Est. Annual"
-        value={mask(
-          formatIncome(
-            monthsRecorded > 0
-              ? ((ytdSalary + ytdBonus) / monthsRecorded) * 12
-              : 0
-          )
-        )}
-        icon={TrendingUp}
-        hint={
-          monthsRecorded > 0
-            ? `From ${monthsRecorded} month(s) in ${currentYear}`
-            : 'No records'
-        }
+        compact
+        label="Take-home after CPF"
+        value={amount(takeHome)}
+        hint={takeHomeHint}
       />
       <StatCard
-        compact={compact}
-        label="Est. Tax"
-        value={
-          profileState === 'ready' && estSummary !== null
-            ? mask(formatIncome(estSummary.taxPayable))
-            : '—'
-        }
-        icon={Receipt}
-        tone="loss"
-        hint={
-          profileState === 'loading'
-            ? 'Loading tax profile'
-            : profileState === 'error'
-              ? 'Tax profile unavailable'
-              : profileState === 'incomplete'
-                ? 'Complete your profile for tax estimates'
-                : reliefState === 'loading'
-                  ? 'Loading saved tax reliefs'
-                  : reliefState === 'error'
-                    ? 'Saved tax reliefs unavailable'
-                    : estSummary === null
-                      ? 'CPF estimate unavailable'
-                      : estSummary.grossAnnual > 0
-                        ? mask(
-                            `Effective ${(estSummary.effectiveRate * 100).toFixed(1)}%`
-                          )
-                        : 'No records'
-        }
-      >
-        {profileState === 'ready' && reliefState === 'error' && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-2"
-            onClick={retryReliefs}
-          >
-            Retry tax reliefs
-          </Button>
+        compact
+        label="This year so far"
+        value={amount(
+          count > 0 ? yearRecords.reduce((sum, r) => sum + r.total, 0) : null
         )}
-      </StatCard>
-      <StatCard
-        compact={compact}
-        label="YTD Income"
-        value={mask(formatIncome(ytdSalary + ytdBonus + ytdOneTime))}
-        icon={Calculator}
         hint={
-          currentYearRecords.length > 0
-            ? [
-                `${currentYearRecords.length} month(s) in ${currentYear}`,
-                ytdBonus > 0 ? `Bonus ${mask(formatIncome(ytdBonus))}` : null,
-                ytdOneTime > 0
-                  ? `One-time ${mask(formatIncome(ytdOneTime))}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : `No records for ${currentYear}`
+          count > 0
+            ? `${count} ${count === 1 ? 'month' : 'months'} recorded in ${year}`
+            : `No records for ${year}`
         }
       />
     </div>

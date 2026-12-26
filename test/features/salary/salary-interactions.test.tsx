@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { useProfile } from '@/features/profile/hooks/use-profile';
 import { SalaryFormDialog } from '@/features/salary/components/salary-form';
 import { SalarySummary as SalarySummaryBase } from '@/features/salary/components/salary-summary';
-import { SalarySummaryCards as SalarySummaryCardsBase } from '@/features/salary/components/salary-summary-cards';
+import { SalarySummaryCards } from '@/features/salary/components/salary-summary-cards';
 import { SalaryTable } from '@/features/salary/components/salary-table';
 import { TaxReliefsDialog } from '@/features/salary/components/tax-reliefs-dialog';
 import type { SalaryData } from '@/features/salary/types';
@@ -31,12 +31,6 @@ function SalarySummary(
       onSaveNsman={vi.fn()}
     />
   );
-}
-
-function SalarySummaryCards(
-  props: Omit<ComponentProps<typeof SalarySummaryCardsBase>, 'profile'>
-) {
-  return <SalarySummaryCardsBase {...props} profile={useProfile()} />;
 }
 
 const actions = vi.hoisted(() => ({
@@ -79,7 +73,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it('uses saved SRS relief in both projected salary tax displays', async () => {
+it('uses saved SRS relief in the projected salary tax display', async () => {
   actions.getProfile.mockResolvedValue({
     birthYear: 1990,
     isNsman: false,
@@ -87,23 +81,8 @@ it('uses saved SRS relief in both projected salary tax displays', async () => {
   });
   actions.getTaxReliefs.mockResolvedValue([{ reliefKey: 'srs', amount: 100 }]);
   const records = [salaryRow(`${new Date().getFullYear()}-01`, 5000, 0)];
-  mount(
-    <>
-      <section aria-label="Summary cards">
-        <SalarySummaryCards records={records} />
-      </section>
-      <section aria-label="Salary details">
-        <SalarySummary records={records} />
-      </section>
-    </>,
-    5 * 60 * 1000
-  );
-  const cards = screen.getByRole('region', { name: 'Summary cards' });
-  const details = screen.getByRole('region', { name: 'Salary details' });
-  await waitFor(() =>
-    expect(within(cards).getByText('$1,033')).toBeInTheDocument()
-  );
-  expect(within(details).getByText('$1,033.00')).toBeInTheDocument();
+  mount(<SalarySummary records={records} />, 5 * 60 * 1000);
+  expect(await screen.findByText('$1,033.00')).toBeInTheDocument();
   expect(actions.getTaxReliefs).toHaveBeenCalledTimes(1);
 });
 
@@ -180,20 +159,11 @@ describe('salary recording through real forms and queries', () => {
 
   it('keeps tax calculations unavailable until a missing profile is completed', async () => {
     actions.getProfile.mockResolvedValue(null);
-    mount(
-      <>
-        <SalarySummaryCards records={[salaryRow('2026-01', 5000, 0)]} />
-        <SalarySummary records={[]} />
-      </>
-    );
+    mount(<SalarySummary records={[]} />);
     expect(
       await screen.findByRole('link', { name: 'Complete profile' })
     ).toBeTruthy();
-    expect(
-      screen.getByText('Complete your profile for tax estimates')
-    ).toBeTruthy();
     expect(screen.queryByText('Estimated Annual')).toBeNull();
-    expect(screen.getByText('Current Salary')).toBeTruthy();
   });
 
   it('retries a failed profile read before revealing tax estimates', async () => {
@@ -481,7 +451,7 @@ describe('salary calculations and relief controls', () => {
       )
     ).toBeTruthy();
   });
-  it('excludes older years from YTD and annualizes only the current records', async () => {
+  it('excludes older years from this year so far and the tax estimate', async () => {
     const year = new Date().getFullYear();
     mount(
       <>
@@ -495,7 +465,6 @@ describe('salary calculations and relief controls', () => {
       </>
     );
     expect(screen.getByText('$6,000')).toBeTruthy();
-    expect(screen.getByText('$72,000')).toBeTruthy();
     await screen.findByText('Estimated Annual');
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Relief breakdown' })[0]
@@ -580,20 +549,13 @@ it('calculates recorded CPF per month rather than annualising the OW ceiling', a
   expect(screen.queryByText(`True Annual (${year})`)).toBeNull();
 });
 
-it('preserves gross income when the CPF rules for a future year are unsupported', async () => {
+it('withholds tax and CPF estimates when the CPF rules for a future year are unsupported', async () => {
   const year = vi.spyOn(Date.prototype, 'getFullYear').mockReturnValue(2030);
   try {
-    mount(
-      <>
-        <SalarySummary records={[salaryRow('2030-01', 5000, 0)]} />
-        <SalarySummaryCards records={[salaryRow('2030-01', 5000, 0)]} />
-      </>
-    );
+    mount(<SalarySummary records={[salaryRow('2030-01', 5000, 0)]} />);
     expect(
       await screen.findByText('Tax and CPF estimates unavailable')
     ).toBeTruthy();
-    expect(screen.getByText('CPF estimate unavailable')).toBeTruthy();
-    expect(screen.getByText('$60,000')).toBeTruthy();
     expect(screen.queryByText('Infinity')).toBeNull();
   } finally {
     year.mockRestore();
@@ -606,32 +568,14 @@ it('withholds projected tax as well as recorded estimates for duplicate salary m
     salaryRow(`${year}-01`, 5000, 0),
     salaryRow(`${year}-01`, 5000, 0),
   ];
-  mount(
-    <>
-      <SalarySummary records={records} />
-      <SalarySummaryCards records={records} />
-    </>
-  );
+  mount(<SalarySummary records={records} />);
   expect(
     await screen.findByText('Tax and CPF estimates unavailable')
   ).toBeTruthy();
-  expect(screen.getByText('CPF estimate unavailable')).toBeTruthy();
   expect(screen.queryByText('Projected annual gross')).toBeNull();
 });
 
-it('withholds overflowing income projections rather than formatting infinity', async () => {
-  const year = new Date().getFullYear();
-  mount(
-    <SalarySummaryCards
-      records={[salaryRow(`${year}-01`, Number.MAX_VALUE, Number.MAX_VALUE)]}
-    />
-  );
-  await screen.findByText('CPF estimate unavailable');
-  expect(screen.queryByText(/∞|Infinity/)).toBeNull();
-  expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
-});
-
-describe('saved relief readiness across salary displays', () => {
+describe('saved relief readiness in the salary estimate', () => {
   function displays() {
     const records = [salaryRow(`${new Date().getFullYear()}-01`, 5000, 0)];
     actions.getProfile.mockResolvedValue({
@@ -639,37 +583,14 @@ describe('saved relief readiness across salary displays', () => {
       isNsman: false,
       residencyStatus: 'resident',
     });
-    return mount(
-      <>
-        <section aria-label="Summary cards">
-          <SalarySummaryCards records={records} />
-        </section>
-        <section aria-label="Salary details">
-          <SalarySummary records={records} />
-        </section>
-      </>,
-      5 * 60 * 1000
-    );
+    return mount(<SalarySummary records={records} />, 5 * 60 * 1000);
   }
 
-  async function expectTax(card: string, detail: string) {
-    await waitFor(() =>
-      expect(
-        within(
-          screen.getByRole('region', { name: 'Summary cards', hidden: true })
-        ).getByText(card)
-      ).toBeInTheDocument()
-    );
-    await waitFor(() =>
-      expect(
-        within(
-          screen.getByRole('region', { name: 'Salary details', hidden: true })
-        ).getByText(detail)
-      ).toBeInTheDocument()
-    );
+  async function expectTax(amount: string) {
+    await waitFor(() => expect(screen.getByText(amount)).toBeInTheDocument());
   }
 
-  it('retains gross income while a delayed saved relief read withholds tax', async () => {
+  it('withholds tax while a saved relief read is delayed', async () => {
     let resolve!: (rows: { reliefKey: string; amount: number }[]) => void;
     actions.getTaxReliefs.mockImplementation(
       () =>
@@ -678,12 +599,11 @@ describe('saved relief readiness across salary displays', () => {
         })
     );
     displays();
-    await screen.findByText('Loading saved tax reliefs');
-    expect(screen.getAllByText('$5,000').length).toBeGreaterThan(0);
-    expect(screen.queryByText('$1,040')).toBeNull();
-    expect(screen.queryByText('$1,033')).toBeNull();
+    await screen.findByText('Loading your saved tax reliefs…');
+    expect(screen.queryByText('$1,040.00')).toBeNull();
+    expect(screen.queryByText('$1,033.00')).toBeNull();
     resolve([{ reliefKey: 'srs', amount: 100 }]);
-    await expectTax('$1,033', '$1,033.00');
+    await expectTax('$1,033.00');
     expect(actions.getTaxReliefs).toHaveBeenCalledTimes(1);
   });
 
@@ -692,12 +612,12 @@ describe('saved relief readiness across salary displays', () => {
       .mockRejectedValueOnce(new Error('fixture'))
       .mockResolvedValue([{ reliefKey: 'srs', amount: 100 }]);
     displays();
-    await screen.findByText('Saved tax reliefs unavailable');
-    expect(screen.queryByText('$1,040')).toBeNull();
+    await screen.findByText(/Couldn’t load your saved tax reliefs/);
+    expect(screen.queryByText('$1,040.00')).toBeNull();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Retry tax reliefs' })[0]
     );
-    await expectTax('$1,033', '$1,033.00');
+    await expectTax('$1,033.00');
     expect(actions.getTaxReliefs).toHaveBeenCalledTimes(2);
     expect(actions.getProfile).toHaveBeenCalledTimes(1);
   });
@@ -708,20 +628,19 @@ describe('saved relief readiness across salary displays', () => {
       .mockRejectedValueOnce(new Error('fixture'))
       .mockResolvedValue([{ reliefKey: 'srs', amount: 200 }]);
     const { client } = displays();
-    await expectTax('$1,033', '$1,033.00');
+    await expectTax('$1,033.00');
     await client.refetchQueries({
       queryKey: ['tax-reliefs', new Date().getFullYear()],
     });
-    await screen.findByText('Saved tax reliefs unavailable');
+    await screen.findByText(/Couldn’t load your saved tax reliefs/);
     expect(
       client.getQueryData(['tax-reliefs', new Date().getFullYear()])
     ).toEqual([{ reliefKey: 'srs', amount: 100 }]);
-    expect(screen.queryByText('$1,033')).toBeNull();
     expect(screen.queryByText('$1,033.00')).toBeNull();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Retry tax reliefs' })[0]
     );
-    await expectTax('$1,026', '$1,026.00');
+    await expectTax('$1,026.00');
   });
 
   it('does not restore a late saved relief response after unmount and cache clear', async () => {
@@ -733,7 +652,7 @@ describe('saved relief readiness across salary displays', () => {
     );
     actions.getTaxReliefs.mockReturnValue(response);
     const { client, unmount } = displays();
-    await screen.findByText('Loading saved tax reliefs');
+    await screen.findByText('Loading your saved tax reliefs…');
     expect(actions.getTaxReliefs).toHaveBeenCalledTimes(1);
     unmount();
     client.clear();
@@ -747,7 +666,7 @@ describe('saved relief readiness across salary displays', () => {
 
   it('treats a successful empty relief list as confirmed zero', async () => {
     displays();
-    await expectTax('$1,040', '$1,040.00');
+    await expectTax('$1,040.00');
     expect(actions.getTaxReliefs).toHaveBeenCalledTimes(1);
   });
 
@@ -759,18 +678,8 @@ describe('saved relief readiness across salary displays', () => {
       isNsman: false,
       residencyStatus: 'non_resident',
     });
-    mount(
-      <>
-        <section aria-label="Summary cards">
-          <SalarySummaryCards records={records} />
-        </section>
-        <section aria-label="Salary details">
-          <SalarySummary records={records} />
-        </section>
-      </>,
-      5 * 60 * 1000
-    );
-    await expectTax('$9,000', '$9,000.00');
+    mount(<SalarySummary records={records} />, 5 * 60 * 1000);
+    await expectTax('$9,000.00');
     expect(
       screen.queryByRole('button', { name: 'Retry tax reliefs' })
     ).toBeNull();
@@ -785,7 +694,7 @@ describe('saved relief readiness across salary displays', () => {
         saved = rows;
       });
     displays();
-    await expectTax('$1,033', '$1,033.00');
+    await expectTax('$1,033.00');
     fireEvent.click(screen.getByRole('button', { name: 'Edit tax reliefs' }));
     const checkbox = await screen.findByRole('checkbox', {
       name: 'SRS Relief',
@@ -795,7 +704,7 @@ describe('saved relief readiness across salary displays', () => {
       target: { value: '200' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await expectTax('$1,033', '$1,033.00');
+    await expectTax('$1,033.00');
     expect(actions.upsertTaxReliefs).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Edit tax reliefs' }));
     // Closing discarded the first draft, so the amount is entered again.
@@ -810,9 +719,9 @@ describe('saved relief readiness across salary displays', () => {
     await waitFor(() =>
       expect(actions.upsertTaxReliefs).toHaveBeenCalledTimes(1)
     );
-    await expectTax('$1,033', '$1,033.00');
+    await expectTax('$1,033.00');
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    await expectTax('$1,026', '$1,026.00');
+    await expectTax('$1,026.00');
     expect(actions.upsertTaxReliefs).toHaveBeenLastCalledWith(
       new Date().getFullYear(),
       [{ reliefKey: 'srs', amount: 200 }]

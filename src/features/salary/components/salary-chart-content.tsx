@@ -12,11 +12,10 @@ import {
 import { EmptyState } from '@/components/widgets';
 import {
   Bar,
+  BarChart,
   CHART_AXIS_TICK_PROPS,
   CHART_TOOLTIP_PROPS,
-  ComposedChart,
   Legend,
-  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -31,11 +30,12 @@ interface SalaryChartProps {
   records: SalaryData[];
 }
 
+const DESCRIPTION = 'Salary, bonus and one-time pay by month';
+
 const ALL_LABELS: Record<string, string> = {
   recurring: 'Recurring salary',
   bonus: 'Bonus',
   oneTime: 'One-time',
-  cumulative: 'Cumulative Total',
 };
 
 export interface SalaryChartPoint {
@@ -43,23 +43,17 @@ export interface SalaryChartPoint {
   recurring: number;
   bonus: number;
   oneTime: number;
-  cumulative: number;
 }
 
 export function buildSalaryChartData(
   records: readonly SalaryData[]
 ): SalaryChartPoint[] {
-  let cumulative = 0;
-  return records.map((r) => {
-    cumulative += r.total;
-    return {
-      month: formatRecordedMonth(r.id),
-      recurring: r.recurring,
-      bonus: r.bonus,
-      oneTime: r.oneTime,
-      cumulative,
-    };
-  });
+  return records.map((r) => ({
+    month: formatRecordedMonth(r.id),
+    recurring: r.recurring,
+    bonus: r.bonus,
+    oneTime: r.oneTime,
+  }));
 }
 
 export function SalaryChart({ records }: SalaryChartProps) {
@@ -69,10 +63,7 @@ export function SalaryChart({ records }: SalaryChartProps) {
       <Card>
         <CardHeader>
           <CardTitle>Salary Growth</CardTitle>
-          <CardDescription>
-            Monthly recurring salary, bonus, one-time income and cumulative
-            earnings
-          </CardDescription>
+          <CardDescription>{DESCRIPTION}</CardDescription>
         </CardHeader>
         <CardContent>
           <p
@@ -90,10 +81,7 @@ export function SalaryChart({ records }: SalaryChartProps) {
       <Card>
         <CardHeader>
           <CardTitle>Salary Growth</CardTitle>
-          <CardDescription>
-            Monthly recurring salary, bonus, one-time income and cumulative
-            earnings
-          </CardDescription>
+          <CardDescription>{DESCRIPTION}</CardDescription>
         </CardHeader>
         <CardContent>
           <EmptyState
@@ -113,15 +101,12 @@ export function SalaryChart({ records }: SalaryChartProps) {
     <Card>
       <CardHeader>
         <CardTitle>Salary Growth</CardTitle>
-        <CardDescription>
-          Monthly recurring salary, bonus, one-time income and cumulative
-          earnings
-        </CardDescription>
+        <CardDescription>{DESCRIPTION}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="h-[350px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData}>
+            <BarChart data={chartData}>
               <XAxis
                 dataKey="month"
                 fontSize={12}
@@ -130,16 +115,6 @@ export function SalaryChart({ records }: SalaryChartProps) {
                 {...CHART_AXIS_TICK_PROPS}
               />
               <YAxis
-                yAxisId="left"
-                fontSize={12}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={(v: number) => formatSGDWhole(v)}
-                {...CHART_AXIS_TICK_PROPS}
-              />
-              <YAxis
-                yAxisId="right"
-                orientation="right"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
@@ -156,35 +131,10 @@ export function SalaryChart({ records }: SalaryChartProps) {
               <Legend
                 formatter={(value: string) => ALL_LABELS[value] ?? value}
               />
-              <Bar
-                yAxisId="left"
-                dataKey="recurring"
-                stackId="income"
-                fill="var(--chart-1)"
-              />
-              <Bar
-                yAxisId="left"
-                dataKey="bonus"
-                stackId="income"
-                fill="var(--chart-3)"
-              />
-              <Bar
-                yAxisId="left"
-                dataKey="oneTime"
-                stackId="income"
-                fill="var(--chart-4)"
-              />
-              <Line
-                yAxisId="right"
-                type="monotone"
-                dataKey="cumulative"
-                stroke="var(--chart-2)"
-                strokeWidth={2.5}
-                strokeDasharray="6 3"
-                dot={false}
-                activeDot={{ r: 4 }}
-              />
-            </ComposedChart>
+              <Bar dataKey="recurring" stackId="income" fill="var(--chart-1)" />
+              <Bar dataKey="bonus" stackId="income" fill="var(--chart-3)" />
+              <Bar dataKey="oneTime" stackId="income" fill="var(--chart-4)" />
+            </BarChart>
           </ResponsiveContainer>
         </div>
       </CardContent>

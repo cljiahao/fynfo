@@ -66,11 +66,7 @@ export function IncomeView() {
             label: 'Salary',
             content: (
               <>
-                <SalarySummaryCards
-                  compact
-                  records={records ?? []}
-                  profile={profile}
-                />
+                <SalarySummaryCards records={records ?? []} />
                 <SalaryChart records={records ?? []} />
                 <SalaryTable onEdit={setEditId} />
               </>

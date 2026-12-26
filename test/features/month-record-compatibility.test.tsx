@@ -39,10 +39,9 @@ vi.mock('@/lib/recharts', () => ({
   CHART_AXIS_TICK_PROPS: {},
   CHART_TOOLTIP_PROPS: {},
   ResponsiveContainer: ({ children }: { children: ReactNode }) => children,
-  ComposedChart: ({ data }: { data: unknown }) => (
+  BarChart: ({ data }: { data: unknown }) => (
     <pre data-testid="salary-data">{JSON.stringify(data)}</pre>
   ),
-  Line: () => null,
   Bar: () => null,
   Legend: () => null,
   Tooltip: () => null,
@@ -69,7 +68,7 @@ describe('legacy month chart data', () => {
     ]);
     expect(snapshots).toEqual(original);
   });
-  it('passes qualified salary labels with every amount and cumulative value', () => {
+  it('passes qualified salary labels with every amount', () => {
     const original = structuredClone(records);
     render(<SalaryChart records={records} />);
     expect(
@@ -80,14 +79,12 @@ describe('legacy month chart data', () => {
         recurring: 100,
         bonus: 20,
         oneTime: 0,
-        cumulative: 120,
       },
       {
         month: 'Feb 2026',
         recurring: 200,
         bonus: 30,
         oneTime: 0,
-        cumulative: 350,
       },
     ]);
     expect(records).toEqual(original);
