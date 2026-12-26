@@ -13,6 +13,8 @@ const WINDOW_MONTHS = 12;
 export interface TakeHomeMonth {
   month: string;
   takeHome: number | null;
+  /** Salary is recorded, but its CPF has no estimate, so take-home is unknown. */
+  cpfUnknown: boolean;
   /** Without insurance premiums. */
   spending: number | null;
   insurance: number;
@@ -29,15 +31,17 @@ function monthsBefore(currentMonth: string): string[] {
   });
 }
 
-function takeHomeCents(salary: SalaryData[], month: string): number | null {
+function takeHomeFor(salary: SalaryData[], month: string) {
   // A bonus or one-time payment alone is not a recorded salary.
   const recorded = salary.some(
     (record) =>
       record.id === month && record.lines.some((line) => line.type === 'salary')
   );
-  if (!recorded) return null;
-  const takeHome = monthlyTakeHome(salary, month);
-  return takeHome === null ? null : Math.round(takeHome * 100);
+  const takeHome = recorded ? monthlyTakeHome(salary, month) : null;
+  return {
+    takeHome: takeHome === null ? null : Math.round(takeHome * 100),
+    cpfUnknown: recorded && takeHome === null,
+  };
 }
 
 export function buildTakeHomeSeries(
@@ -63,10 +67,11 @@ export function buildTakeHomeSeries(
         (sum, expense) => sum + Math.round(ledgerEffect(expense) * 100),
         0
       );
-    const takeHome = takeHomeCents(salary, month);
+    const { takeHome, cpfUnknown } = takeHomeFor(salary, month);
     return {
       month,
       takeHome,
+      cpfUnknown,
       spending,
       insurance,
       saved:

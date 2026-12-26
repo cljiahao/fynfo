@@ -93,7 +93,7 @@ function TooltipRow({ label, value }: { label: string; value: string }) {
 
 function MonthDetail({ row }: { row: TakeHomeMonth }) {
   const missing = [
-    row.takeHome === null && 'salary',
+    row.takeHome === null && !row.cpfUnknown && 'salary',
     row.spending === null && 'spending',
   ].filter(Boolean);
   return (
@@ -102,9 +102,14 @@ function MonthDetail({ row }: { row: TakeHomeMonth }) {
       {row.takeHome === null || row.spending === null || row.saved === null ? (
         <>
           <p>Not recorded</p>
-          <p className="text-muted-foreground">
-            Missing {missing.join(' and ')}
-          </p>
+          {row.cpfUnknown && (
+            <p className="text-muted-foreground">CPF can’t be worked out</p>
+          )}
+          {missing.length > 0 && (
+            <p className="text-muted-foreground">
+              Missing {missing.join(' and ')}
+            </p>
+          )}
         </>
       ) : (
         <>

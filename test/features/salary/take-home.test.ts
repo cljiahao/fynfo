@@ -29,3 +29,25 @@ describe('monthlyTakeHome', () => {
     expect(monthlyEmployeeCpf(records, '2027-01')).toBeNull();
   });
 });
+
+describe('monthlyTakeHome once the Additional Wage ceiling binds', () => {
+  // Each month's floor can take a dollar more off the bonus than the new month adds.
+  const year = (december: number) =>
+    Array.from({ length: 12 }, (_, i) =>
+      salaryRow(
+        `2026-${String(i + 1).padStart(2, '0')}`,
+        i === 11 ? december : 6001,
+        i === 0 ? 60000 : 0
+      )
+    );
+
+  it('reads a rounding-sized negative as no CPF, without changing the published figure', () => {
+    expect(monthlyTakeHome(year(6001), '2026-12')).toBe(6001);
+    expect(monthlyEmployeeCpf(year(6001), '2026-12')).toBeNull();
+  });
+
+  it('stays unknown when the difference is more than rounding', () => {
+    // A month under the CPF threshold adds nothing but still trims the bonus.
+    expect(monthlyTakeHome(year(500), '2026-12')).toBeNull();
+  });
+});
