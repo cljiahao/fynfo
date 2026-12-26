@@ -484,7 +484,9 @@ export function ExpenseQuickAdd({
           {invalidAmount &&
             (issues.some((issue) => issue.code === 'UNSUPPORTED_CREDIT')
               ? 'Credits cannot be added as expenses. Enter a positive expense amount to continue.'
-              : 'Enter a valid positive amount.')}
+              : issues.some((issue) => issue.code === 'FOREIGN_CURRENCY')
+                ? 'Foreign currency: enter the SGD amount'
+                : 'Enter a valid positive amount.')}
         </p>
       )}
       <div className="flex flex-wrap items-end gap-3">

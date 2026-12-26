@@ -156,6 +156,16 @@ describe('CaptureConfirm', () => {
       expect(mocks.capture).not.toHaveBeenCalled();
     });
 
+    it('groups thousands in the foreign figure', async () => {
+      window.history.replaceState(
+        null,
+        '',
+        `/x#amt=1200&cur=USD&merchant=Cafe&at=${encodeURIComponent(at)}`
+      );
+      renderPage(true);
+      expect(await screen.findByText(/\(1,200\.00\)/)).toBeInTheDocument();
+    });
+
     it('offers no Undo for a duplicate', async () => {
       setFragment();
       mocks.capture.mockResolvedValueOnce({ status: 'duplicate' });

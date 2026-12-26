@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { formatAmount } from '@/lib/utils/currency';
 import type { CaptureQueueEntry } from '../lib/capture-queue';
 
 interface CaptureQueuePanelProps {
@@ -55,7 +56,7 @@ export function CaptureQueuePanel({
                 className="flex items-center justify-between gap-2 text-sm"
               >
                 <span className="min-w-0 truncate">
-                  {entry.merchant} {(entry.amountCents / 100).toFixed(2)}{' '}
+                  {entry.merchant} {formatAmount(entry.amountCents / 100)}{' '}
                   <span className="text-muted-foreground">
                     {entry.at.slice(0, 10)}
                   </span>

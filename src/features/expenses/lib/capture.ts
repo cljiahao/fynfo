@@ -8,8 +8,9 @@ import {
 } from '@/lib/capture-fields';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { z } from 'zod';
-import { EXPENSE_TYPES, EXPENSE_TYPE_LABELS } from '../constants';
+import { EXPENSE_TYPES } from '../constants';
 import type { ExpenseType } from '../types';
+import { resolveCategory } from './category';
 
 export const expenseCaptureMarkerSchema = z.strictObject({
   v: z.literal(1),
@@ -38,30 +39,6 @@ export function captureTimestamp(now: Date = new Date()): string {
   return `${date}T${time}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
-/** `&`, `/`, `-`, spaces and underscores are one separator; "and" is dropped. */
-function categoryKey(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .split(/[\s/_-]+/)
-    .filter((token) => token !== '' && token !== 'and')
-    .join('_');
-}
-
-const CATEGORY_BY_KEY = new Map<string, ExpenseType>(
-  EXPENSE_TYPES.flatMap((type) => [
-    [categoryKey(type), type] as const,
-    [categoryKey(EXPENSE_TYPE_LABELS[type]), type] as const,
-  ])
-);
-
-/** Resolves a slug or display label; null when nothing matches. */
-export function resolveCaptureCategory(
-  value: string | undefined
-): ExpenseType | null {
-  return CATEGORY_BY_KEY.get(categoryKey(value ?? '')) ?? null;
-}
-
 export const captureFragmentSchema = z
   .strictObject({
     amt: captureAmountTextSchema,
@@ -72,7 +49,7 @@ export const captureFragmentSchema = z
     cat: z
       .string()
       .optional()
-      .transform((value): ExpenseType | null => resolveCaptureCategory(value)),
+      .transform((value): ExpenseType | null => resolveCategory(value ?? '')),
     at: captureAtSchema,
   })
   .transform(({ amt, cur, at, ...rest }) => ({

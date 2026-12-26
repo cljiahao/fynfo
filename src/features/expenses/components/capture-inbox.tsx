@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAmountVisibility } from '@/features/privacy';
 import { APPLE_PAY_SETUP_HREF, PAGE_ROUTES } from '@/lib/constants/routes';
-import { formatSGD } from '@/lib/utils/currency';
+import { formatAmount, formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
 import { parseISO } from 'date-fns/parseISO';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -21,7 +21,7 @@ const REASON_LABEL: Record<CaptureHeldEntry['reason'], string> = {
 };
 
 function foreignAmount(currency: string, amountCents: number): string {
-  const figure = (amountCents / 100).toFixed(2);
+  const figure = formatAmount(amountCents / 100);
   // XXX is the ISO 4217 code for no currency, which means nothing on screen.
   return currency === 'XXX'
     ? `${figure} foreign currency`

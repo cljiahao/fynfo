@@ -47,7 +47,7 @@ export const TOKEN_PATTERN = /^[\p{L}\p{Sc}]{1,4}\.?$/u;
 const LEADING_DECIMAL_PATTERN = /(?:[^\p{L}]|sgd)\.$/iu;
 const MAX_WHOLE_DIGITS = 12;
 export const UNKNOWN_CURRENCY = 'XXX';
-const TOKEN_CURRENCIES = new Map<string, string | undefined>([
+export const TOKEN_CURRENCIES = new Map<string, string | undefined>([
   ['$', undefined],
   ['S$', 'SGD'],
   ['US$', 'USD'],

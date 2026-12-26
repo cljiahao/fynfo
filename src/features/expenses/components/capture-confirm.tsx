@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useVaultLock } from '@/features/auth';
 import { captureAmountSchema } from '@/lib/capture-fields';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { formatAmount } from '@/lib/utils/currency';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
@@ -339,7 +340,7 @@ function CaptureBody() {
             {!draft.sgd && (
               <p className="text-muted-foreground text-xs">
                 Foreign-currency purchase (
-                {(draft.amountCents / 100).toFixed(2)}
+                {formatAmount(draft.amountCents / 100)}
                 ). Enter the SGD amount charged; it is not matched against
                 statements.
               </p>

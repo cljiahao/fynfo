@@ -1,6 +1,6 @@
+import { resolveCategory } from '@/features/expenses/lib/category';
 import {
   parsePastedRow,
-  tryParseCategory,
   tryParseDate,
 } from '@/features/expenses/lib/paste-parser';
 import { describe, expect, it } from 'vitest';
@@ -19,13 +19,13 @@ describe('tryParseDate', () => {
   });
 });
 
-describe('tryParseCategory', () => {
+describe('resolveCategory', () => {
   it('matches a category key (food_drink)', () => {
-    expect(tryParseCategory('food_drink')).toBe('food_drink');
+    expect(resolveCategory('food_drink')).toBe('food_drink');
   });
 
   it('returns null for an unknown category', () => {
-    expect(tryParseCategory('zzz')).toBeNull();
+    expect(resolveCategory('zzz')).toBeNull();
   });
 });
 
@@ -53,7 +53,7 @@ it.each([
   ['trans', 'transport'],
 ])('handles date/category boundary %s', (value, expected) => {
   if (value === 'food & drink' || value === 'trans')
-    expect(tryParseCategory(value)).toBe(expected);
+    expect(resolveCategory(value)).toBe(expected);
   else expect(tryParseDate(value)).toBe(expected);
 });
 it('parses reordered category, currency amount, item and notes without confusing headers', () => {
@@ -107,7 +107,7 @@ it.each([
 ])('qualifies literal calendar dates %s', (input, expected) => {
   expect(tryParseDate(input)).toBe(expected);
 });
-it.each(['.50', '$ .50', '1.', '10.20', '12.12345', '1,200.50'])(
+it.each(['.50', '$ .50', '1.', '10.20', '1,200.50'])(
   'keeps complete positive money %s',
   (input) => {
     const row = parsePastedRow(`Cafe\t${input}`);
@@ -173,5 +173,65 @@ it.each(['Sept 7, 2026', '7 Sept 2026', 'Sept 7,2026'])(
   'preserves September short alias %s',
   (value) => {
     expect(tryParseDate(value)).toBe('2026-09-07');
+  }
+);
+
+it.each(['S$12.50', 'SGD 12.50', '12.50 SGD'])(
+  'reads the SGD amount in %s',
+  (value) => {
+    expect(parsePastedRow(`Cafe\t${value}`)).toEqual({
+      item: 'Cafe',
+      amount: '12.5',
+    });
+  }
+);
+
+it.each(['US$12', '\u20ac12', '12 USD'])(
+  'asks for the SGD amount of foreign %s, whatever another column says',
+  (value) => {
+    const foreign = { field: 'amount', code: 'FOREIGN_CURRENCY' };
+    expect(parsePastedRow(`Cafe\t${value}`)).toEqual({
+      item: 'Cafe',
+      issues: [foreign],
+    });
+    expect(parsePastedRow(`Cafe\t${value}\t15.00`)).toEqual({
+      item: 'Cafe',
+      amount: '15',
+      issues: [foreign],
+    });
+  }
+);
+
+it.each(['-S$12', '(S$12)'])('refuses the credit %s', (value) => {
+  expect(parsePastedRow(`Cafe\t${value}`)).toEqual({
+    item: 'Cafe',
+    issues: [{ field: 'amount', code: 'UNSUPPORTED_CREDIT' }],
+  });
+});
+
+it('refuses more than two decimals', () => {
+  expect(parsePastedRow('Cafe\t12.345')).toEqual({
+    item: 'Cafe',
+    issues: [{ field: 'amount', code: 'INVALID_AMOUNT' }],
+  });
+});
+
+it.each([
+  ['2026/04/12', '2026-04-12'],
+  ['12-Apr-2026', '2026-04-12'],
+  ['31/12/26', '2026-12-31'],
+  ['04/27/26', '2026-04-27'],
+])('reads the date %s', (value, date) => {
+  expect(parsePastedRow(`${value}\tCafe`)).toEqual({ date, item: 'Cafe' });
+});
+
+it('reads a category joined with and', () => {
+  expect(parsePastedRow('Food and Drink')).toEqual({ type: 'food_drink' });
+});
+
+it.each(['2 pax', '5 Star', '\u00a512', '100 Plus'])(
+  'keeps %s as item text',
+  (item) => {
+    expect(parsePastedRow(item)).toEqual({ item });
   }
 );

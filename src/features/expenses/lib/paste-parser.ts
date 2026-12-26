@@ -1,18 +1,20 @@
+import { parseCaptureAmountText, TOKEN_CURRENCIES } from '@/lib/amount-text';
+import { fromCents } from '@/lib/money';
 import { z } from 'zod';
 import {
   EXPENSE_PASTE_CREDIT,
+  EXPENSE_PASTE_CURRENCY_CODES,
+  EXPENSE_PASTE_CURRENCY_TOKEN,
   EXPENSE_PASTE_ISO_DATE,
-  EXPENSE_PASTE_MONEY,
   EXPENSE_PASTE_MONEY_CANDIDATE,
   EXPENSE_PASTE_MONTH_ALIASES,
   EXPENSE_PASTE_MONTHS,
   EXPENSE_PASTE_NAMED_DATE,
   EXPENSE_PASTE_NONDECIMAL_MONEY,
   EXPENSE_PASTE_SLASH_DATE,
-  EXPENSE_TYPE_LABELS,
-  EXPENSE_TYPES,
 } from '../constants';
 import type { ExpenseType } from '../types';
+import { resolveCategory } from './category';
 
 const CALENDAR_DATE = z.iso.date();
 
@@ -21,7 +23,8 @@ function dateParts(s: string): [string, string, string] | null {
   if (iso) return [iso[1], iso[2], iso[3]];
   const slash = s.match(EXPENSE_PASTE_SLASH_DATE);
   if (slash) {
-    const [, first, second, year] = slash;
+    const [, first, second, digits] = slash;
+    const year = digits.length === 2 ? `20${digits}` : digits;
     // Ambiguous dates stay day/month; only an impossible month permits US order.
     return Number(second) > 12 && Number(first) >= 1 && Number(first) <= 12
       ? [year, first, second]
@@ -46,32 +49,12 @@ export function tryParseDate(s: string): string | null {
   const canonical = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
   return CALENDAR_DATE.safeParse(canonical).success ? canonical : null;
 }
-// Try to match a string to an ExpenseType.
-export function tryParseCategory(s: string): ExpenseType | null {
-  const lower = s.toLowerCase().replace(/[^a-z]/g, '');
-  // Exact key match (food_drink → fooddrink)
-  for (const t of EXPENSE_TYPES) {
-    if (t.replace('_', '') === lower) return t;
-  }
-  // Label match
-  for (const t of EXPENSE_TYPES) {
-    if (EXPENSE_TYPE_LABELS[t].toLowerCase().replace(/[^a-z]/g, '') === lower)
-      return t;
-  }
-  // Starts-with match
-  for (const t of EXPENSE_TYPES) {
-    if (
-      EXPENSE_TYPE_LABELS[t].toLowerCase().startsWith(s.toLowerCase()) &&
-      s.length >= 2
-    )
-      return t;
-  }
-  return null;
-}
-
 export type PasteIssue =
   | { field: 'date'; code: 'INVALID_DATE' }
-  | { field: 'amount'; code: 'INVALID_AMOUNT' | 'UNSUPPORTED_CREDIT' };
+  | {
+      field: 'amount';
+      code: 'INVALID_AMOUNT' | 'UNSUPPORTED_CREDIT' | 'FOREIGN_CURRENCY';
+    };
 
 export interface ParsedRow {
   date?: string;
@@ -80,6 +63,30 @@ export interface ParsedRow {
   info?: string;
   amount?: string;
   issues?: PasteIssue[];
+}
+
+/** What is left of a column once its one currency token is taken out. */
+function pricedFigure(col: string): string | null {
+  const [token, ...others] = col.match(EXPENSE_PASTE_CURRENCY_TOKEN) ?? [];
+  if (!token || others.length > 0) return null;
+  const key = token
+    .replace(/\.$/, '')
+    .replace(/[a-z]+/g, (letters) => letters.toUpperCase());
+  if (!TOKEN_CURRENCIES.has(key) && !EXPENSE_PASTE_CURRENCY_CODES.includes(key))
+    return null;
+  const rest = col.replace(token, '').trim();
+  return /\d/.test(rest) && EXPENSE_PASTE_MONEY_CANDIDATE.test(rest)
+    ? rest
+    : null;
+}
+
+/** A pasted column may end in `12.` or start at `.5`, which captures refuse. */
+function readPastedAmount(col: string) {
+  return parseCaptureAmountText(
+    col
+      .replace(/^(\$?\s*)\.(?=\d)/, (_, sign: string) => `${sign}0.`)
+      .replace(/(\d)\.(?!\d)/, '$1')
+  );
 }
 
 // Match spreadsheet columns by content without interpreting arbitrary text as dates.
@@ -104,31 +111,35 @@ export function parsePastedRow(text: string): ParsedRow {
       else unmatched.push(col);
       continue;
     }
+    const figure = pricedFigure(col);
     const credit =
       EXPENSE_PASTE_CREDIT.test(col) ||
-      (EXPENSE_PASTE_MONEY_CANDIDATE.test(col) && /[-()]/.test(col));
+      [col, figure ?? ''].some(
+        (text) => EXPENSE_PASTE_MONEY_CANDIDATE.test(text) && /[-()]/.test(text)
+      );
     if (credit) {
       issue({ field: 'amount', code: 'UNSUPPORTED_CREDIT' });
       continue;
     }
+    const nonDecimal = EXPENSE_PASTE_NONDECIMAL_MONEY.test(col);
     if (
+      figure !== null ||
       EXPENSE_PASTE_MONEY_CANDIDATE.test(col) ||
       col.startsWith('$') ||
-      EXPENSE_PASTE_NONDECIMAL_MONEY.test(col)
+      nonDecimal
     ) {
-      const value = Number(col.replace(/[$,]/g, '').trim());
-      if (
-        !EXPENSE_PASTE_MONEY.test(col) ||
-        !Number.isFinite(value) ||
-        value <= 0
-      ) {
+      const amount = nonDecimal ? null : readPastedAmount(col);
+      if (!amount) {
         issue({ field: 'amount', code: 'INVALID_AMOUNT' });
-      } else if (!result.amount) result.amount = String(value);
-      else unmatched.push(col);
+      } else if ((amount.currency ?? 'SGD') !== 'SGD') {
+        issue({ field: 'amount', code: 'FOREIGN_CURRENCY' });
+      } else if (!result.amount) {
+        result.amount = String(fromCents(amount.cents));
+      } else unmatched.push(col);
       continue;
     }
     if (!result.type) {
-      const type = tryParseCategory(col);
+      const type = resolveCategory(col);
       if (type) {
         result.type = type;
         continue;

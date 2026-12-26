@@ -124,6 +124,19 @@ describe('capture retry queue', () => {
     expect(readCaptureQueue()).toEqual([]);
   });
 
+  it('groups thousands in a pending amount', () => {
+    enqueueCapture({
+      merchant: 'Big',
+      amountCents: 120000,
+      card: 'Visa',
+      type: 'other',
+      at,
+      sgd: true,
+    });
+    renderPage(false);
+    expect(screen.getByText(/Big 1,200\.00/)).toBeInTheDocument();
+  });
+
   it('does not retry while locked and retries after unlock', async () => {
     seed();
     renderPage(false);

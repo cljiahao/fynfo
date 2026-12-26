@@ -21,7 +21,6 @@ import { checkVaultDek } from '@/lib/vault-canary';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import { resolveCaptureCategory } from '../lib/capture';
 import { deriveCaptureId } from '../lib/capture-id';
 import {
   isPossibleDuplicate,
@@ -29,6 +28,7 @@ import {
   type CaptureHeldEntry,
   type CaptureHeldReason,
 } from '../lib/capture-inbox';
+import { resolveCategory } from '../lib/category';
 import { suggestCategoryForMerchant } from '../lib/merchant-category';
 import type { ExpenseData, ExpenseType } from '../types';
 import { getExpenses } from './expense-actions';
@@ -122,7 +122,7 @@ function categoryFor(
   history: readonly ExpenseData[]
 ): ExpenseType {
   return (
-    resolveCaptureCategory(payload.cat) ??
+    resolveCategory(payload.cat ?? '') ??
     suggestCategoryForMerchant(payload.merchant, history) ??
     'other'
   );

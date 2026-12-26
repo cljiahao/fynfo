@@ -200,6 +200,18 @@ describe('CaptureInbox', () => {
     expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
+  it('groups thousands in a foreign figure', async () => {
+    const entry = held('a', 'USD');
+    actions.run.mockResolvedValue(
+      result({
+        held: [{ ...entry, tap: { ...entry.tap, amountCents: 120000 } }],
+      })
+    );
+    render(tree(true));
+    await wait();
+    expect(screen.getByText(/USD 1,200\.00/)).toBeTruthy();
+  });
+
   it('sends the SGD amount for a foreign tap', async () => {
     actions.run.mockResolvedValue(result({ held: [held('a', 'USD')] }));
     actions.add.mockResolvedValue({ status: 'duplicate' });

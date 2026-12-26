@@ -168,3 +168,14 @@ it('keeps native Quick Add label targets unique across two instances', () => {
   }
   expect(new Set(ids).size).toBe(ids.length);
 });
+
+it('does not save a pasted foreign amount and says why', () => {
+  const { container } = render(<ExpenseQuickAdd />);
+
+  pasteRows(container.firstChild as Element, '2026-04-01\tGrab\tUS$12');
+
+  expect(mutate).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Foreign currency: enter the SGD amount'
+  );
+});
