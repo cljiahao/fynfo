@@ -34,6 +34,8 @@ interface TickerComboboxProps {
   value: TickerSelection;
   onChange: (value: TickerSelection) => void;
   disabled?: boolean;
+  /** A missing ticker; shown beside whichever box takes the ticker. */
+  tickerError?: string;
   error?: string;
 }
 
@@ -45,6 +47,7 @@ export function TickerCombobox({
   value,
   onChange,
   disabled,
+  tickerError,
   error,
 }: TickerComboboxProps) {
   const listId = useId();
@@ -73,6 +76,12 @@ export function TickerCombobox({
 
   // The "Add new ticker" row always trails the matches.
   const rowCount = filtered.length + 1;
+  const showAddRow = adding && !disabled;
+  const tickerAlert = tickerError && (
+    <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
+      {tickerError}
+    </p>
+  );
   const activeRow = Math.min(active, rowCount - 1);
   const optionId = (index: number) => `${listId}-opt-${index}`;
 
@@ -128,7 +137,10 @@ export function TickerCombobox({
             aria-activedescendant={
               open && !disabled ? optionId(activeRow) : undefined
             }
-            aria-invalid={error ? true : undefined}
+            aria-invalid={error || (tickerError && !adding) ? true : undefined}
+            aria-describedby={
+              tickerError && !adding ? `${id}-error` : undefined
+            }
             autoComplete="off"
             placeholder="Search or add a ticker"
             disabled={disabled}
@@ -202,7 +214,9 @@ export function TickerCombobox({
         </PopoverContent>
       </Popover>
 
-      {adding && !disabled && (
+      {!showAddRow && tickerAlert}
+
+      {showAddRow && (
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
             <Label htmlFor={`${id}-new`}>New ticker</Label>
@@ -211,6 +225,8 @@ export function TickerCombobox({
               placeholder="e.g. AAPL"
               maxLength={16}
               autoComplete="off"
+              aria-invalid={tickerError ? true : undefined}
+              aria-describedby={tickerError ? `${id}-error` : undefined}
               value={value.ticker}
               onChange={(event) =>
                 onChange({
@@ -219,6 +235,7 @@ export function TickerCombobox({
                 })
               }
             />
+            {tickerAlert}
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-market`}>Market</Label>
