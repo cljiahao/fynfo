@@ -20,9 +20,10 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { TableCell, TableRow } from '@/components/ui/table';
+import { RowActions } from '@/components/widgets';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns/format';
-import { CalendarIcon, Copy, Trash2, Users, X } from 'lucide-react';
+import { CalendarIcon, Copy, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -42,6 +43,14 @@ import { expenseDataSchema } from '../schemas';
 import type { ExpenseData, ExpenseKind, ExpenseSplitData } from '../types';
 import { ExpenseTypeSelect } from './expense-type-select';
 import { SplitDialog } from './split-dialog';
+
+// Half strength, so a page of always-open boxes reads as a table.
+const FAINT_BORDER = 'border-input/50 dark:border-input/50';
+
+// The row saves on Enter, which would otherwise swallow a button's own press.
+function keepKeyOnButton(event: React.KeyboardEvent) {
+  if (event.key === 'Enter') event.stopPropagation();
+}
 
 interface EditableRowProps {
   row: ExpenseData;
@@ -242,7 +251,7 @@ export function EditableRow({
     <>
       <TableRow
         className={cn(
-          'hover:bg-muted/40 border-b transition-colors max-md:grid max-md:grid-cols-2 max-md:gap-2 max-md:rounded-lg max-md:border max-md:p-3',
+          'max-md:grid max-md:grid-cols-2 max-md:gap-2 max-md:rounded-lg max-md:border max-md:p-3',
           isNew && 'bg-accent/30',
           !isSpendingRecord(data) && 'opacity-80'
         )}
@@ -250,7 +259,7 @@ export function EditableRow({
         onKeyDown={handleRowKeyDown}
         onBlur={handleRowBlur}
       >
-        <TableCell className="px-2 py-2 max-md:p-0">
+        <TableCell className="max-md:p-0">
           <Popover
             open={dateOpen && !saving && !hidden}
             onOpenChange={(open) => {
@@ -263,6 +272,7 @@ export function EditableRow({
                 disabled={hidden || saving}
                 className={cn(
                   'h-9 w-full justify-start gap-2 text-xs font-normal',
+                  FAINT_BORDER,
                   !data.date && 'text-muted-foreground'
                 )}
               >
@@ -302,7 +312,7 @@ export function EditableRow({
             </PopoverContent>
           </Popover>
         </TableCell>
-        <TableCell className="px-2 py-2 max-md:p-0">
+        <TableCell className="max-md:p-0">
           <ExpenseTypeSelect
             value={data.type}
             disabled={hidden || saving}
@@ -312,10 +322,10 @@ export function EditableRow({
               typeOpenRef.current = open;
             }}
             className="w-full"
-            inputClassName="text-xs"
+            inputClassName={cn('text-xs', FAINT_BORDER)}
           />
         </TableCell>
-        <TableCell className="px-2 py-2 max-md:p-0">
+        <TableCell className="max-md:p-0">
           <Select
             value={data.kind ?? 'expense'}
             onValueChange={(v) => handleKindChange(v as ExpenseKind)}
@@ -327,7 +337,7 @@ export function EditableRow({
               aria-label="Kind"
               title={EXPENSE_KIND_EFFECT_COPY[data.kind ?? 'expense']}
               disabled={hidden || saving}
-              className="h-9 w-full px-2 text-xs"
+              className={cn('h-9 w-full px-2 text-xs', FAINT_BORDER)}
             >
               <SelectValue />
             </SelectTrigger>
@@ -352,27 +362,27 @@ export function EditableRow({
             </p>
           )}
         </TableCell>
-        <TableCell className="px-2 py-2 max-md:col-span-2 max-md:p-0">
+        <TableCell className="max-md:col-span-2 max-md:p-0">
           <Input
             value={hidden ? '' : data.item}
             disabled={hidden || saving}
             onChange={(e) => update({ item: e.target.value })}
             aria-label="Edit item / brand"
             placeholder="Brand"
-            className="h-9 w-full text-xs"
+            className={cn('h-9 w-full text-xs', FAINT_BORDER)}
           />
         </TableCell>
-        <TableCell className="px-2 py-2 max-md:col-span-2 max-md:p-0">
+        <TableCell className="max-md:col-span-2 max-md:p-0">
           <Input
             value={hidden ? '' : data.info}
             disabled={hidden || saving}
             onChange={(e) => update({ info: e.target.value })}
             aria-label="Edit description"
             placeholder="Description"
-            className="h-9 w-full text-xs"
+            className={cn('h-9 w-full text-xs', FAINT_BORDER)}
           />
         </TableCell>
-        <TableCell className="px-2 py-2 max-md:p-0">
+        <TableCell className="max-md:p-0">
           <Input
             type="number"
             aria-label="Amount (SGD)"
@@ -382,11 +392,14 @@ export function EditableRow({
             disabled={hidden || saving}
             onChange={(e) => update({ amount: Number(e.target.value) || 0 })}
             placeholder="0.00"
-            className="h-9 w-full text-right text-xs tabular-nums"
+            className={cn(
+              'h-9 w-full text-right text-xs tabular-nums',
+              FAINT_BORDER
+            )}
           />
         </TableCell>
-        <TableCell className="px-2 py-2 max-md:col-span-2 max-md:p-0">
-          <div className="flex items-center gap-2 max-md:flex-wrap max-md:justify-end md:justify-center">
+        <TableCell className="max-md:col-span-2 max-md:p-0">
+          <div className="flex items-center gap-2 max-md:flex-wrap max-md:justify-end">
             <Select
               open={splitSelectOpen && !saving && !hidden}
               value={data.splitType}
@@ -400,7 +413,10 @@ export function EditableRow({
               <SelectTrigger
                 aria-label="Split"
                 disabled={hidden || saving}
-                className="h-9 w-[86px] shrink-0 px-2 text-xs max-md:mr-auto"
+                className={cn(
+                  'h-9 w-[86px] shrink-0 px-2 text-xs max-md:mr-auto',
+                  FAINT_BORDER
+                )}
               >
                 <SelectValue />
               </SelectTrigger>
@@ -416,8 +432,12 @@ export function EditableRow({
                 <Button
                   type="button"
                   variant="outline"
-                  className="hover:bg-accent h-9 min-w-0 gap-1 bg-transparent px-2 text-xs font-normal shadow-none max-md:order-last max-md:w-full max-md:justify-start md:w-full md:px-1 dark:bg-transparent"
+                  className={cn(
+                    'hover:bg-accent h-9 min-w-0 gap-1 bg-transparent px-2 text-xs font-normal shadow-none max-md:order-last max-md:w-full max-md:justify-start md:w-full md:px-1 dark:bg-transparent',
+                    FAINT_BORDER
+                  )}
                   disabled={hidden || saving}
+                  onKeyDown={keepKeyOnButton}
                   title={mask(splitSummary || 'Add people')}
                   aria-label={mask(splitSummary || 'Add...')}
                   onClick={() => {
@@ -438,7 +458,7 @@ export function EditableRow({
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-9 shrink-0 md:w-full"
+                  className={cn('size-9 shrink-0 md:w-full', FAINT_BORDER)}
                   title="Reuse"
                   aria-label="Reuse"
                   disabled={
@@ -476,9 +496,10 @@ export function EditableRow({
               <Button
                 variant="outline"
                 size="icon"
-                className="size-9 shrink-0"
+                className={cn('size-9 shrink-0', FAINT_BORDER)}
                 disabled={hidden || saving}
                 onClick={onCancel}
+                onKeyDown={keepKeyOnButton}
                 title={saving ? 'Saving expense' : 'Cancel'}
                 aria-label={saving ? 'Saving expense' : 'Cancel edit'}
               >
@@ -492,10 +513,12 @@ export function EditableRow({
                 )}
               </Button>
             ) : (
-              <Button
-                variant="outline"
-                size="icon"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive size-9 shrink-0"
+              // Runs before the row's blur, which would otherwise save the row
+              // being deleted.
+              <div
+                data-slot="delete-action"
+                className="shrink-0"
+                onKeyDown={keepKeyOnButton}
                 onMouseDown={() => {
                   skipNextBlurRef.current = true;
                   if (saveTimerRef.current) {
@@ -503,15 +526,17 @@ export function EditableRow({
                     saveTimerRef.current = null;
                   }
                 }}
-                disabled={hidden}
-                onClick={() => {
-                  if (canReveal()) onDelete(data.id);
-                }}
-                title="Delete"
-                aria-label="Delete expense"
               >
-                <Trash2 className="size-3.5" />
-              </Button>
+                <RowActions
+                  remove={{
+                    label: 'Delete expense',
+                    disabled: hidden,
+                    onClick: () => {
+                      if (canReveal()) onDelete(data.id);
+                    },
+                  }}
+                />
+              </div>
             )}
           </div>
         </TableCell>

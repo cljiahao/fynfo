@@ -83,7 +83,7 @@ describe('explicit read-only spending review', () => {
       (screen.getByLabelText('Review month') as HTMLInputElement).value
     ).toBe('2026-09');
     expect(screen.getByText(/Singapore month:/).textContent).toContain(
-      '2026-10'
+      'Oct 2026'
     );
     analyze();
     expect(
@@ -141,6 +141,27 @@ describe('explicit read-only spending review', () => {
     expect(screen.queryByText('Synthetic source 1')).toBeNull();
     analyze();
     expect(screen.getByText('Synthetic source 1')).toBeTruthy();
+  });
+  it('names months and days in words and lines figures up on the right', () => {
+    render(shell());
+    openReview();
+    analyze();
+    expect(screen.getByText(/Review month:/).textContent).toContain(
+      'Review month: Sep 2026. Baseline months: Jun 2026, Jul 2026, Aug 2026.'
+    );
+    fireEvent.click(screen.getByText('How this comparison was made'));
+    expect(screen.getByText(/^Jun 2026:/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Review contributing records'));
+    expect(screen.getByText('01 Sep 2026').className).toContain(
+      'whitespace-nowrap'
+    );
+    for (const name of ['Gross', 'Other shares', 'Personal share'])
+      expect(screen.getByRole('columnheader', { name }).classList).toContain(
+        'text-right'
+      );
+    expect(screen.getAllByText('SGD 10.00')[0].className).toContain(
+      'tabular-nums'
+    );
   });
   it('displays safe maximum cents exactly in totals and source shares', () => {
     const rows = history();

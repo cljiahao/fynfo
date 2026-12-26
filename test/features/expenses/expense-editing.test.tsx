@@ -12,6 +12,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -552,9 +553,58 @@ describe('kind selector round trips', () => {
     ).toBeInTheDocument();
   });
 
+  it('presses Delete, the split people and Cancel with Enter, not saving the row', async () => {
+    const save = vi.fn();
+    const remove = vi.fn();
+    const cancel = vi.fn();
+    const mount = (isNew: boolean) =>
+      render(
+        <table>
+          <tbody>
+            <EditableRow
+              row={{
+                ...row,
+                splitType: 'shared',
+                splits: [{ person: 'Alex', amount: 5, settled: false }],
+              }}
+              isNew={isNew}
+              peopleSuggestions={[]}
+              onSave={save}
+              onDelete={remove}
+              onCancel={cancel}
+            />
+          </tbody>
+        </table>
+      );
+    const press = async (name: string) => {
+      screen.getByRole('button', { name }).focus();
+      await userEvent.keyboard('{Enter}');
+    };
+
+    const saved = mount(false);
+    await press('Delete expense');
+    expect(remove).toHaveBeenCalledWith(row.id);
+    await press('Alex');
+    expect(
+      screen.getByRole('dialog', { name: 'Split Expense' })
+    ).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Alex' })).toHaveFocus()
+    );
+    saved.unmount();
+
+    mount(true);
+    await press('Cancel edit');
+    expect(cancel).toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('fills the middle actions slot with Reuse, Who? or a spacer', () => {
     const slotOf = (cell: HTMLElement) =>
-      within(cell).getByRole('button', { name: 'Delete expense' })
+      within(cell)
+        .getByRole('button', { name: 'Delete expense' })
+        .closest('[data-slot="delete-action"]')!
         .previousElementSibling as HTMLElement;
     const cellOf = () =>
       screen

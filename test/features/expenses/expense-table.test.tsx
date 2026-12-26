@@ -56,4 +56,32 @@ describe('ExpenseTable', () => {
     expect(screen.getByDisplayValue('Grab')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('NTUC')).not.toBeInTheDocument();
   });
+
+  it('reads left to right with only the amount on the right', () => {
+    render(<ExpenseTable />);
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Date',
+      'Category',
+      'Kind',
+      'Item',
+      'Info',
+      'Amount',
+      'Split & actions',
+    ]);
+    for (const header of headers) {
+      expect(header).not.toHaveClass('text-center');
+      expect(header.classList.contains('text-right')).toBe(
+        header.textContent === 'Amount'
+      );
+    }
+    expect(screen.getAllByLabelText('Amount (SGD)')[0]).toHaveClass(
+      'text-right',
+      'tabular-nums',
+      'border-input/50'
+    );
+    expect(
+      screen.getByRole('table').closest('[data-slot="table-frame-box"]')
+    ).not.toBeNull();
+  });
 });

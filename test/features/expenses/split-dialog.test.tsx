@@ -86,3 +86,22 @@ describe('split dialog allocation safety', () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 });
+
+describe('split dialog table', () => {
+  it('uses the shared frame, right-aligns Owes and removes with the shared bin', async () => {
+    mount(10, [2, 3]);
+    const table = screen.getByRole('table');
+    expect(table.closest('[data-slot="table-frame-box"]')).not.toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Owes' })).toHaveClass(
+      'text-right'
+    );
+    expect(screen.getAllByRole('spinbutton')[0]).toHaveClass(
+      'text-right',
+      'tabular-nums'
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove Person 1' })
+    );
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(1);
+  });
+});

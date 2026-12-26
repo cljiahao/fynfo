@@ -16,6 +16,7 @@ import {
   EmptyState,
   PaginationControls,
   SortableHeader,
+  TableFrame,
 } from '@/components/widgets';
 import { format } from 'date-fns/format';
 import { Receipt } from 'lucide-react';
@@ -221,19 +222,34 @@ export function ExpenseTable({
         onAddRow={addRow}
       />
 
-      <div className="md:overflow-x-auto md:rounded-lg md:border max-md:[&_[data-slot=table-container]]:overflow-visible">
-        <Table className="w-full table-fixed text-base max-md:block md:min-w-[1060px]">
+      <TableFrame
+        // Phone cards carry their own borders, and their lists must not be cut.
+        className="max-md:[&_[data-slot=table-container]]:overflow-visible max-md:[&>[data-slot=table-frame-box]]:overflow-visible max-md:[&>[data-slot=table-frame-box]]:border-0"
+        footer={
+          filtered.length > 0 && (
+            <PaginationControls
+              page={currentPage}
+              pageSize={pageSize}
+              total={sorted.length}
+              itemLabel="expense"
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
+          )
+        }
+      >
+        <Table className="table-fixed max-md:block md:min-w-[1100px]">
           <colgroup className="max-md:hidden">
             <col className="w-[150px]" />
+            <col className="w-[150px]" />
             <col className="w-[130px]" />
-            <col className="w-[130px]" />
-            <col className="w-[160px]" />
+            <col className="w-[170px]" />
             <col />
             <col className="w-[110px]" />
-            <col className="w-[190px]" />
+            <col className="w-[200px]" />
           </colgroup>
           <TableHeader className="max-md:hidden">
-            <TableRow className="bg-muted/50 hover:bg-muted/50 border-b text-xs font-semibold tracking-wide">
+            <TableRow>
               <SortableHeader
                 label="Date"
                 sortKey="date"
@@ -248,9 +264,7 @@ export function ExpenseTable({
                 direction={sortDir}
                 onSort={toggleSort}
               />
-              <TableHead className="text-foreground h-auto px-2 py-3 text-center font-semibold">
-                Kind
-              </TableHead>
+              <TableHead>Kind</TableHead>
               <SortableHeader
                 label="Item"
                 sortKey="item"
@@ -258,15 +272,14 @@ export function ExpenseTable({
                 direction={sortDir}
                 onSort={toggleSort}
               />
-              <TableHead className="text-foreground h-auto px-2 py-3 text-center font-semibold">
-                Info
-              </TableHead>
+              <TableHead>Info</TableHead>
               <SortableHeader
                 label="Amount"
                 sortKey="amount"
                 activeKey={sortKey}
                 direction={sortDir}
                 onSort={toggleSort}
+                align="right"
               />
               <SortableHeader
                 label="Split & actions"
@@ -277,7 +290,7 @@ export function ExpenseTable({
               />
             </TableRow>
           </TableHeader>
-          <TableBody className="max-md:block max-md:space-y-3">
+          <TableBody className="max-md:block max-md:space-y-3 max-md:[&_tr:last-child]:border">
             {newRows.map((row) => (
               <EditableRow
                 key={`new-${row.id}`}
@@ -309,7 +322,7 @@ export function ExpenseTable({
             {filtered.length === 0 &&
               (newRows.length === 0 || hiddenMatches > 0) && (
                 <TableRow className="hover:bg-transparent max-md:block">
-                  <TableCell colSpan={7} className="px-3 py-10 max-md:block">
+                  <TableCell colSpan={7} className="py-10 max-md:block">
                     {(expenses ?? []).length === 0 ? (
                       <EmptyState
                         icon={Receipt}
@@ -343,18 +356,7 @@ export function ExpenseTable({
               )}
           </TableBody>
         </Table>
-      </div>
-
-      {filtered.length > 0 && (
-        <PaginationControls
-          page={currentPage}
-          pageSize={pageSize}
-          total={sorted.length}
-          itemLabel="expense"
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-        />
-      )}
+      </TableFrame>
     </div>
   );
 }

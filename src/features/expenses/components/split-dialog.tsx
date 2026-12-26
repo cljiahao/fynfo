@@ -22,9 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { RowActions, TableFrame } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
-import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
 import {
   allocateEvenSplits,
   getSplitAllocationError,
@@ -53,6 +54,8 @@ export function SplitDialog({
   const [newName, setNewName] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [paidFor, setPaidFor] = useState(false);
+  // There is no DialogTrigger, so the dialog cannot return focus by itself.
+  const openerRef = useRef<Element | null>(null);
 
   // Reset reused drafts on opening without an effect-triggered extra render.
   const [prevOpen, setPrevOpen] = useState(open);
@@ -135,7 +138,19 @@ export function SplitDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-8 max-h-[calc(100vh-4rem)] translate-y-0 overflow-y-auto sm:max-w-md">
+      <DialogContent
+        className="top-8 max-h-[calc(100vh-4rem)] translate-y-0 grid-cols-1 overflow-y-auto sm:max-w-md"
+        onOpenAutoFocus={() => {
+          openerRef.current = document.activeElement;
+        }}
+        onCloseAutoFocus={(event) => {
+          const opener = openerRef.current;
+          if (opener instanceof HTMLElement && opener.isConnected) {
+            event.preventDefault();
+            opener.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Split Expense</DialogTitle>
           <DialogDescription>
@@ -233,32 +248,29 @@ export function SplitDialog({
 
           {splits.length > 0 && (
             <>
-              <div className="rounded-lg border">
+              <TableFrame>
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50 text-xs font-medium">
-                      <TableHead className="text-foreground h-auto px-3 py-2 text-xs">
-                        Person
-                      </TableHead>
-                      <TableHead className="text-foreground h-auto w-[120px] px-3 py-2 text-right text-xs">
+                    <TableRow>
+                      <TableHead>Person</TableHead>
+                      <TableHead className="w-[120px] text-right">
                         Owes
                       </TableHead>
-                      <TableHead className="text-foreground h-auto w-[60px] px-3 py-2 text-center text-xs">
+                      <TableHead className="w-[60px] text-center">
                         Settled
                       </TableHead>
-                      <TableHead className="h-auto w-[40px] p-0" />
+                      <TableHead className="w-14">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {splits.map((s) => (
-                      <TableRow
-                        key={s.person}
-                        className="last:border-0 hover:bg-transparent"
-                      >
-                        <TableCell className="px-3 py-1.5 font-medium">
+                      <TableRow key={s.person}>
+                        <TableCell className="font-medium wrap-anywhere">
                           {mask(s.person)}
                         </TableCell>
-                        <TableCell className="px-3 py-1.5">
+                        <TableCell>
                           <Input
                             type="number"
                             step="0.01"
@@ -273,10 +285,10 @@ export function SplitDialog({
                                 Number(e.target.value) || 0
                               )
                             }
-                            className="h-7 w-full text-right text-xs"
+                            className="h-7 w-full text-right text-xs tabular-nums"
                           />
                         </TableCell>
-                        <TableCell className="px-3 py-1.5 text-center">
+                        <TableCell className="text-center">
                           <Checkbox
                             disabled={hidden}
                             checked={s.settled}
@@ -284,23 +296,20 @@ export function SplitDialog({
                             onCheckedChange={() => toggleSettled(s.person)}
                           />
                         </TableCell>
-                        <TableCell className="px-1 py-1.5">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            disabled={hidden}
-                            className="text-destructive hover:text-destructive size-6"
-                            onClick={() => removePerson(s.person)}
-                            aria-label={`Remove ${mask(s.person)}`}
-                          >
-                            <Trash2 className="size-3" />
-                          </Button>
+                        <TableCell>
+                          <RowActions
+                            remove={{
+                              label: `Remove ${mask(s.person)}`,
+                              disabled: hidden,
+                              onClick: () => removePerson(s.person),
+                            }}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </TableFrame>
 
               <div className="flex items-center justify-between">
                 <Button

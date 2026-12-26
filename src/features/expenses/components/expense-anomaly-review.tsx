@@ -19,11 +19,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PaginationControls } from '@/components/widgets';
+import { PaginationControls, TableFrame } from '@/components/widgets';
 import { AmountsHiddenNotice, useAmountVisibility } from '@/features/privacy';
 import { singaporeMonth } from '@/lib/dates';
 import { formatSGDCents } from '@/lib/utils/currency';
+import { formatRecordedMonth } from '@/lib/utils/month';
 import { useIsMutating } from '@tanstack/react-query';
+import { format } from 'date-fns/format';
+import { parseISO } from 'date-fns/parseISO';
 import { useId, useRef, useState } from 'react';
 import {
   EXPENSE_ANOMALY_CATEGORY_MESSAGES,
@@ -65,57 +68,52 @@ function SourceReview({
       <summary className="cursor-pointer text-sm underline underline-offset-4">
         Review contributing records
       </summary>
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="text-foreground h-auto px-0 py-2 font-bold">
-              Date
-            </TableHead>
-            <TableHead className="text-foreground h-auto px-0 py-2 font-bold">
-              Item / brand
-            </TableHead>
-            <TableHead className="text-foreground h-auto px-0 py-2 text-right font-bold">
-              Gross
-            </TableHead>
-            <TableHead className="text-foreground h-auto px-0 py-2 text-right font-bold">
-              Other shares
-            </TableHead>
-            <TableHead className="text-foreground h-auto px-0 py-2 text-right font-bold">
-              Personal share
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id} className="hover:bg-transparent">
-              <TableCell className="px-0 py-2 pr-3 whitespace-nowrap">
-                {row.date}
-              </TableCell>
-              <TableCell className="max-w-xs px-0 py-2 pr-3 [overflow-wrap:anywhere]">
-                {row.item || 'No item recorded'}
-              </TableCell>
-              <TableCell className="px-0 py-2 text-right tabular-nums">
-                {formatSGDCents(row.grossCents)}
-              </TableCell>
-              <TableCell className="px-0 py-2 text-right tabular-nums">
-                {formatSGDCents(row.otherCents)}
-              </TableCell>
-              <TableCell className="px-0 py-2 text-right tabular-nums">
-                {formatSGDCents(row.personalCents)}
-              </TableCell>
+      <TableFrame
+        footer={
+          <PaginationControls
+            page={page}
+            pageSize={pageSize}
+            pageSizes={EXPENSE_ANOMALY_SOURCE_PAGE_SIZES}
+            total={suggestion.sources.length}
+            itemLabel="source record"
+            onPageChange={setPage}
+            onPageSizeChange={() => setPage(0)}
+          />
+        }
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Item / brand</TableHead>
+              <TableHead className="text-right">Gross</TableHead>
+              <TableHead className="text-right">Other shares</TableHead>
+              <TableHead className="text-right">Personal share</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <PaginationControls
-        page={page}
-        pageSize={pageSize}
-        pageSizes={EXPENSE_ANOMALY_SOURCE_PAGE_SIZES}
-        total={suggestion.sources.length}
-        itemLabel="source record"
-        onPageChange={setPage}
-        onPageSizeChange={() => setPage(0)}
-      />
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell className="whitespace-nowrap">
+                  {format(parseISO(row.date), 'dd MMM yyyy')}
+                </TableCell>
+                <TableCell className="max-w-xs min-w-32 [overflow-wrap:anywhere]">
+                  {row.item || 'No item recorded'}
+                </TableCell>
+                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                  {formatSGDCents(row.grossCents)}
+                </TableCell>
+                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                  {formatSGDCents(row.otherCents)}
+                </TableCell>
+                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                  {formatSGDCents(row.personalCents)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableFrame>
     </details>
   );
 }
@@ -128,8 +126,9 @@ function ReviewResults({ result }: { result: ExpenseAnomalyResult }) {
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm">
-        Review month: {result.selectedMonth}. Baseline months:{' '}
-        {result.baselineMonths.join(', ')}. Grouped by recorded expense date.
+        Review month: {formatRecordedMonth(result.selectedMonth)}. Baseline
+        months: {result.baselineMonths.map(formatRecordedMonth).join(', ')}.
+        Grouped by recorded expense date.
       </p>
       {result.suggestions.length === 0 && (
         <p role="status">
@@ -158,8 +157,9 @@ function ReviewResults({ result }: { result: ExpenseAnomalyResult }) {
               <ul className="mt-2 space-y-1 text-sm">
                 {suggestion.baselineTotals.map((month) => (
                   <li key={month.month}>
-                    {month.month}: {formatSGDCents(month.totalCents)} from{' '}
-                    {month.recordCount} recorded expense(s)
+                    {formatRecordedMonth(month.month)}:{' '}
+                    {formatSGDCents(month.totalCents)} from {month.recordCount}{' '}
+                    recorded expense(s)
                   </li>
                 ))}
               </ul>
@@ -190,7 +190,7 @@ function ReviewResults({ result }: { result: ExpenseAnomalyResult }) {
                 <>
                   {EXPENSE_ANOMALY_CATEGORY_MESSAGES[category.reason]}
                   {category.missingMonths.length > 0 &&
-                    ` Missing months: ${category.missingMonths.join(', ')}.`}
+                    ` Missing months: ${category.missingMonths.map(formatRecordedMonth).join(', ')}.`}
                 </>
               )}
             </li>
@@ -266,7 +266,7 @@ export function ExpenseAnomalyReview() {
           Compare months
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[85dvh] grid-cols-1 overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>What changed this month?</DialogTitle>
           <DialogDescription>
@@ -280,7 +280,8 @@ export function ExpenseAnomalyReview() {
             <p className="mt-2">
               Recorded data may be incomplete. Review rule: at least twice the
               preceding three-month median and at least SGD 50 higher. Singapore
-              month: {clock}. Compare completed months only.
+              month: {formatRecordedMonth(clock)}. Compare completed months
+              only.
             </p>
           </details>
           <AmountsHiddenNotice />
