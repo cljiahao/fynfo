@@ -160,14 +160,14 @@ export function MarketAllocationTable({
   return (
     <Accordion type="single" collapsible>
       <AccordionItem value={title} className="rounded-lg border">
-        <AccordionTrigger className="px-4 hover:no-underline">
+        <AccordionTrigger className="px-3 hover:no-underline">
           <div className="flex w-full items-center gap-3 text-sm">
             <span className="font-semibold">{title}</span>
             {pricesLoading && <Spinner className="size-3" />}
           </div>
         </AccordionTrigger>
         <AccordionContent className="!px-0 pb-0">
-          <div className="px-4">
+          <div className="px-3">
             <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
               <span>
                 <span className="text-muted-foreground">Holdings: </span>
