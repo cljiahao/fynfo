@@ -113,8 +113,8 @@ goes with the function.
 - Hiding amounts clears the kept text, so an unreadable figure does not stay on screen.
 - `relief-row.tsx` passes `currency="SGD"`. An unreadable relief still counts as 0, as today, with
   the error beside it.
-- `trade-form.tsx` needs **no edit** (spec 242 owns it next). A share count therefore also accepts
-  `$100` as 100.
+- `trade-form.tsx` needs a small edit, so that the fee auto-fill doesn't replace unreadable text in
+  the fee box. A share count also accepts `$100` as 100.
 
 **Paste** (`features/expenses/lib/paste-parser.ts`, `constants.ts:100-111`):
 
