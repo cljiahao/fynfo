@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { format } from 'date-fns/format';
+import { localMonth } from '@/lib/dates';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, type FormEvent } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
@@ -104,7 +104,7 @@ export function SalaryFormDialog({
     [records.data]
   );
 
-  const defaultMonth = format(new Date(), 'yyyy-MM');
+  const defaultMonth = localMonth();
 
   const form = useForm<SalaryFormValues>({
     defaultValues: {

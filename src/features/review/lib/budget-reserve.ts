@@ -1,4 +1,6 @@
 import { getSplitAllocationError, type ExpenseData } from '@/features/expenses';
+import { ISO_DATE } from '@/lib/dates';
+import { toCents } from '@/lib/money';
 import { YYYY_MM } from '@/lib/zod-utils';
 import { z } from 'zod';
 import type { buildMonthlyReview } from './monthly-review';
@@ -50,7 +52,7 @@ function safeNonnegativeCents(amount: number): boolean {
   return (
     Number.isFinite(amount) &&
     amount >= 0 &&
-    Number.isSafeInteger(Math.round(amount * 100))
+    Number.isSafeInteger(toCents(amount))
   );
 }
 
@@ -58,7 +60,7 @@ const CALENDAR_DATE = z.iso.date();
 function hasRecordedDate(date: string): boolean {
   return (
     typeof date === 'string' &&
-    /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(date) &&
+    ISO_DATE.test(date) &&
     CALENDAR_DATE.safeParse(date.slice(0, 10)).success &&
     Number.isFinite(Date.parse(date))
   );
@@ -96,7 +98,7 @@ export function qualifyBudgetSpending(
         : null;
     if (splitError !== null)
       return { status: 'invalid', issue: 'splits', message: splitError };
-    grossCents += Math.round(expense.amount * 100);
+    grossCents += toCents(expense.amount);
     if (!Number.isSafeInteger(grossCents))
       return { status: 'invalid', issue: 'overflow' };
   }

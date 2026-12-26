@@ -1,8 +1,9 @@
+import { localToday } from '@/lib/dates';
+import { toCents } from '@/lib/money';
 import { formatSGD } from '@/lib/utils/currency';
 import { addMonths } from 'date-fns/addMonths';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { differenceInMonths } from 'date-fns/differenceInMonths';
-import { format } from 'date-fns/format';
 import { parseISO } from 'date-fns/parseISO';
 import { startOfDay } from 'date-fns/startOfDay';
 import { ITEM_BAR_CAP, NO_ITEMS_SUMMARY } from '../constants';
@@ -181,10 +182,6 @@ export type GoalStatus = 'funded' | 'no-date' | 'on-track' | 'behind';
 
 export type GoalBasis = 'saved' | 'paid';
 
-const toCents = (amount: number) => Math.round(amount * 100);
-
-const DAY_FORMAT = 'yyyy-MM-dd';
-
 /** What every item is expected to cost together: quotes replace estimates. */
 export function plannedTotal(goal: {
   items: ReadonlyArray<Pick<GoalItem, 'budget' | 'quote'>>;
@@ -242,7 +239,7 @@ function paidStatus(
   now: Date
 ): GoalStatus {
   if (paidInFull(goal)) return 'funded';
-  const today = format(startOfDay(now), DAY_FORMAT);
+  const today = localToday(now);
   const overdue = goal.items.some((item) => {
     const due = itemDueDate(item, goal.targetDate);
     return (
@@ -430,7 +427,7 @@ export function burnUpSeries(
   const created = goal.createdAt.slice(0, 10);
   const start =
     saved.length > 0 && saved[0].date < created ? saved[0].date : created;
-  const today = format(now, DAY_FORMAT);
+  const today = localToday(now);
   const rows = new Map<string, BurnUpRow>();
   const row = (date: string) => {
     const existing = rows.get(date);
@@ -485,7 +482,7 @@ export function paidSeries(
   const created = goal.createdAt.slice(0, 10);
   const start =
     paidDays.length > 0 && paidDays[0] < created ? paidDays[0] : created;
-  const today = format(now, DAY_FORMAT);
+  const today = localToday(now);
 
   const rows = new Map<string, PaidRow>();
   const row = (date: string) => {

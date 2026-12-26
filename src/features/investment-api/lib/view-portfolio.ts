@@ -32,6 +32,7 @@ import {
   portfolioViewSchema,
   type PortfolioView,
 } from '@/lib/api-v1/view-schemas';
+import { round2 as roundMoney } from '@/lib/money';
 
 export {
   PORTFOLIO_MAX_PLAINTEXT_BYTES,
@@ -51,7 +52,7 @@ const positionShape = shape.positions.unwrap().element.shape;
 
 function round2(value: number): number {
   // `|| 0` turns -0 into 0, which JSON cannot tell apart anyway.
-  return Math.round(value * 100) / 100 || 0;
+  return roundMoney(value) || 0;
 }
 
 /** Keeps an optional figure only when it is finite and inside its schema's bounds. */

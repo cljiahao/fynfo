@@ -3,6 +3,7 @@
 import { useAmountVisibility } from '@/features/privacy';
 
 import { Card, CardContent } from '@/components/ui/card';
+import { toCents } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { formatSGD } from '@/lib/utils/currency';
 import { MEMBER_COLORS } from '../constants';
@@ -47,8 +48,6 @@ function Fact({
     </div>
   );
 }
-
-const toCents = (amount: number) => Math.round(amount * 100);
 
 export function GoalSummary({ goal, pace }: GoalSummaryProps) {
   const { hidden, mask } = useAmountVisibility();

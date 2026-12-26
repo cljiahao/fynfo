@@ -14,7 +14,7 @@ import {
 import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { format } from 'date-fns/format';
+import { localToday } from '@/lib/dates';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -50,9 +50,7 @@ export function AddContributionDialog({
     contribution?.userId ?? null
   );
   const [date, setDate] = useState(
-    contribution
-      ? contribution.date.slice(0, 10)
-      : format(new Date(), 'yyyy-MM-dd')
+    contribution ? contribution.date.slice(0, 10) : localToday()
   );
 
   const [errors, setErrors] = useState<{ amount?: string; date?: string }>({});
@@ -64,7 +62,7 @@ export function AddContributionDialog({
     setAmount('');
     setNote('');
     setPayer(null);
-    setDate(format(new Date(), 'yyyy-MM-dd'));
+    setDate(localToday());
   };
 
   const submit = () => {

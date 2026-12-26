@@ -1,3 +1,4 @@
+import { toCents } from '@/lib/money';
 import { normalizeCategory } from './spending-stats';
 
 export interface SpendingLine {
@@ -28,8 +29,6 @@ export interface SpendingSummary {
   /** Transfers that leave every member with an equal share; empty when even. */
   settlements: Settlement[];
 }
-
-const toCents = (value: number) => Math.round(value * 100);
 
 /**
  * Equal shares of `total` cents across `ids`, remainder cents going to the

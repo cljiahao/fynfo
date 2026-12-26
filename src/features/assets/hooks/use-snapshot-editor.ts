@@ -1,9 +1,9 @@
 'use client';
 
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { localMonth } from '@/lib/dates';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { format } from 'date-fns/format';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -92,7 +92,7 @@ export function useSnapshotEditor(editId?: string) {
   const upsert = useUpsertSnapshot();
   const context = editId ?? 'new';
   const activeContext = useRef<string | null>(context);
-  const defaultMonth = format(new Date(), 'yyyy-MM');
+  const defaultMonth = localMonth();
   const initializedFor = useRef<string | null>(null);
   const baseline = useRef<Baseline | null>(null);
   const saveLock = useRef(false);

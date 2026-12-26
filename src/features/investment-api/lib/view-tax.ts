@@ -10,6 +10,7 @@ import {
   type TaxSummary,
 } from '@/features/salary';
 import { taxViewSchema, type TaxView } from '@/lib/api-v1/view-schemas';
+import { round2 as roundMoney } from '@/lib/money';
 
 export {
   TAX_MAX_RELIEF_ITEMS,
@@ -58,7 +59,7 @@ export interface TaxInputs {
 
 function round2(value: number): number {
   // `|| 0` turns -0 into 0, which JSON cannot tell apart anyway.
-  return Math.round(value * 100) / 100 || 0;
+  return roundMoney(value) || 0;
 }
 
 /** Drops keys whose value is undefined, so absent stays absent in the JSON. */

@@ -1,3 +1,4 @@
+import { round2 } from '@/lib/money';
 import { SCAN_TICKER_PATTERN } from '../constants';
 import type { DividendCurrency, DividendData, EquityTradeData } from '../types';
 import { type DividendPoint, sharesHeldBeforeExDate } from './dividend-suggest';
@@ -187,7 +188,7 @@ export function buildDividendScan(
       const shares = sharesHeldBeforeExDate(trades, ticker, point.exDate);
       if (shares === null || shares <= 0) continue;
       if (!Number.isFinite(point.dpu) || point.dpu <= 0) continue;
-      const amount = Math.round(point.dpu * shares * 100) / 100;
+      const amount = round2(point.dpu * shares);
       if (!Number.isFinite(amount) || amount <= 0) continue;
       seenDates.add(date);
       found.push({ ticker, date, dpu: point.dpu, shares, amount, currency });

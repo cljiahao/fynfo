@@ -6,6 +6,7 @@ import {
   ledgerEffect,
 } from '@/features/expenses';
 import type { SalaryData } from '@/features/salary';
+import { round2 } from '@/lib/money';
 
 type AssetEntryData = SnapshotData['entries'][number];
 
@@ -30,7 +31,7 @@ function monthIndex(period: string): number {
 }
 
 function roundCents(value: number): number {
-  return Math.round(value * 100) / 100;
+  return round2(value);
 }
 
 export function topCategories(

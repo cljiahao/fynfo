@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ConfirmDeleteDialog, SectionHeader } from '@/components/widgets';
+import { localMonth, localToday } from '@/lib/dates';
 import { formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
 import { Plane, Plus, Trash2, X } from 'lucide-react';
@@ -41,8 +42,6 @@ import { CategoryBudgetBars } from './category-budget-bars';
 import { CategoryPicker } from './category-picker';
 import { SpendingSummary } from './spending-summary';
 
-const today = () => format(new Date(), 'yyyy-MM-dd');
-
 type FormErrors<K extends string> = Partial<Record<K, string>>;
 
 /** Returns the same object when the field has no error so React skips the re-render. */
@@ -66,7 +65,7 @@ export function SharedSpending({ spaces }: { spaces: HouseholdSpace[] }) {
   const { pendingIds } = useUndoableDelete();
   const monthId = useId();
   const budgets = useSpendingBudgets().data ?? [];
-  const [month, setMonth] = useState(() => format(new Date(), 'yyyy-MM'));
+  const [month, setMonth] = useState(() => localMonth());
   const ongoing = spaces.filter((space) => space.kind === 'ongoing');
   const trips = spaces.filter((space) => space.kind === 'trip');
 
@@ -135,7 +134,7 @@ export function SharedSpending({ spaces }: { spaces: HouseholdSpace[] }) {
             monthEntries={monthEntries}
             allEntries={ongoingEntries}
             budgets={budgets}
-            currentMonth={format(new Date(), 'yyyy-MM')}
+            currentMonth={localMonth()}
           />
           <EntryList entries={monthEntries} />
         </CardContent>
@@ -169,7 +168,7 @@ function QuickAdd({
     ...spaces.filter((space) => space.kind === 'trip').reverse(),
   ];
   const [spaceId, setSpaceId] = useState(ordered[0]?.id ?? '');
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => localToday());
   const [category, setCategory] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');

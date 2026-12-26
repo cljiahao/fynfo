@@ -1,3 +1,5 @@
+import { amountFromText } from '@/lib/amount-text';
+import { singaporeToday } from '@/lib/dates';
 import { z } from 'zod';
 import type { TimelineEvent } from '../actions/journal-group';
 import { humanizeKey } from './format-journal-payload';
@@ -54,7 +56,7 @@ const amount = z.union([
     .string()
     .trim()
     .regex(/^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/)
-    .transform((v) => Number(v.replaceAll(',', ''))),
+    .transform((v) => amountFromText(v)),
 ]);
 
 const reasons = z.union([
@@ -150,13 +152,6 @@ export function sortNewestFirst(
   );
 }
 
-const CALENDAR_DAY = new Intl.DateTimeFormat('en-CA', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: TIME_ZONE,
-});
-
 const SHOWN_DATE = new Intl.DateTimeFormat('en-SG', {
   day: 'numeric',
   month: 'short',
@@ -170,7 +165,7 @@ export function formatEventDate(occurredAt: string): string {
 
 /** Whole calendar days between two moments as dated in Singapore. */
 function daysOld(occurredAt: string, today: Date): number {
-  const day = (date: Date) => Date.parse(CALENDAR_DAY.format(date));
+  const day = (date: Date) => Date.parse(singaporeToday(date));
   return (day(today) - day(new Date(occurredAt))) / DAY_MS;
 }
 

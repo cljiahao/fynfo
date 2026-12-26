@@ -1,4 +1,5 @@
 import { merchantRulesSchema } from '@/features/merchant-rules';
+import { toCents } from '@/lib/money';
 import { z } from 'zod';
 import {
   EXPORT_REVIEW_DOMAINS,
@@ -96,8 +97,8 @@ const expense = z
   )
   .refine((row) => {
     if (row.splitType === 'self') return row.splits.length === 0;
-    const cents = Math.round(row.amount * 100);
-    const shares = row.splits.map((split) => Math.round(split.amount * 100));
+    const cents = toCents(row.amount);
+    const shares = row.splits.map((split) => toCents(split.amount));
     const total = shares.reduce((sum, share) => sum + share, 0);
     return (
       Number.isSafeInteger(cents) &&

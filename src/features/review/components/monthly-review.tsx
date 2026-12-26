@@ -16,10 +16,10 @@ import { useSnapshots } from '@/features/assets';
 import { useExpenses } from '@/features/expenses';
 import { useSalaryRecords } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { localMonth } from '@/lib/dates';
 import { formatSGD } from '@/lib/utils/currency';
 import { YYYY_MM } from '@/lib/zod-utils';
 import { useIsMutating } from '@tanstack/react-query';
-import { format } from 'date-fns/format';
 import Link from 'next/link';
 import { useState } from 'react';
 import { qualifyBudgetSpending } from '../lib/budget-reserve';
@@ -29,9 +29,7 @@ import { MonthlyReviewSources } from './monthly-review-sources';
 
 export function MonthlyReview({ initialMonth }: { initialMonth?: string }) {
   const { mask } = useAmountVisibility();
-  const [month, setMonth] = useState(
-    initialMonth ?? format(new Date(), 'yyyy-MM')
-  );
+  const [month, setMonth] = useState(initialMonth ?? localMonth());
   const snapshots = useSnapshots();
   const salary = useSalaryRecords();
   const expenses = useExpenses();

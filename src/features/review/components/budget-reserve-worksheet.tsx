@@ -14,7 +14,7 @@ import {
   useAmountVisibility,
 } from '@/features/privacy';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
-import { formatCount } from '@/lib/utils/currency';
+import { formatSGDCents } from '@/lib/utils/currency';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import {
@@ -29,12 +29,6 @@ export interface BudgetReserveWorksheetProps {
   month: string;
   spending: BudgetSpending | null;
   availability: 'ready' | 'loading' | 'error' | 'invalid-month';
-}
-
-function formatCents(cents: number) {
-  const value = BigInt(cents);
-  const whole = formatCount(Number(value / BigInt(100)));
-  return `SGD ${whole}.${String(value % BigInt(100)).padStart(2, '0')}`;
 }
 
 export function BudgetReserveWorksheet({
@@ -159,7 +153,9 @@ export function BudgetReserveWorksheet({
               ) : spending?.status === 'recorded' ? (
                 <p>
                   Recorded spending · your share:{' '}
-                  <FinancialValue>{formatCents(spending.cents)}</FinancialValue>
+                  <FinancialValue>
+                    {formatSGDCents(spending.cents)}
+                  </FinancialValue>
                 </p>
               ) : null}
               {limitInput.status === 'unset' && (
@@ -178,7 +174,7 @@ export function BudgetReserveWorksheet({
                         : 'Remaining against recorded spending'}
                     :{' '}
                     <FinancialValue>
-                      {formatCents(Math.abs(comparison.remainingCents))}
+                      {formatSGDCents(Math.abs(comparison.remainingCents))}
                     </FinancialValue>
                   </p>
                 )}
@@ -255,13 +251,13 @@ export function BudgetReserveWorksheet({
                       : 'Still to reserve'}
                   :{' '}
                   <FinancialValue>
-                    {formatCents(reserve.remainingCents)}
+                    {formatSGDCents(reserve.remainingCents)}
                   </FinancialValue>
                 </p>
                 <p>
                   Planned amount per contribution:{' '}
                   <FinancialValue>
-                    {formatCents(reserve.regularContributionCents)}
+                    {formatSGDCents(reserve.regularContributionCents)}
                   </FinancialValue>
                 </p>
                 <p>
@@ -273,13 +269,13 @@ export function BudgetReserveWorksheet({
                 <p>
                   Final contribution:{' '}
                   <FinancialValue>
-                    {formatCents(reserve.finalContributionCents)}
+                    {formatSGDCents(reserve.finalContributionCents)}
                   </FinancialValue>
                 </p>
                 <p>
                   Contribution schedule:{' '}
                   <FinancialValue>
-                    {reserve.contributionsCents.map(formatCents).join(' · ')}
+                    {reserve.contributionsCents.map(formatSGDCents).join(' · ')}
                   </FinancialValue>
                 </p>
               </div>

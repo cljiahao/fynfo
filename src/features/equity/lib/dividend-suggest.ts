@@ -1,3 +1,4 @@
+import { ISO_DAY } from '@/lib/dates';
 import type { EquityTradeData } from '../types';
 
 /** A historical distribution-per-unit point from the market-data feed. */
@@ -30,8 +31,7 @@ export function sharesHeldAsOf(
 
 function recordedDay(value: string): string | null {
   const day = value.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(value)))
-    return null;
+  if (!ISO_DAY.test(day) || !Number.isFinite(Date.parse(value))) return null;
   const parsed = new Date(`${day}T00:00:00.000Z`);
   return parsed.toISOString().slice(0, 10) === day ? day : null;
 }

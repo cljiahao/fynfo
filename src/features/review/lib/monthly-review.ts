@@ -1,6 +1,7 @@
 import { calculateTotal, type SnapshotData } from '@/features/assets';
 import { ledgerEffect, type ExpenseData } from '@/features/expenses';
 import type { SalaryData } from '@/features/salary';
+import { toCents } from '@/lib/money';
 import { YYYY_MM } from '@/lib/zod-utils';
 
 /** Plain expenses stay in integer cents so large amounts do not lose a cent; other kinds take their signed effect from the ledger. */
@@ -32,20 +33,17 @@ export function buildMonthlyReview(
     .filter((record) => record.id === period)
     .map((record) => ({
       month: record.id,
-      salaryCents: Math.round(record.recurring * 100),
-      bonusCents: Math.round(record.bonus * 100),
-      oneTimeCents: Math.round(record.oneTime * 100),
+      salaryCents: toCents(record.recurring),
+      bonusCents: toCents(record.bonus),
+      oneTimeCents: toCents(record.oneTime),
     }));
   const spending = expenses
     .filter((record) => record.date.slice(0, 7) === period)
     .map((record) => {
-      const grossCents = Math.round(record.amount * 100);
+      const grossCents = toCents(record.amount);
       const otherCents =
         record.splitType === 'shared'
-          ? record.splits.reduce(
-              (sum, split) => sum + Math.round(split.amount * 100),
-              0
-            )
+          ? record.splits.reduce((sum, split) => sum + toCents(split.amount), 0)
           : 0;
       return {
         id: record.id,
@@ -77,9 +75,7 @@ export function buildMonthlyReview(
     assetTotal,
     assetChange:
       assetTotal !== null && previousAssetTotal !== null
-        ? (Math.round(assetTotal * 100) -
-            Math.round(previousAssetTotal * 100)) /
-          100
+        ? (toCents(assetTotal) - toCents(previousAssetTotal)) / 100
         : null,
     previousMonth,
     sources: { income, expenses: spending, previousAssetTotal },

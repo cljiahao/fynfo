@@ -10,6 +10,7 @@ import {
   planningViewSchema,
   type PlanningView,
 } from '@/lib/api-v1/view-schemas';
+import { ISO_DAY } from '@/lib/dates';
 
 export {
   PLANNING_MAX_GOALS,
@@ -56,8 +57,6 @@ export function buildReserves(
   };
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 function nonNegative(value: number): number {
   return Number.isFinite(value) ? Math.max(0, value) : 0;
 }
@@ -79,7 +78,7 @@ export function buildGoals(
     remaining: nonNegative(goal.remaining),
     own_share: Math.min(1, Math.max(0, goal.share)),
     target_date:
-      goal.targetDate && ISO_DATE.test(goal.targetDate.slice(0, 10))
+      goal.targetDate && ISO_DAY.test(goal.targetDate.slice(0, 10))
         ? goal.targetDate.slice(0, 10)
         : null,
   }));

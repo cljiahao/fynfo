@@ -1,3 +1,4 @@
+import { localToday } from '@/lib/dates';
 import { format } from 'date-fns/format';
 import type { EquityTradeData } from '../types';
 import { resolveMarket } from './ticker-map';
@@ -25,7 +26,7 @@ export interface TradeFormValues {
  */
 export function buildTradeFormDefaults(
   editTrade?: EquityTradeData,
-  todayIso: string = format(new Date(), 'yyyy-MM-dd')
+  todayIso: string = localToday()
 ): TradeFormValues {
   if (editTrade) {
     return {

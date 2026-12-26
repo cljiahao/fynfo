@@ -14,7 +14,7 @@ import {
 import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { format } from 'date-fns/format';
+import { localToday } from '@/lib/dates';
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { useAddItemPayment } from '../hooks/use-household';
@@ -48,7 +48,7 @@ export function RecordPaymentDialog({
   const dateId = `${fieldId}-date`;
   const noteId = `${fieldId}-note`;
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+  const [date, setDate] = useState(() => localToday());
   const [note, setNote] = useState('');
   const [payer, setPayer] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<PaymentField, string>>>(

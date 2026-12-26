@@ -1,14 +1,7 @@
+import { normalizeMerchant } from '@/lib/merchant-name';
 import type { MerchantBank, MerchantMatch, MerchantRule } from '../types';
 
-/** Comparison only: preserve source and output strings exactly as entered. */
-export function normalizeMerchant(value: string): string {
-  return value
-    .normalize('NFC')
-    .trim()
-    .replace(/\s+/gu, ' ')
-    .toLowerCase()
-    .normalize('NFC');
-}
+export { normalizeMerchant };
 
 function isWordCharacter(value: string | undefined): boolean {
   return value !== undefined && /[\p{L}\p{M}\p{N}]/u.test(value);

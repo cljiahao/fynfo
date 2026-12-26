@@ -1,3 +1,4 @@
+import { toCents } from '@/lib/money';
 import { BUDGET_SUGGESTION_MONTHS } from '../constants';
 import type { SharedSpendingEntry, SpendingBudget } from '../types';
 
@@ -5,8 +6,6 @@ import type { SharedSpendingEntry, SpendingBudget } from '../types';
 export function normalizeCategory(category: string): string {
   return category.trim().toLowerCase();
 }
-
-const toCents = (value: number) => Math.round(value * 100);
 
 /** `month` is `YYYY-MM`; shifts by whole calendar months. */
 export function shiftMonth(month: string, delta: number): string {

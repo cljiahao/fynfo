@@ -1,6 +1,6 @@
+import { ISO_DATE } from '@/lib/dates';
 import { z } from 'zod';
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T.*)?$/;
 const TICKER_RE = /^[A-Z0-9.\-:]{1,16}$/;
 const TRADE_TICKER_RE = /^[A-Z0-9.\-]{1,16}$/;
 

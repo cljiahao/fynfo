@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { GOAL_ITEM_LIMIT } from './constants';
 
+import { ISO_DATE, ISO_DAY } from '@/lib/dates';
 import { CATEGORY_MAX_LENGTH } from './constants';
 
 export const createHouseholdSchema = z.object({
@@ -21,8 +22,6 @@ export const acceptInviteSchema = z.object({
     .max(128)
     .regex(/^[A-Za-z0-9_-]+$/, 'invalid invite code'),
 });
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T.*)?$/;
 
 export const createGoalSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -47,7 +46,7 @@ export const addContributionSchema = z.object({
 // at the boundary instead of surfacing as a Postgres error.
 const itemDueDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
+  .regex(ISO_DAY, 'date must be YYYY-MM-DD')
   .refine((value) => {
     const parsed = new Date(`${value}T00:00:00Z`);
     return (
@@ -124,8 +123,6 @@ export const updateGoalContributionSchema = z.object({
   note: z.string().trim().max(200).optional(),
   date: z.string().regex(ISO_DATE, 'date must be ISO-8601'),
 });
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export const createSpaceSchema = z
   .object({

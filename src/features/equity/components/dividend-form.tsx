@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { format } from 'date-fns/format';
+import { localToday } from '@/lib/dates';
 import { Sparkles } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -52,7 +52,7 @@ interface DividendFormDialogProps {
 function defaults(d?: DividendData): DividendFormValues {
   return {
     ticker: d?.ticker ?? '',
-    date: d?.date?.slice(0, 10) ?? format(new Date(), 'yyyy-MM-dd'),
+    date: d?.date?.slice(0, 10) ?? localToday(),
     amount: d?.amount ?? 0,
     currency: d?.currency ?? 'SGD',
   };
