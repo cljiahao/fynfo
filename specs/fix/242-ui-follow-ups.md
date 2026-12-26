@@ -2,10 +2,10 @@
 id: 242
 slug: ui-follow-ups
 area: fix
-status: draft
+status: approved
 author: Claude (Sonnet 5.6)
 created: 2026-12-26
-approved:
+approved: 2026-12-26
 shipped:
 impl_pr:
 supersedes:
@@ -282,11 +282,15 @@ Regression tests:
 
 Each has a recommended answer; approving the spec accepts it.
 
-- [ ] Q: Keep a typed fee even after shares, price or broker change? Owner:
+- [x] Q: Keep a typed fee even after shares, price or broker change? Owner:
       Clarence. A: recommended yes; clearing the box recalculates.
-- [ ] Q: Is a short delay before the Household menu link acceptable? Owner:
+      (accepted with approval, 2026-12-26)
+- [x] Q: Is a short delay before the Household menu link acceptable? Owner:
       Clarence. A: recommended yes.
-- [ ] Q: Info button beside a new "New rule" heading, rather than beside Save?
+      (accepted with approval, 2026-12-26)
+- [x] Q: Info button beside a new "New rule" heading, rather than beside Save?
       Owner: Clarence. A: recommended the heading.
-- [ ] Q: Also skip the discard question for a saved rule opened and not changed?
+      (accepted with approval, 2026-12-26)
+- [x] Q: Also skip the discard question for a saved rule opened and not changed?
       Owner: Clarence. A: recommended not in this spec.
+      (accepted with approval, 2026-12-26)
