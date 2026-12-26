@@ -118,7 +118,7 @@ export function SpendingView() {
                   variant="outline"
                   // Icon only on a phone to fit beside the tabs; the overlay
                   // widens its touch area to 44px.
-                  className="relative after:absolute after:-inset-1 after:content-[''] max-sm:w-9 max-sm:has-[>svg]:px-0 sm:after:hidden"
+                  className="relative after:absolute after:-inset-[5px] after:content-[''] max-sm:w-9 max-sm:has-[>svg]:px-0 sm:after:hidden"
                   onClick={() => changeReview(true)}
                 >
                   <ClipboardCheck className="size-4 sm:mr-2" />
