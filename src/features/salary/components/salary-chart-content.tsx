@@ -122,6 +122,7 @@ export function SalaryChart({ records }: SalaryChartProps) {
                 {...CHART_AXIS_TICK_PROPS}
               />
               <Tooltip
+                cursor={{ fill: 'var(--muted)' }}
                 formatter={(value: unknown, name: unknown) => [
                   formatSGDWhole(Number(value)),
                   ALL_LABELS[String(name)] ?? String(name),
