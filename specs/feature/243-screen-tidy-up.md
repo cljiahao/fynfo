@@ -2,10 +2,10 @@
 id: 243
 slug: screen-tidy-up
 area: feature
-status: draft
+status: approved
 author: Claude (builder), from Clarence's review of the live app
 created: 2026-12-26
-approved:
+approved: 2026-12-26
 shipped:
 impl_pr:
 supersedes: # parts only; 228 (Home freedom line), 225 and 234 (its placeholder), 236a (Investments intro line), 236b (reliefs line above the cards)
@@ -370,14 +370,14 @@ shift and JavaScript transferred (specs 225, 234).
 
 ## Open questions
 
-- [ ] Q: Should the Home chart count insurance premiums as money spent?
+- [x] Q: Should the Home chart count insurance premiums as money spent?
       Recommended: yes, so "saved" is not flattered and matches the savings rate
       Fynfo already publishes; the tooltip shows the insurance part. The
       "Spending this month" card stays without it, so the two can differ.
-      — Owner: Clarence — A:
-- [ ] Q: When Who Owes You is longer than the chart on desktop, should the list
+      — Owner: Clarence — A: Recommended yes, insurance counts as spending. (accepted with approval, 2026-12-26)
+- [x] Q: When Who Owes You is longer than the chart on desktop, should the list
       scroll inside its card (recommended), or should both cards grow taller?
-      — Owner: Clarence — A:
-- [ ] Q: On a phone, may Review month be just its icon so it fits beside the
+      — Owner: Clarence — A: Recommended: the list scrolls inside its card. (accepted with approval, 2026-12-26)
+- [x] Q: On a phone, may Review month be just its icon so it fits beside the
       tabs (recommended)? The other choice is a full button on its own row, as
-      today. — Owner: Clarence — A:
+      today. — Owner: Clarence — A: Recommended yes, icon only on a phone. (accepted with approval, 2026-12-26)
