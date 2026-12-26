@@ -1,9 +1,7 @@
 import {
   averageMonthlyTTM,
-  currencySplit,
   expenseCoverage,
   forwardEstimate,
-  incomeForRecentMonths,
   topTickerShares,
   trailingTwelveMonthChange,
 } from '@/features/equity/lib/dividend-breakdown';
@@ -89,47 +87,6 @@ describe('averageMonthlyTTM', () => {
   it('divides by twelve', () => {
     expect(averageMonthlyTTM(1200)).toBe(100);
     expect(averageMonthlyTTM(0)).toBe(0);
-  });
-});
-
-describe('incomeForRecentMonths', () => {
-  it('zero-fills 12 ascending months ending at the as-of month', () => {
-    const r = incomeForRecentMonths(
-      [div({ date: '2026-05-30' }), div({ date: '2026-05-02', amount: 20 })],
-      RATE,
-      ASOF
-    );
-    expect(r).toHaveLength(12);
-    expect(r[0]?.month).toBe('2025-07');
-    expect(r[11]?.month).toBe('2026-06');
-    expect(r.find((m) => m.month === '2026-05')?.total).toBe(120);
-    expect(r.filter((m) => m.total === 0)).toHaveLength(11);
-  });
-  it('crosses the year boundary', () => {
-    const r = incomeForRecentMonths([], RATE, '2026-02-10', 4);
-    expect(r.map((m) => m.month)).toEqual([
-      '2025-11',
-      '2025-12',
-      '2026-01',
-      '2026-02',
-    ]);
-  });
-  it('converts USD, ignores future and out-of-range rows', () => {
-    const r = incomeForRecentMonths(
-      [
-        div({ amount: 10, currency: 'USD', date: '2026-06-01' }),
-        div({ date: '2026-06-20' }),
-        div({ date: '2024-01-01' }),
-      ],
-      RATE,
-      ASOF
-    );
-    expect(r[11]?.total).toBe(15);
-    expect(r.reduce((s, m) => s + m.total, 0)).toBe(15);
-  });
-  it('supports a single month', () => {
-    const r = incomeForRecentMonths([div({})], RATE, ASOF, 1);
-    expect(r).toEqual([{ month: '2026-06', total: 0 }]);
   });
 });
 
@@ -252,26 +209,4 @@ describe('expenseCoverage', () => {
       expect(expenseCoverage(500, expenses)).toBeNull();
     }
   );
-});
-
-describe('currencySplit', () => {
-  it('splits SGD and USD received to date', () => {
-    const r = currencySplit(
-      [
-        div({ amount: 100 }),
-        div({ amount: 20, currency: 'USD' }),
-        div({ amount: 999, date: '2027-01-01' }),
-      ],
-      RATE,
-      ASOF
-    );
-    expect(r).toEqual({ sgd: 100, usdInSgd: 30, usdNative: 20 });
-  });
-  it('is all zero for no dividends', () => {
-    expect(currencySplit([], RATE, ASOF)).toEqual({
-      sgd: 0,
-      usdInSgd: 0,
-      usdNative: 0,
-    });
-  });
 });

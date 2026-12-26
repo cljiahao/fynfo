@@ -1,5 +1,5 @@
 import type { DividendData } from '../types';
-import { toSGD, totalSGD, trailing12MonthSGD } from './dividend-metrics';
+import { toSGD, trailing12MonthSGD } from './dividend-metrics';
 import type { Holding } from './holdings';
 
 export interface TrailingTwelveMonthChange {
@@ -7,12 +7,6 @@ export interface TrailingTwelveMonthChange {
   prior: number;
   /** Fraction (0.1 = +10%); null when the prior window paid nothing. */
   changePct: number | null;
-}
-
-export interface MonthlyIncome {
-  /** YYYY-MM */
-  month: string;
-  total: number;
 }
 
 export interface TickerShare {
@@ -34,14 +28,6 @@ export interface TickerBreakdown {
   total: number;
   tickers: TickerShare[];
   other: OtherShare | null;
-}
-
-export interface CurrencySplit {
-  sgd: number;
-  /** USD payments converted at the supplied rate. */
-  usdInSgd: number;
-  /** USD payments in their native currency, for the caption. */
-  usdNative: number;
 }
 
 /** Same day one year earlier; 29 Feb falls back to 28 Feb like `trailing12MonthSGD`. */
@@ -87,35 +73,6 @@ export function trailingTwelveMonthChange(
 /** Trailing-12-month total spread evenly, comparable with monthly expenses. */
 export function averageMonthlyTTM(ttm: number): number {
   return ttm / 12;
-}
-
-/**
- * SGD income per calendar month for the `count` months ending at `asOf`'s
- * month, zero-filled so the chart keeps a stable x-axis. Payments after
- * `asOf` are ignored, matching the trailing-12-month figure.
- */
-export function incomeForRecentMonths(
-  dividends: DividendData[],
-  usdSgdRate: number,
-  asOf: string,
-  count = 12
-): MonthlyIncome[] {
-  const byMonth = new Map<string, number>();
-  for (const d of dividends) {
-    if (d.date > asOf) continue;
-    const month = d.date.slice(0, 7);
-    byMonth.set(
-      month,
-      (byMonth.get(month) ?? 0) + toSGD(d.amount, d.currency, usdSgdRate)
-    );
-  }
-  const endIndex = Number(asOf.slice(0, 4)) * 12 + Number(asOf.slice(5, 7)) - 1;
-  return Array.from({ length: count }, (_, i) => {
-    const index = endIndex - count + 1 + i;
-    const year = String(Math.floor(index / 12)).padStart(4, '0');
-    const month = `${year}-${String((index % 12) + 1).padStart(2, '0')}`;
-    return { month, total: byMonth.get(month) ?? 0 };
-  });
 }
 
 /**
@@ -195,22 +152,4 @@ export function expenseCoverage(
     return null;
   }
   return avgMonthly / monthlyExpenses;
-}
-
-/** SGD versus USD split of dividends received up to `asOf`, for the one-line caption. */
-export function currencySplit(
-  dividends: DividendData[],
-  usdSgdRate: number,
-  asOf: string
-): CurrencySplit {
-  const past = dividends.filter((d) => d.date <= asOf);
-  const usd = past.filter((d) => d.currency === 'USD');
-  return {
-    sgd: totalSGD(
-      past.filter((d) => d.currency === 'SGD'),
-      usdSgdRate
-    ),
-    usdInSgd: totalSGD(usd, usdSgdRate),
-    usdNative: usd.reduce((sum, d) => sum + d.amount, 0),
-  };
 }
