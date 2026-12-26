@@ -17,6 +17,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -32,13 +33,14 @@ vi.mock('@/features/expenses', async () => ({
   EXPENSE_TYPE_LABELS: (await import('@/features/expenses/constants'))
     .EXPENSE_TYPE_LABELS,
 }));
-function Harness() {
+function Harness({ layout }: { layout?: 'page' }) {
   const rulebook = useMerchantRulebook();
   const [draft, onDraft] = useState<MerchantRule | null>(null);
   return (
     <>
       <AmountVisibilityToggle />
       <MerchantRuleManager
+        layout={layout}
         rulebook={rulebook}
         draft={draft}
         onDraft={onDraft}
@@ -133,6 +135,42 @@ it('keeps rejected validation visible and refuses canceled discard', async () =>
   vi.mocked(window.confirm).mockReturnValue(false);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel rule edit' }));
   expect(screen.getByLabelText('Rule name')).toHaveValue('Market category');
+});
+it('cancels an untouched new rule without asking', async () => {
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'New rule' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel rule edit' }));
+  expect(window.confirm).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText('Rule name')).not.toBeInTheDocument();
+});
+it('asks before cancelling a typed new rule and keeps it when refused', async () => {
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'New rule' }));
+  fireEvent.change(screen.getByLabelText('Rule name'), {
+    target: { value: 'Typed' },
+  });
+  vi.mocked(window.confirm).mockReturnValue(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel rule edit' }));
+  expect(window.confirm).toHaveBeenCalledWith(
+    'Discard the unsaved rule draft?'
+  );
+  expect(screen.getByLabelText('Rule name')).toHaveValue('Typed');
+});
+it('heads an open draft on the page beside the info button', async () => {
+  render(
+    <AmountVisibilityProvider>
+      <Harness layout="page" />
+    </AmountVisibilityProvider>
+  );
+  const add = await screen.findByRole('button', { name: 'New rule' });
+  await waitFor(() => expect(add).toBeEnabled());
+  fireEvent.click(add);
+  const info = screen.getByRole('button', {
+    name: 'Rule matching and limits',
+  });
+  expect(
+    within(info.parentElement as HTMLElement).getByText('New rule')
+  ).toBeVisible();
 });
 it('supports explicit delete while retaining the empty rulebook identity', async () => {
   await fill();

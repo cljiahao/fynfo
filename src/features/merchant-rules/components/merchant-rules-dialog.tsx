@@ -12,6 +12,7 @@ import { useAmountVisibility } from '@/features/privacy';
 import { BookMarked } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
 import { useMerchantRulebook } from '../hooks/use-merchant-rulebook';
+import { isBlankNewRule } from '../lib/blank-rule';
 import type { MerchantBank, MerchantRule } from '../types';
 import { MerchantRuleManager } from './merchant-rule-manager';
 
@@ -25,7 +26,7 @@ type Props = {
   onCloseAutoFocus?: ComponentProps<typeof DialogContent>['onCloseAutoFocus'];
 };
 
-/** Closing with an unsaved rule asks first, then drops the draft. */
+/** Closing with something typed in an unsaved rule asks first. */
 export function MerchantRulesDialog({
   open,
   onOpenChange,
@@ -38,7 +39,12 @@ export function MerchantRulesDialog({
   const { hidden } = useAmountVisibility();
   function changeOpen(next: boolean) {
     if (next) return onOpenChange(true);
-    if (draft && !window.confirm('Discard the unsaved rule?')) return;
+    if (
+      draft &&
+      !isBlankNewRule(draft, rulebook.book?.payload.rules ?? []) &&
+      !window.confirm('Discard the unsaved rule?')
+    )
+      return;
     onDraft(null);
     onOpenChange(false);
   }

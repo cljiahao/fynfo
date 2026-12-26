@@ -23,6 +23,7 @@ import {
 } from '../constants';
 import type { useMerchantRulebook } from '../hooks/use-merchant-rulebook';
 import { useRuleTable } from '../hooks/use-rule-table';
+import { createBlankRule, isBlankNewRule } from '../lib/blank-rule';
 import { matchMerchantRules } from '../lib/matching';
 import { merchantRuleSchema } from '../schemas';
 import type { MerchantBank, MerchantRule } from '../types';
@@ -83,7 +84,11 @@ export function MerchantRuleManager({
     }
   }
   function discardDraft() {
-    return !draft || window.confirm('Discard the unsaved rule draft?');
+    return (
+      !draft ||
+      isBlankNewRule(draft, rules) ||
+      window.confirm('Discard the unsaved rule draft?')
+    );
   }
   async function saveDraft() {
     if (!canReveal() || !rulebook.canEdit || !draft) return;
@@ -100,16 +105,7 @@ export function MerchantRuleManager({
   function newRule() {
     if (!canReveal() || !discardDraft()) return;
     setError('');
-    onDraft({
-      id: crypto.randomUUID(),
-      label: '',
-      enabled: true,
-      matchMode: 'exact',
-      matchText: '',
-      bank: null,
-      displayName: null,
-      category: 'other',
-    });
+    onDraft(createBlankRule());
   }
   function editRule(rule: MerchantRule) {
     if (canReveal() && discardDraft()) {
@@ -126,6 +122,9 @@ export function MerchantRuleManager({
     )
       void rulebook.save(rules.filter((entry) => entry.id !== rule.id));
   }
+  const draftTitle = rules.some((rule) => rule.id === draft?.id)
+    ? 'Edit rule'
+    : 'New rule';
   const canAdd = rulebook.canEdit && rules.length < MERCHANT_RULE_LIMITS.rules;
   const statusText =
     rulebook.stage === 'loading' ? 'Loading saved rules…' : rulebook.message;
@@ -225,7 +224,11 @@ export function MerchantRuleManager({
             </details>
           )}
           {isPage && draft && (
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-2">
+              {/* The fieldset legend already names the form for screen readers. */}
+              <p aria-hidden="true" className="font-semibold">
+                {draftTitle}
+              </p>
               <RuleLimitsInfo />
             </div>
           )}
@@ -359,9 +362,7 @@ export function MerchantRuleManager({
               }
             >
               <legend className={inline ? 'sr-only' : 'px-1 text-sm'}>
-                {rules.some((rule) => rule.id === draft.id)
-                  ? 'Edit rule'
-                  : 'New rule'}
+                {draftTitle}
               </legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
