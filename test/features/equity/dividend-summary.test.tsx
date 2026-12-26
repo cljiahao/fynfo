@@ -245,3 +245,13 @@ it('shows coverage only when monthly expenses are positive', async () => {
   await screen.findByText('Average per month');
   expect(screen.queryByText(/of planned monthly expenses/)).toBeNull();
 });
+
+it('labels the native USD figure as US$ and hides it with the other amounts', async () => {
+  api.getDividends.mockResolvedValue([
+    { ...usdRow, date: recent(1), amount: 1200 },
+  ]);
+  mount();
+  expect(await screen.findByText(/\(US\$1,200\.00 received\)/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+  expect(screen.queryByText(/1,200\.00/)).toBeNull();
+});

@@ -1,7 +1,7 @@
 'use client';
 
 import { useAmountVisibility } from '@/features/privacy';
-import { formatSGDWhole, formatUSD } from '@/lib/utils/currency';
+import { formatCurrency, formatSGDWhole } from '@/lib/utils/currency';
 import type { CurrencySplit, TickerBreakdown } from '../lib/dividend-breakdown';
 
 interface DividendBreakdownPanelProps {
@@ -108,7 +108,7 @@ export function DividendBreakdownPanel({
       )}
       <p className="text-muted-foreground text-xs">
         {mask(
-          `SGD ${formatSGDWhole(split.sgd)} · USD ${formatSGDWhole(split.usdInSgd)} (${formatUSD(split.usdNative)} received)`
+          `SGD ${formatSGDWhole(split.sgd)} · USD ${formatSGDWhole(split.usdInSgd)} (${formatCurrency(split.usdNative, 'USD')} received)`
         )}
       </p>
     </div>

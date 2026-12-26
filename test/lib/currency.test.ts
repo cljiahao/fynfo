@@ -6,7 +6,6 @@ import {
   formatSGDCents,
   formatSGDCode,
   formatSGDWhole,
-  formatUSD,
 } from '@/lib/utils/currency';
 import { describe, expect, it } from 'vitest';
 
@@ -52,20 +51,6 @@ describe('formatSGDWhole', () => {
 
   it('formats large values', () => {
     expect(formatSGDWhole(50000)).toBe(`${sgdSymbol}50,000`);
-  });
-});
-
-describe('formatUSD', () => {
-  it('formats positive values with 2 decimal places', () => {
-    expect(formatUSD(1234.5)).toBe('$1,234.50');
-  });
-
-  it('formats zero', () => {
-    expect(formatUSD(0)).toBe('$0.00');
-  });
-
-  it('formats negative values', () => {
-    expect(formatUSD(-99.99)).toBe('-$99.99');
   });
 });
 

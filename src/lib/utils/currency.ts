@@ -11,12 +11,6 @@ const SGD_WHOLE_FORMATTER = new Intl.NumberFormat('en-SG', {
   maximumFractionDigits: 0,
 });
 
-const USD_FORMATTER = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-});
-
 const CURRENCY_FORMATTERS = {
   SGD: SGD_FORMATTER,
   USD: new Intl.NumberFormat('en-SG', {
@@ -32,10 +26,6 @@ export function formatSGD(value: number): string {
 
 export function formatSGDWhole(value: number): string {
   return SGD_WHOLE_FORMATTER.format(value);
-}
-
-export function formatUSD(value: number): string {
-  return USD_FORMATTER.format(value);
 }
 
 export function formatCurrency(
