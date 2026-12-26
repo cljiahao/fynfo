@@ -244,6 +244,9 @@ export function TradeFormDialog({
               return;
             }
             const submitEpoch = getHideEpoch();
+            // Enter submits without leaving the fee box, so a cleared one has
+            // not been refilled yet.
+            if (form.getValues('fees') === null) autoFillFees();
             void form.handleSubmit(
               (values) => {
                 if (!canReveal() || getHideEpoch() !== submitEpoch) return;

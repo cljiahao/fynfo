@@ -2,7 +2,7 @@
 import { TradeFormDialog } from '@/features/equity/components/trade-form';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { selectValue } from '../import-review/select-helpers';
@@ -88,6 +88,25 @@ it('calculates the fee again once the box is cleared', async () => {
   await user.clear(fees());
   await user.tab();
   expect(Number(fees().value)).toBeGreaterThan(0);
+});
+
+it('saves the calculated fee on Enter in a cleared box', async () => {
+  const { user } = setup();
+  await fillCalculable(user);
+  const calculated = Number(fees().value);
+  await user.clear(fees());
+  await user.type(fees(), '{Enter}');
+  await waitFor(() => expect(api.createTrade).toHaveBeenCalled());
+  expect(api.createTrade.mock.calls[0][0].fees).toBe(calculated);
+});
+
+it('saves a typed zero fee as zero', async () => {
+  const { user } = setup();
+  await user.type(fees(), '0');
+  await fillCalculable(user);
+  await user.type(fees(), '{Enter}');
+  await waitFor(() => expect(api.createTrade).toHaveBeenCalled());
+  expect(api.createTrade.mock.calls[0][0].fees).toBe(0);
 });
 
 it('calculates again for a new trade after reopening', async () => {
