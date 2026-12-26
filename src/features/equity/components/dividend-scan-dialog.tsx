@@ -111,7 +111,7 @@ export function DividendScanDialog({
         }
         if (tickers.length > 0 && fetchFailed.length === tickers.length) {
           setScanFailed(true);
-          toast.error('Could not scan for distributions');
+          toast.error('Could not scan for dividends');
           return;
         }
         const { candidates, skipped: skips } = buildDividendScan(
@@ -125,7 +125,7 @@ export function DividendScanDialog({
       } catch {
         if (!cancelled) {
           setScanFailed(true);
-          toast.error('Could not scan for distributions');
+          toast.error('Could not scan for dividends');
         }
       } finally {
         if (!cancelled) setScanning(false);
@@ -163,19 +163,19 @@ export function DividendScanDialog({
         currency: r.currency,
       }));
     if (toAdd.length === 0) {
-      toast.error('Select at least one distribution');
+      toast.error('Select at least one dividend');
       return;
     }
     try {
       await createMany.mutateAsync(toAdd);
       toast.success(
         canReveal()
-          ? `Imported ${toAdd.length} distributions`
-          : 'Distributions imported'
+          ? `Imported ${toAdd.length} dividends`
+          : 'Dividends imported'
       );
       onOpenChange(false);
     } catch {
-      toast.error('Failed to import distributions');
+      toast.error('Failed to import dividends');
     }
   }
 
@@ -186,7 +186,7 @@ export function DividendScanDialog({
         {...returnFocus}
       >
         <DialogHeader>
-          <DialogTitle>Scan distributions</DialogTitle>
+          <DialogTitle>Scan dividends</DialogTitle>
           <DialogDescription>
             Gross estimates from your trade history and the last five years of
             market data, including sold positions. Shares use trades before each
@@ -224,10 +224,10 @@ export function DividendScanDialog({
         ) : scanFailed ? (
           <div
             role="alert"
-            aria-label="Couldn’t scan distributions"
+            aria-label="Couldn’t scan dividends"
             className="space-y-3 py-10 text-center"
           >
-            <p className="font-medium">Couldn’t scan distributions</p>
+            <p className="font-medium">Couldn’t scan dividends</p>
             <p className="text-muted-foreground text-sm">
               Market data is unavailable. Try again before reviewing estimates.
             </p>
@@ -241,7 +241,7 @@ export function DividendScanDialog({
         ) : rows.length === 0 ? (
           <EmptyState
             icon={Coins}
-            title="No new distributions found"
+            title="No new dividends found"
             description="No eligible new estimates in the returned market data. Compare against your received payments; source coverage may be incomplete."
             className="border-0"
           />

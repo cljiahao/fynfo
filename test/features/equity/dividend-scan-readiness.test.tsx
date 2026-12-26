@@ -59,9 +59,9 @@ it('exposes retry after failed scan instead of a false empty-result claim', asyn
     .mockResolvedValueOnce({ points: [{ exDate: '2026-02-01', dpu: 0.2 }] });
   mount();
   expect(
-    await screen.findByRole('alert', { name: 'Couldn’t scan distributions' })
+    await screen.findByRole('alert', { name: 'Couldn’t scan dividends' })
   ).toBeTruthy();
-  expect(screen.queryByText('No new distributions found')).toBeNull();
+  expect(screen.queryByText('No new dividends found')).toBeNull();
   expect(screen.queryByText('private provider detail')).toBeNull();
   expect(screen.queryByRole('button', { name: /Add \d+ selected/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -83,14 +83,14 @@ it('keeps candidates from healthy tickers and lists the failed ticker as skipped
   ).toBeTruthy();
   expect(screen.getByText('Skipped: AAPL')).toBeTruthy();
   expect(
-    screen.queryByRole('alert', { name: 'Couldn’t scan distributions' })
+    screen.queryByRole('alert', { name: 'Couldn’t scan dividends' })
   ).toBeNull();
 });
 it('shows the error state only when every ticker fails', async () => {
   api.fetchDividends.mockRejectedValue(new Error('synthetic provider failure'));
   mount([trade, { ...trade, id: 'synthetic-us', ticker: 'AAPL' }]);
   expect(
-    await screen.findByRole('alert', { name: 'Couldn’t scan distributions' })
+    await screen.findByRole('alert', { name: 'Couldn’t scan dividends' })
   ).toBeTruthy();
   expect(screen.queryByText(/^Skipped:/)).toBeNull();
   expect(api.createDividends).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ it('shows the error state only when every ticker fails', async () => {
 it('qualifies genuine empty scan results to returned market data, not payment completeness', async () => {
   api.fetchDividends.mockResolvedValue({ points: [] });
   mount();
-  expect(await screen.findByText('No new distributions found')).toBeTruthy();
+  expect(await screen.findByText('No new dividends found')).toBeTruthy();
   expect(
     screen.getByText(
       'No eligible new estimates in the returned market data. Compare against your received payments; source coverage may be incomplete.'

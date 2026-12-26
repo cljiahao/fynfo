@@ -10,13 +10,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  EmptyState,
   SortableHeader,
   TableFrame,
   type SortDirection,
 } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
-import { PiggyBank } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ttmDistributionsSGD, yieldOnCost } from '../lib/dividend-metrics';
 import { computeHoldings } from '../lib/holdings';
@@ -52,49 +50,50 @@ export function YieldOnCostTable({
     }
   };
 
-  const rows = useMemo(() => {
+  const { held, rows, unpaid } = useMemo(() => {
     const end = new Date(asOf).getTime();
     const start = new Date(asOf);
     start.setFullYear(start.getFullYear() - 1);
-    const base = computeHoldings(trades)
-      .map((h) => {
-        const relevant = dividends.filter(
+    const held = computeHoldings(trades).map((h) => {
+      const relevant = dividends.filter(
+        (dividend) =>
+          dividend.ticker.toUpperCase() === h.ticker &&
+          new Date(dividend.date).getTime() > start.getTime() &&
+          new Date(dividend.date).getTime() <= end
+      );
+      if (relevant.length === 0) return { ticker: h.ticker, ttm: 0, yoc: 0 };
+      const requiresRate =
+        h.market === 'US' ||
+        relevant.some(
           (dividend) =>
             dividend.ticker.toUpperCase() === h.ticker &&
-            new Date(dividend.date).getTime() > start.getTime() &&
-            new Date(dividend.date).getTime() <= end
+            dividend.currency === 'USD'
         );
-        if (relevant.length === 0) return { ticker: h.ticker, ttm: 0, yoc: 0 };
-        const requiresRate =
-          h.market === 'US' ||
-          relevant.some(
-            (dividend) =>
-              dividend.ticker.toUpperCase() === h.ticker &&
-              dividend.currency === 'USD'
-          );
-        if (requiresRate && !validExchangeRate(usdSgdRate))
-          return { ticker: h.ticker, ttm: null, yoc: null };
-        const rate = usdSgdRate ?? 1;
-        const ttm = ttmDistributionsSGD(relevant, h.ticker, rate, asOf);
-        const costBasis =
-          h.market === 'US' ? finiteProduct(h.costBasis, rate) : h.costBasis;
-        if (
-          !Number.isFinite(ttm) ||
-          costBasis === null ||
-          finiteProduct(costBasis, h.shares) === null
-        )
-          return { ticker: h.ticker, ttm: null, yoc: null };
-        const yoc = yieldOnCost(ttm, { ...h, costBasis });
-        return {
-          ticker: h.ticker,
-          ttm,
-          yoc:
-            Number.isFinite(yoc) && finiteProduct(yoc, 100) !== null
-              ? yoc
-              : null,
-        };
-      })
-      .filter((row) => row.ttm === null || row.ttm > 0);
+      if (requiresRate && !validExchangeRate(usdSgdRate))
+        return { ticker: h.ticker, ttm: null, yoc: null };
+      const rate = usdSgdRate ?? 1;
+      const ttm = ttmDistributionsSGD(relevant, h.ticker, rate, asOf);
+      const costBasis =
+        h.market === 'US' ? finiteProduct(h.costBasis, rate) : h.costBasis;
+      if (
+        !Number.isFinite(ttm) ||
+        costBasis === null ||
+        finiteProduct(costBasis, h.shares) === null
+      )
+        return { ticker: h.ticker, ttm: null, yoc: null };
+      const yoc = yieldOnCost(ttm, { ...h, costBasis });
+      return {
+        ticker: h.ticker,
+        ttm,
+        yoc:
+          Number.isFinite(yoc) && finiteProduct(yoc, 100) !== null ? yoc : null,
+      };
+    });
+    const base = held.filter((row) => row.ttm === null || row.ttm > 0);
+    const unpaid = held
+      .filter((row) => row.ttm === 0)
+      .map((row) => row.ticker)
+      .sort((a, b) => a.localeCompare(b));
 
     const getValue = (r: (typeof base)[number]): string | number => {
       switch (sortKey) {
@@ -107,7 +106,7 @@ export function YieldOnCostTable({
       }
     };
 
-    return base.sort((a, b) => {
+    base.sort((a, b) => {
       const va = getValue(a);
       const vb = getValue(b);
       const cmp =
@@ -116,20 +115,18 @@ export function YieldOnCostTable({
           : (va as number) - (vb as number);
       return sortDir === 'asc' ? cmp : -cmp;
     });
+    return { held, rows: base, unpaid };
   }, [trades, dividends, usdSgdRate, asOf, sortKey, sortDir]);
 
-  if (rows.length === 0) {
-    return (
-      <TableFrame title="Yield on cost" flush>
-        <EmptyState
-          icon={PiggyBank}
-          title="No yield-on-cost yet"
-          description="Record distributions for tickers you still hold to see yield-on-cost."
-          className="border-0"
-        />
-      </TableFrame>
-    );
-  }
+  if (held.length === 0) return null;
+
+  const unpaidLine = unpaid.length > 0 && (
+    <p className="text-muted-foreground text-sm">
+      No dividends in the last 12 months: {unpaid.join(', ')}.
+    </p>
+  );
+
+  if (rows.length === 0) return unpaidLine;
 
   const sort = {
     activeKey: sortKey,
@@ -138,20 +135,24 @@ export function YieldOnCostTable({
   };
 
   return (
-    <TableFrame title="Yield on cost">
+    <TableFrame
+      title="By stock"
+      note="Yearly return: the last 12 months of dividends as a share of what you paid for the shares you hold."
+      footer={unpaidLine}
+    >
       <Table>
         <TableHeader>
           <TableRow>
-            <SortableHeader {...sort} label="Ticker" sortKey="ticker" />
+            <SortableHeader {...sort} label="Stock" sortKey="ticker" />
             <SortableHeader
               {...sort}
-              label="Income (12m)"
+              label="Last 12 months"
               sortKey="income"
               align="right"
             />
             <SortableHeader
               {...sort}
-              label="Yield on Cost"
+              label="Yearly return"
               sortKey="yield"
               align="right"
             />

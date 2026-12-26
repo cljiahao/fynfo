@@ -1,7 +1,6 @@
 import {
   dividendSummary,
   incomeByYear,
-  incomeForRecentYears,
   toSGD,
   totalSGD,
   trailing12MonthSGD,
@@ -59,30 +58,6 @@ describe('incomeByYear', () => {
       { year: '2025', total: 40 },
       { year: '2026', total: 70 },
     ]);
-  });
-});
-
-describe('incomeForRecentYears', () => {
-  it('returns five ascending years, zero-fills gaps and ignores outside years', () => {
-    const out = incomeForRecentYears(
-      [
-        div({ date: '2021-03-01', amount: 10 }),
-        div({ date: '2024-03-01', amount: 40 }),
-        div({ date: '2024-09-01', amount: 10, currency: 'USD' }),
-        div({ date: '2019-01-01', amount: 999 }),
-        div({ date: '2027-01-01', amount: 999 }),
-      ],
-      RATE,
-      2026
-    );
-    expect(out.map((r) => r.year)).toEqual([
-      '2022',
-      '2023',
-      '2024',
-      '2025',
-      '2026',
-    ]);
-    expect(out.map((r) => r.total)).toEqual([0, 0, 40 + 13.5, 0, 0]);
   });
 });
 

@@ -50,21 +50,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it('keeps only years with data when no window is requested', () => {
+it('keeps only years with data', () => {
   render(<DividendIncomeChart dividends={rows} usdSgdRate={1} />);
   expect(captured.data).toEqual([
     { year: String(thisYear - 3), total: 10 },
     { year: String(thisYear - 1), total: 20 },
-  ]);
-});
-
-it('zero-fills an ascending window of the requested years', () => {
-  render(<DividendIncomeChart dividends={rows} usdSgdRate={1} years={5} />);
-  expect(captured.data).toEqual([
-    { year: String(thisYear - 4), total: 0 },
-    { year: String(thisYear - 3), total: 10 },
-    { year: String(thisYear - 2), total: 0 },
-    { year: String(thisYear - 1), total: 20 },
-    { year: String(thisYear), total: 0 },
   ]);
 });

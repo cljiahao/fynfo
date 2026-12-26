@@ -146,8 +146,8 @@ describe('equity tables', () => {
         asOf="2026-03-01"
       />
     );
-    expect(screen.getByRole('heading', { name: 'Yield on cost' })).toBeTruthy();
-    const header = screen.getByRole('columnheader', { name: 'Income (12m)' });
+    expect(screen.getByRole('heading', { name: 'By stock' })).toBeTruthy();
+    const header = screen.getByRole('columnheader', { name: 'Last 12 months' });
     expect(header.className).toContain('text-right');
     const first = () => screen.getAllByRole('row')[1].textContent;
     within(header).getByRole('button').focus();
@@ -162,7 +162,7 @@ describe('equity tables', () => {
 
   it.each([
     ['trade', 'Delete trade'],
-    ['distribution', 'Delete distribution'],
+    ['distribution', 'Delete dividend'],
   ])('returns focus to the %s bin after cancelling', async (kind, name) => {
     const user = userEvent.setup();
     render(
@@ -187,7 +187,7 @@ describe('equity tables', () => {
     const user = userEvent.setup();
     data.dividends = [dividend];
     render(<DistributionsSection trades={[trade]} />);
-    for (const name of ['Edit distribution', 'Add']) {
+    for (const name of ['Edit dividend', 'Add']) {
       const opener = screen.getByRole('button', { name });
       opener.focus();
       await user.keyboard('{Enter}');

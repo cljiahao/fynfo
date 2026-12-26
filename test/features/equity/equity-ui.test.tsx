@@ -435,7 +435,7 @@ describe('real equity dialogs', () => {
         (screen.getByLabelText('Amount received') as HTMLInputElement).value
       ).toBe('20')
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Add distribution' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add dividend' }));
     await waitFor(() =>
       expect(api.createDividend).toHaveBeenCalledWith(
         expect.objectContaining({ amount: 20, currency: 'SGD' })
@@ -454,11 +454,11 @@ describe('real equity dialogs', () => {
     api.updateDividend.mockRejectedValueOnce(new Error('offline'));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
-      expect(api.error).toHaveBeenCalledWith('Failed to save distribution')
+      expect(api.error).toHaveBeenCalledWith('Failed to save dividend')
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
-      expect(api.success).toHaveBeenCalledWith('Distribution updated')
+      expect(api.success).toHaveBeenCalledWith('Dividend updated')
     );
   });
   it.each(['empty', 'no-shares', 'network'])(
@@ -513,12 +513,12 @@ describe('real equity dialogs', () => {
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.change(amount, { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 selected' }));
-    expect(api.error).toHaveBeenCalledWith('Select at least one distribution');
+    expect(api.error).toHaveBeenCalledWith('Select at least one dividend');
     fireEvent.change(amount, { target: { value: '25' } });
     api.createDividends.mockRejectedValueOnce(new Error('offline'));
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 selected' }));
     await waitFor(() =>
-      expect(api.error).toHaveBeenCalledWith('Failed to import distributions')
+      expect(api.error).toHaveBeenCalledWith('Failed to import dividends')
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 selected' }));
     await waitFor(() =>
@@ -537,7 +537,7 @@ describe('real equity dialogs', () => {
         existing={[dividend]}
       />
     );
-    await screen.findByText('No new distributions found');
+    await screen.findByText('No new dividends found');
     view.unmount();
     api.fetchDividends.mockRejectedValueOnce(new Error('offline'));
     mount(
@@ -549,7 +549,7 @@ describe('real equity dialogs', () => {
       />
     );
     await waitFor(() =>
-      expect(api.error).toHaveBeenCalledWith('Could not scan for distributions')
+      expect(api.error).toHaveBeenCalledWith('Could not scan for dividends')
     );
   });
 });
@@ -566,7 +566,7 @@ describe('real equity tables and calculations', () => {
       }
       fireEvent.click(
         screen.getByRole('button', {
-          name: kind === 'trade' ? 'Delete trade' : 'Delete distribution',
+          name: kind === 'trade' ? 'Delete trade' : 'Delete dividend',
         })
       );
       fireEvent.click(
@@ -578,7 +578,7 @@ describe('real equity tables and calculations', () => {
         expect(api.error).toHaveBeenCalledWith(
           kind === 'trade'
             ? 'Failed to delete trade'
-            : 'Failed to delete distribution'
+            : 'Failed to delete dividend'
         )
       );
       expect(screen.getByRole('dialog')).toBeTruthy();
@@ -632,16 +632,14 @@ describe('real equity tables and calculations', () => {
 
   it('composes real distributions and opens add, edit and scan workflows', async () => {
     mount(<DistributionsSection trades={[trade]} />);
-    await screen.findByText(/Dividends received.*20.00 total/);
+    await screen.findByText('All time');
     await screen.findByText('2026');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(
-      screen.getByRole('heading', { name: 'Add Distribution' })
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Add Dividend' })).toBeTruthy();
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Edit distribution' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit dividend' }));
     expect(
       (screen.getByLabelText('Amount received') as HTMLInputElement).value
     ).toBe('20');
@@ -649,7 +647,7 @@ describe('real equity tables and calculations', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
     );
     fireEvent.click(screen.getByRole('button', { name: 'Scan' }));
-    await screen.findByText('No new distributions found');
+    await screen.findByText('No new dividends found');
   });
   it('disables distribution scanning with no trade history', async () => {
     api.getDividends.mockResolvedValue([]);
@@ -661,7 +659,7 @@ describe('real equity tables and calculations', () => {
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true);
-    await screen.findByText('No distributions recorded yet');
+    await screen.findByText('No dividends recorded yet');
   });
   it('paginates trade history, edits and confirms deletion', async () => {
     const edit = vi.fn();
@@ -702,11 +700,11 @@ describe('real equity tables and calculations', () => {
     );
     expect(screen.getByText('US$20.00')).toBeTruthy();
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'Edit distribution' })[0]
+      screen.getAllByRole('button', { name: 'Edit dividend' })[0]
     );
     expect(edit).toHaveBeenCalledWith(dividend);
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'Delete distribution' })[0]
+      screen.getAllByRole('button', { name: 'Delete dividend' })[0]
     );
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
@@ -723,7 +721,7 @@ describe('real equity tables and calculations', () => {
       </>
     );
     expect(screen.getByText('No trades recorded yet')).toBeTruthy();
-    expect(screen.getByText('No distributions recorded yet')).toBeTruthy();
+    expect(screen.getByText('No dividends recorded yet')).toBeTruthy();
   });
   it('sorts trailing income and yield while omitting nondistributing holdings', () => {
     mount(
@@ -747,17 +745,20 @@ describe('real equity tables and calculations', () => {
         .slice(1)
         .map((r) => within(r).getAllByRole('cell')[0].textContent);
     expect(tickers()).toEqual(['DBS', 'AAPL']);
-    fireEvent.click(screen.getByText('Ticker'));
+    fireEvent.click(screen.getByText('Stock'));
     expect(tickers()).toEqual(['AAPL', 'DBS']);
-    fireEvent.click(screen.getByText('Ticker'));
+    fireEvent.click(screen.getByText('Stock'));
     expect(tickers()).toEqual(['DBS', 'AAPL']);
-    fireEvent.click(screen.getByText('Income (12m)'));
+    fireEvent.click(screen.getByText('Last 12 months'));
     expect(screen.queryByText('OCBC')).toBeNull();
-    fireEvent.click(screen.getByText('Yield on Cost'));
+    expect(
+      screen.getByText('No dividends in the last 12 months: OCBC.')
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText('Yearly return'));
     expect(tickers()[0]).toBe('DBS');
   });
-  it('explains empty yield', () => {
-    mount(
+  it('renders no stock part without held stocks', () => {
+    const view = mount(
       <YieldOnCostTable
         trades={[]}
         dividends={[dividend]}
@@ -765,7 +766,7 @@ describe('real equity tables and calculations', () => {
         asOf="2026-03-01"
       />
     );
-    expect(screen.getByText('No yield-on-cost yet')).toBeTruthy();
+    expect(view.container.textContent).toBe('');
   });
   it('renders quote gains/losses and converts US display values', async () => {
     mount(
@@ -827,9 +828,11 @@ it('keeps actual distribution rows when the conversion estimate is unavailable',
     { ...dividend, ticker: 'AAPL', currency: 'USD' },
   ]);
   mount(<DistributionsSection trades={[{ ...trade, ticker: 'AAPL' }]} />);
-  await screen.findByText(/Exchange rate unavailable. Converted totals/);
+  await screen.findByText(
+    /Exchange rate unavailable. Totals and the chart are hidden/
+  );
   expect(await screen.findByText('US$20.00')).toBeTruthy();
-  expect(screen.queryByText(/20.00 total/)).toBeNull();
+  expect(screen.queryByText('All time')).toBeNull();
 });
 
 it('uses the same currency for US yield income and cost', () => {
@@ -890,7 +893,7 @@ describe('historical scan entitlement regressions', () => {
         existing={[]}
       />
     );
-    await screen.findByText('No new distributions found');
+    await screen.findByText('No new dividends found');
     expect(api.createDividends).not.toHaveBeenCalled();
   });
   it('retains entitlement when selling on the supplied ex-date', async () => {
@@ -949,7 +952,7 @@ describe('historical scan entitlement regressions', () => {
     pending[0]({ points: [] });
     await waitFor(() => expect(api.fetchDividends).toHaveBeenCalledTimes(6));
     for (const resolve of pending.slice(1)) resolve({ points: [] });
-    await screen.findByText('No new distributions found');
+    await screen.findByText('No new dividends found');
     expect(peak).toBe(5);
     expect(api.fetchDividends.mock.calls.map(([ticker]) => ticker)).toEqual([
       'TEST0',

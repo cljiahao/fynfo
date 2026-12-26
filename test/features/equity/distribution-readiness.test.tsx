@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { DistributionsSection } from '@/features/equity/components/distributions-section';
 import type { DividendData, EquityTradeData } from '@/features/equity/types';
+import {
+  AmountVisibilityProvider,
+  useAmountVisibility,
+} from '@/features/privacy';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -54,6 +58,14 @@ function mount(initial?: DividendData[]) {
   );
   return client;
 }
+const figure = (label: string) =>
+  screen.getByText(label, { selector: 'p' }).parentElement?.textContent;
+const paid = (id: string, date: string, extra?: Partial<DividendData>) => ({
+  ...dividend,
+  id,
+  date,
+  ...extra,
+});
 beforeEach(() => {
   vi.resetAllMocks();
   api.fetchExchangeRate.mockResolvedValue(1.3);
@@ -73,6 +85,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -84,24 +97,20 @@ it('does not invent empty history or zero yield while distributions are pending'
     })
   );
   mount();
-  expect(screen.queryByText('No distributions recorded yet')).toBeNull();
-  expect(screen.queryByText('Yield on cost')).toBeNull();
+  expect(screen.queryByText('No dividends recorded yet')).toBeNull();
+  expect(screen.queryByText('By stock')).toBeNull();
   expect(
-    screen.getByRole('status', { name: 'Loading distributions' })
+    screen.getByRole('status', { name: 'Loading dividends' })
   ).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Scan' }) as HTMLButtonElement).disabled
   ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-  expect(
-    screen.getByRole('heading', { name: 'Add Distribution' })
-  ).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Add Dividend' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   resolve([dividend]);
-  expect(
-    await screen.findByText(/Dividends received.*20.00 total/)
-  ).toBeTruthy();
-  expect(screen.getByText('Yield on cost')).toBeTruthy();
+  await waitFor(() => expect(figure('All time')).toBe('All time$20'));
+  expect(screen.getByText('By stock')).toBeTruthy();
 });
 
 it('offers retry on failed history without exposing private detail or zero values', async () => {
@@ -110,26 +119,24 @@ it('offers retry on failed history without exposing private detail or zero value
     .mockResolvedValueOnce([dividend]);
   mount();
   expect(
-    await screen.findByRole('alert', { name: 'Couldn’t load distributions' })
+    await screen.findByRole('alert', { name: 'Couldn’t load dividends' })
   ).toBeTruthy();
-  expect(screen.queryByText('No distributions recorded yet')).toBeNull();
-  expect(screen.queryByText('Yield on cost')).toBeNull();
+  expect(screen.queryByText('No dividends recorded yet')).toBeNull();
+  expect(screen.queryByText('By stock')).toBeNull();
   expect(screen.queryByText('private database detail')).toBeNull();
   expect(
     (screen.getByRole('button', { name: 'Scan' }) as HTMLButtonElement).disabled
   ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(
-    await screen.findByText(/Dividends received.*20.00 total/)
-  ).toBeTruthy();
+  await waitFor(() => expect(figure('All time')).toBe('All time$20'));
 });
 
-it('keeps genuine successful empty history and zero yield available', async () => {
+it('shows one empty state for a successful empty history', async () => {
   api.getDividends.mockResolvedValue([]);
   mount();
-  expect(await screen.findByText('No distributions recorded yet')).toBeTruthy();
-  expect(screen.getByText('Yield on cost')).toBeTruthy();
-  expect(screen.getByText('No yield-on-cost yet')).toBeTruthy();
+  expect(await screen.findByText('No dividends recorded yet')).toBeTruthy();
+  for (const heading of ['All time', 'By year', 'By stock', 'Payments'])
+    expect(screen.queryByText(heading)).toBeNull();
   expect(
     (screen.getByRole('button', { name: 'Scan' }) as HTMLButtonElement).disabled
   ).toBe(false);
@@ -142,19 +149,155 @@ it('withholds cached figures on background failure and closes an unverified scan
     .mockResolvedValueOnce([dividend]);
   const client = mount([dividend]);
   await waitFor(() => expect(api.getDividends).toHaveBeenCalledOnce());
-  expect(
-    await screen.findByText(/Dividends received.*20.00 total/)
-  ).toBeTruthy();
+  await waitFor(() => expect(figure('All time')).toBe('All time$20'));
   fireEvent.click(screen.getByRole('button', { name: 'Scan' }));
   expect(await screen.findByRole('dialog')).toBeTruthy();
   await client.refetchQueries({ queryKey: ['equity-dividends'] });
   expect(
-    await screen.findByRole('alert', { name: 'Couldn’t load distributions' })
+    await screen.findByRole('alert', { name: 'Couldn’t load dividends' })
   ).toBeTruthy();
-  expect(screen.queryByText(/Dividends received.*20.00 total/)).toBeNull();
-  expect(screen.queryByText('Yield on cost')).toBeNull();
+  expect(screen.queryByText('All time')).toBeNull();
+  expect(screen.queryByText('By stock')).toBeNull();
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await screen.findByText(/Dividends received.*20.00 total/);
+  await screen.findByText('All time');
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+// USD converts at 1.3: 120 + 130 in the last year, 1000 older, 5000 not yet paid.
+const history: DividendData[] = [
+  paid('recent', '2026-05-01', { amount: 120 }),
+  paid('sold', '2026-04-01', {
+    ticker: 'SOLD',
+    amount: 100,
+    currency: 'USD',
+  }),
+  paid('old', '2024-03-01', { amount: 1000 }),
+  paid('future', '2026-09-01', { amount: 5000 }),
+];
+const today = () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-06-15T04:00:00Z'));
+};
+
+it('shows figures, years, stocks and payments in that order', async () => {
+  today();
+  api.getDividends.mockResolvedValue(history);
+  mount();
+  await waitFor(() =>
+    expect(figure('Last 12 months')).toBe('Last 12 months$250')
+  );
+  expect(figure('Monthly average')).toBe('Monthly average$21');
+  expect(figure('All time')).toBe('All time$1,250');
+  const text = document.body.textContent ?? '';
+  const order = [
+    'Last 12 months',
+    'Monthly average',
+    'All time',
+    'By year',
+    'By stock',
+    'Payments',
+  ].map((heading) => text.indexOf(heading));
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(order).not.toContain(-1);
+  expect(text).toContain(
+    'Yearly return: the last 12 months of dividends as a share of what you paid for the shares you hold.'
+  );
+});
+
+it('puts the rate note behind an info button only when USD is converted', async () => {
+  today();
+  api.getDividends.mockResolvedValue(history);
+  mount();
+  const note = /Totals in SGD use today.s exchange rate/;
+  const info = await screen.findByRole('button', {
+    name: 'About these totals',
+  });
+  expect(screen.queryByText(note)).toBeNull();
+  fireEvent.click(info);
+  expect(screen.getByText(note)).toBeTruthy();
+  cleanup();
+  api.getDividends.mockResolvedValue([dividend]);
+  mount();
+  await screen.findByText('All time');
+  expect(
+    screen.queryByRole('button', { name: 'About these totals' })
+  ).toBeNull();
+});
+
+it('hides figures and chart but keeps payments when the rate fails', async () => {
+  api.fetchExchangeRate.mockRejectedValue(new Error('offline'));
+  api.getDividends.mockResolvedValue(history);
+  mount();
+  expect(
+    await screen.findByText(
+      'Exchange rate unavailable. Totals and the chart are hidden; your payments are listed below.'
+    )
+  ).toBeTruthy();
+  for (const gone of ['All time', 'Monthly average', 'By year'])
+    expect(screen.queryByText(gone)).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'About these totals' })
+  ).toBeNull();
+  expect(screen.getByText('US$100.00')).toBeTruthy();
+});
+
+it('names held stocks that paid nothing, alone when none paid', async () => {
+  api.getDividends.mockResolvedValue([paid('old', '2001-01-01')]);
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <DistributionsSection
+        trades={[
+          { ...trade, ticker: 'ZZZ' },
+          { ...trade, id: 'a', ticker: 'AAA' },
+        ]}
+      />
+    </QueryClientProvider>
+  );
+  expect(
+    await screen.findByText('No dividends in the last 12 months: AAA, ZZZ.')
+  ).toBeTruthy();
+  expect(screen.queryByText('By stock')).toBeNull();
+  expect(screen.queryByText('Yearly return')).toBeNull();
+  view.unmount();
+});
+
+it('never says distribution in text or accessible names', async () => {
+  api.getDividends.mockResolvedValue(history);
+  mount();
+  await screen.findByText('All time');
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  expect(document.body.innerHTML.replace(/<[^>]*>/g, ' ')).not.toMatch(
+    /istribution/
+  );
+  const names = [...document.querySelectorAll('[aria-label]')].map((node) =>
+    node.getAttribute('aria-label')
+  );
+  expect(names.join(' ')).not.toMatch(/istribution/);
+});
+
+function Hide() {
+  const { hideAmounts } = useAmountVisibility();
+  return <button onClick={hideAmounts}>Hide</button>;
+}
+
+it('keeps every figure out of the page while amounts are hidden', async () => {
+  today();
+  api.getDividends.mockResolvedValue(history);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AmountVisibilityProvider>
+        <Hide />
+        <DistributionsSection trades={[trade]} />
+      </AmountVisibilityProvider>
+    </QueryClientProvider>
+  );
+  await screen.findByText('All time');
+  expect(document.body.innerHTML).toContain('1,250');
+  fireEvent.click(screen.getByText('Hide'));
+  // 120.00 / 250 / 1,250 are payments and totals; 12.00% is the yearly return.
+  for (const value of ['120.00', '$250', '$21', '1,250', '1,000', '12.00%'])
+    expect(document.body.innerHTML).not.toContain(value);
+  expect(screen.getByText('Dividend chart hidden')).toBeTruthy();
 });

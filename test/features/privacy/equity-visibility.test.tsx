@@ -189,7 +189,11 @@ describe('Equity amount visibility', () => {
           {row}
         </AmountVisibilityProvider>
       );
-      fireEvent.click(screen.getByRole('button', { name: `Delete ${kind}` }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: kind === 'trade' ? 'Delete trade' : 'Delete dividend',
+        })
+      );
       fireEvent.click(screen.getByText('Hide'));
       const confirmation = screen.getByRole('button', {
         name: /^Delete$/,
@@ -246,8 +250,8 @@ describe('Equity amount visibility', () => {
     await act(async () => {
       finish();
     });
-    expect(toast.success).toHaveBeenCalledWith('Distributions imported');
-    expect(toast.success).not.toHaveBeenCalledWith('Imported 1 distributions');
+    expect(toast.success).toHaveBeenCalledWith('Dividends imported');
+    expect(toast.success).not.toHaveBeenCalledWith('Imported 1 dividends');
   });
   it('masks derived totals and removes financial chart plots', () => {
     const { container } = render(
@@ -265,7 +269,7 @@ describe('Equity amount visibility', () => {
     fireEvent.click(screen.getByText('Hide'));
     expect(container.textContent).not.toContain('4,321.25');
     expect(container.querySelector('svg')).toBeNull();
-    expect(screen.getByText('Distribution chart hidden')).toBeTruthy();
+    expect(screen.getByText('Dividend chart hidden')).toBeTruthy();
   });
 });
 

@@ -190,13 +190,10 @@ function DividendFormEditor({
         await create.mutateAsync(payload);
       }
       if (!isCurrent(revision, inputs)) return;
-      toast.success(
-        editDividend?.id ? 'Distribution updated' : 'Distribution added'
-      );
+      toast.success(editDividend?.id ? 'Dividend updated' : 'Dividend added');
       onOpenChange(false);
     } catch {
-      if (isCurrent(revision, inputs))
-        toast.error('Failed to save distribution');
+      if (isCurrent(revision, inputs)) toast.error('Failed to save dividend');
     }
   }
 
@@ -204,11 +201,11 @@ function DividendFormEditor({
     <DialogContent {...returnFocus}>
       <DialogHeader>
         <DialogTitle>
-          {editDividend ? 'Edit Distribution' : 'Add Distribution'}
+          {editDividend ? 'Edit Dividend' : 'Add Dividend'}
         </DialogTitle>
         <DialogDescription>
-          Record a dividend / distribution you received. Use Suggest to pre-fill
-          from market data × shares held.
+          Record a dividend you received. Use Suggest to pre-fill from market
+          data × shares held.
         </DialogDescription>
       </DialogHeader>
 
@@ -224,7 +221,7 @@ function DividendFormEditor({
         onSubmit={(event) => {
           if (!canReveal()) {
             event.preventDefault();
-            toast.info('Show amounts before saving a distribution');
+            toast.info('Show amounts before saving a dividend');
             return;
           }
           const submitEpoch = getHideEpoch();
@@ -327,7 +324,7 @@ function DividendFormEditor({
         </fieldset>
         <Button type="submit" disabled={hidden || isPending}>
           {isPending && <Spinner size="sm" />}
-          {editDividend ? 'Save changes' : 'Add distribution'}
+          {editDividend ? 'Save changes' : 'Add dividend'}
         </Button>
       </form>
     </DialogContent>

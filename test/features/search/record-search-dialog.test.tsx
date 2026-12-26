@@ -263,7 +263,7 @@ it('qualifies ready-source matches while another history is pending, never claim
   });
   expect(screen.getByText('Synthetic meal')).toBeInTheDocument();
   expect(screen.getByText(/Results are partial/)).toBeInTheDocument();
-  expect(screen.getByText('Loading distributions…')).toBeInTheDocument();
+  expect(screen.getByText('Loading dividends…')).toBeInTheDocument();
   expect(screen.queryByText(/No matches/)).not.toBeInTheDocument();
   await act(async () => complete([]));
   await ready();

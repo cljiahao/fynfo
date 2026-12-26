@@ -5,20 +5,20 @@ import { useAmountVisibility } from '@/features/privacy';
 import { DashboardError } from '@/components/layout/dashboard-error';
 import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatSGD } from '@/lib/utils/currency';
-import { Plus, Sparkles } from 'lucide-react';
+import { StatCard } from '@/components/widgets';
+import { formatSGDWhole } from '@/lib/utils/currency';
+import { Info, Plus, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useDividends } from '../hooks/use-dividends';
 import { useExchangeRate } from '../hooks/use-prices';
-import { totalSGD } from '../lib/dividend-metrics';
+import { averageMonthlyTTM } from '../lib/dividend-breakdown';
+import { dividendSummary, totalSGD } from '../lib/dividend-metrics';
 import { validExchangeRate } from '../lib/valuation';
 import type { DividendData, EquityTradeData } from '../types';
 import { DividendFormDialog } from './dividend-form';
@@ -55,7 +55,6 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
       : null;
   const conversionReady =
     convertedTotal !== null && Number.isFinite(convertedTotal);
-  const total = conversionReady ? convertedTotal : null;
   const asOf = new Date().toISOString().slice(0, 10);
 
   function handleAdd() {
@@ -76,83 +75,94 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
     setFormOpen(true);
   }
 
+  const metrics = conversionReady
+    ? dividendSummary(rows, usdSgdRate ?? 1, asOf)
+    : null;
+
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle>Distributions</CardTitle>
-            <CardDescription>
-              Dividends received
-              {historyReady && rows.length > 0 && total !== null
-                ? ` — ${mask(formatSGD(total))} total`
-                : ''}
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <DistributionScan
-              key={historyReady ? 'ready' : 'unavailable'}
-              ready={historyReady}
-              trades={trades}
-              existing={rows}
-            />
-            <Button size="sm" onClick={handleAdd}>
-              <Plus className="size-4" />
-              Add
-            </Button>
-          </div>
+    <section aria-label="Dividends" className="min-w-0 space-y-6">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <DistributionScan
+          key={historyReady ? 'ready' : 'unavailable'}
+          ready={historyReady}
+          trades={trades}
+          existing={rows}
+        />
+        <Button
+          size="sm"
+          className="pointer-coarse:min-h-11"
+          onClick={handleAdd}
+        >
+          <Plus className="size-4" />
+          Add
+        </Button>
+      </div>
+
+      {isPending ? (
+        <div role="status" aria-label="Loading dividends" className="space-y-3">
+          <p className="text-muted-foreground text-sm">Loading dividends…</p>
+          <Skeleton className="h-24 w-full" />
         </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {isPending ? (
-          <div
-            role="status"
-            aria-label="Loading distributions"
-            className="space-y-3"
-          >
-            <p className="text-muted-foreground text-sm">
-              Loading distributions…
+      ) : isError ? (
+        <DashboardError
+          compact
+          title="Couldn’t load dividends"
+          reset={() => void refetch()}
+        />
+      ) : rows.length === 0 ? (
+        <DividendTable dividends={rows} onEdit={handleEdit} />
+      ) : (
+        <>
+          {!metrics ? (
+            <p role="status" className="text-warning text-sm">
+              Exchange rate unavailable. Totals and the chart are hidden; your
+              payments are listed below.
             </p>
-            <Skeleton className="h-24 w-full" />
-          </div>
-        ) : isError ? (
-          <DashboardError
-            compact
-            title="Couldn’t load distributions"
-            reset={() => void refetch()}
-          />
-        ) : (
-          <>
-            {!conversionReady && (
-              <p role="status" className="text-warning text-sm">
-                Exchange rate unavailable. Converted totals and charts are
-                hidden; recorded distributions remain below.
-              </p>
-            )}
-            {requiresRate && conversionReady && (
-              <p className="text-muted-foreground text-sm">
-                SGD totals use a current exchange-rate estimate, not the rate on
-                each payment date.
-              </p>
-            )}
-            {rows.length > 0 && conversionReady && (
+          ) : (
+            <div className="flex items-start gap-2">
+              <div className="grid min-w-0 flex-1 gap-x-4 sm:grid-cols-3">
+                <StatCard
+                  compact
+                  label="Last 12 months"
+                  value={mask(formatSGDWhole(metrics.trailing12m))}
+                />
+                <StatCard
+                  compact
+                  label="Monthly average"
+                  value={mask(
+                    formatSGDWhole(averageMonthlyTTM(metrics.trailing12m))
+                  )}
+                />
+                <StatCard
+                  compact
+                  label="All time"
+                  value={mask(formatSGDWhole(metrics.totalToDate))}
+                />
+              </div>
+              {requiresRate && <RateInfo />}
+            </div>
+          )}
+
+          {metrics && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">By year</h3>
               <DividendIncomeChart
                 dividends={rows}
                 usdSgdRate={usdSgdRate ?? 1}
               />
-            )}
+            </div>
+          )}
 
-            <DividendTable dividends={rows} onEdit={handleEdit} />
+          <YieldOnCostTable
+            trades={trades}
+            dividends={rows}
+            usdSgdRate={usdSgdRate}
+            asOf={asOf}
+          />
 
-            <YieldOnCostTable
-              trades={trades}
-              dividends={rows}
-              usdSgdRate={usdSgdRate}
-              asOf={asOf}
-            />
-          </>
-        )}
-      </CardContent>
+          <DividendTable dividends={rows} onEdit={handleEdit} />
+        </>
+      )}
 
       <DividendFormDialog
         open={formOpen}
@@ -160,7 +170,29 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
         trades={trades}
         editDividend={editDividend}
       />
-    </Card>
+    </section>
+  );
+}
+
+function RateInfo() {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground size-11 shrink-0"
+          aria-label="About these totals"
+        >
+          <Info aria-hidden className="size-4" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="text-sm">
+        Totals in SGD use today&apos;s exchange rate, not the rate on each
+        payment date.
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -180,6 +212,7 @@ function DistributionScan({
       <Button
         size="sm"
         variant="outline"
+        className="pointer-coarse:min-h-11"
         onClick={() => {
           if (!canReveal()) {
             toast.info('Show amounts before editing.');

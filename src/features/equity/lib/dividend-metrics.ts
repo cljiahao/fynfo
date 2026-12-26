@@ -10,7 +10,7 @@ export function toSGD(
   return currency === 'USD' ? amount * usdSgdRate : amount;
 }
 
-/** Total distributions received, in SGD. */
+/** Total dividends received, in SGD. */
 export function totalSGD(
   dividends: DividendData[],
   usdSgdRate: number
@@ -37,26 +37,6 @@ export function incomeByYear(
   return Array.from(map.entries())
     .map(([year, total]) => ({ year, total }))
     .sort((a, b) => a.year.localeCompare(b.year));
-}
-
-/**
- * SGD distributions for the `count` calendar years ending at `endYear`,
- * ascending, with 0 for years without payments so the chart keeps a stable
- * x-axis.
- */
-export function incomeForRecentYears(
-  dividends: DividendData[],
-  usdSgdRate: number,
-  endYear: number,
-  count = 5
-): Array<{ year: string; total: number }> {
-  const byYear = new Map(
-    incomeByYear(dividends, usdSgdRate).map((row) => [row.year, row.total])
-  );
-  return Array.from({ length: count }, (_, i) => {
-    const year = String(endYear - count + 1 + i);
-    return { year, total: byYear.get(year) ?? 0 };
-  });
 }
 
 /** Window start for (asOf - 1 year, asOf]; 29 Feb falls back to 28 Feb. */

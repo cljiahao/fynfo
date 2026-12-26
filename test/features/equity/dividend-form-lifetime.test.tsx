@@ -232,7 +232,7 @@ it('does not toast or close a newer editor after an old save completes', async (
   fireEvent.change(screen.getByLabelText('Amount received'), {
     target: { value: '20' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add distribution' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add dividend' }));
   await waitFor(() => expect(api.save).toHaveBeenCalledOnce());
   view.unmount();
   await act(async () => {
@@ -288,7 +288,7 @@ it('does not close or report a late saved record after close/reopen', async () =
   fireEvent.change(screen.getByLabelText('Amount received'), {
     target: { value: '20' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add distribution' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add dividend' }));
   await waitFor(() => expect(api.save).toHaveBeenCalledOnce());
   view.rerender(
     <DividendFormDialog open={false} onOpenChange={close} trades={trades} />
@@ -353,7 +353,7 @@ it('suppresses stale save failure after editor removal', async () => {
   fireEvent.change(screen.getByLabelText('Amount received'), {
     target: { value: '20' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add distribution' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add dividend' }));
   await waitFor(() => expect(api.save).toHaveBeenCalledOnce());
   view.unmount();
   await act(async () => {

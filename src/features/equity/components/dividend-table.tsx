@@ -38,14 +38,14 @@ function DividendActionButtons({
     <>
       <RowActions
         edit={{
-          label: 'Edit distribution',
+          label: 'Edit dividend',
           onClick: () => {
             if (canReveal()) onEdit?.(dividend);
             else toast.info('Show amounts before editing.');
           },
         }}
         remove={{
-          label: 'Delete distribution',
+          label: 'Delete dividend',
           onClick: () => {
             if (!canReveal()) {
               toast.info('Show amounts before editing.');
@@ -58,13 +58,13 @@ function DividendActionButtons({
       <ConfirmDeleteDialog
         open={open}
         onOpenChange={setOpen}
-        title="Delete Distribution"
+        title="Delete Dividend"
         description={
           <>
             Delete the{' '}
             {mask(formatCurrency(dividend.amount, dividend.currency))}{' '}
-            <span className="font-semibold">{dividend.ticker}</span>{' '}
-            distribution? This cannot be undone.
+            <span className="font-semibold">{dividend.ticker}</span> dividend?
+            This cannot be undone.
           </>
         }
         isPending={deleteMutation.isPending}
@@ -74,9 +74,9 @@ function DividendActionButtons({
           if (!canReveal() || !dividend.id) return;
           try {
             await deleteMutation.mutateAsync(dividend.id);
-            toast.success('Distribution deleted');
+            toast.success('Dividend deleted');
           } catch {
-            toast.error('Failed to delete distribution');
+            toast.error('Failed to delete dividend');
           }
         }}
       />
@@ -94,8 +94,8 @@ export function DividendTable({ dividends, onEdit }: DividendTableProps) {
     return (
       <EmptyState
         icon={Coins}
-        title="No distributions recorded yet"
-        description="Add a distribution to start tracking your passive income."
+        title="No dividends recorded yet"
+        description="Add a dividend to start tracking your passive income."
         className="border-0"
       />
     );
@@ -103,12 +103,13 @@ export function DividendTable({ dividends, onEdit }: DividendTableProps) {
 
   return (
     <TableFrame
+      title="Payments"
       footer={
         <PaginationControls
           page={page}
           pageSize={pageSize}
           total={dividends.length}
-          itemLabel="distribution"
+          itemLabel="dividend"
           onPageChange={setPage}
           onPageSizeChange={setPageSize}
         />
@@ -124,7 +125,7 @@ export function DividendTable({ dividends, onEdit }: DividendTableProps) {
             cell: (d) => format(new Date(d.date), 'dd MMM yyyy'),
           },
           {
-            header: 'Ticker',
+            header: 'Stock',
             cell: (d) => <span className="font-medium">{d.ticker}</span>,
           },
           {

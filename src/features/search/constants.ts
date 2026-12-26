@@ -6,5 +6,5 @@ export const SEARCH_SOURCES = [
   { key: 'salary', label: 'Salary' },
   { key: 'expenses', label: 'Expenses' },
   { key: 'trades', label: 'Trades' },
-  { key: 'dividends', label: 'Distributions' },
+  { key: 'dividends', label: 'Dividends' },
 ] as const;
