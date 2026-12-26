@@ -22,6 +22,7 @@ import { useAmountVisibility } from '@/features/privacy';
 import { buildMonthlyReview } from '@/features/review';
 import type { SalaryData } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { singaporeMonth } from '@/lib/dates';
 import { formatSGDWhole } from '@/lib/utils/currency';
 import Link from 'next/link';
 import {
@@ -81,12 +82,7 @@ export function LatestRecords({
   retryExpenses: () => void;
 }) {
   const { mask, hidden } = useAmountVisibility();
-  const parts = new Intl.DateTimeFormat('en-SG', {
-    timeZone: 'Asia/Singapore',
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(new Date());
-  const currentMonth = `${parts.find((part) => part.type === 'year')?.value}-${parts.find((part) => part.type === 'month')?.value}`;
+  const currentMonth = singaporeMonth();
   const assets =
     assetsState === 'ready'
       ? snapshotGlance(snapshots ?? [], calculateTotal)

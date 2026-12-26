@@ -6,6 +6,7 @@ import {
 } from '@/features/expenses';
 import { buildMonthlyReview } from '@/features/review';
 import { monthlyTakeHome, type SalaryData } from '@/features/salary';
+import { toCents } from '@/lib/money';
 
 const WINDOW_MONTHS = 12;
 
@@ -39,7 +40,7 @@ function takeHomeFor(salary: SalaryData[], month: string) {
   );
   const takeHome = recorded ? monthlyTakeHome(salary, month) : null;
   return {
-    takeHome: takeHome === null ? null : Math.round(takeHome * 100),
+    takeHome: takeHome === null ? null : toCents(takeHome),
     cpfUnknown: recorded && takeHome === null,
   };
 }
@@ -58,15 +59,12 @@ export function buildTakeHomeSeries(
     const personal = counted.some(inMonth)
       ? buildMonthlyReview(month, [], [], counted).personalSpending
       : null;
-    const spending = personal === null ? null : Math.round(personal * 100);
+    const spending = personal === null ? null : toCents(personal);
     const insurance = expenses
       .filter(
         (expense) => inMonth(expense) && !isCountedInExpenseTotals(expense.type)
       )
-      .reduce(
-        (sum, expense) => sum + Math.round(ledgerEffect(expense) * 100),
-        0
-      );
+      .reduce((sum, expense) => sum + toCents(ledgerEffect(expense)), 0);
     const { takeHome, cpfUnknown } = takeHomeFor(salary, month);
     return {
       month,

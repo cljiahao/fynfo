@@ -1,3 +1,4 @@
+import { fromCents, toCents } from '@/lib/money';
 import type { SalaryData } from '../types';
 import { estimateRecordedCpf, type CpfEstimateOptions } from './cpf-estimate';
 
@@ -62,5 +63,5 @@ export function monthlyTakeHome(
   ).length;
   if (increment === null || increment < -bonusRows) return null;
   const cpf = Math.max(increment, 0);
-  return (Math.round(record.total * 100) - Math.round(cpf * 100)) / 100;
+  return fromCents(toCents(record.total) - toCents(cpf));
 }

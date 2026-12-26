@@ -13,6 +13,7 @@ import type { ExpenseData } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
 import type { SalaryData } from '@/features/salary';
 import { chartColor } from '@/lib/chart-palette';
+import { singaporeMonth } from '@/lib/dates';
 import {
   Bar,
   BarChart,
@@ -45,16 +46,6 @@ const axisAmount = (value: number) =>
   Math.abs(value) >= 1000
     ? `${value < 0 ? '-' : ''}$${Math.abs(value) / 1000}k`
     : `${value < 0 ? '-' : ''}$${Math.abs(value)}`;
-
-function singaporeMonth(): string {
-  const parts = new Intl.DateTimeFormat('en-SG', {
-    timeZone: 'Asia/Singapore',
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(new Date());
-  const get = (type: string) => parts.find((part) => part.type === type)?.value;
-  return `${get('year')}-${get('month')}`;
-}
 
 function MonthTick({
   x,

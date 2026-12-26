@@ -25,6 +25,10 @@ import {
   cashflowViewSchema,
   type CashflowView,
 } from '@/lib/api-v1/view-schemas';
+import { singaporeToday } from '@/lib/dates';
+import { round2 as roundMoney, toCents } from '@/lib/money';
+
+export { singaporeToday };
 
 export {
   CASHFLOW_CATEGORIES,
@@ -45,7 +49,7 @@ const shape = cashflowViewSchema.shape;
 
 function round2(value: number): number {
   // `|| 0` turns -0 into 0, which JSON cannot tell apart anyway.
-  return Math.round(value * 100) / 100 || 0;
+  return roundMoney(value) || 0;
 }
 
 function shiftMonth(month: string, delta: number): string {
@@ -93,7 +97,7 @@ function spendingCents(expenses: readonly ExpenseData[]) {
     const types = months.get(key) ?? new Map<ExpenseType, number>();
     types.set(
       expense.type,
-      (types.get(expense.type) ?? 0) + Math.round(ledgerEffect(expense) * 100)
+      (types.get(expense.type) ?? 0) + toCents(ledgerEffect(expense))
     );
     months.set(key, types);
   }
@@ -190,19 +194,6 @@ function buildAnomalies(
       excess: s.excessCents / 100,
     })),
   };
-}
-
-/** Today's date in Singapore, the zone every cashflow month boundary is read in. */
-export function singaporeToday(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Singapore',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const get = (key: string) =>
-    parts.find((part) => part.type === key)?.value ?? '';
-  return `${get('year').padStart(4, '0')}-${get('month')}-${get('day')}`;
 }
 
 /** Unsettled split shares others owe the owner; names are not published. */
