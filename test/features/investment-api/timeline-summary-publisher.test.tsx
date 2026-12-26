@@ -40,6 +40,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const gatedTree = (ready: boolean) => (
+  <PageHydrationProvider>
+    <TimelineSummaryPublisher userId="u1" />
+    {ready ? <HydrationReady /> : null}
+  </PageHydrationProvider>
+);
+
 describe('TimelineSummaryPublisher', () => {
   it('starts no reads on Home until painted and hydrated', async () => {
     pathname = '/dashboard';
@@ -105,20 +112,14 @@ describe('TimelineSummaryPublisher', () => {
 
   it('waits for a new signal after the provider remounts on re-lock', async () => {
     pathname = '/dashboard';
-    const tree = (ready: boolean) => (
-      <PageHydrationProvider>
-        <TimelineSummaryPublisher userId="u1" />
-        {ready ? <HydrationReady /> : null}
-      </PageHydrationProvider>
-    );
-    const first = render(tree(true));
+    const first = render(gatedTree(true));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
     });
     expect(usePublish).toHaveBeenCalled();
     first.unmount();
     usePublish.mockClear();
-    render(tree(false));
+    render(gatedTree(false));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
     });
@@ -145,9 +146,39 @@ describe('TimelineSummaryPublisher', () => {
     expect(markNames()).toEqual(['signal']);
   });
 
-  it('starts immediately on other routes', () => {
+  it('starts at once where no hydration provider exists', () => {
     pathname = '/dashboard/wealth';
     render(<TimelineSummaryPublisher userId="u1" />);
+    expect(usePublish).toHaveBeenCalledWith('u1');
+    expect(markNames()).toEqual([]);
+  });
+
+  it('starts no reads off Home until the page has hydrated', async () => {
+    pathname = '/dashboard/wealth';
+    const { rerender } = render(gatedTree(false));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(usePublish).not.toHaveBeenCalled();
+    rerender(gatedTree(true));
+    expect(usePublish).toHaveBeenCalledWith('u1');
+    expect(markNames()).toEqual([]);
+  });
+
+  it('starts off Home at the fallback, without the Home timing mark', async () => {
+    pathname = '/dashboard/wealth';
+    render(
+      <PageHydrationProvider>
+        <TimelineSummaryPublisher userId="u1" />
+      </PageHydrationProvider>
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9900);
+    });
+    expect(usePublish).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
     expect(usePublish).toHaveBeenCalledWith('u1');
     expect(markNames()).toEqual([]);
   });

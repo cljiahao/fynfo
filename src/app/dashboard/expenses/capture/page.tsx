@@ -1,5 +1,6 @@
 import { PageHeader } from '@/components/widgets';
 import { CaptureConfirm } from '@/features/expenses';
+import { HydrationReady } from '@/lib/page-hydration';
 
 export default function ExpenseCapturePage() {
   return (
@@ -9,6 +10,7 @@ export default function ExpenseCapturePage() {
         description="Confirm an Apple Pay tap before it is saved"
       />
       <CaptureConfirm />
+      <HydrationReady />
     </div>
   );
 }

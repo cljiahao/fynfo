@@ -16,6 +16,7 @@ import {
 } from '@/features/privacy';
 import { RecordSearch } from '@/features/search';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { usePageHydrated } from '@/lib/page-hydration';
 import { cn } from '@/lib/utils';
 import { Menu } from 'lucide-react';
 import Link from 'next/link';
@@ -42,7 +43,9 @@ export function DashboardNavbar({ userMenu }: { userMenu?: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   // Household appears only once membership is confirmed, so a user outside a
   // household never sees the link flash in and out.
-  const { data: household } = useHousehold();
+  // A read that lands before the page hydrates would change what its first render
+  // shows, away from the server's markup.
+  const { data: household } = useHousehold(usePageHydrated());
   const navItems: readonly NavItem[] = household
     ? [...NAV_ITEMS, HOUSEHOLD_ITEM]
     : NAV_ITEMS;
