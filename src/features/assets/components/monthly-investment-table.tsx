@@ -96,7 +96,7 @@ export function MonthlyInvestmentTable({
                   ))}
                 </TableBody>
                 <tfoot>
-                  <TableRow className="border-t">
+                  <TableRow className="border-t border-b-0">
                     <TableCell className="font-semibold">Total</TableCell>
                     <TableCell
                       className={`text-right font-semibold tabular-nums ${totalRatio !== 100 ? 'text-loss' : ''}`}

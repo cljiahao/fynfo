@@ -295,7 +295,7 @@ export function MarketAllocationTable({
                           : '—'
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-right tabular-nums">
                       {mask(
                         r.alloc > 0 && r.sharesToBuy > 0
                           ? formatCount(r.sharesToBuy)
@@ -307,7 +307,7 @@ export function MarketAllocationTable({
               </TableBody>
               {totalAllocPct > 0 && (
                 <tfoot>
-                  <TableRow className="border-t">
+                  <TableRow className="border-t border-b-0">
                     <TableCell className="font-medium" colSpan={2}>
                       Total
                     </TableCell>
