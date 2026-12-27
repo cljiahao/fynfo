@@ -8,9 +8,9 @@ import { readdir, readFile } from 'node:fs/promises';
 
 const name = `fynfo239-synthetic-pg-${randomUUID().slice(0, 8)}`;
 
-function docker(args, input = '') {
-  return new Promise((resolve, reject) => {
-    const child = spawn('docker', args, { timeout: 60000 });
+function start(args, timeout) {
+  const child = spawn('docker', args, { timeout });
+  const done = new Promise((resolve, reject) => {
     let out = '';
     let err = '';
     child.stdout.on('data', (chunk) => (out += chunk));
@@ -19,17 +19,21 @@ function docker(args, input = '') {
     child.on('close', (code) =>
       code === 0 ? resolve(out.trim()) : reject(new Error(err.trim()))
     );
-    child.stdin.end(input);
   });
+  return { stdin: child.stdin, done };
 }
 
-const sql = (query) =>
-  docker(
-    ['exec', '-i', name, 'psql', '-h', '127.0.0.1', '-U', 'postgres'].concat([
-      ...['-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt'],
-    ]),
-    query
-  );
+function docker(args, input = '') {
+  const { stdin, done } = start(args, 60_000);
+  stdin.end(input);
+  return done;
+}
+
+const psql = () => [
+  ...['exec', '-i', name, 'psql', '-h', '127.0.0.1', '-U', 'postgres'],
+  ...['-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt'],
+];
+const sql = (query) => docker(psql(), query);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const rejects = (query, pattern) => assert.rejects(sql(query), pattern);
 
@@ -86,27 +90,43 @@ const initialize = (user, vaultCheck) =>
 const reset = (user) =>
   as('service_role', '', `SELECT public.vault_reset('${user}');`);
 
+// A deadline, not a fixed number of polls: each poll is its own docker exec, and on a busy
+// host one can take seconds.
 async function waitFor(query) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
     if ((await sql(query)) === 't') return;
     await sleep(100);
   }
   throw new Error(`never observed: ${query}`);
 }
 
-// Holds the first initializer's transaction open until the second is blocked behind it.
+// Holds the first initializer's transaction open until the second is blocked behind it. The
+// COMMIT is sent only then, so a slow host cannot let the first finish before the two overlap.
 async function race(user) {
   const call = (value) =>
     `SELECT public.vault_initialize('${user}', '${user}@fynfo.test', '${value}')`;
-  const first = sql(`SET application_name = 'first';
-    BEGIN; ${call('winner')}; SELECT pg_sleep(8) \\g /dev/null
-    COMMIT;`);
+  const first = start(psql(), 300_000);
+  first.done.catch(() => {});
+  first.stdin.write(`SET application_name = 'first';
+    BEGIN; ${call('winner')};\n`);
   await waitFor(`SELECT count(*) = 1 FROM pg_stat_activity
-    WHERE application_name = 'first' AND wait_event = 'PgSleep'`);
+    WHERE application_name = 'first' AND state = 'idle in transaction'
+      AND query LIKE '%vault_initialize%'`);
   const second = sql(`SET application_name = 'second'; ${call('loser')};`);
-  await waitFor(`SELECT count(*) = 1 FROM pg_stat_activity
-    WHERE application_name = 'second' AND wait_event_type = 'Lock'`);
-  assert.deepEqual(await Promise.all([first, second]), ['winner', 'winner']);
+  const unblocked = second.then((value) => {
+    throw new Error(`second did not wait for the first, got ${value}`);
+  });
+  await Promise.race([
+    waitFor(`SELECT count(*) = 1 FROM pg_stat_activity
+      WHERE application_name = 'second' AND wait_event_type = 'Lock'`),
+    unblocked,
+  ]);
+  first.stdin.end('COMMIT;\n');
+  assert.deepEqual(await Promise.all([first.done, second]), [
+    'winner',
+    'winner',
+  ]);
   assert.equal(await check(user), 'winner');
 }
 
