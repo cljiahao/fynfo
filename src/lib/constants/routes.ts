@@ -19,6 +19,11 @@ export const SPENDING_SETUP_APPLE_PAY = 'apple-pay';
 export const APPLE_PAY_SETUP_HREF =
   `${PAGE_ROUTES.SPENDING}?${SPENDING_SETUP_PARAM}=${SPENDING_SETUP_APPLE_PAY}` as const;
 
+export const INCOME_ADD_RECORD = 'record';
+/** Income, with the salary record form open. */
+export const INCOME_ADD_RECORD_HREF =
+  `${PAGE_ROUTES.INCOME}?add=${INCOME_ADD_RECORD}` as const;
+
 export const SPENDING_EXPENSE_PARAM = 'expense';
 /** Spending, opened at one expense in the Transactions table. */
 export function spendingExpenseHref(id: string): string {

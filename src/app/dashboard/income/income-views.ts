@@ -1,6 +1,6 @@
-import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { INCOME_ADD_RECORD, PAGE_ROUTES } from '@/lib/constants/routes';
 
-export const INCOME_ADD_RECORD = 'record';
+export { INCOME_ADD_RECORD };
 
 export const INCOME_VIEWS = ['salary', 'tax'] as const;
 

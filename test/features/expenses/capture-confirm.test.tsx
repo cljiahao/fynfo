@@ -5,6 +5,7 @@ import {
   CAPTURE_HISTORY_TIMEOUT_MS,
   CAPTURE_UNDO_WINDOW_MS,
 } from '@/features/expenses/constants';
+import { spendingExpenseHref } from '@/lib/constants/routes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import {
@@ -133,6 +134,9 @@ describe('CaptureConfirm', () => {
       expect(await screen.findByText('Saved')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
       expect(mocks.capture).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByRole('link', { name: 'View expense' })
+      ).toHaveAttribute('href', spendingExpenseHref('cap_1'));
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       expect(await screen.findByText('Undone')).toBeInTheDocument();
       expect(mocks.remove).toHaveBeenCalledWith('cap_1');
@@ -172,6 +176,9 @@ describe('CaptureConfirm', () => {
       renderPage(true);
       expect(await screen.findByText('Already saved')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+      expect(
+        screen.getByRole('link', { name: 'View expenses' })
+      ).toHaveAttribute('href', '/dashboard/spending');
     });
 
     it('falls back to the confirm card with an error when auto-save fails', async () => {
@@ -192,7 +199,7 @@ describe('CaptureConfirm', () => {
       expect(await screen.findByText(/Could not undo/)).toBeInTheDocument();
       expect(
         screen.getByRole('link', { name: 'your expenses' })
-      ).toHaveAttribute('href', '/dashboard/spending');
+      ).toHaveAttribute('href', spendingExpenseHref('cap_1'));
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmDeleteDialog } from '@/components/widgets';
 import {
   deleteExpense,
   EXPENSE_KEY,
@@ -9,6 +10,8 @@ import {
 import { useAmountVisibility } from '@/features/privacy';
 import { formatAmount } from '@/lib/utils/currency';
 import { QueryClientContext } from '@tanstack/react-query';
+import { format } from 'date-fns/format';
+import { parseISO } from 'date-fns/parseISO';
 import { useContext, useState } from 'react';
 import type { UnmatchedCaptures as UnmatchedGroups } from '../lib/saved-matches';
 
@@ -22,6 +25,7 @@ export function UnmatchedCaptures({ groups }: UnmatchedCapturesProps) {
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [asking, setAsking] = useState<ExpenseData | null>(null);
   const unmatched = groups.unmatched.filter(({ id }) => !gone.has(id));
   const maybeNotPosted = groups.maybeNotPosted.filter(
     ({ id }) => !gone.has(id)
@@ -73,7 +77,9 @@ export function UnmatchedCaptures({ groups }: UnmatchedCapturesProps) {
                 variant="outline"
                 disabled={busyId !== null}
                 aria-label={`Delete capture ${expense.item}`}
-                onClick={() => void remove(expense.id)}
+                onClick={() => {
+                  if (canReveal()) setAsking(expense);
+                }}
               >
                 Delete
               </Button>
@@ -120,6 +126,22 @@ export function UnmatchedCaptures({ groups }: UnmatchedCapturesProps) {
           {error}
         </p>
       )}
+      <ConfirmDeleteDialog
+        open={asking !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+        title="Delete this expense?"
+        description={
+          asking &&
+          `${asking.item} on ${format(parseISO(asking.date.slice(0, 10)), 'd MMM')} will be deleted from your expenses. This cannot be undone.`
+        }
+        isPending={busyId !== null}
+        onConfirm={async () => {
+          if (asking) await remove(asking.id);
+          setAsking(null);
+        }}
+      />
     </section>
   );
 }

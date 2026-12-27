@@ -89,3 +89,11 @@ it('hides the un-planned income line without bonus or one-time income', async ()
   await screen.findByTestId('planner-salary');
   expect(screen.queryByTestId('planner-other-income')).toBeNull();
 });
+
+it('opens the add form from Add a salary record when there is none', async () => {
+  api.getSalaryRecords.mockResolvedValue([]);
+  mount();
+  expect(
+    await screen.findByRole('link', { name: 'Add a salary record' })
+  ).toHaveAttribute('href', '/dashboard/income?add=record');
+});

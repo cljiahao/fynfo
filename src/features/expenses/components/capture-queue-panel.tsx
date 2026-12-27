@@ -1,8 +1,17 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { formatAmount } from '@/lib/utils/currency';
+import { ConfirmDeleteDialog } from '@/components/widgets';
+import { useAmountVisibility } from '@/features/privacy';
+import { formatSGD } from '@/lib/utils/currency';
+import { format } from 'date-fns/format';
+import { parseISO } from 'date-fns/parseISO';
+import { useState } from 'react';
 import type { CaptureQueueEntry } from '../lib/capture-queue';
+
+function shortDate(at: string): string {
+  return format(parseISO(at.slice(0, 10)), 'd MMM');
+}
 
 interface CaptureQueuePanelProps {
   entries: CaptureQueueEntry[];
@@ -23,6 +32,12 @@ export function CaptureQueuePanel({
   onDiscard,
   onDiscardAll,
 }: CaptureQueuePanelProps) {
+  const { mask } = useAmountVisibility();
+  // An entry's key asks about that entry, 'all' about the whole queue. An entry
+  // that a retry saves meanwhile closes its own question.
+  const [asking, setAsking] = useState<string | null>(null);
+  const target = entries.find((entry) => entry.key === asking);
+  const askingAll = asking === 'all' && entries.length > 0;
   if (entries.length === 0 && droppedCount === 0) return null;
   return (
     <section
@@ -39,7 +54,7 @@ export function CaptureQueuePanel({
               variant="ghost"
               size="sm"
               disabled={retrying}
-              onClick={onDiscardAll}
+              onClick={() => setAsking('all')}
             >
               Discard all
             </Button>
@@ -56,9 +71,10 @@ export function CaptureQueuePanel({
                 className="flex items-center justify-between gap-2 text-sm"
               >
                 <span className="min-w-0 truncate">
-                  {entry.merchant} {formatAmount(entry.amountCents / 100)}{' '}
+                  {/* Always SGD: a foreign tap is queued with the SGD amount typed for it. */}
+                  {entry.merchant} {mask(formatSGD(entry.amountCents / 100))}{' '}
                   <span className="text-muted-foreground">
-                    {entry.at.slice(0, 10)}
+                    {shortDate(entry.at)}
                   </span>
                 </span>
                 <span className="flex shrink-0 gap-1">
@@ -74,7 +90,7 @@ export function CaptureQueuePanel({
                     variant="ghost"
                     size="sm"
                     disabled={retrying}
-                    onClick={() => onDiscard(entry.key)}
+                    onClick={() => setAsking(entry.key)}
                   >
                     Discard
                   </Button>
@@ -90,6 +106,28 @@ export function CaptureQueuePanel({
           rejected and removed.
         </p>
       )}
+      <ConfirmDeleteDialog
+        open={target !== undefined || askingAll}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+        title={
+          askingAll ? 'Discard all pending captures?' : 'Discard this capture?'
+        }
+        description={
+          target
+            ? `${target.merchant} on ${shortDate(target.at)} has not been saved. Discarding removes it from this device.`
+            : 'None of these have been saved. Discarding removes them from this device.'
+        }
+        confirmLabel="Discard"
+        isPending={false}
+        disabled={retrying}
+        onConfirm={() => {
+          if (target) onDiscard(target.key);
+          else onDiscardAll();
+          setAsking(null);
+        }}
+      />
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ConfirmDeleteDialog } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -58,6 +59,7 @@ export function BudgetField({
     existing ? String(existing.monthlyAmount) : ''
   );
   const [error, setError] = useState('');
+  const [askRemove, setAskRemove] = useState(false);
   const plannerSplit = usePlannerSplit();
   const saveSplit = useSetPlannerSplit();
   const [splitEdit, setSplitEdit] = useState<PctText | null>(null);
@@ -174,11 +176,7 @@ export function BudgetField({
             className="text-muted-foreground hover:text-destructive"
             disabled={hidden || removeBudget.isPending}
             onClick={() => {
-              if (!canReveal()) return;
-              removeBudget.mutate(existing.id, {
-                onSuccess: onDone,
-                onError: () => toast.error('Could not remove the budget'),
-              });
+              if (canReveal()) setAskRemove(true);
             }}
           >
             Remove
@@ -211,6 +209,26 @@ export function BudgetField({
         </p>
       )}
       <FieldError id={`${amountId}-error`}>{error}</FieldError>
+      {existing && (
+        <ConfirmDeleteDialog
+          open={askRemove}
+          onOpenChange={setAskRemove}
+          title={`Remove the ${existing.category} budget?`}
+          description="The monthly limit is removed. Your expenses are kept."
+          confirmLabel="Remove"
+          isPending={removeBudget.isPending}
+          onConfirm={async () => {
+            if (!canReveal()) return;
+            try {
+              await removeBudget.mutateAsync(existing.id);
+              onDone();
+            } catch {
+              toast.error('Could not remove the budget');
+              setAskRemove(false);
+            }
+          }}
+        />
+      )}
     </form>
   );
 }

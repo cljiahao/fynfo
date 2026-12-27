@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useVaultLock } from '@/features/auth';
 import { captureAmountSchema } from '@/lib/capture-fields';
-import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { PAGE_ROUTES, spendingExpenseHref } from '@/lib/constants/routes';
 import { formatAmount } from '@/lib/utils/currency';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -245,6 +245,11 @@ function CaptureBody() {
     }
   }
 
+  // The server names no expense for a duplicate, so only a save has a row to open.
+  const savedHref = savedId
+    ? spendingExpenseHref(savedId)
+    : PAGE_ROUTES.SPENDING;
+
   return (
     <>
       {phase === 'empty' && (
@@ -291,7 +296,7 @@ function CaptureBody() {
             <p className="text-sm">
               Could not undo. Delete it from{' '}
               <Link
-                href={PAGE_ROUTES.SPENDING}
+                href={savedHref}
                 className="text-brand underline underline-offset-4"
               >
                 your expenses
@@ -310,10 +315,10 @@ function CaptureBody() {
           )}
           <div>
             <Link
-              href={PAGE_ROUTES.SPENDING}
+              href={phase === 'saved' ? savedHref : PAGE_ROUTES.SPENDING}
               className="text-brand underline underline-offset-4"
             >
-              View expenses
+              {phase === 'saved' ? 'View expense' : 'View expenses'}
             </Link>
           </div>
         </section>

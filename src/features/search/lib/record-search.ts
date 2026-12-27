@@ -80,7 +80,7 @@ export function searchPersonalRecords(
             )
           )?.account ?? ''
         ),
-        href: `${PAGE_ROUTES.WEALTH}?add=snapshot&edit=${encodeURIComponent(record.id)}`,
+        href: `${PAGE_ROUTES.WEALTH}?view=history&add=snapshot&edit=${encodeURIComponent(record.id)}`,
         action: 'Edit snapshot',
       }),
       true

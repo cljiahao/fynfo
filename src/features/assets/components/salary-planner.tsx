@@ -20,7 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { QueryContent } from '@/components/widgets';
 import { useExpenses } from '@/features/expenses';
 import { trailingTwelveMonths, useSalaryRecords } from '@/features/salary';
-import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { INCOME_ADD_RECORD_HREF, PAGE_ROUTES } from '@/lib/constants/routes';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -493,7 +493,7 @@ function SalaryPlannerInner({
                 {salary > 0 ? mask(formatSGD(salary)) : 'No salary record'}
               </p>
               <Link
-                href={PAGE_ROUTES.INCOME}
+                href={salary > 0 ? PAGE_ROUTES.INCOME : INCOME_ADD_RECORD_HREF}
                 className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-2"
               >
                 {salary > 0

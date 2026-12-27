@@ -46,7 +46,7 @@ it('matches native text with honest feature destinations and no invented currenc
   expect(
     searchPersonalRecords(' account ', histories).snapshots.results[0]
   ).toMatchObject({
-    href: '/dashboard/wealth?add=snapshot&edit=2026-01',
+    href: '/dashboard/wealth?view=history&add=snapshot&edit=2026-01',
     action: 'Edit snapshot',
   });
   expect(

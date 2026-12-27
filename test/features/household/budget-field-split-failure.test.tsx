@@ -3,7 +3,13 @@ import { BudgetField } from '@/features/household/components/budget-field';
 import type { PlannerSplit } from '@/features/household/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -83,4 +89,37 @@ it('tells the user when the budget saved but its split did not, even though the 
   expect(notices.error).toHaveBeenCalledWith(
     expect.stringContaining('Could not save the split')
   );
+});
+
+it('removes a budget only after the question naming it is confirmed', async () => {
+  budgets.deleteCategoryBudget.mockResolvedValue(undefined);
+  const onDone = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BudgetField
+        category="Groceries"
+        existing={{ id: BUDGET_ID, category: 'Groceries', monthlyAmount: 200 }}
+        options={[]}
+        entries={[]}
+        currentMonth="2026-11"
+        onDone={onDone}
+      />
+    </QueryClientProvider>
+  );
+  const user = userEvent.setup();
+  const ask = () => user.click(screen.getByRole('button', { name: 'Remove' }));
+  const answer = (name: string) =>
+    user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name })
+    );
+  await ask();
+  expect(screen.getByRole('dialog')).toHaveTextContent(
+    'Remove the Groceries budget?'
+  );
+  await answer('Cancel');
+  expect(budgets.deleteCategoryBudget).not.toHaveBeenCalled();
+  await ask();
+  await answer('Remove');
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  expect(budgets.deleteCategoryBudget).toHaveBeenCalledTimes(1);
 });

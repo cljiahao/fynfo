@@ -20,7 +20,7 @@ On 2026-12-27 Clarence reported "i press view in spending but it doesnt bring me
 
 That authorizes an audit and remediation under CONSTITUTION §7.4 and AGENTS §1.5: ordinary code and tests for the fixes below. No migration, new dependency, crypto change or governance edit is in scope. Approval of the individual findings is not claimed.
 
-## Slice 1: the Transactions table
+## Slice 1: the Transactions table (built)
 
 Affected paths: `src/features/expenses/components/{expense-table,editable-expense-row,expense-quick-add,expense-entry}.tsx`, `src/features/expenses/lib/expense-table.ts`, `src/app/dashboard/spending/{spending-views.ts,spending-view.tsx}`, `src/features/search/lib/record-search.ts`, `src/lib/constants/routes.ts`, and their tests.
 
@@ -44,24 +44,47 @@ A failed multi-row paste is unchanged: its values were never typed into the form
 - No amount appears while amounts are hidden.
 - `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci` and `pnpm build` pass.
 
+### Acceptance results
+
+- Built in the slice's commit. The full gates run once on the final commit of this audit.
+
 ### Rollback
 
 Revert the slice's commit. No stored data changes shape.
 
-## Slice 2: capture card and elsewhere (not built yet)
+## Slice 2: links, confirmations and the chart (built)
 
-| Finding                                                                             | Likely paths                                                                 |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Capture card links do not open the exact row.                                       | `src/features/expenses/components/{capture-inbox,capture-queue-panel}.tsx`   |
-| The saved list and the reset notice cannot be dismissed.                            | `src/features/expenses/components/capture-inbox.tsx`, `use-capture-inbox.ts` |
-| Remove on the card deletes the expense without saying so or asking.                 | `src/features/expenses/components/capture-inbox.tsx`                         |
-| Discard, Discard all and Delete of unmatched captures in import review act at once. | `capture-queue-panel.tsx`, `src/features/import-review/components`           |
-| Pending taps do not show SGD or friendly dates.                                     | `src/features/expenses/components`                                           |
-| Capture page links do not open the exact row.                                       | `src/features/expenses/components/capture-confirm.tsx`                       |
-| Household budget Remove acts at once.                                               | `src/features/household/components/budget-field.tsx`                         |
-| Salary planner "Add a salary record" does not open the add form.                    | `src/features/assets/components/salary-planner.tsx`                          |
-| The navbar does not mark Spending active on `/dashboard/expenses/*`.                | `src/components/layout/dashboard-navbar.tsx`                                 |
-| The snapshot search result does not open on the History tab.                        | `src/features/search/lib/record-search.ts`                                   |
-| The "Avg" label on the Monthly Expenses chart is hard to read over the last bar.    | `src/features/expenses/components/expense-chart-content.tsx`                 |
+| Finding                                                        | Change                                                                                                   |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Capture page links do not open the exact row.                  | After a save they open that row. A duplicate keeps the plain link: the server names no existing expense. |
+| Discard and Discard all of pending captures act at once.       | Both ask first.                                                                                          |
+| Pending taps show no SGD sign, a raw date and unmasked amount. | SGD amounts, masked while hidden, and dates as `27 Dec`.                                                 |
+| Delete of an unmatched capture in import review acts at once.  | It asks first and says the expense is deleted.                                                           |
+| Household budget Remove acts at once.                          | It asks first, naming the budget.                                                                        |
+| "Add a salary record" does not open the add form.              | It opens the Income page with the form.                                                                  |
+| The snapshot search result does not open on the History view.  | It opens the edit dialog over History.                                                                   |
+| The "Avg" chart label is hard to read over the last bar.       | The label sits above the plot beside a dashed key, clear of every bar.                                   |
 
-Acceptance checks and rollback for slice 2 are the same gates and a commit revert.
+Every pending capture holds an SGD amount, including a foreign tap, whose SGD amount is typed before it can be queued.
+
+Affected paths: `src/features/expenses/components/{capture-confirm,capture-queue-panel,expense-chart-content}.tsx`, `src/features/import-review/components/unmatched-captures.tsx`, `src/features/household/components/budget-field.tsx`, `src/features/assets/components/salary-planner.tsx`, `src/features/search/lib/record-search.ts`, `src/lib/constants/routes.ts`, `src/app/dashboard/income/income-views.ts`, and their tests.
+
+### Acceptance results
+
+- Targeted tests cover each change above and pass.
+- `pnpm format:check`, `pnpm lint` and `pnpm typecheck` pass.
+- `pnpm test:ci`, `pnpm build` and the browser check are not yet run.
+
+### Rollback
+
+Revert the slice's commit. No stored data changes shape.
+
+## Moved to spec 247
+
+Spec 247 replaces the tap card with a notification bell and redesigns the navbar, so these findings are not built here:
+
+- Tap card links do not open the exact row.
+- The saved list and the reset notice cannot be dismissed.
+- Remove on the card deletes the expense without saying so or asking.
+- Discard of a held tap acts at once.
+- The navbar does not mark Spending active on `/dashboard/expenses/*`.

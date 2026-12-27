@@ -35,12 +35,11 @@ function expense(amount: number): ExpenseData {
   };
 }
 
-it('puts the average label above its line', () => {
+it('names the average outside the plot, where no bar can cover it', () => {
   const { container } = render(<ExpenseChart expenses={[expense(100)]} />);
-  const line = container.querySelector('.recharts-reference-line-line');
-  const label = screen.getByText('Avg $100').closest('text');
-  expect(line).not.toBeNull();
-  expect(Number(label?.getAttribute('y'))).toBeLessThan(
-    Number(line?.getAttribute('y1'))
-  );
+  expect(
+    container.querySelector('.recharts-reference-line-line')
+  ).not.toBeNull();
+  const label = screen.getByText('Avg $100');
+  expect(label.closest('.expenses-bar-chart')).toBeNull();
 });

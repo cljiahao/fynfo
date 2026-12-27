@@ -16,7 +16,10 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
+import { format } from 'date-fns/format';
+import { parseISO } from 'date-fns/parseISO';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ capture: vi.fn(), history: vi.fn() }));
@@ -134,7 +137,22 @@ describe('capture retry queue', () => {
       sgd: true,
     });
     renderPage(false);
-    expect(screen.getByText(/Big 1,200\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Big \$1,200\.00/)).toBeInTheDocument();
+  });
+
+  it('shows the SGD amount typed for a foreign tap, with a short date', () => {
+    enqueueCapture({
+      merchant: 'Abroad',
+      amountCents: 640,
+      card: 'Visa',
+      type: 'other',
+      at,
+      sgd: false,
+    });
+    renderPage(false);
+    expect(screen.getByText(/Abroad \$6\.40/)).toHaveTextContent(
+      format(parseISO(at.slice(0, 10)), 'd MMM')
+    );
   });
 
   it('does not retry while locked and retries after unlock', async () => {
@@ -192,15 +210,32 @@ describe('capture retry queue', () => {
     expect(readCaptureQueue()).toEqual([]);
   });
 
-  it('discards one entry and then all', () => {
+  it('asks before discarding one entry and then all', async () => {
     seed('A');
     seed('B');
     seed('C');
     renderPage(false);
     expect(screen.getByText('Pending captures (3)')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Discard' })[0]!);
+    const discardFirst = () =>
+      fireEvent.click(screen.getAllByRole('button', { name: 'Discard' })[0]!);
+    const confirm = () =>
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Discard',
+        })
+      );
+    discardFirst();
+    expect(screen.getByRole('dialog')).toHaveTextContent('A on ');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(readCaptureQueue()).toHaveLength(3);
+    discardFirst();
+    confirm();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByText('Pending captures (2)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Discard all' }));
+    expect(readCaptureQueue()).toHaveLength(2);
+    confirm();
     expect(screen.queryByText(/Pending captures \(/)).toBeNull();
     expect(readCaptureQueue()).toEqual([]);
   });
@@ -261,6 +296,12 @@ describe('capture retry queue', () => {
     renderPage(true);
     await screen.findByText('Pending captures (1)');
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(readCaptureQueue()).toEqual([]);
     mocks.capture.mockResolvedValueOnce({ status: 'unavailable' });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
