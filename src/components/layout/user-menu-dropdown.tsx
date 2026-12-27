@@ -12,26 +12,29 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useSignOut } from '@/features/auth';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
-import { LogOut, Settings, UserRound } from 'lucide-react';
+import { LogOut, Settings, ShieldCheck, UserRound } from 'lucide-react';
 import Link from 'next/link';
 
 interface UserMenuDropdownProps {
   name?: string;
   email?: string;
   image?: string;
+  /** Decided on the server; the admin page checks again on its own. */
+  isAdmin?: boolean;
 }
 
 export function UserMenuDropdown({
   name,
   email,
   image,
+  isAdmin = false,
 }: UserMenuDropdownProps) {
   const { signOut, isSigningOut } = useSignOut();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        className="focus-visible:ring-ring flex items-center gap-2 rounded-full outline-none focus-visible:ring-2"
+        className="focus-visible:ring-ring flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2"
       >
         <Avatar className="transition-opacity hover:opacity-75">
           <AvatarImage
@@ -65,6 +68,15 @@ export function UserMenuDropdown({
             Settings
           </Link>
         </DropdownMenuItem>
+
+        {isAdmin && (
+          <DropdownMenuItem asChild>
+            <Link href={PAGE_ROUTES.ADMIN}>
+              <ShieldCheck className="mr-2 size-4" />
+              Admin
+            </Link>
+          </DropdownMenuItem>
+        )}
 
         <DropdownMenuSeparator />
 

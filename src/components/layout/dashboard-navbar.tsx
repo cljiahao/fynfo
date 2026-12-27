@@ -1,13 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
 import { BrandText } from '@/components/widgets';
 import { useHousehold } from '@/features/household';
 import {
@@ -18,139 +10,146 @@ import { RecordSearch } from '@/features/search';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { usePageHydrated } from '@/lib/page-hydration';
 import { cn } from '@/lib/utils';
-import { Menu } from 'lucide-react';
+import {
+  Banknote,
+  House,
+  Landmark,
+  Receipt,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
 
-const NAV_ITEMS = [
-  { label: 'Home', href: PAGE_ROUTES.DASHBOARD, exact: true },
-  { label: 'Spending', href: PAGE_ROUTES.SPENDING, exact: false },
-  { label: 'Wealth', href: PAGE_ROUTES.WEALTH, exact: false },
-  { label: 'Income', href: PAGE_ROUTES.INCOME, exact: false },
-] as const;
+type NavItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  /** Other path prefixes that belong to this page. */
+  also?: readonly string[];
+};
 
-type NavItem = { label: string; href: string; exact: boolean };
+const NAV_ITEMS: readonly NavItem[] = [
+  { label: 'Home', href: PAGE_ROUTES.DASHBOARD, icon: House },
+  {
+    label: 'Spending',
+    href: PAGE_ROUTES.SPENDING,
+    icon: Receipt,
+    also: [PAGE_ROUTES.EXPENSES],
+  },
+  { label: 'Wealth', href: PAGE_ROUTES.WEALTH, icon: Landmark },
+  { label: 'Income', href: PAGE_ROUTES.INCOME, icon: Banknote },
+];
 
 const HOUSEHOLD_ITEM: NavItem = {
   label: 'Household',
   href: PAGE_ROUTES.HOUSEHOLD,
-  exact: false,
+  icon: Users,
 };
+
+function isActive({ href, also = [] }: NavItem, pathname: string) {
+  // Every page sits under Home's path, so Home matches only itself.
+  if (href === PAGE_ROUTES.DASHBOARD) return pathname === href;
+  return [href, ...also].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
 
 export function DashboardNavbar({
   userMenu,
   notifications,
+  initialHouseholdMember = false,
 }: {
   userMenu?: React.ReactNode;
   notifications?: React.ReactNode;
+  /** The server's membership answer, used until the browser has its own. */
+  initialHouseholdMember?: boolean;
 }) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  // Household appears only once membership is confirmed, so a user outside a
-  // household never sees the link flash in and out.
   // A read that lands before the page hydrates would change what its first render
   // shows, away from the server's markup.
   const { data: household } = useHousehold(usePageHydrated());
-  const navItems: readonly NavItem[] = household
-    ? [...NAV_ITEMS, HOUSEHOLD_ITEM]
-    : NAV_ITEMS;
-
-  const isActive = (item: NavItem) => {
-    if (item.exact) return pathname === item.href;
-    return pathname.startsWith(item.href);
-  };
+  const isMember =
+    household === undefined ? initialHouseholdMember : household !== null;
+  const navItems = isMember ? [...NAV_ITEMS, HOUSEHOLD_ITEM] : NAV_ITEMS;
 
   return (
-    <nav className="sticky top-0 z-50 w-full">
-      <div className="flex-between bg-background min-h-16 gap-3 border-b px-4 py-3 sm:px-6 lg:px-8">
-        <Link
-          href={PAGE_ROUTES.HOME}
-          onClick={() => window.scrollTo({ top: 0 })}
-          className="text-xl font-bold tracking-tight md:text-2xl"
-        >
-          <BrandText />
-        </Link>
+    <>
+      <header className="sticky top-0 z-50 w-full">
+        <div className="bg-background flex min-h-16 items-center gap-2 border-b px-4 py-2 sm:px-6 lg:px-8">
+          <Link
+            href={PAGE_ROUTES.HOME}
+            onClick={() => window.scrollTo({ top: 0 })}
+            className="mr-auto text-xl font-bold tracking-tight md:text-2xl"
+          >
+            <BrandText />
+          </Link>
 
-        <div className="hidden items-center gap-1 lg:flex">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive(item) ? 'page' : undefined}
-              className={cn(
-                'relative px-3 py-2 text-sm font-medium transition-colors',
-                isActive(item)
-                  ? 'text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {item.label}
-              {isActive(item) && (
-                <span className="bg-foreground absolute inset-x-1 -bottom-3 h-0.5 rounded-full" />
-              )}
-            </Link>
-          ))}
+          <nav aria-label="Main" className="hidden items-center md:flex">
+            {navItems.map((item) => {
+              const active = isActive(item, pathname);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'relative px-2 py-3 text-sm font-medium transition-colors lg:px-3',
+                    active
+                      ? 'text-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {item.label}
+                  {active && (
+                    <span className="bg-foreground absolute inset-x-1 -bottom-2 h-0.5 rounded-full" />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
 
-          {userMenu && (
-            <>
-              <div className="bg-border mx-2 h-6 w-px" />
-              {userMenu}
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <AmountVisibilityToggle />
-          <RecordSearch key={pathname} />
-          {notifications}
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex items-center gap-1 lg:gap-2">
+            <RecordSearch key={pathname} />
+            <AmountVisibilityToggle />
+            {notifications}
             {userMenu}
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="size-9 border-0 shadow-none"
-                  aria-label="Open navigation menu"
-                >
-                  <Menu className="size-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-64">
-                <SheetHeader>
-                  <SheetTitle>
-                    <span className="text-brand-gradient">Fyn</span>
-                    <span>fo</span>
-                  </SheetTitle>
-                </SheetHeader>
-                <nav
-                  aria-label="Mobile navigation"
-                  className="flex flex-col gap-1 px-3 pt-4"
-                >
-                  {navItems.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-current={isActive(item) ? 'page' : undefined}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        'rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
-                        isActive(item)
-                          ? 'bg-accent text-accent-foreground'
-                          : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                      )}
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                </nav>
-              </SheetContent>
-            </Sheet>
           </div>
         </div>
-      </div>
+      </header>
+
       <AmountsHiddenNotice />
-    </nav>
+
+      <nav
+        aria-label="Main"
+        data-bottom-bar
+        className="bg-background fixed inset-x-0 bottom-0 z-40 border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:hidden"
+      >
+        <ul className="flex h-14">
+          {navItems.map((item) => {
+            const active = isActive(item, pathname);
+            const Icon = item.icon;
+            return (
+              <li key={item.href} className="min-w-0 flex-1">
+                <Link
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'relative flex h-full flex-col items-center justify-center gap-1 text-[0.6875rem] leading-none font-medium transition-colors',
+                    active ? 'text-foreground' : 'text-muted-foreground'
+                  )}
+                >
+                  {active && (
+                    <span className="bg-foreground absolute inset-x-4 top-0 h-0.5 rounded-full" />
+                  )}
+                  <Icon className="size-5" aria-hidden="true" />
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }

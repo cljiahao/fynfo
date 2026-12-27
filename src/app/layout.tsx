@@ -40,7 +40,14 @@ export default async function RootLayout({
           disableTransitionOnChange
         >
           <Providers>{children}</Providers>
-          <Toaster richColors />
+          {/* Clear of the dashboard's phone bottom bar, where there is one. */}
+          <Toaster
+            richColors
+            offset={{ bottom: 'calc(24px + var(--bottom-bar-space, 0px))' }}
+            mobileOffset={{
+              bottom: 'calc(16px + var(--bottom-bar-space, 0px))',
+            }}
+          />
         </ThemeProvider>
       </body>
     </html>

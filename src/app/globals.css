@@ -253,6 +253,43 @@
   }
 }
 
+/* ---------- Phone bottom bar ---------- */
+/* Everything that must clear the fixed bar reads --bottom-bar-space, which is
+   only set while a bar is on screen. */
+@media (width < 48rem) {
+  html:has([data-bottom-bar]) {
+    --bottom-bar-space: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--bottom-bar-space) + 1rem);
+  }
+}
+
+/* A browser that shrinks the page for the on-screen keyboard would leave the bar
+   over the field being typed in. */
+@media (width < 48rem) and (pointer: coarse) {
+  html:has(
+      :is(
+        input:not(
+          [type='checkbox'],
+          [type='radio'],
+          [type='button'],
+          [type='submit'],
+          [type='range'],
+          [type='file']
+        ),
+        textarea,
+        [contenteditable='true']
+      ):focus
+    )
+    [data-bottom-bar] {
+    display: none;
+  }
+}
+
+/* viewport-fit=cover hands the notch back to the page in landscape. */
+html:has([data-bottom-bar]) body {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
 /* ---------- Reduced motion ---------- */
 /* Honour the OS "reduce motion" setting globally: flatten animations,
    transitions, and smooth scroll for users who opt out. */

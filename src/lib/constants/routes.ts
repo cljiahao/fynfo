@@ -12,6 +12,8 @@ export const PAGE_ROUTES = {
   PROFILE: '/dashboard/profile',
   API_CALLERS: '/dashboard/settings/api-callers',
   SETTINGS: '/dashboard/settings',
+  ADMIN: '/dashboard/admin',
+  EXPENSES: '/dashboard/expenses',
 } as const;
 
 export const SPENDING_SETUP_PARAM = 'setup';

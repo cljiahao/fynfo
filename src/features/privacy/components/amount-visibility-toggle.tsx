@@ -13,6 +13,7 @@ export function AmountVisibilityToggle() {
       data-amount-visibility-toggle
       variant="ghost"
       size="sm"
+      className="min-h-11 min-w-11"
       aria-label={label}
       aria-pressed={hidden}
       title={label}
