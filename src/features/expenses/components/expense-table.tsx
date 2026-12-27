@@ -382,7 +382,7 @@ export function ExpenseTable({
             <col className="w-[130px]" />
             <col className="w-[170px]" />
             <col />
-            <col className="w-[110px]" />
+            <col className="w-[130px]" />
             <col className="w-[200px]" />
           </colgroup>
           <TableHeader className="max-md:hidden">
