@@ -27,8 +27,9 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     // Four workers caused DOM-test timeouts on the dev host (spec082). The CI
-    // runner is a dedicated 4-core machine, so it can use one worker per core.
-    maxWorkers: process.env.CI ? 4 : 2,
+    // runner is a dedicated 4-core machine, so one core stays for the main
+    // process and the other three each take a worker.
+    maxWorkers: process.env.CI ? 3 : 2,
     slowTestThreshold: timingLimits.testMs,
     // Naming reporters replaces the defaults, including the failure
     // annotations Vitest adds by itself on GitHub Actions.
