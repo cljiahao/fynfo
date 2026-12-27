@@ -6,11 +6,12 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 // Warning limits, never failures. They sit above what a normal CI run measures
 // so that only an outlier or a real slowdown shows up (docs/guides/testing.md).
+// Hosted runners differ by up to 1.8x in speed, so the limits clear a slow one.
 const timingLimits = {
-  testMs: 8_000,
-  fileMs: 40_000,
+  testMs: 30_000,
+  fileMs: 75_000,
   // Dev machines vary too much for one wall-time budget, so only CI has one.
-  totalMs: process.env.CI ? 300_000 : undefined,
+  totalMs: process.env.CI ? 500_000 : undefined,
 };
 
 export default defineConfig({
@@ -27,9 +28,8 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     // Four workers caused DOM-test timeouts on the dev host (spec082). The CI
-    // runner is a dedicated 4-core machine, so one core stays for the main
-    // process and the other three each take a worker.
-    maxWorkers: process.env.CI ? 3 : 2,
+    // runner is a dedicated 4-core machine, so it can use one worker per core.
+    maxWorkers: process.env.CI ? 4 : 2,
     slowTestThreshold: timingLimits.testMs,
     // Naming reporters replaces the defaults, including the failure
     // annotations Vitest adds by itself on GitHub Actions.
