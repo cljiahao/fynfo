@@ -2,12 +2,12 @@
 id: 242
 slug: ui-follow-ups
 area: fix
-status: approved
+status: shipped
 author: Claude (Sonnet 5.6)
 created: 2026-12-26
 approved: 2026-12-26
-shipped:
-impl_pr:
+shipped: 2026-12-27
+impl_pr: 'direct to main, 4ac41e3'
 supersedes:
 constitution_satisfies:
   - '§2.4'

@@ -2,12 +2,12 @@
 id: '244'
 slug: one-table-design
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2026-12-26
 approved: 2026-12-26
-shipped:
-impl_pr:
+shipped: 2026-12-27
+impl_pr: 'direct to main, e069f40c'
 supersedes: # none; replaces one decision of spec 235c (rules edit in place, not in a dialog)
 constitution_satisfies:
   - '§2.4'

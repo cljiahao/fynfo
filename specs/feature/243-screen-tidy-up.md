@@ -2,12 +2,12 @@
 id: 243
 slug: screen-tidy-up
 area: feature
-status: approved
+status: shipped
 author: Claude (builder), from Clarence's review of the live app
 created: 2026-12-26
 approved: 2026-12-26
-shipped:
-impl_pr:
+shipped: 2026-12-27
+impl_pr: 'direct to main, 647aa19'
 supersedes: # parts only; 228 (Home freedom line), 225 and 234 (its placeholder), 236a (Investments intro line), 236b (reliefs line above the cards)
 constitution_satisfies:
   - '§1.1'

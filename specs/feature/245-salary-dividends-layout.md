@@ -2,12 +2,12 @@
 id: 245
 slug: salary-dividends-layout
 area: feature
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: claude (Sonnet 5.6)
 created: 2026-12-26
 approved: 2026-12-26 # YYYY-MM-DD, set on approval
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # link to impl PR, set on shipped
+shipped: 2026-12-27
+impl_pr: 'direct to main, f56170f7'
 supersedes: 039 and 222, in part (see "Decisions this changes")
 constitution_satisfies:
   - '§2.4'
