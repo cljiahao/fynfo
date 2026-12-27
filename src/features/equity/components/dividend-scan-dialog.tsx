@@ -265,7 +265,7 @@ export function DividendScanDialog({
                     ),
                   },
                   {
-                    header: 'Ticker',
+                    header: 'Stock',
                     cell: (r) => (
                       <span className="font-medium">{r.ticker}</span>
                     ),

@@ -150,7 +150,7 @@ quotes leave valuation and return estimates unavailable rather than becoming zer
 SGD and USD portfolio amounts are shown separately.
 Trade history follows the existing ticker-based SGD/USD inference without FX
 conversion; check historical currency against trade statements. Gross value excludes fees.
-Distribution suggestions update only the active editor with the same inputs and
+Dividend suggestions update only the active editor with the same inputs and
 holdings. Closing the form discards its pending UI work; reopening starts a fresh
 editor. The suggested amount still needs review before saving. Capital return estimates exclude
 dividends and currency movements, and require usable dated cash flows and a verified
@@ -158,7 +158,7 @@ solver result. Optional SGD conversions require an actual exchange rate. Convert
 historical income and spending use the current rate as a planning estimate, not the
 payment-date rate. Query refresh time does not establish the provider quote's age.
 
-Distribution scans include historical trade tickers and sold positions within the
+Dividend scans include historical trade tickers and sold positions within the
 existing five-year feed. Entitlement estimates use shares held before the supplied
 ex-date. Dates are ex-dates rather than confirmed payments, and currencies retain
 the existing SG/US ticker-based inference. Check amounts, currency and payment dates
@@ -168,10 +168,10 @@ the separate source/reconciliation contract.
 Dividend scans offer retry when market feeds are unavailable. An empty scan means
 no eligible estimates were returned; it does not confirm every payment is recorded.
 
-Distribution totals, yield and scans require a successful history read; failed
+Dividend totals, yearly return and scans require a successful history read; failed
 reads offer retry instead of claiming an empty history. Manual Add stays available.
 
-Expense, trade and distribution saves reject impossible calendar days before
+Expense, trade and dividend saves reject impossible calendar days before
 requesting an encryption/database context.
 Supported valid dates and timestamps retain their existing timezone behavior.
 Legacy unsupported month keys remain unchanged in history and export; charts
