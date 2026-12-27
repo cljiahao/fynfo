@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { DashboardNavbar } from '@/components/layout/dashboard-navbar';
+import { AmountVisibilityProvider } from '@/features/privacy';
 import '@/features/search/components/record-search-task';
 import { HydrationReady, PageHydrationProvider } from '@/lib/page-hydration';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -77,21 +78,113 @@ it('opens an explicit personal record search rather than duplicating navigation 
     await screen.findByRole('textbox', { name: 'Search your records' })
   ).toBeInTheDocument();
 });
-it('shows exactly Home, Spending, Wealth, Income and Plan without a household', async () => {
-  mountNavbar();
-  const names = screen
+// jsdom applies no stylesheet, so both widths' navigation is in the tree at once.
+const bars = () => screen.getAllByRole('navigation', { name: 'Main' });
+const labels = (bar: HTMLElement) =>
+  within(bar)
     .getAllByRole('link')
-    .map((link) => link.textContent)
-    .filter((text) => text !== 'Fynfo');
-  expect(names).toEqual(['Home', 'Spending', 'Wealth', 'Income']);
+    .map((link) => link.textContent);
+
+function mountWith(props: Parameters<typeof DashboardNavbar>[0]) {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <PageHydrationProvider>
+        <DashboardNavbar {...props} />
+      </PageHydrationProvider>
+    </QueryClientProvider>
+  );
+}
+
+it('offers one navigation per width, split at the same breakpoint', () => {
+  mountNavbar();
+  const [inline, bottom] = bars();
+  expect(bars()).toHaveLength(2);
+  expect(inline).toHaveClass('hidden', 'md:flex');
+  expect(bottom).toHaveClass('fixed', 'bottom-0', 'md:hidden');
+  expect(bottom).toHaveAttribute('data-bottom-bar');
+});
+it('gives each bottom bar link an icon, a label and a full-height target', () => {
+  mountNavbar();
+  const bottom = bars()[1];
+  expect(bottom.querySelector('ul')).toHaveClass('h-14');
+  for (const link of within(bottom).getAllByRole('link')) {
+    expect(link).toHaveClass('h-full');
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(link.textContent).not.toBe('');
+  }
+});
+it('orders brand, links, search, amounts, bell and account', () => {
+  mountWith({
+    notifications: <button>Fixture bell</button>,
+    userMenu: <button>Fixture account</button>,
+  });
+  const order = Array.from(
+    screen.getByRole('banner').querySelectorAll('a, button')
+  ).map((el) => el.getAttribute('aria-label') ?? el.textContent);
+  expect(order).toEqual([
+    'Fynfo',
+    'Home',
+    'Spending',
+    'Wealth',
+    'Income',
+    'Search records',
+    'Hide amounts',
+    'Fixture bell',
+    'Fixture account',
+  ]);
+});
+it('puts the hidden-amounts notice below the sticky bar, not inside it', async () => {
+  client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <AmountVisibilityProvider>
+        <DashboardNavbar />
+      </AmountVisibilityProvider>
+    </QueryClientProvider>
+  );
+  const toggle = screen.getByRole('button', { name: 'Hide amounts' });
+  expect(toggle).toHaveClass('min-h-11', 'min-w-11');
+  await userEvent.click(toggle);
+  const notice = screen.getByRole('status');
+  expect(notice.closest('header, .sticky')).toBeNull();
+  expect(
+    within(notice).getByRole('button', { name: 'Show amounts' })
+  ).toBeInTheDocument();
+});
+it('has one record search', () => {
+  mountNavbar();
+  expect(
+    screen.getAllByRole('button', { name: 'Search records' })
+  ).toHaveLength(1);
+});
+it('shows exactly Home, Spending, Wealth and Income without a household', async () => {
+  mountNavbar();
   await Promise.resolve();
-  expect(screen.queryByRole('link', { name: 'Household' })).toBeNull();
+  for (const bar of bars())
+    expect(labels(bar)).toEqual(['Home', 'Spending', 'Wealth', 'Income']);
 });
 it('adds Household only once the user is in a household', async () => {
   household.getHousehold.mockResolvedValueOnce({ id: 'h1' });
   mountNavbar();
-  const link = await screen.findByRole('link', { name: 'Household' });
-  expect(link).toHaveAttribute('href', '/dashboard/household');
+  const links = await screen.findAllByRole('link', { name: 'Household' });
+  expect(links).toHaveLength(2);
+  for (const link of links)
+    expect(link).toHaveAttribute('href', '/dashboard/household');
+});
+it('holds the server answer until the browser has its own', async () => {
+  household.getHousehold.mockResolvedValueOnce({ id: 'h1' });
+  mountWith({ initialHouseholdMember: true });
+  // Not hydrated, so nothing has been read; the fifth place is already there.
+  expect(household.getHousehold).not.toHaveBeenCalled();
+  for (const bar of bars()) expect(labels(bar)).toContain('Household');
+});
+it('drops a stale server answer once the read says there is no household', async () => {
+  mountWith({ initialHouseholdMember: true });
+  client.setQueryData(['household'], null);
+  await vi.waitFor(() =>
+    expect(screen.queryByRole('link', { name: 'Household' })).toBeNull()
+  );
 });
 it('reads the household only once the page has hydrated', async () => {
   household.getHousehold.mockResolvedValueOnce({ id: 'h1' });
@@ -109,31 +202,21 @@ it('reads the household only once the page has hydrated', async () => {
   expect(household.getHousehold).not.toHaveBeenCalled();
   view.rerender(tree(true));
   expect(
-    await screen.findByRole('link', { name: 'Household' })
-  ).toBeInTheDocument();
+    await screen.findAllByRole('link', { name: 'Household' })
+  ).toHaveLength(2);
 });
 it.each([
   ['/dashboard', 'Home'],
   ['/dashboard/spending', 'Spending'],
-  ['/dashboard/spending/capture', 'Spending'],
+  ['/dashboard/expenses', 'Spending'],
+  ['/dashboard/expenses/capture', 'Spending'],
   ['/dashboard/wealth', 'Wealth'],
   ['/dashboard/income', 'Income'],
-])('marks %s as %s in desktop and mobile navigation', async (path, name) => {
+])('marks %s as %s in both bars', (path, name) => {
   route.pathname = path;
   mountNavbar();
-  const current = screen.getByRole('link', { name });
-  expect(current).toHaveAttribute('aria-current', 'page');
-  expect(screen.getAllByRole('link', { current: 'page' })).toHaveLength(1);
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Open navigation menu' })
-  );
-  const mobile = within(
-    screen.getByRole('navigation', { name: 'Mobile navigation' })
-  );
-  expect(mobile.getByRole('link', { name })).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
-  await userEvent.click(mobile.getByRole('link', { name: 'Income' }));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  for (const bar of bars()) {
+    const current = within(bar).getAllByRole('link', { current: 'page' });
+    expect(current.map((link) => link.textContent)).toEqual([name]);
+  }
 });

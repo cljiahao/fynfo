@@ -67,13 +67,22 @@ and answered "Approve 247". That covers building both slices below, not pushing 
 
 ### Slice 2: navbar and phone bottom bar
 
-- Phone: a bottom bar (Home, Spending, Wealth, Income, and Household for members) replaces the menu
-  button, with safe area, footer, toasts and the on-screen keyboard handled. Spending is active on
-  `/dashboard/expenses/*`.
-- Order everywhere: brand, links, search, amounts toggle, bell, account menu last.
-- Inline links from `md` if they fit.
-- The hidden-amounts notice stops being sticky; the toggle still shows the state.
-- An Admin link in the account menu, only for admins, decided on the server.
+- Below `md` (768px) a fixed bottom bar with Home, Spending, Wealth, Income (and Household for
+  members), each an icon and a label, replaces the menu button and its sheet. From `md` the same
+  links are inline. One "Main" navigation is displayed at any width.
+- The navbar order is brand, links, search, amounts toggle, bell, account menu.
+- Spending is current on `/dashboard/spending/*` and `/dashboard/expenses/*`.
+- The bar pads for the iOS safe area (`viewport-fit=cover` on dashboard routes). While it shows,
+  page content, the footer, toasts and focus scrolling keep clear of it through
+  `--bottom-bar-space`; dialogs cover it. On a touch screen it is hidden while a text field has
+  focus, so it cannot sit over the field when a browser shrinks the page for the keyboard.
+- Household: the dashboard layout reads membership (a yes or no, only while unlocked) so the server
+  render already has the right number of links and none shifts when the browser's read lands. The
+  browser's answer replaces it. Without it, a member's links would move under the finger.
+- The hidden-amounts notice sits in normal flow under the navbar; the toggle keeps its name and
+  pressed state (129) and is a 44px target.
+- The account menu has an Admin link only when the server's `isAdminEmail` check passes. The
+  client receives that yes or no, never the allowlist.
 
 ### Kept
 

@@ -21,24 +21,42 @@ beforeEach(() => {
   }));
 });
 
-it('exposes account destinations and clears financial cache before logout teardown', async () => {
-  const client = new QueryClient();
-  client.setQueryData(['snapshots'], ['fixture financial data']);
+async function openMenu(isAdmin?: boolean, client = new QueryClient()) {
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>
         <VaultLockProvider initiallyUnlocked payloadId="p0">
-          <UserMenuDropdown name="Fixture Owner" email="owner@example.test" />
+          <UserMenuDropdown
+            name="Fixture Owner"
+            email="owner@example.test"
+            isAdmin={isAdmin}
+          />
         </VaultLockProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Account menu' }), {
+  const trigger = screen.getByRole('button', { name: 'Account menu' });
+  expect(trigger.className).toContain('size-11');
+  fireEvent.pointerDown(trigger, {
     button: 0,
     ctrlKey: false,
     pointerType: 'mouse',
   });
-  const logout = await screen.findByRole('menuitem', { name: 'Log out' });
+  return screen.findByRole('menuitem', { name: 'Log out' });
+}
+
+it('links an admin to the admin page', async () => {
+  await openMenu(true);
+  expect(
+    screen.getByRole('menuitem', { name: 'Admin' }).getAttribute('href')
+  ).toBe('/dashboard/admin');
+});
+
+it('exposes account destinations and clears financial cache before logout teardown', async () => {
+  const client = new QueryClient();
+  client.setQueryData(['snapshots'], ['fixture financial data']);
+  const logout = await openMenu(undefined, client);
+  expect(screen.queryByRole('menuitem', { name: 'Admin' })).toBeNull();
   expect(screen.getByText('Fixture Owner')).toBeTruthy();
   expect(screen.getByText('owner@example.test')).toBeTruthy();
   expect(
