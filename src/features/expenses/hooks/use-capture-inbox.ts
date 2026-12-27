@@ -29,7 +29,7 @@ const RERUN_INTERVAL_MS = 60_000;
  * On Home, waits for first paint and the prefetched payload: server actions run one at a
  * time, and reading expenses before hydration would fetch what the page already carries.
  */
-function useStartGate(): boolean {
+function useStartGate() {
   const onHome = usePathname() === PAGE_ROUTES.DASHBOARD;
   const hydrated = usePageHydrated();
   const [painted, setPainted] = useState(false);
@@ -49,14 +49,18 @@ function useStartGate(): boolean {
     };
   }, []);
 
-  const waiting = onHome && !hydrated;
   useEffect(() => {
-    if (!waiting) return;
+    if (hydrated) return;
     const timer = setTimeout(() => setTimedOut(true), HYDRATION_FALLBACK_MS);
     return () => clearTimeout(timer);
-  }, [waiting]);
+  }, [hydrated]);
 
-  return timedOut || (painted && !waiting);
+  return {
+    ready: timedOut || (painted && !(onHome && !hydrated)),
+    // Off Home the drain need not wait, but reading here would still race the
+    // page's own payload.
+    expensesReadable: hydrated || timedOut,
+  };
 }
 
 function describeArrivals(saved: number, held: number): string {
@@ -74,7 +78,7 @@ function describeArrivals(saved: number, held: number): string {
  */
 export function useCaptureInbox(onSaved: (ids: string[]) => void) {
   const queryClient = useQueryClient();
-  const ready = useStartGate();
+  const { ready, expensesReadable } = useStartGate();
   const [held, setHeld] = useState<CaptureHeldEntry[]>([]);
   const [wasReset, setWasReset] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -209,7 +213,7 @@ export function useCaptureInbox(onSaved: (ids: string[]) => void) {
   const dismissReset = () => setWasReset(false);
 
   return {
-    ready,
+    expensesReadable,
     held,
     wasReset,
     checked,

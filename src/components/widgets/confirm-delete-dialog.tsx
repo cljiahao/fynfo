@@ -24,6 +24,8 @@ interface ConfirmDeleteDialogProps {
   confirmLabel?: string;
   disabled?: boolean;
   notice?: ReactNode;
+  /** Runs first on close. Calling preventDefault keeps focus where it was put. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /** Cancel precedes the confirm button, so it takes initial focus and Enter never confirms by accident. */
@@ -37,6 +39,7 @@ export function ConfirmDeleteDialog({
   confirmLabel = 'Delete',
   disabled = false,
   notice,
+  onCloseAutoFocus,
 }: ConfirmDeleteDialogProps) {
   const [inFlight, setInFlight] = useState(false);
   // State alone lags a synchronous second click; the ref closes that window.
@@ -66,7 +69,13 @@ export function ConfirmDeleteDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent {...returnFocus}>
+      <DialogContent
+        {...returnFocus}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (!event.defaultPrevented) returnFocus.onCloseAutoFocus(event);
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription asChild>

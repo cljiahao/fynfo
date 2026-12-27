@@ -9,7 +9,7 @@ import { useCaptureInbox } from '../hooks/use-capture-inbox';
 import { useUnseenTaps } from '../hooks/use-unseen-taps';
 
 type CaptureInboxState = ReturnType<typeof useCaptureInbox> & {
-  unseenCount: number;
+  unseen: readonly string[];
   markSeen: () => void;
 };
 
@@ -35,9 +35,7 @@ export function CaptureInboxProvider({
   const { unseen, add, markSeen } = useUnseenTaps(userId);
   const inbox = useCaptureInbox(add);
   return (
-    <CaptureInboxContext.Provider
-      value={{ ...inbox, unseenCount: unseen.length, markSeen }}
-    >
+    <CaptureInboxContext.Provider value={{ ...inbox, unseen, markSeen }}>
       {/* Always mounted: a live region added together with its text is often not read.
           aria-live keeps it audible while the open panel hides the rest of the page. */}
       <p role="status" aria-live="polite" className="sr-only">

@@ -13,7 +13,8 @@ import { useCaptureInboxState } from './capture-inbox';
 import { NotificationPanel } from './notification-panel';
 
 export function NotificationBell() {
-  const { held, unseenCount, markSeen } = useCaptureInboxState();
+  const { held, unseen, markSeen } = useCaptureInboxState();
+  const unseenCount = unseen.length;
   const pathname = usePathname();
   const [openOn, setOpenOn] = useState<string | null>(null);
   // Set when a row is pressed, so closing leaves focus to the page it opens.
@@ -22,6 +23,10 @@ export function NotificationBell() {
   if (openOn !== null && openOn !== pathname) setOpenOn(null);
   const open = openOn === pathname;
   const count = held.length + unseenCount;
+  // Opening marks the ids seen before the panel has even mounted, so they are kept here.
+  const [counted, setCounted] = useState<readonly string[]>([]);
+  if (open && unseen.some((id) => !counted.includes(id)))
+    setCounted([...new Set([...counted, ...unseen])]);
 
   // Also covers a tap saved while the panel is open.
   useEffect(() => {
@@ -33,7 +38,10 @@ export function NotificationBell() {
       modal
       open={open}
       onOpenChange={(next) => {
-        if (next) leaving.current = false;
+        if (next) {
+          leaving.current = false;
+          setCounted(unseen);
+        }
         setOpenOn(next ? pathname : null);
       }}
     >
@@ -68,6 +76,7 @@ export function NotificationBell() {
         }}
       >
         <NotificationPanel
+          counted={counted}
           onOpenRow={() => {
             leaving.current = true;
             setOpenOn(null);

@@ -62,16 +62,20 @@ export function isPossibleDuplicate(
   });
 }
 
-/** Expenses that came from a tap in the last week, newest tap first. */
+/** Expenses from a tap in the last week, or named in `alsoIds`, newest tap first. */
 export function recentCaptures(
   expenses: readonly ExpenseData[],
-  now: number
+  now: number,
+  alsoIds: readonly string[] = []
 ): ExpenseData[] {
   const since = now - SAVED_WINDOW_DAYS * DAY_MS;
   return expenses
     .flatMap((expense) => {
       const at = expense.capture ? Date.parse(expense.capture.at) : NaN;
-      return at >= since ? [{ expense, at }] : [];
+      if (Number.isNaN(at)) return [];
+      return at >= since || alsoIds.includes(expense.id)
+        ? [{ expense, at }]
+        : [];
     })
     .sort((a, b) => b.at - a.at)
     .map(({ expense }) => expense);

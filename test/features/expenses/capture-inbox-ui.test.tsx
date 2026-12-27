@@ -5,6 +5,7 @@ import {
 } from '@/features/expenses/components/capture-inbox';
 import { NotificationBell } from '@/features/expenses/components/notification-bell';
 import { EXPENSE_KEY } from '@/features/expenses/constants';
+import { createUnseenTapsStore } from '@/features/expenses/lib/unseen-taps';
 import { HydrationReady, PageHydrationProvider } from '@/lib/page-hydration';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -621,5 +622,107 @@ describe('announcement', () => {
     render(tree(false));
     await wait();
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+});
+
+describe('focus after a held tap goes', () => {
+  const start = async () => {
+    actions.run.mockResolvedValueOnce(result({ held: [held('h1')] }));
+    render(tree(true));
+    await wait();
+    await openBell();
+  };
+  const heading = () =>
+    within(panel()).getByRole('heading', { name: 'Notifications' });
+
+  it('goes to the panel heading after a confirmed Discard', async () => {
+    actions.discard.mockResolvedValueOnce(undefined);
+    await start();
+    const discard = within(panel()).getByRole('button', { name: 'Discard' });
+    act(() => discard.focus());
+    await press(discard);
+    await press(
+      within(
+        screen.getByRole('dialog', { name: 'Discard this tap?' })
+      ).getByRole('button', { name: 'Discard' })
+    );
+    await wait();
+    expect(screen.queryByText('Shop h1')).toBeNull();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('goes back to the button after Cancel', async () => {
+    await start();
+    const discard = within(panel()).getByRole('button', { name: 'Discard' });
+    act(() => discard.focus());
+    await press(discard);
+    await click('Cancel');
+    await wait();
+    expect(document.activeElement).toBe(discard);
+  });
+
+  it('goes to the panel heading after Add', async () => {
+    actions.add.mockResolvedValueOnce({ status: 'gone' });
+    await start();
+    const add = within(panel()).getByRole('button', { name: 'Add' });
+    act(() => add.focus());
+    await press(add);
+    await wait();
+    expect(screen.queryByText('Shop h1')).toBeNull();
+    expect(document.activeElement).toBe(heading());
+  });
+});
+
+describe('what the badge counted', () => {
+  it('is listed even when the tap is older than a week', async () => {
+    localStorage.setItem(UNSEEN_KEY, JSON.stringify(['old']));
+    actions.run.mockResolvedValue(result());
+    actions.expenses.mockResolvedValue([
+      expense('old', '2026-11-01T10:00:00+08:00'),
+      expense('older', '2026-11-01T09:00:00+08:00'),
+    ]);
+    render(tree(true));
+    await wait();
+    await openBell();
+    await wait();
+    expect(within(panel()).getByText('Shop old')).toBeTruthy();
+    expect(within(panel()).queryByText('Shop older')).toBeNull();
+    // Seen now, so only the list still knows about it.
+    expect(localStorage.getItem(UNSEEN_KEY)).toBe('[]');
+  });
+});
+
+describe('two tabs', () => {
+  it('keeps ids another tab stored', () => {
+    const first = createUnseenTapsStore('user-1');
+    const second = createUnseenTapsStore('user-1');
+    expect(first.getSnapshot()).toEqual([]);
+    expect(second.getSnapshot()).toEqual([]);
+    first.add(['a']);
+    second.add(['b']);
+    expect(JSON.parse(localStorage.getItem(UNSEEN_KEY)!)).toEqual(['a', 'b']);
+  });
+
+  it('clears ids it had not read yet', () => {
+    const first = createUnseenTapsStore('user-1');
+    const second = createUnseenTapsStore('user-1');
+    expect(second.getSnapshot()).toEqual([]);
+    first.add(['a']);
+    second.markSeen();
+    expect(JSON.parse(localStorage.getItem(UNSEEN_KEY)!)).toEqual([]);
+  });
+});
+
+describe('expense read off Home', () => {
+  it('waits for the page payload, or the fallback', async () => {
+    actions.run.mockResolvedValue(result());
+    actions.expenses.mockResolvedValue([]);
+    render(tree(false));
+    await wait();
+    await openBell();
+    expect(actions.run).toHaveBeenCalled();
+    expect(actions.expenses).not.toHaveBeenCalled();
+    await wait(4000);
+    expect(actions.expenses).toHaveBeenCalledTimes(1);
   });
 });
