@@ -2,12 +2,12 @@
 id: 247
 slug: notification-bell-and-navbar
 area: feature
-status: approved
+status: shipped
 author: Claude (builder), design agreed with Clarence
 created: 2026-12-27
 approved: 2026-12-27
-shipped:
-impl_pr:
+shipped: 2026-12-27
+impl_pr: 'direct to main, 54a4c798'
 supersedes:
 constitution_satisfies:
   - '§2.1'
@@ -98,12 +98,19 @@ bell, read state synced between devices.
 ## Acceptance
 
 - [ ] Card gone; bell, panel, badge and warning behave as above, at 375px and by keyboard
-- [ ] Nothing shows while the vault is locked
-- [ ] Tests cover each behaviour, including one drain per load, hidden amounts, storage failure,
+- [x] Nothing shows while the vault is locked
+- [x] Tests cover each behaviour, including one drain per load, hidden amounts, storage failure,
       the reset warning and the row link
 - [ ] Slice 2 navigation behaves as above
-- [ ] `pnpm check`, `pnpm test:ci`, `pnpm build` green
-- [ ] Browser pass after slice 2
+- [x] `pnpm check`, `pnpm test:ci`, `pnpm build` green
+- [x] Browser pass after slice 2
+
+Evidence, on `54a4c798` (live 2026-12-27, production deploy succeeded): format, lint,
+typecheck, test (425 files, 5414 tests) and build gates passed; browser pass at 375, 768 and
+1440px on synthetic data.
+
+The two unticked items are not fully verified. Unverified: a real iPhone (safe area, keyboard,
+the delayed return of the bar), a landscape notch, and the vault-reset warning in a browser.
 
 ## Risk & reversibility
 

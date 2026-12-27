@@ -2,12 +2,12 @@
 id: audit-246
 slug: capture-and-navigation-fixes
 area: audit
-status: draft # owner-authorized audit record (CONSTITUTION §7.4); findings not owner-reviewed
+status: shipped # owner-authorized audit record (CONSTITUTION §7.4); findings not owner-reviewed
 author: Claude
 created: 2026-12-27
 approved:
-shipped:
-impl_pr:
+shipped: 2026-12-27
+impl_pr: 'direct to main, 54a4c798'
 constitution_satisfies: ['§2.1', '§2.6', '§4.1', '§4.2', '§7.4']
 constitution_overrides: []
 ---
@@ -46,7 +46,7 @@ A failed multi-row paste is unchanged: its values were never typed into the form
 
 ### Acceptance results
 
-- Built in the slice's commit. The full gates run once on the final commit of this audit.
+- Built in the slice's commit. The full gates run once on the final commit of this audit: see Shipped.
 
 ### Rollback
 
@@ -73,11 +73,19 @@ Affected paths: `src/features/expenses/components/{capture-confirm,capture-queue
 
 - Targeted tests cover each change above and pass.
 - `pnpm format:check`, `pnpm lint` and `pnpm typecheck` pass.
-- `pnpm test:ci`, `pnpm build` and the browser check are not yet run.
+- `pnpm test:ci`, `pnpm build` and the browser check ran on the final commit: see Shipped.
 
 ### Rollback
 
 Revert the slice's commit. No stored data changes shape.
+
+## Shipped
+
+Live on 2026-12-27 in `54a4c798`; the production deploy succeeded.
+
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci` (425 files, 5414 tests) and `pnpm build` passed on `54a4c798`.
+- Browser pass at 375, 768 and 1440px on synthetic data.
+- Unverified: a real iPhone (safe area, keyboard) and a landscape notch.
 
 ## Moved to spec 247
 
