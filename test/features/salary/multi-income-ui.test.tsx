@@ -231,12 +231,17 @@ describe('salary table', () => {
       within(screen.getByText('Jan 2026').closest('tr')!).getAllByText('—')
     ).toHaveLength(1);
     expect(screen.queryByText('AWS')).toBeNull();
+    // Phones keep Month, Total and actions; the split is in the opened lines.
+    const headers = screen.getAllByRole('columnheader');
+    for (const column of [headers[1], headers[2], cells[1], cells[2]])
+      expect(column).toHaveClass('hidden', 'sm:table-cell');
+    for (const column of [headers[0], headers[3], cells[0], cells[3], cells[4]])
+      expect(column).not.toHaveClass('hidden');
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Show income lines for Feb 2026, salary changed',
       })
     );
-    expect(screen.getByText('AWS')).toBeInTheDocument();
     for (const cell of cells.slice(1, 4))
       expect(cell).toHaveClass('text-right', 'tabular-nums');
     for (const name of ['Salary', 'Extras', 'Total'])
@@ -244,9 +249,17 @@ describe('salary table', () => {
         'text-right'
       );
     // A line's words sit on the left and its amount stays under Total.
-    const lineRow = screen.getByText('AWS').closest('tr')!;
+    const lineRow = screen.getAllByText('AWS')[0].closest('tr')!;
     const lineCells = within(lineRow).getAllByRole('cell');
+    // The name sits under the type on phones and in its own cell otherwise.
+    expect(within(lineCells[0]).getByText('AWS')).toHaveClass('sm:hidden');
+    expect(lineCells[1]).toHaveTextContent('AWS');
+    expect(lineCells[1]).toHaveClass('hidden', 'sm:table-cell');
     expect(lineCells[1]).toHaveAttribute('colspan', '2');
+    const note = screen.getByText(/Salary amount or employer differs/);
+    expect(note).toHaveAttribute('colspan', '3');
+    expect(note.nextElementSibling).toHaveClass('hidden', 'sm:table-cell');
+    expect(note.nextElementSibling).toHaveAttribute('colspan', '2');
     expect(lineCells[1].className).not.toContain('text-');
     expect(lineCells[2]).toHaveClass('text-right', 'tabular-nums');
     expect(lineCells[2].textContent).toBe('$300.00');

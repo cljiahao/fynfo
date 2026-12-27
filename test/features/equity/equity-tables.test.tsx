@@ -219,3 +219,48 @@ describe('equity tables', () => {
       );
   });
 });
+
+describe('by stock', () => {
+  const usTrade: EquityTradeData = { ...trade, ticker: 'AAPL', market: 'US' };
+  const usDividend: DividendData = {
+    ...dividend,
+    ticker: 'AAPL',
+    currency: 'USD',
+    date: '2026-02-01',
+  };
+  const table = (rateLoading: boolean) => (
+    <YieldOnCostTable
+      trades={[usTrade]}
+      dividends={[usDividend]}
+      usdSgdRate={null}
+      rateLoading={rateLoading}
+      asOf="2026-03-01"
+    />
+  );
+
+  it('holds a placeholder while the exchange rate loads', () => {
+    render(table(true));
+    const cells = within(screen.getAllByRole('row')[1]).getAllByRole('cell');
+    for (const cell of cells.slice(1))
+      expect(cell.textContent).toBe('Loading exchange rate');
+    expect(screen.queryByText('Calculation unavailable')).toBeNull();
+  });
+
+  it('says the figure is unavailable once the rate has failed', () => {
+    render(table(false));
+    expect(screen.getByText('Calculation unavailable')).toBeTruthy();
+    expect(screen.queryByText('Loading exchange rate')).toBeNull();
+  });
+
+  it('counts a payment made on 1 March when viewed on 29 February', () => {
+    render(
+      <YieldOnCostTable
+        trades={[trade]}
+        dividends={[{ ...dividend, date: '2027-03-01', amount: 20 }]}
+        usdSgdRate={1.3}
+        asOf="2028-02-29"
+      />
+    );
+    expect(screen.getByText('$20.00')).toBeTruthy();
+  });
+});

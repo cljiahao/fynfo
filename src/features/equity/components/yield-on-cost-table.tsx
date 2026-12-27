@@ -2,6 +2,7 @@
 
 import { useAmountVisibility } from '@/features/privacy';
 
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -16,7 +17,11 @@ import {
 } from '@/components/widgets';
 import { formatSGD } from '@/lib/utils/currency';
 import { useMemo, useState } from 'react';
-import { ttmDistributionsSGD, yieldOnCost } from '../lib/dividend-metrics';
+import {
+  inTrailingYear,
+  ttmDistributionsSGD,
+  yieldOnCost,
+} from '../lib/dividend-metrics';
 import { computeHoldings } from '../lib/holdings';
 import { finiteProduct, validExchangeRate } from '../lib/valuation';
 import type { DividendData, EquityTradeData } from '../types';
@@ -25,16 +30,35 @@ interface YieldOnCostTableProps {
   trades: EquityTradeData[];
   dividends: DividendData[];
   usdSgdRate: number | null;
+  rateLoading?: boolean;
   // ISO date
   asOf: string;
 }
 
 type SortKey = 'ticker' | 'income' | 'yield';
 
+interface StockRow {
+  ticker: string;
+  ttm: number | null;
+  yoc: number | null;
+  // Waiting on the exchange rate, so not yet known to be uncalculable
+  pending?: boolean;
+}
+
+function RatePlaceholder() {
+  return (
+    <>
+      <Skeleton aria-hidden className="ml-auto h-4 w-16" />
+      <span className="sr-only">Loading exchange rate</span>
+    </>
+  );
+}
+
 export function YieldOnCostTable({
   trades,
   dividends,
   usdSgdRate,
+  rateLoading = false,
   asOf,
 }: YieldOnCostTableProps) {
   const { mask } = useAmountVisibility();
@@ -51,15 +75,11 @@ export function YieldOnCostTable({
   };
 
   const { held, rows, unpaid } = useMemo(() => {
-    const end = new Date(asOf).getTime();
-    const start = new Date(asOf);
-    start.setFullYear(start.getFullYear() - 1);
-    const held = computeHoldings(trades).map((h) => {
+    const held = computeHoldings(trades).map((h): StockRow => {
       const relevant = dividends.filter(
         (dividend) =>
           dividend.ticker.toUpperCase() === h.ticker &&
-          new Date(dividend.date).getTime() > start.getTime() &&
-          new Date(dividend.date).getTime() <= end
+          inTrailingYear(dividend.date, asOf)
       );
       if (relevant.length === 0) return { ticker: h.ticker, ttm: 0, yoc: 0 };
       const requiresRate =
@@ -70,7 +90,12 @@ export function YieldOnCostTable({
             dividend.currency === 'USD'
         );
       if (requiresRate && !validExchangeRate(usdSgdRate))
-        return { ticker: h.ticker, ttm: null, yoc: null };
+        return {
+          ticker: h.ticker,
+          ttm: null,
+          yoc: null,
+          pending: rateLoading,
+        };
       const rate = usdSgdRate ?? 1;
       const ttm = ttmDistributionsSGD(relevant, h.ticker, rate, asOf);
       const costBasis =
@@ -116,7 +141,7 @@ export function YieldOnCostTable({
       return sortDir === 'asc' ? cmp : -cmp;
     });
     return { held, rows: base, unpaid };
-  }, [trades, dividends, usdSgdRate, asOf, sortKey, sortDir]);
+  }, [trades, dividends, usdSgdRate, rateLoading, asOf, sortKey, sortDir]);
 
   if (held.length === 0) return null;
 
@@ -163,12 +188,22 @@ export function YieldOnCostTable({
             <TableRow key={r.ticker}>
               <TableCell className="font-medium">{r.ticker}</TableCell>
               <TableCell className="text-right tabular-nums">
-                {r.ttm === null
-                  ? 'Calculation unavailable'
-                  : mask(formatSGD(r.ttm))}
+                {r.pending ? (
+                  <RatePlaceholder />
+                ) : r.ttm === null ? (
+                  'Calculation unavailable'
+                ) : (
+                  mask(formatSGD(r.ttm))
+                )}
               </TableCell>
               <TableCell className="text-gain text-right font-semibold tabular-nums">
-                {r.yoc === null ? '—' : mask(`${(r.yoc * 100).toFixed(2)}%`)}
+                {r.pending ? (
+                  <RatePlaceholder />
+                ) : r.yoc === null ? (
+                  '—'
+                ) : (
+                  mask(`${(r.yoc * 100).toFixed(2)}%`)
+                )}
               </TableCell>
             </TableRow>
           ))}

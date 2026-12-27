@@ -39,11 +39,18 @@ export function incomeByYear(
     .sort((a, b) => a.year.localeCompare(b.year));
 }
 
-/** Window start for (asOf - 1 year, asOf]; 29 Feb falls back to 28 Feb. */
-function oneYearBefore(asOf: string): string {
+/** Same day one year earlier; 29 Feb falls back to 28 Feb. */
+export function oneYearBefore(asOf: string): string {
   const year = String(Number(asOf.slice(0, 4)) - 1).padStart(4, '0');
   const monthDay = asOf.slice(5);
   return `${year}-${monthDay === '02-29' ? '02-28' : monthDay}`;
+}
+
+/** Whether a payment falls in the window (asOf - 1 year, asOf]. */
+export function inTrailingYear(date: string, asOf: string): boolean {
+  // Stored dates may carry a time, which would sort after the bare `asOf` day.
+  const day = date.slice(0, 10);
+  return day > oneYearBefore(asOf) && day <= asOf;
 }
 
 /** Trailing-12-month SGD distributions across all tickers, window (asOf - 1 year, asOf]. */
@@ -52,9 +59,8 @@ export function trailing12MonthSGD(
   usdSgdRate: number,
   asOf: string
 ): number {
-  const start = oneYearBefore(asOf);
   return totalSGD(
-    dividends.filter((d) => d.date > start && d.date <= asOf),
+    dividends.filter((d) => inTrailingYear(d.date, asOf)),
     usdSgdRate
   );
 }
@@ -108,16 +114,10 @@ export function ttmDistributionsSGD(
   asOf: string
 ): number {
   const tk = ticker.toUpperCase();
-  const end = new Date(asOf).getTime();
-  const start = new Date(asOf);
-  start.setFullYear(start.getFullYear() - 1);
-  const startMs = start.getTime();
-
   let total = 0;
   for (const d of dividends) {
     if (d.ticker.toUpperCase() !== tk) continue;
-    const t = new Date(d.date).getTime();
-    if (t > startMs && t <= end) {
+    if (inTrailingYear(d.date, asOf)) {
       total += toSGD(d.amount, d.currency, usdSgdRate);
     }
   }

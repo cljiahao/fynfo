@@ -19,6 +19,7 @@ import {
   RowActions,
   TableFrame,
 } from '@/components/widgets';
+import { cn } from '@/lib/utils';
 import { formatSGD } from '@/lib/utils/currency';
 import { formatRecordedMonth } from '@/lib/utils/month';
 import { ChevronDown, ChevronRight, Wallet } from 'lucide-react';
@@ -31,6 +32,9 @@ import type { IncomeLineType, SalaryData } from '../types';
 interface SalaryTableProps {
   onEdit?: (id: string) => void;
 }
+
+// Tighter below `sm` so the row and both touch-sized buttons fit at 360px.
+const PHONE_PADDING = 'px-2 sm:px-3';
 
 const TYPE_LABELS: Record<IncomeLineType, string> = {
   salary: 'Salary',
@@ -170,10 +174,16 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Month</TableHead>
-              <TableHead className="text-right">Salary</TableHead>
-              <TableHead className="text-right">Extras</TableHead>
-              <TableHead className="text-right">Total</TableHead>
+              <TableHead className={PHONE_PADDING}>Month</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">
+                Salary
+              </TableHead>
+              <TableHead className="hidden text-right sm:table-cell">
+                Extras
+              </TableHead>
+              <TableHead className={cn('text-right', PHONE_PADDING)}>
+                Total
+              </TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -188,7 +198,7 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
               return (
                 <Fragment key={r.id}>
                   <TableRow>
-                    <TableCell className="font-medium">
+                    <TableCell className={cn('font-medium', PHONE_PADDING)}>
                       <Button
                         type="button"
                         variant="ghost"
@@ -217,25 +227,32 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
                         </span>
                       </Button>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="hidden text-right tabular-nums sm:table-cell">
                       {mask(formatSGD(r.recurring))}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="hidden text-right tabular-nums sm:table-cell">
                       {mask(extras > 0 ? formatSGD(extras) : '—')}
                     </TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">
+                    <TableCell
+                      className={cn(
+                        'text-right font-semibold tabular-nums',
+                        PHONE_PADDING
+                      )}
+                    >
                       {mask(formatSGD(r.total))}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="px-1 text-right sm:px-3">
                       <SalaryActionButtons id={r.id} onEdit={onEdit} />
                     </TableCell>
                   </TableRow>
                   {isOpen && comparedWith && (
                     <TableRow className="text-muted-foreground text-xs">
-                      <TableCell colSpan={5} className="pl-6 whitespace-normal">
+                      <TableCell colSpan={3} className="pl-6 whitespace-normal">
                         Salary amount or employer differs from{' '}
                         {formatRecordedMonth(comparedWith)}.
                       </TableCell>
+                      {/* A colSpan past the visible columns would add phantom ones on phones. */}
+                      <TableCell colSpan={2} className="hidden sm:table-cell" />
                     </TableRow>
                   )}
                   {isOpen &&
@@ -246,9 +263,19 @@ export function SalaryTable({ onEdit }: SalaryTableProps) {
                       >
                         <TableCell className="pl-6">
                           {TYPE_LABELS[line.type]}
+                          <span className="block wrap-anywhere sm:hidden">
+                            {mask(line.label)}
+                          </span>
                         </TableCell>
-                        <TableCell colSpan={2}>{mask(line.label)}</TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell colSpan={2} className="hidden sm:table-cell">
+                          {mask(line.label)}
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            'text-right tabular-nums',
+                            PHONE_PADDING
+                          )}
+                        >
                           {mask(formatSGD(line.amount))}
                         </TableCell>
                         <TableCell />

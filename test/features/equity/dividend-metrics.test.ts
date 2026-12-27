@@ -165,3 +165,26 @@ describe('yieldOnCost', () => {
     expect(yieldOnCost(100, holding({ costBasis: 0, shares: 0 }))).toBe(0);
   });
 });
+
+describe('the 12-month window', () => {
+  const ttm = (date: string, asOf: string) =>
+    ttmDistributionsSGD([div({ date })], 'MLT', RATE, asOf);
+  const card = (date: string, asOf: string) =>
+    trailing12MonthSGD([div({ date })], RATE, asOf);
+
+  it.each([
+    // [payment date, as of, counted]
+    ['2027-03-01', '2028-02-29', 100],
+    ['2027-02-28', '2028-02-29', 0],
+    ['2027-03-01', '2028-02-28', 100],
+    ['2027-02-28', '2028-02-28', 0],
+    ['2025-06-15', '2026-06-15', 0],
+    ['2025-06-16', '2026-06-15', 100],
+    // A time of day never moves a payment out of its calendar day.
+    ['2026-06-15T09:30:00Z', '2026-06-15', 100],
+    ['2025-06-15T09:30:00Z', '2026-06-15', 0],
+  ])('counts %s as of %s the same in both figures', (date, asOf, counted) => {
+    expect(ttm(date, asOf)).toBe(counted);
+    expect(card(date, asOf)).toBe(counted);
+  });
+});

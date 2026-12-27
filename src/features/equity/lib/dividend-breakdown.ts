@@ -1,5 +1,10 @@
 import type { DividendData } from '../types';
-import { toSGD, trailing12MonthSGD } from './dividend-metrics';
+import {
+  inTrailingYear,
+  oneYearBefore,
+  toSGD,
+  trailing12MonthSGD,
+} from './dividend-metrics';
 import type { Holding } from './holdings';
 
 export interface TrailingTwelveMonthChange {
@@ -30,22 +35,14 @@ export interface TickerBreakdown {
   other: OtherShare | null;
 }
 
-/** Same day one year earlier; 29 Feb falls back to 28 Feb like `trailing12MonthSGD`. */
-function oneYearBefore(asOf: string): string {
-  const year = String(Number(asOf.slice(0, 4)) - 1).padStart(4, '0');
-  const monthDay = asOf.slice(5);
-  return `${year}-${monthDay === '02-29' ? '02-28' : monthDay}`;
-}
-
 function ttmByTicker(
   dividends: DividendData[],
   usdSgdRate: number,
   asOf: string
 ): Map<string, number> {
-  const start = oneYearBefore(asOf);
   const map = new Map<string, number>();
   for (const d of dividends) {
-    if (d.date <= start || d.date > asOf) continue;
+    if (!inTrailingYear(d.date, asOf)) continue;
     const ticker = d.ticker.toUpperCase();
     map.set(
       ticker,

@@ -165,6 +165,7 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
             trades={trades}
             dividends={rows}
             usdSgdRate={usdSgdRate}
+            rateLoading={rateLoading}
             asOf={asOf}
           />
 

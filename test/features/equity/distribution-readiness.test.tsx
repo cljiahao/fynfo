@@ -331,3 +331,14 @@ it.each([
     expect(screen.queryByText('By year')).toBeNull();
   }
 );
+
+it('keeps By stock waiting, not failing, while the exchange rate loads', async () => {
+  api.fetchExchangeRate.mockReturnValue(new Promise(() => {}));
+  api.getDividends.mockResolvedValue([
+    paid('usd', new Date().toISOString().slice(0, 10), { currency: 'USD' }),
+  ]);
+  mount();
+  await screen.findByRole('heading', { name: 'By stock' });
+  expect(screen.queryByText('Calculation unavailable')).toBeNull();
+  expect(screen.getAllByText('Loading exchange rate')).toHaveLength(2);
+});
