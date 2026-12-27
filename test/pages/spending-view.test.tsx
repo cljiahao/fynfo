@@ -82,6 +82,15 @@ describe('SpendingView', () => {
     );
   });
 
+  it('opens Transactions for an expense link that names no view', () => {
+    nav.params = new URLSearchParams('expense=exp_1');
+    render(<SpendingView />);
+    expect(
+      screen.getByRole('button', { name: 'Transactions', pressed: true })
+    ).toBeInTheDocument();
+    expect(screen.getByText('table')).toBeVisible();
+  });
+
   it('ignores a malformed expense id', () => {
     nav.params = new URLSearchParams('view=transactions&expense=%3Cx%3E');
     render(<SpendingView />);

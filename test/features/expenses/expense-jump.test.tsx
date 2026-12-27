@@ -230,6 +230,50 @@ describe('opening the table at one expense', { timeout: 30_000 }, () => {
   });
 });
 
+describe('Show in a real toast', { timeout: 30_000 }, () => {
+  it('leaves focus on the row, not where it was before the toast', async () => {
+    const real = await vi.importActual<typeof import('sonner')>('sonner');
+    notices.success.mockImplementation(real.toast.success);
+    mount(
+      <>
+        <real.Toaster />
+        <ExpenseEntry add="manual" onAddChange={vi.fn()} />
+      </>
+    );
+    const search = await screen.findByRole('textbox', {
+      name: 'Search expenses',
+    });
+    fireEvent.change(search, { target: { value: 'Row3' } });
+    const form = within(screen.getByRole('region', { name: 'Add expense' }));
+    const amount = form.getByPlaceholderText('0.00');
+    fireEvent.change(amount, { target: { value: '2' } });
+    fireEvent.keyDown(amount, { key: 'Enter' });
+    const show = await screen.findByRole('button', { name: 'Show' });
+    act(() => search.focus());
+    act(() => show.focus());
+    // jsdom lets a focus() finish even when a blur handler moved focus during
+    // it, unlike a browser, so the order of the calls is what tells.
+    const focused: Element[] = [];
+    const focus = HTMLElement.prototype.focus;
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'focus')
+      .mockImplementation(function (this: HTMLElement, options) {
+        focused.push(this);
+        focus.call(this, options);
+      });
+    fireEvent.click(show);
+    const id = actions.upsertExpense.mock.calls[0][0].id;
+    await landed(id);
+    // Past the toast's removal, when sonner would restore focus.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(row(id)).toHaveFocus();
+    expect(focused).toContain(search);
+    expect(focused.at(-1)).toBe(row(id));
+    spy.mockRestore();
+    real.toast.dismiss();
+  });
+});
+
 describe('a save the filters hide', { timeout: 30_000 }, () => {
   function entry(add: ExpenseAddMode | null, onShow?: (id: string) => void) {
     return (
@@ -276,6 +320,33 @@ describe('a save the filters hide', { timeout: 30_000 }, () => {
     expect(onShow).toHaveBeenCalledWith(
       actions.upsertExpense.mock.calls[0][0].id
     );
+  });
+
+  it('uses the latest page callback, not the one from when the save began', async () => {
+    let finish!: () => void;
+    actions.upsertExpense.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      })
+    );
+    const first = vi.fn();
+    const latest = vi.fn();
+    const view = mount(<ExpenseTable onShow={first} />);
+    await screen.findByRole('table');
+    const search = screen.getByRole('textbox', { name: 'Search expenses' });
+    const item = within(row('Row0')!).getByRole('textbox', {
+      name: 'Edit item / brand',
+    });
+    fireEvent.change(search, { target: { value: 'Row0' } });
+    fireEvent.change(item, { target: { value: 'Gone' } });
+    fireEvent.keyDown(item, { key: 'Enter' });
+    view.rerender(<ExpenseTable onShow={latest} />);
+    await waitFor(() => expect(actions.upsertExpense).toHaveBeenCalled());
+    await act(async () => finish());
+    await waitFor(() => expect(notices.success).toHaveBeenCalled());
+    act(() => notices.success.mock.calls[0][1].action.onClick());
+    expect(latest).toHaveBeenCalledWith('Row0');
+    expect(first).not.toHaveBeenCalled();
   });
 
   it('keeps the plain message when the row shows', async () => {
@@ -325,6 +396,73 @@ describe('a save the filters hide', { timeout: 30_000 }, () => {
     );
   });
 });
+
+describe(
+  'a row leaving with its save still waiting',
+  { timeout: 30_000 },
+  () => {
+    const editRow = async (id: string) => {
+      await screen.findByRole('table');
+      const item = within(row(id)!).getByRole('textbox', {
+        name: 'Edit item / brand',
+      });
+      fireEvent.change(item, { target: { value: 'Edited' } });
+      fireEvent.blur(item, { relatedTarget: null });
+    };
+    const settle = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+
+    it('saves it exactly once when a jump turns the page', async () => {
+      const view = mount(<ExpenseTable />);
+      await editRow('Row0');
+      view.rerender(<ExpenseTable target="Row28" />);
+      await landed('Row28');
+      expect(row('Row0')).toBeNull();
+      await settle();
+      expect(actions.upsertExpense).toHaveBeenCalledOnce();
+      expect(actions.upsertExpense.mock.calls[0][0]).toMatchObject({
+        id: 'Row0',
+        item: 'Edited',
+      });
+    });
+
+    it('saves nothing when amounts were hidden, even if shown again', async () => {
+      const view = mount(<ExpenseTable />);
+      await editRow('Row0');
+      fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Show amounts' }));
+      view.rerender(<p>gone</p>);
+      await settle();
+      expect(actions.upsertExpense).not.toHaveBeenCalled();
+    });
+
+    it('saves nothing when the unlocked tree goes, as on lock', async () => {
+      actions.getExpenses.mockResolvedValue(rows);
+      const view = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <AmountVisibilityProvider>
+            <ExpenseTable />
+          </AmountVisibilityProvider>
+        </QueryClientProvider>
+      );
+      await editRow('Row0');
+      view.unmount();
+      await settle();
+      expect(actions.upsertExpense).not.toHaveBeenCalled();
+    });
+
+    it('does not bring back an expense removed elsewhere', async () => {
+      const view = mount(<ExpenseTable />);
+      await editRow('Row0');
+      act(() => {
+        view.client.setQueryData(['expenses'], rows.slice(1));
+      });
+      await waitFor(() => expect(row('Row0')).toBeNull());
+      await settle();
+      expect(actions.upsertExpense).not.toHaveBeenCalled();
+    });
+  }
+);
 
 describe('row delete', { timeout: 30_000 }, () => {
   const one = [record({ item: 'Kopi', amount: 2.5 })];

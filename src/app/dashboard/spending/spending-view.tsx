@@ -44,10 +44,11 @@ export function SpendingView() {
   const router = useRouter();
   const params = useSearchParams();
   const add = parseSpendingAdd(params.get('add'));
-  const view = parseSpendingView(params.get('view'));
   const reviewOpen = params.get(SPENDING_REVIEW_PARAM) === '1';
   const setup = parseSpendingSetup(params.get(SPENDING_SETUP_PARAM));
   const target = parseSpendingExpense(params.get(SPENDING_EXPENSE_PARAM));
+  // Only the table can act on an expense link, whatever view it names.
+  const view = target ? 'transactions' : parseSpendingView(params.get('view'));
   const { data: expenses, isLoading, isError, refetch } = useExpenses();
 
   if (isLoading) return <ExpensesSkeleton />;

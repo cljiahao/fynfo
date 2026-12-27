@@ -64,6 +64,8 @@ interface EditableRowProps {
   onReuse?: (expense: ExpenseData, origin: HTMLButtonElement) => void;
   domId?: string;
   highlighted?: boolean;
+  /** False once the expense has gone, so a late save cannot bring it back. */
+  stillSaved?: (id: string) => boolean;
 }
 
 // One inline-editable expense row. Owns its local draft + save/blur/split
@@ -78,6 +80,7 @@ export function EditableRow({
   onReuse,
   domId,
   highlighted,
+  stillSaved,
 }: EditableRowProps) {
   const { hidden, mask, canReveal, getHideEpoch } = useAmountVisibility();
   const [data, setData] = useState<ExpenseData>(row);
@@ -125,14 +128,28 @@ export function EditableRow({
   // straight after that must not discard it.
   const backFromSplitRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What the waiting timer will run.
+  const pendingSaveRef = useRef<() => void>(() => {});
   useEffect(() => {
     const instance = { active: true };
     lifetime.current = instance;
     return () => {
       instance.active = false;
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      // Paging or filtering can take the row away before its save has run.
+      // The save itself refuses once amounts are hidden or the vault locked.
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        pendingSaveRef.current();
+      }
     };
   }, []);
+
+  const cancel = () => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+    onCancel?.();
+  };
 
   const update = (patch: Partial<ExpenseData>) => {
     if (!canReveal() || savingRef.current) return;
@@ -175,7 +192,7 @@ export function EditableRow({
       handleSave();
     } else if (e.key === 'Escape' && isNew && onCancel) {
       e.preventDefault();
-      onCancel();
+      cancel();
     }
   };
 
@@ -279,7 +296,7 @@ export function EditableRow({
       return;
     }
     if (!data.date || data.amount <= 0) {
-      if (isNew && onCancel && !backFromSplitRef.current) onCancel();
+      if (isNew && onCancel && !backFromSplitRef.current) cancel();
       backFromSplitRef.current = false;
       return;
     }
@@ -292,11 +309,13 @@ export function EditableRow({
     const snapshot = { ...data };
     const draftEpoch = getHideEpoch();
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
+    pendingSaveRef.current = () => {
       saveTimerRef.current = null;
-      if (getHideEpoch() === draftEpoch && !isSubmitted(snapshot))
-        saveDraft(snapshot);
-    }, 400);
+      if (getHideEpoch() !== draftEpoch || isSubmitted(snapshot)) return;
+      if (!isNew && stillSaved?.(snapshot.id) === false) return;
+      saveDraft(snapshot);
+    };
+    saveTimerRef.current = setTimeout(() => pendingSaveRef.current(), 400);
   };
 
   const deleteName = hidden
@@ -581,7 +600,7 @@ export function EditableRow({
                 size="icon"
                 className={cn('size-9 shrink-0', FAINT_BORDER)}
                 disabled={hidden || saving}
-                onClick={onCancel}
+                onClick={cancel}
                 onKeyDown={keepKeyOnButton}
                 title={saving ? 'Saving expense' : 'Cancel'}
                 aria-label={saving ? 'Saving expense' : 'Cancel edit'}

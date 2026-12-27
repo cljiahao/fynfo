@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { getExpenses } from '../actions/expense-actions';
 import { EXPENSE_KEY } from '../constants';
+import { releaseToastFocus } from '../lib/release-toast-focus';
 import type { ExpenseData } from '../types';
 import {
   ExpenseQuickAdd,
@@ -59,6 +60,7 @@ export function ExpenseEntry({
   const revealSaved = (expense: ExpenseData) =>
     table.current?.hides(expense)
       ? () => {
+          releaseToastFocus();
           if (showRef.current) showRef.current(expense.id);
           else table.current?.show(expense.id);
         }

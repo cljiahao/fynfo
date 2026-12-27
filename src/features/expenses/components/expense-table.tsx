@@ -23,6 +23,7 @@ import { Receipt } from 'lucide-react';
 import {
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type Ref,
@@ -42,6 +43,7 @@ import {
   type SortDir,
   type SortKey,
 } from '../lib/expense-table';
+import { releaseToastFocus } from '../lib/release-toast-focus';
 import { generateId } from '../lib/utils';
 import type { ExpenseData } from '../types';
 import { EditableRow } from './editable-expense-row';
@@ -186,6 +188,18 @@ export function ExpenseTable({
     });
   };
 
+  // A save settles later, so its Show action must not use a stale URL builder.
+  const showRef = useRef(onShow);
+  useEffect(() => {
+    showRef.current = onShow;
+  });
+  // A layout effect, so it is current when a removed row's cleanup reads it.
+  const savedIds = useRef<ReadonlySet<string>>(new Set());
+  useLayoutEffect(() => {
+    savedIds.current = new Set((expenses ?? []).map((row) => row.id));
+  });
+  const stillSaved = (id: string) => savedIds.current.has(id);
+
   const hides = (expense: ExpenseData) => {
     const current = filtersRef.current;
     const shown = canReveal() ? current : { ...current, searchQuery: '' };
@@ -299,7 +313,10 @@ export function ExpenseTable({
           {
             action: {
               label: 'Show',
-              onClick: () => (onShow ?? setRequested)(data.id),
+              onClick: () => {
+                releaseToastFocus();
+                (showRef.current ?? setRequested)(data.id);
+              },
             },
           }
         );
@@ -429,6 +446,7 @@ export function ExpenseTable({
                   key={id}
                   domId={rowDomId(id)}
                   highlighted={highlight?.id === id}
+                  stillSaved={stillSaved}
                   row={{
                     ...expense,
                     date: format(new Date(expense.date), 'yyyy-MM-dd'),
