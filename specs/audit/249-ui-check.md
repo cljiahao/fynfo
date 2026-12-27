@@ -41,3 +41,41 @@ emulated safe-area insets), plus 768px and 1440px, light and dark.
 Acceptance: a regression test for each behaviour that a test can see (4, 5), the layout ones
 (1 to 3) rechecked in the browser, and the five gates pass. Rollback: revert the fix commit; no
 stored data changes shape.
+
+## Results
+
+Findings 1 to 5 are fixed and rechecked in the browser. Tests cover 4 and 5; 1 to 3 are layout, which
+jsdom cannot measure.
+
+| Check                                | Result                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Sign in, unlock, Home                | Pass, light and dark.                                                                           |
+| Bottom bar tabs and last content     | Pass: active state, footer clear of the bar, five tabs for a household member fit at 375px.     |
+| Typing                               | Pass: the bar hides and a low button gets the tap. The keyboard was a shrunken viewport.        |
+| Bell                                 | Pass: empty, saved, duplicate, foreign, 24 taps scrolled, Add, confirmed Discard, badge, reload |
+| Bell to the exact row                | Pass: from another page and with a filter on; search results too.                               |
+| Spending rows, 390, 768 and 1440px   | Pass after fix 3. At 768px the table scrolls sideways.                                          |
+| Search, hidden amounts, account menu | Pass.                                                                                           |
+| Dialogs and toasts against the bar   | Pass.                                                                                           |
+| Capture-reset warning                | Pass after altering the stored public key in the test database. See below.                      |
+| Keyboard, console, 375px overflow    | Pass after fix 4: no console errors and no page overflow.                                       |
+
+Not verified: a real iPhone (safe area, keyboard, the returning bar) and a landscape notch.
+
+## Outside this audit
+
+A vault reset (only `DELETE /api/vault`; no screen offers it) shows no capture warning: the database
+trigger removes the keys and any waiting tap, so there is nothing left to fail the key check. The
+records sealed with the old PIN stay, and Home then reports "Couldn’t load expenses". Both are in the
+API and database, which this audit does not change.
+
+## Suggestions, not built
+
+- A phone row is about 580px of unlabelled boxes, one expense to a screen. A compact read row that
+  opens into the editor would read far better.
+- The captured icon indents Item out of line with the other fields on a phone.
+- The bell panel's title scrolls away, and it has no close button.
+- The bell's "tap" is jargon to a first-time reader, and its buttons are 32px high.
+- Search lists empty sources ("0 records loaded") above the matches and shows ISO dates.
+- The active marker on the bottom bar's top edge can read as an underline of the page text.
+- Closing the capture-reset warning drops keyboard focus, and it does not say waiting taps were lost.

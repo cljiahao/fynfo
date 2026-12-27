@@ -97,7 +97,7 @@ bell, read state synced between devices.
 
 ## Acceptance
 
-- [ ] Card gone; bell, panel, badge and warning behave as above, at 375px and by keyboard
+- [x] Card gone; bell, panel, badge and warning behave as above, at 375px and by keyboard
 - [x] Nothing shows while the vault is locked
 - [x] Tests cover each behaviour, including one drain per load, hidden amounts, storage failure,
       the reset warning and the row link
@@ -109,8 +109,10 @@ Evidence, on `54a4c798` (live 2026-12-27, production deploy succeeded): format, 
 typecheck, test (425 files, 5414 tests) and build gates passed; browser pass at 375, 768 and
 1440px on synthetic data.
 
-The two unticked items are not fully verified. Unverified: a real iPhone (safe area, keyboard,
-the delayed return of the bar), a landscape notch, and the vault-reset warning in a browser.
+The first item was verified on 2026-12-28 (specs/audit/249-ui-check.md), the warning by altering
+the stored public key. A vault reset raises no warning: it removes the capture keys outright. The
+unticked item is not fully verified: a real iPhone (safe area, keyboard, the delayed return of the
+bar) and a landscape notch remain.
 
 ## Risk & reversibility
 
