@@ -3,9 +3,11 @@ id: 248
 slug: small-known-issues
 area: fix
 kind: owner-authorized remediation
-status: in-progress
+status: shipped
 author: Claude (Sonnet 5.6)
 created: 2026-12-27
+shipped: 2026-12-27
+impl_pr: 'direct to main, 313bbc1d'
 ---
 
 # Small known issues
