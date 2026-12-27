@@ -71,6 +71,11 @@ export function NotificationBell() {
         collisionPadding={16}
         aria-label="Notifications"
         className="max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[calc(100vw-2rem)] max-w-sm overflow-y-auto p-0"
+        // The first control would be a held tap's Add, one keypress from saving it.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.target as HTMLElement).querySelector('h2')?.focus();
+        }}
         onCloseAutoFocus={(event) => {
           if (leaving.current) event.preventDefault();
         }}

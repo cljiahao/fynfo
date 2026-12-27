@@ -10,6 +10,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Fire a paste of tab-separated text at the Quick Add container (its onPaste
@@ -80,6 +81,21 @@ describe('ExpenseQuickAdd reset-on-submit', () => {
     expect(mutate).not.toHaveBeenCalled();
     expect(item).toHaveValue('Grab');
   });
+
+  it.each(['0', '-79.9'])(
+    'says the amount %s must be above 0',
+    async (value) => {
+      render(<ExpenseQuickAdd />);
+
+      await userEvent.type(screen.getByPlaceholderText('0.00'), value);
+      await userEvent.click(
+        screen.getByRole('button', { name: /add expense/i })
+      );
+
+      expect(mutate).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith('Enter an amount above 0');
+    }
+  );
 
   it('submits a complete single pasted row and clears immediately', () => {
     const { container } = render(<ExpenseQuickAdd />);

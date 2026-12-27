@@ -239,17 +239,18 @@ export function SplitDialog({
           {splits.length > 0 && (
             <>
               <TableFrame>
-                <Table>
+                {/* Tighter on phones, or a name gets a column a few letters wide. */}
+                <Table className="max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Person</TableHead>
                       <TableHead className="w-24 text-right sm:w-[120px]">
                         Owes
                       </TableHead>
-                      <TableHead className="w-[60px] text-center">
+                      <TableHead className="w-[52px] text-center sm:w-[60px]">
                         Settled
                       </TableHead>
-                      <TableHead className="w-14">
+                      <TableHead className="w-12 sm:w-14">
                         <span className="sr-only">Actions</span>
                       </TableHead>
                     </TableRow>
@@ -301,7 +302,7 @@ export function SplitDialog({
                 </Table>
               </TableFrame>
 
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <Button
                   variant="outline"
                   size="sm"

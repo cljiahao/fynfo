@@ -261,7 +261,7 @@ export function EditableRow({
       saveTimerRef.current = null;
     }
     if (!data.date || data.amount <= 0) {
-      toast.error('Date and amount are required');
+      toast.error(data.date ? 'Enter an amount above 0' : 'Choose a date');
       return;
     }
     saveDraft(data);

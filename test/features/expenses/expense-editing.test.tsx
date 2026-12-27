@@ -277,7 +277,7 @@ describe('expense inline row behavioral commits', () => {
     const { save, cancel } = editable(true, { ...row, id: '', amount: 0 });
     fireEvent.keyDown(screen.getByPlaceholderText('Brand'), { key: 'Enter' });
     expect(save).not.toHaveBeenCalled();
-    expect(notices.error).toHaveBeenCalledWith('Date and amount are required');
+    expect(notices.error).toHaveBeenCalledWith('Enter an amount above 0');
     fireEvent.blur(screen.getByPlaceholderText('Brand'), {
       relatedTarget: null,
     });

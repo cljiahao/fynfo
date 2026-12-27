@@ -635,6 +635,11 @@ describe('focus after a held tap goes', () => {
   const heading = () =>
     within(panel()).getByRole('heading', { name: 'Notifications' });
 
+  it('starts on the heading, so a second Enter adds nothing', async () => {
+    await start();
+    expect(document.activeElement).toBe(heading());
+  });
+
   it('goes to the panel heading after a confirmed Discard', async () => {
     actions.discard.mockResolvedValueOnce(undefined);
     await start();

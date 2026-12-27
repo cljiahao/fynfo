@@ -440,8 +440,12 @@ export function ExpenseQuickAdd({
     if (!canReveal() || reuse) return;
     if (issues.length > 0) return;
     const amountNum = Number(amount);
-    if (!date || !Number.isFinite(amountNum) || amountNum <= 0) {
-      toast.error('Date and amount are required');
+    if (!date) {
+      toast.error('Choose a date');
+      return;
+    }
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+      toast.error('Enter an amount above 0');
       return;
     }
 
