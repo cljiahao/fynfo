@@ -22,11 +22,14 @@ import type { Viewport } from 'next';
 export const viewport: Viewport = { viewportFit: 'cover' };
 
 async function getVaultIdentity() {
-  const userId = await requireUserId();
+  const [userId, isMember] = await Promise.all([
+    requireUserId(),
+    hasHousehold(),
+  ]);
   const dek = await getVaultDekSession(userId);
   const isVaultUnlocked = dek !== null;
-  // Nothing of the navigation renders while locked; unlocking re-renders this.
-  const isHouseholdMember = isVaultUnlocked && (await hasHousehold(userId));
+  // A locked payload must not say whether there is a household.
+  const isHouseholdMember = isVaultUnlocked && isMember;
   return { userId, isVaultUnlocked, isHouseholdMember };
 }
 

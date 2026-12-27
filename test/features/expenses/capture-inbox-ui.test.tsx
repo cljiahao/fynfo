@@ -703,13 +703,17 @@ describe('two tabs', () => {
     expect(JSON.parse(localStorage.getItem(UNSEEN_KEY)!)).toEqual(['a', 'b']);
   });
 
-  it('clears ids it had not read yet', () => {
+  it('forgets only what this tab counted', () => {
     const first = createUnseenTapsStore('user-1');
-    const second = createUnseenTapsStore('user-1');
-    expect(second.getSnapshot()).toEqual([]);
     first.add(['a']);
-    second.markSeen();
-    expect(JSON.parse(localStorage.getItem(UNSEEN_KEY)!)).toEqual([]);
+    const second = createUnseenTapsStore('user-1');
+    expect(second.getSnapshot()).toEqual(['a']);
+    first.add(['b']);
+    second.markSeen(second.getSnapshot());
+    expect(JSON.parse(localStorage.getItem(UNSEEN_KEY)!)).toEqual(['b']);
+    // Not counted here yet, so it must not be cleared by the next look either.
+    expect(second.getSnapshot()).toEqual([]);
+    expect(createUnseenTapsStore('user-1').getSnapshot()).toEqual(['b']);
   });
 });
 

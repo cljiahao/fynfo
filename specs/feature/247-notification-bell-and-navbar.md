@@ -75,10 +75,12 @@ and answered "Approve 247". That covers building both slices below, not pushing 
 - The bar pads for the iOS safe area (`viewport-fit=cover` on dashboard routes). While it shows,
   page content, the footer, toasts and focus scrolling keep clear of it through
   `--bottom-bar-space`; dialogs cover it. On a touch screen it is hidden while a text field has
-  focus, so it cannot sit over the field when a browser shrinks the page for the keyboard.
-- Household: the dashboard layout reads membership (a yes or no, only while unlocked) so the server
-  render already has the right number of links and none shifts when the browser's read lands. The
-  browser's answer replaces it. Without it, a member's links would move under the finger.
+  focus, so it cannot sit over the field when a browser shrinks the page for the keyboard. It
+  returns 0.3s after the field blurs, so it cannot take the tap that blurred it.
+- Household: the dashboard layout reads membership alongside the auth check and passes a yes or no
+  only while unlocked, so the server render already has the right number of links and none shifts
+  when the browser's read lands. The browser's answer replaces it. Without it, a member's links
+  would move under the finger.
 - The hidden-amounts notice sits in normal flow under the navbar; the toggle keeps its name and
   pressed state (129) and is a 44px target.
 - The account menu has an Admin link only when the server's `isAdminEmail` check passes. The

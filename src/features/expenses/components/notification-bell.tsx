@@ -30,8 +30,8 @@ export function NotificationBell() {
 
   // Also covers a tap saved while the panel is open.
   useEffect(() => {
-    if (open && unseenCount > 0) markSeen();
-  }, [open, unseenCount, markSeen]);
+    if (open && unseen.length > 0) markSeen(unseen);
+  }, [open, unseen, markSeen]);
 
   return (
     <Popover

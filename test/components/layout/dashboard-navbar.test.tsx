@@ -154,9 +154,9 @@ it('puts the hidden-amounts notice below the sticky bar, not inside it', async (
 });
 it('has one record search', () => {
   mountNavbar();
-  expect(
-    screen.getAllByRole('button', { name: 'Search records' })
-  ).toHaveLength(1);
+  const triggers = screen.getAllByRole('button', { name: 'Search records' });
+  expect(triggers).toHaveLength(1);
+  expect(triggers[0]).toHaveClass('size-11');
 });
 it('shows exactly Home, Spending, Wealth and Income without a household', async () => {
   mountNavbar();

@@ -264,8 +264,13 @@
 }
 
 /* A browser that shrinks the page for the on-screen keyboard would leave the bar
-   over the field being typed in. */
+   over the field being typed in. The bar returns late: a tap on a low button
+   blurs the field first, and a bar back at once takes the click. */
 @media (width < 48rem) and (pointer: coarse) {
+  [data-bottom-bar] {
+    transition: visibility 0s linear 0.3s;
+  }
+
   html:has(
       :is(
         input:not(
@@ -281,7 +286,8 @@
       ):focus
     )
     [data-bottom-bar] {
-    display: none;
+    visibility: hidden;
+    transition-delay: 0s;
   }
 }
 

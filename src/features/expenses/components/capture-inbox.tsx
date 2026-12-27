@@ -10,7 +10,7 @@ import { useUnseenTaps } from '../hooks/use-unseen-taps';
 
 type CaptureInboxState = ReturnType<typeof useCaptureInbox> & {
   unseen: readonly string[];
-  markSeen: () => void;
+  markSeen: (seen: readonly string[]) => void;
 };
 
 const CaptureInboxContext = createContext<CaptureInboxState | null>(null);

@@ -7,7 +7,8 @@ export interface UnseenTapsStore {
   getSnapshot: () => readonly string[];
   getServerSnapshot: () => readonly string[];
   add: (ids: readonly string[]) => void;
-  markSeen: () => void;
+  /** Forgets only `seen`; an id another tab added stays stored until it is counted. */
+  markSeen: (seen: readonly string[]) => void;
 }
 
 /**
@@ -35,8 +36,9 @@ export function createUnseenTapsStore(userId: string): UnseenTapsStore {
   };
   // Cached, because a snapshot must keep its identity between changes.
   const read = () => (ids ??= stored());
-  const write = (next: readonly string[]) => {
-    ids = next;
+  // `shown` is what this tab counts, which can be less than what is stored.
+  const write = (next: readonly string[], shown = next) => {
+    ids = shown;
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
@@ -56,8 +58,13 @@ export function createUnseenTapsStore(userId: string): UnseenTapsStore {
       if (added.length === 0) return;
       write([...new Set([...stored(), ...added])].slice(-MAX_UNSEEN));
     },
-    markSeen: () => {
-      if (stored().length > 0 || read().length > 0) write(NONE);
+    markSeen: (seen) => {
+      const unseen = (id: string) => !seen.includes(id);
+      const current = stored();
+      const next = current.filter(unseen);
+      const shown = read().filter(unseen);
+      if (next.length < current.length || shown.length < read().length)
+        write(next, shown);
     },
   };
 }

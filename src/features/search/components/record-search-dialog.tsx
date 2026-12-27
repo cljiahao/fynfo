@@ -21,6 +21,7 @@ export function RecordSearch() {
         <Button
           variant="ghost"
           size="icon"
+          className="size-11"
           aria-label="Search records"
           title="Search records"
         >
