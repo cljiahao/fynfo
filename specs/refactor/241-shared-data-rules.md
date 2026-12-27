@@ -2,12 +2,12 @@
 id: '241'
 slug: shared-data-rules
 area: refactor
-status: approved # draft | approved | shipped | superseded
+status: shipped # draft | approved | shipped | superseded
 author: Claude Code
 created: 2026-12-26
 approved: 2026-12-26 # YYYY-MM-DD, set on approval
-shipped: # YYYY-MM-DD, set on impl merge
-impl_pr: # link to impl PR, set on shipped
+shipped: 2026-12-27
+impl_pr: https://github.com/cljiahao/fynfo/commit/f56170f76b5e8a7c077abc45192bfbf9a4350131
 supersedes:
 constitution_satisfies:
   - '§2.1'
