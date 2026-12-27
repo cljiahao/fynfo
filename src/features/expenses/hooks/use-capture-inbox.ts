@@ -16,9 +16,8 @@ import {
   discardCaptureInboxEntry,
   runCaptureInbox,
 } from '../actions/capture-inbox-actions';
-import { deleteExpense } from '../actions/expense-actions';
 import { EXPENSE_KEY } from '../constants';
-import type { CaptureFiledEntry, CaptureHeldEntry } from '../lib/capture-inbox';
+import type { CaptureHeldEntry } from '../lib/capture-inbox';
 
 /** Animation frames stop in a hidden window, so the paint wait needs a timer too. */
 const PAINT_DEADLINE_MS = 200;
@@ -60,13 +59,28 @@ function useStartGate(): boolean {
   return timedOut || (painted && !waiting);
 }
 
-export function useCaptureInbox() {
+function describeArrivals(saved: number, held: number): string {
+  return [
+    saved > 0 && `${saved} ${saved === 1 ? 'tap' : 'taps'} saved`,
+    held > 0 && `${held} ${held === 1 ? 'tap needs' : 'taps need'} you`,
+  ]
+    .filter(Boolean)
+    .join('. ');
+}
+
+/**
+ * Owns the inbox drain, so it must be mounted exactly once. `onSaved` receives the ids of the
+ * expenses it files and must be stable.
+ */
+export function useCaptureInbox(onSaved: (ids: string[]) => void) {
   const queryClient = useQueryClient();
   const ready = useStartGate();
-  // Never persisted: the list is what this unlock saved.
-  const [filed, setFiled] = useState<CaptureFiledEntry[]>([]);
   const [held, setHeld] = useState<CaptureHeldEntry[]>([]);
   const [wasReset, setWasReset] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
+  // Read aloud once: set when something arrives, unchanged by navigation.
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [errorId, setErrorId] = useState<string | null>(null);
   const running = useRef(false);
@@ -81,8 +95,13 @@ export function useCaptureInbox() {
     };
   }, []);
 
+  // A first load still in flight is reused by an invalidation, not restarted, and would
+  // miss the expense just saved.
   const refreshExpenses = useCallback(
-    () => void queryClient.invalidateQueries({ queryKey: EXPENSE_KEY }),
+    () =>
+      void queryClient
+        .cancelQueries({ queryKey: EXPENSE_KEY })
+        .then(() => queryClient.invalidateQueries({ queryKey: EXPENSE_KEY })),
     [queryClient]
   );
 
@@ -91,13 +110,20 @@ export function useCaptureInbox() {
     running.current = true;
     lastRun.current = Date.now();
     let saved = 0;
+    let newlyHeld = 0;
+    let failed = false;
+    // Emptied first, so the same words are read again for a later tap.
+    setNotice('');
     try {
       let again = true;
       while (again && mounted.current) {
         const result = await runCaptureInbox();
         saved += result.filed.length;
+        newlyHeld += result.newlyHeld;
+        failed = result.failed;
+        // Recorded even after a lock: the expenses exist, and are still unseen.
+        onSaved(result.filed.map((entry) => entry.id));
         if (!mounted.current) break;
-        setFiled((entries) => [...entries, ...result.filed]);
         setHeld(result.held);
         if (result.reset) setWasReset(true);
         again =
@@ -107,12 +133,18 @@ export function useCaptureInbox() {
       }
     } catch {
       // A locked vault or a lost connection: the taps wait for the next run.
+      failed = true;
     } finally {
       running.current = false;
       // Once, after the last batch; a lock clears the cache, so nothing to refresh then.
       if (saved > 0 && mounted.current) refreshExpenses();
+      if (mounted.current) {
+        setChecked(true);
+        setCheckFailed(failed);
+        setNotice(describeArrivals(saved, newlyHeld));
+      }
     }
-  }, [refreshExpenses]);
+  }, [onSaved, refreshExpenses]);
 
   const start = useEffectEvent(() => void run());
   useEffect(() => {
@@ -155,7 +187,8 @@ export function useCaptureInbox() {
       }
       if (outcome.status === 'filed') {
         refreshExpenses();
-        setFiled((entries) => [...entries, outcome.entry]);
+        onSaved([outcome.entry.id]);
+        setNotice(describeArrivals(1, 0));
       }
       if (outcome.status === 'filed' || outcome.status === 'gone') dropHeld(id);
       else if (outcome.status === 'duplicate') {
@@ -173,18 +206,19 @@ export function useCaptureInbox() {
       dropHeld(id);
     });
 
-  // Not the optimistic delete mutation: on a page that never loaded expenses it
-  // holds an empty list as fetched, which the summary publisher would publish.
-  const remove = (id: string) =>
-    act(id, async () => {
-      await deleteExpense(id);
-      setFiled((entries) => entries.filter((entry) => entry.id !== id));
-      // A first load still in flight is reused by an invalidation, not restarted.
-      await queryClient.cancelQueries({ queryKey: EXPENSE_KEY });
-      refreshExpenses();
-      // The row may have gained a split since it was filed.
-      void queryClient.invalidateQueries({ queryKey: ['expense-people'] });
-    });
+  const dismissReset = () => setWasReset(false);
 
-  return { held, filed, wasReset, busy, errorId, add, discard, remove };
+  return {
+    ready,
+    held,
+    wasReset,
+    checked,
+    checkFailed,
+    notice,
+    busy,
+    errorId,
+    add,
+    discard,
+    dismissReset,
+  };
 }

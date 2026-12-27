@@ -19,7 +19,7 @@ export interface CaptureHeldEntry {
   };
 }
 
-/** A tap saved as an expense in this session; `amountCents` is SGD. */
+/** A tap the inbox just saved as an expense; `amountCents` is SGD. */
 export interface CaptureFiledEntry {
   id: string;
   merchant: string;
@@ -60,4 +60,19 @@ export function isPossibleDuplicate(
       SAVED_WINDOW_DAYS * DAY_MS
     );
   });
+}
+
+/** Expenses that came from a tap in the last week, newest tap first. */
+export function recentCaptures(
+  expenses: readonly ExpenseData[],
+  now: number
+): ExpenseData[] {
+  const since = now - SAVED_WINDOW_DAYS * DAY_MS;
+  return expenses
+    .flatMap((expense) => {
+      const at = expense.capture ? Date.parse(expense.capture.at) : NaN;
+      return at >= since ? [{ expense, at }] : [];
+    })
+    .sort((a, b) => b.at - a.at)
+    .map(({ expense }) => expense);
 }

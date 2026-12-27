@@ -38,7 +38,13 @@ const HOUSEHOLD_ITEM: NavItem = {
   exact: false,
 };
 
-export function DashboardNavbar({ userMenu }: { userMenu?: React.ReactNode }) {
+export function DashboardNavbar({
+  userMenu,
+  notifications,
+}: {
+  userMenu?: React.ReactNode;
+  notifications?: React.ReactNode;
+}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   // Household appears only once membership is confirmed, so a user outside a
@@ -97,6 +103,7 @@ export function DashboardNavbar({ userMenu }: { userMenu?: React.ReactNode }) {
         <div className="flex items-center gap-2">
           <AmountVisibilityToggle />
           <RecordSearch key={pathname} />
+          {notifications}
           <div className="flex items-center gap-2 lg:hidden">
             {userMenu}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

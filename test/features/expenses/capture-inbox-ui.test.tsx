@@ -1,18 +1,19 @@
 // @vitest-environment jsdom
-import { CaptureInbox } from '@/features/expenses/components/capture-inbox';
+import {
+  CaptureInboxProvider,
+  CaptureResetWarning,
+} from '@/features/expenses/components/capture-inbox';
+import { NotificationBell } from '@/features/expenses/components/notification-bell';
 import { EXPENSE_KEY } from '@/features/expenses/constants';
 import { HydrationReady, PageHydrationProvider } from '@/lib/page-hydration';
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,16 +29,19 @@ const actions = vi.hoisted(() => ({
   run: vi.fn(),
   add: vi.fn(),
   discard: vi.fn(),
-  remove: vi.fn(),
+  expenses: vi.fn(),
 }));
 vi.mock('@/features/expenses/actions/expense-actions', () => ({
-  deleteExpense: actions.remove,
+  getExpenses: actions.expenses,
 }));
 vi.mock('@/features/expenses/actions/capture-inbox-actions', () => ({
   runCaptureInbox: actions.run,
   addCaptureInboxEntry: actions.add,
   discardCaptureInboxEntry: actions.discard,
 }));
+
+const NOW = new Date('2026-12-14T12:00:00+08:00');
+const UNSEEN_KEY = 'fynfo_unseen_taps:user-1';
 
 const result = (over: object = {}) => ({
   reset: false,
@@ -58,7 +62,6 @@ const held = (id: string, currency = 'SGD') => ({
     at: '2026-12-13T10:15:00+08:00',
   },
 });
-
 const tap = (id: string) => ({
   id,
   merchant: `Shop ${id}`,
@@ -68,6 +71,16 @@ const tap = (id: string) => ({
 });
 const taps = (count: number) =>
   Array.from({ length: count }, (_, i) => tap(`t${i}`));
+const expense = (id: string, at?: string) => ({
+  id,
+  item: `Shop ${id}`,
+  amount: 12.3,
+  date: `${(at ?? '2026-12-13').slice(0, 10)}T00:00:00.000Z`,
+  type: 'food_drink',
+  info: '',
+  split_type: 'own',
+  ...(at ? { capture: { at } } : {}),
+});
 
 let client: QueryClient;
 let invalidate: ReturnType<typeof vi.spyOn>;
@@ -75,7 +88,10 @@ let invalidate: ReturnType<typeof vi.spyOn>;
 const tree = (hydrated: boolean) => (
   <QueryClientProvider client={client}>
     <PageHydrationProvider>
-      <CaptureInbox />
+      <CaptureInboxProvider userId="user-1">
+        <NotificationBell />
+        <CaptureResetWarning />
+      </CaptureInboxProvider>
       {hydrated ? <HydrationReady /> : null}
     </PageHydrationProvider>
   </QueryClientProvider>
@@ -84,33 +100,64 @@ const wait = (ms = 300) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
-const click = (name: string) =>
+const press = (element: HTMLElement) =>
   act(async () => {
-    fireEvent.click(screen.getByRole('button', { name }));
-    await vi.advanceTimersByTimeAsync(0);
+    fireEvent.click(element);
+    await vi.advanceTimersByTimeAsync(10);
+  });
+const click = (name: string | RegExp) =>
+  press(screen.getByRole('button', { name }));
+const bell = () => screen.getByRole('button', { name: /^Notifications/ });
+const openBell = async () => {
+  await press(bell());
+  await wait(10);
+};
+const panel = () => screen.getByRole('dialog', { name: 'Notifications' });
+const escape = () =>
+  act(async () => {
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+    await vi.advanceTimersByTimeAsync(10);
   });
 
 beforeEach(() => {
   pathname = '/dashboard/spending';
   amountsHidden = false;
+  localStorage.clear();
   vi.resetAllMocks();
   vi.useFakeTimers();
-  client = new QueryClient();
+  vi.setSystemTime(NOW);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   invalidate = vi.spyOn(client, 'invalidateQueries');
   actions.run.mockResolvedValue(result());
+  actions.expenses.mockResolvedValue([]);
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
-describe('CaptureInbox', () => {
-  it('shows nothing and refetches nothing for an empty inbox', async () => {
-    const { container } = render(tree(false));
+describe('inbox drain', () => {
+  it('runs once per load, whether or not the bell is opened', async () => {
+    const view = render(tree(true));
+    await wait();
+    await openBell();
+    await escape();
+    pathname = '/dashboard/wealth';
+    view.rerender(tree(true));
+    await openBell();
     await wait();
     expect(actions.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no card and refetches nothing for an empty inbox', async () => {
+    const { container } = render(tree(false));
+    await wait();
     expect(invalidate).not.toHaveBeenCalled();
     expect(container.textContent).toBe('');
+    expect(bell().getAttribute('aria-label')).toBe('Notifications');
   });
 
   it('waits for hydration on Home', async () => {
@@ -132,7 +179,7 @@ describe('CaptureInbox', () => {
     expect(actions.run).toHaveBeenCalledTimes(1);
   });
 
-  it('loops while there is more, then invalidates once', async () => {
+  it('loops while there is more, then refreshes once', async () => {
     actions.run
       .mockResolvedValueOnce(result({ filed: taps(50), hasMore: true }))
       .mockResolvedValueOnce(result({ filed: [tap('x'), tap('y'), tap('z')] }));
@@ -140,7 +187,7 @@ describe('CaptureInbox', () => {
     await wait();
     expect(actions.run).toHaveBeenCalledTimes(2);
     expect(invalidate.mock.calls).toEqual([[{ queryKey: EXPENSE_KEY }]]);
-    expect(screen.getByRole('button', { name: '53 taps saved' })).toBeTruthy();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications, 53 new');
   });
 
   it.each([
@@ -156,15 +203,32 @@ describe('CaptureInbox', () => {
     expect(actions.run).toHaveBeenCalledTimes(1);
   });
 
-  it('ends the loop on an error and still refreshes what was filed', async () => {
+  it('keeps what was filed when a later batch errors, and says so', async () => {
     actions.run
       .mockResolvedValueOnce(result({ filed: taps(50), hasMore: true }))
       .mockRejectedValueOnce(new Error('Vault is locked'));
     render(tree(false));
     await wait();
-    expect(actions.run).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('status').textContent).toBe('50 taps saved');
+    await openBell();
+    expect(panel().textContent).toContain('Could not check for new taps.');
+  });
+
+  it('restarts a first read that began before the tap was saved', async () => {
+    let finish: (value: unknown) => void = () => {};
+    actions.run.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    actions.expenses.mockReturnValueOnce(new Promise(() => {}));
+    render(tree(true));
+    await wait();
+    await openBell();
+    await act(async () => finish(result({ filed: [tap('a')] })));
+    await wait();
+    expect(actions.expenses).toHaveBeenCalledTimes(2);
   });
 
   it('runs again when the tab returns, at most once a minute', async () => {
@@ -180,92 +244,323 @@ describe('CaptureInbox', () => {
     await show();
     expect(actions.run).toHaveBeenCalledTimes(2);
   });
+});
 
-  it('adds and discards held taps', async () => {
-    actions.run.mockResolvedValue(result({ held: [held('a'), held('b')] }));
-    actions.add.mockResolvedValue({ status: 'filed', entry: tap('a') });
-    actions.discard.mockResolvedValue(undefined);
+describe('badge', () => {
+  it('counts held taps and unseen saved ones; opening keeps only the held', async () => {
+    actions.run.mockResolvedValue(
+      result({ filed: [tap('a')], held: [held('b')] })
+    );
     render(tree(false));
     await wait();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications, 2 new');
+    await openBell();
+    await escape();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications, 1 new');
+  });
+
+  it('marks a tap saved while the panel is open as seen', async () => {
+    actions.run
+      .mockResolvedValueOnce(result())
+      .mockResolvedValueOnce(result({ filed: [tap('a')] }));
+    render(tree(false));
+    await wait();
+    await openBell();
+    await wait(60_000);
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]!);
+      document.dispatchEvent(new Event('visibilitychange'));
     });
-    expect(actions.add).toHaveBeenCalledWith('a', undefined);
-    expect(screen.queryByText('Shop a')).toBeNull();
-    expect(screen.getByRole('button', { name: '1 tap saved' })).toBeTruthy();
-    expect(invalidate).toHaveBeenCalledTimes(1);
+    await wait();
+    expect(localStorage.getItem(UNSEEN_KEY)).toBe('[]');
+  });
+
+  it('survives a reload as ids alone, until the bell is opened', async () => {
+    actions.run.mockResolvedValueOnce(result({ filed: [tap('a')] }));
+    render(tree(false));
+    await wait();
+    expect(localStorage.getItem(UNSEEN_KEY)).toBe('["a"]');
+    cleanup();
+    render(tree(false));
+    await wait();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications, 1 new');
+    // The expense was deleted since, so the list no longer has it.
+    await openBell();
+    await escape();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications');
+    expect(localStorage.getItem(UNSEEN_KEY)).toBe('[]');
+  });
+
+  it.each(['not json', '{"a":1}', '[1,null]'])(
+    'ignores the stored value %s',
+    async (stored) => {
+      localStorage.setItem(UNSEEN_KEY, stored);
+      render(tree(false));
+      await wait();
+      expect(bell().getAttribute('aria-label')).toBe('Notifications');
+    }
+  );
+
+  it('does not show another account what is unseen', async () => {
+    localStorage.setItem('fynfo_unseen_taps:user-2', '["z"]');
+    render(tree(false));
+    await wait();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications');
+  });
+
+  it('keeps at most 100 ids', async () => {
+    actions.run.mockResolvedValue(result({ filed: taps(120) }));
+    render(tree(false));
+    await wait();
+    expect(JSON.parse(localStorage.getItem(UNSEEN_KEY)!)).toHaveLength(100);
+  });
+
+  it('works when storage is unavailable', async () => {
+    const blocked = () => {
+      throw new Error('SecurityError');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    actions.run.mockResolvedValue(result({ filed: [tap('a')] }));
+    render(tree(false));
+    await wait();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications, 1 new');
+    await openBell();
+    await escape();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications');
+  });
+});
+
+describe('saved list', () => {
+  it('reads expenses only once the panel opens', async () => {
+    render(tree(true));
+    await wait();
+    expect(actions.expenses).not.toHaveBeenCalled();
+    await openBell();
+    expect(actions.expenses).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read or seed expenses before hydration', async () => {
+    pathname = '/dashboard';
+    const view = render(tree(false));
+    await openBell();
+    expect(actions.expenses).not.toHaveBeenCalled();
+    expect(client.getQueryData(EXPENSE_KEY)).toBeUndefined();
+    expect(panel().textContent).toContain('Loading saved taps…');
+    view.rerender(tree(true));
+    await wait();
+    expect(actions.expenses).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses expenses already loaded', async () => {
+    client = new QueryClient({
+      defaultOptions: { queries: { staleTime: 60_000 } },
+    });
+    client.setQueryData(EXPENSE_KEY, [
+      expense('a', '2026-12-13T10:00:00+08:00'),
+    ]);
+    render(tree(true));
+    await wait();
+    await openBell();
+    expect(within(panel()).getByText('Shop a')).toBeTruthy();
+    expect(actions.expenses).not.toHaveBeenCalled();
+  });
+
+  it('lists the last week of taps, newest first, linking to each row', async () => {
+    actions.expenses.mockResolvedValue([
+      expense('old', '2026-12-07T11:00:00+08:00'),
+      expense('typed'),
+      expense('a', '2026-12-12T09:00:00+08:00'),
+      expense('b', '2026-12-13T09:00:00+08:00'),
+    ]);
+    render(tree(true));
+    await wait();
+    await openBell();
+    const rows = within(panel()).getAllByRole('link');
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+      '/dashboard/spending?view=transactions&expense=b',
+      '/dashboard/spending?view=transactions&expense=a',
+    ]);
+    expect(rows[0]!.textContent).toBe('Shop b$12.30 · 13 Dec · Food & Drink');
+    expect(
+      within(panel()).queryByRole('button', { name: /remove|delete/i })
+    ).toBeNull();
+  });
+
+  it('closes on a row press and leaves focus to the page', async () => {
+    actions.expenses.mockResolvedValue([
+      expense('a', '2026-12-13T09:00:00+08:00'),
+    ]);
+    render(tree(true));
+    await wait();
+    await openBell();
+    const row = within(panel()).getByRole('link');
+    row.addEventListener('click', (event) => event.preventDefault());
+    await press(row);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).not.toBe(bell());
+  });
+
+  it('moves focus into the panel and back to the bell on Escape', async () => {
+    render(tree(true));
+    await openBell();
+    expect(panel().contains(document.activeElement)).toBe(true);
+    await escape();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(bell());
+  });
+
+  it('closes when the page changes and stays closed on the way back', async () => {
+    const view = render(tree(true));
+    await openBell();
+    pathname = '/dashboard/wealth';
+    view.rerender(tree(true));
+    await wait();
+    pathname = '/dashboard/spending';
+    view.rerender(tree(true));
+    await wait();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says when the week is empty', async () => {
+    render(tree(true));
+    await wait();
+    await openBell();
+    expect(panel().textContent).toContain('No taps saved in the last 7 days.');
+  });
+
+  it('offers another try when the read fails', async () => {
+    // Twice: the hook retries once on its own.
+    actions.expenses
+      .mockRejectedValueOnce(new Error('nope'))
+      .mockRejectedValueOnce(new Error('nope'));
+    render(tree(true));
+    await wait();
+    await openBell();
+    await wait(5000);
+    expect(panel().textContent).toContain('Could not load saved taps.');
+    await click('Try again');
+    expect(panel().textContent).toContain('No taps saved');
+  });
+
+  it('masks amounts while they are hidden', async () => {
+    amountsHidden = true;
+    actions.run.mockResolvedValue(result({ held: [held('h')] }));
+    actions.expenses.mockResolvedValue([
+      expense('a', '2026-12-13T09:00:00+08:00'),
+    ]);
+    render(tree(true));
+    await wait();
+    await openBell();
+    expect(panel().textContent).toContain('Hidden · 13 Dec');
+    expect(panel().textContent).not.toContain('12.30');
     await click('Discard');
-    expect(actions.discard).toHaveBeenCalledWith('b');
-    expect(screen.queryByText('Shop b')).toBeNull();
+    expect(document.body.textContent).not.toContain('12.30');
+  });
+});
+
+describe('needs you', () => {
+  const openWith = async (...entries: object[]) => {
+    actions.run.mockResolvedValue(result({ held: entries }));
+    render(tree(false));
+    await wait();
+    await openBell();
+  };
+  const confirm = () =>
+    within(screen.getByRole('dialog', { name: 'Discard this tap?' }));
+
+  it('comes before the saved list', async () => {
+    await openWith(held('a'));
+    const sections = within(panel()).getAllByRole('region');
+    expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual([
+      'Needs you',
+      'Saved',
+    ]);
+  });
+
+  it('adds a held tap', async () => {
+    actions.add.mockResolvedValue({ status: 'filed', entry: tap('a') });
+    await openWith(held('a'));
+    await click('Add');
+    expect(actions.add).toHaveBeenCalledWith('a', undefined);
+    expect(
+      within(panel()).queryByRole('region', { name: 'Needs you' })
+    ).toBeNull();
     expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(panel().contains(document.activeElement)).toBe(true);
+    expect(bell).toThrow();
+    await escape();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications');
+  });
+
+  it('asks before discarding', async () => {
+    actions.discard.mockResolvedValue(undefined);
+    await openWith(held('a'), held('b'));
+    await press(
+      within(panel()).getAllByRole('button', { name: 'Discard' })[0]!
+    );
+    expect(actions.discard).not.toHaveBeenCalled();
+    await press(confirm().getByRole('button', { name: 'Cancel' }));
+    expect(within(panel()).getByText('Shop a')).toBeTruthy();
+    expect(actions.discard).not.toHaveBeenCalled();
+
+    await press(
+      within(panel()).getAllByRole('button', { name: 'Discard' })[0]!
+    );
+    await press(confirm().getByRole('button', { name: 'Discard' }));
+    await wait();
+    expect(actions.discard).toHaveBeenCalledWith('a');
+    expect(within(panel()).queryByText('Shop a')).toBeNull();
+    expect(panel().contains(document.activeElement)).toBe(true);
+  });
+
+  it('keeps the row and says so when Discard fails', async () => {
+    actions.discard.mockRejectedValue(new Error('nope'));
+    await openWith(held('a'));
+    await click('Discard');
+    await press(confirm().getByRole('button', { name: 'Discard' }));
+    await wait();
+    expect(within(panel()).getByRole('alert').textContent).toBe('Try again.');
+    expect(within(panel()).getByText('Shop a')).toBeTruthy();
+  });
+
+  it('offers only Discard for an unreadable tap', async () => {
+    await openWith({ id: 'a', reason: 'unreadable' });
+    expect(within(panel()).queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(within(panel()).queryByRole('textbox')).toBeNull();
+    expect(
+      within(panel()).getByRole('button', { name: 'Discard' })
+    ).toBeTruthy();
+  });
+
+  it('asks for the SGD amount of a foreign tap only', async () => {
+    actions.add.mockResolvedValue({ status: 'duplicate' });
+    await openWith(held('a', 'USD'), held('b'));
+    expect(within(panel()).getAllByRole('textbox')).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('SGD amount for Shop a'), {
+      target: { value: '16.50' },
+    });
+    await press(within(panel()).getAllByRole('button', { name: 'Add' })[0]!);
+    expect(actions.add).toHaveBeenCalledWith('a', '16.50');
+    expect(within(panel()).getAllByText(/Possible duplicate/)).toHaveLength(2);
   });
 
   it('groups thousands in a foreign figure', async () => {
     const entry = held('a', 'USD');
-    actions.run.mockResolvedValue(
-      result({
-        held: [{ ...entry, tap: { ...entry.tap, amountCents: 120000 } }],
-      })
-    );
-    render(tree(true));
-    await wait();
-    expect(screen.getByText(/USD 1,200\.00/)).toBeTruthy();
-  });
-
-  it('sends the SGD amount for a foreign tap', async () => {
-    actions.run.mockResolvedValue(result({ held: [held('a', 'USD')] }));
-    actions.add.mockResolvedValue({ status: 'duplicate' });
-    render(tree(false));
-    await wait();
-    fireEvent.change(screen.getByLabelText('SGD amount for Shop a'), {
-      target: { value: '16.50' },
-    });
-    await click('Add');
-    expect(actions.add).toHaveBeenCalledWith('a', '16.50');
-    expect(screen.getByText(/Possible duplicate/)).toBeTruthy();
+    await openWith({ ...entry, tap: { ...entry.tap, amountCents: 120000 } });
+    expect(within(panel()).getByText(/USD 1,200\.00/)).toBeTruthy();
   });
 
   it('words an unknown currency instead of showing its code', async () => {
-    actions.run.mockResolvedValue(result({ held: [held('a', 'XXX')] }));
-    render(tree(false));
-    await wait();
-    expect(screen.getByText(/12\.30 foreign currency/)).toBeTruthy();
-    expect(screen.queryByText(/XXX/)).toBeNull();
-    expect(screen.getByLabelText('SGD amount for Shop a')).toBeTruthy();
+    await openWith(held('a', 'XXX'));
+    expect(within(panel()).getByText(/12\.30 foreign currency/)).toBeTruthy();
+    expect(within(panel()).queryByText(/XXX/)).toBeNull();
   });
+});
 
-  it('hides the amount of an unknown-currency tap', async () => {
-    amountsHidden = true;
-    actions.run.mockResolvedValue(result({ held: [held('a', 'XXX')] }));
-    render(tree(false));
-    await wait();
-    expect(screen.getByText(/Hidden/)).toBeTruthy();
-    expect(screen.queryByText(/12\.30|foreign currency/)).toBeNull();
-  });
+describe('reset warning', () => {
+  const warning = () => screen.queryByText(/Background capture was reset/);
 
-  it('keeps the row and says so when an action fails', async () => {
-    actions.run.mockResolvedValue(result({ held: [held('a')] }));
-    actions.discard.mockRejectedValue(new Error('nope'));
-    render(tree(false));
-    await wait();
-    await click('Discard');
-    expect(screen.getByRole('alert').textContent).toBe('Try again.');
-    expect(screen.getByText('Shop a')).toBeTruthy();
-  });
-
-  it('warns and clears held taps when Add finds capture was reset', async () => {
-    actions.run.mockResolvedValue(result({ held: [held('a'), held('b')] }));
-    actions.add.mockResolvedValue({ status: 'reset' });
-    render(tree(false));
-    await wait();
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]!);
-    });
-    expect(screen.getByRole('alert').textContent).toContain('was reset');
-    expect(screen.queryByText('Shop b')).toBeNull();
-  });
-
-  it('warns after capture was reset and links to the setup sheet', async () => {
+  it('stays on the page, links to setup and can be closed', async () => {
     actions.run.mockResolvedValue(result({ reset: true }));
     render(tree(false));
     await wait();
@@ -273,171 +568,58 @@ describe('CaptureInbox', () => {
     expect(
       screen.getByRole('link', { name: 'Apple Pay setup' }).getAttribute('href')
     ).toBe('/dashboard/spending?setup=apple-pay');
+    await click('Close warning');
+    expect(warning()).toBeNull();
   });
 
-  it('says how many taps were saved, collapsed until opened', async () => {
-    actions.run.mockResolvedValue(result({ filed: [tap('a')] }));
+  it('comes back when a new reset is reported, and clears held taps', async () => {
+    actions.run.mockResolvedValue(result({ reset: true, held: [] }));
+    actions.run.mockResolvedValueOnce(
+      result({ reset: true, held: [held('a'), held('b')] })
+    );
+    actions.add.mockResolvedValue({ status: 'reset' });
     render(tree(false));
     await wait();
-    const line = screen.getByRole('button', { name: '1 tap saved' });
-    expect(line.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByRole('status').textContent).toBe('1 tap saved');
-    expect(screen.queryByText('Shop a')).toBeNull();
-    await click('1 tap saved');
-    expect(line.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('Shop a')).toBeTruthy();
-    expect(screen.getByText(/12\.30 · 13 Dec · Food & Drink/)).toBeTruthy();
-    expect(
-      screen
-        .getByRole('link', { name: 'View in Spending' })
-        .getAttribute('href')
-    ).toBe('/dashboard/spending');
+    await click('Close warning');
+    await openBell();
+    await press(within(panel()).getAllByRole('button', { name: 'Add' })[0]!);
+    expect(within(panel()).getByRole('alert').textContent).toContain(
+      'was reset'
+    );
+    await escape();
+    expect(warning()).toBeTruthy();
+    expect(bell().getAttribute('aria-label')).toBe('Notifications');
   });
+});
 
-  it('masks amounts while they are hidden', async () => {
-    amountsHidden = true;
-    actions.run.mockResolvedValue(result({ filed: [tap('a'), tap('b')] }));
-    const { container } = render(tree(false));
-    await wait();
-    await click('2 taps saved');
-    expect(screen.getAllByText(/^Hidden · 13 Dec/)).toHaveLength(2);
-    expect(container.textContent).not.toContain('12.30');
-  });
-
-  it('shares one card with the held taps', async () => {
+describe('announcement', () => {
+  it('says once what arrived, and nothing new on navigation', async () => {
     actions.run.mockResolvedValue(
-      result({ filed: [tap('a')], held: [held('b')] })
+      result({ filed: [tap('a')], held: [held('b')], newlyHeld: 1 })
     );
-    render(tree(false));
+    const view = render(tree(false));
+    const status = screen.getByRole('status');
     await wait();
-    const card = screen.getByRole('region', { name: 'Captured taps' });
-    expect(card.textContent).toContain('1 tap saved');
-    expect(card.textContent).toContain('Shop b');
-    expect(screen.getAllByRole('region')).toHaveLength(1);
+    expect(status.textContent).toBe('1 tap saved. 1 tap needs you');
+    const changes = vi.fn();
+    const observer = new MutationObserver(changes);
+    observer.observe(status, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    pathname = '/dashboard/wealth';
+    view.rerender(tree(false));
+    await wait();
+    await openBell();
+    expect(changes).not.toHaveBeenCalled();
+    observer.disconnect();
   });
 
-  it('removes a saved tap and drops the line with the last one', async () => {
-    client.setQueryData(EXPENSE_KEY, [{ id: 'a' }, { id: 'b' }]);
-    actions.run.mockResolvedValue(result({ filed: [tap('a'), tap('b')] }));
-    actions.remove.mockResolvedValue(undefined);
+  it('says nothing for taps already held', async () => {
+    actions.run.mockResolvedValue(result({ held: [held('a')] }));
     render(tree(false));
     await wait();
-    invalidate.mockClear();
-    await click('2 taps saved');
-    await click('Remove Shop a');
-    expect(actions.remove).toHaveBeenCalledWith('a');
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: EXPENSE_KEY });
-    expect(screen.queryByText('Shop a')).toBeNull();
-    await click('Remove Shop b');
-    expect(screen.queryByRole('region')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
-  });
-
-  it('keeps a saved tap and says so when Remove fails', async () => {
-    client.setQueryData(EXPENSE_KEY, [{ id: 'a' }]);
-    actions.run.mockResolvedValue(result({ filed: [tap('a')] }));
-    actions.remove.mockRejectedValue(new Error('nope'));
-    render(tree(false));
-    await wait();
-    invalidate.mockClear();
-    await click('1 tap saved');
-    await click('Remove Shop a');
-    expect(invalidate).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('Try again.');
-    expect(screen.getByText('Shop a')).toBeTruthy();
-    expect(client.getQueryData(EXPENSE_KEY)).toEqual([{ id: 'a' }]);
-  });
-
-  it('never holds an empty expense list while a Remove is pending', async () => {
-    actions.run.mockResolvedValue(result({ filed: [tap('a')] }));
-    actions.remove.mockReturnValue(new Promise(() => {}));
-    render(tree(false));
-    await wait();
-    await click('1 tap saved');
-    await click('Remove Shop a');
-    expect(actions.remove).toHaveBeenCalledWith('a');
-    expect(client.getQueryData(EXPENSE_KEY)).toBeUndefined();
-    expect(client.getQueryState(EXPENSE_KEY)?.status).not.toBe('success');
-  });
-
-  it.each([
-    ['the first load', false],
-    ['a refetch', true],
-  ])('refetches after a Remove during %s', async (_name, loaded) => {
-    const pending: ((rows: { id: string }[]) => void)[] = [];
-    const read = vi.fn(
-      () =>
-        new Promise<{ id: string }[]>((resolve) => {
-          pending.push(resolve);
-        })
-    );
-    if (loaded) client.setQueryData(EXPENSE_KEY, []);
-    function Observer() {
-      useQuery({ queryKey: EXPENSE_KEY, queryFn: read });
-      return null;
-    }
-    actions.run.mockResolvedValue(result({ filed: [tap('a'), tap('b')] }));
-    actions.remove.mockResolvedValue(undefined);
-    render(
-      <>
-        {tree(false)}
-        <QueryClientProvider client={client}>
-          <Observer />
-        </QueryClientProvider>
-      </>
-    );
-    await wait();
-    const before = pending.length;
-    expect(before).toBeGreaterThan(0);
-    await click('2 taps saved');
-    await click('Remove Shop a');
-    expect(pending).toHaveLength(before + 1);
-    await act(async () => {
-      pending[before]!([{ id: 'b' }]);
-      for (const stale of pending.slice(0, before)) {
-        stale([{ id: 'a' }, { id: 'b' }]);
-      }
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(client.getQueryData(EXPENSE_KEY)).toEqual([{ id: 'b' }]);
-  });
-
-  it('keeps each row disabled until its own action ends', async () => {
-    const finish: Record<string, () => void> = {};
-    actions.run.mockResolvedValue(result({ filed: [tap('a'), tap('b')] }));
-    actions.remove.mockImplementation(
-      (id: string) =>
-        new Promise<void>((resolve) => {
-          finish[id] = resolve;
-        })
-    );
-    render(tree(false));
-    await wait();
-    await click('2 taps saved');
-    await click('Remove Shop a');
-    await click('Remove Shop b');
-    const button = (name: string) =>
-      screen.getByRole<HTMLButtonElement>('button', { name });
-    expect(button('Remove Shop a').disabled).toBe(true);
-    expect(button('Remove Shop b').disabled).toBe(true);
-    await act(async () => {
-      finish.a!();
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(screen.queryByText('Shop a')).toBeNull();
-    expect(button('Remove Shop b').disabled).toBe(true);
-  });
-
-  it('keeps the list across later runs', async () => {
-    actions.run
-      .mockResolvedValueOnce(result({ filed: [tap('a')] }))
-      .mockResolvedValueOnce(result({ filed: [tap('b')] }));
-    render(tree(false));
-    await wait();
-    await wait(60_000);
-    await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    expect(screen.getByRole('button', { name: '2 taps saved' })).toBeTruthy();
   });
 });
