@@ -301,7 +301,7 @@ pnpm check:harness # Read-only manifest comparison; known baseline drift tracked
 Use `pnpm format` to format files and `pnpm test` for watch mode. Both `test:ci`
 and `test:coverage` require at least 81% global line, statement, function and branch
 coverage, alongside stricter security-critical file thresholds. Empty test
-discovery fails. Two test workers locally (three in CI) limit memory pressure from
+discovery fails. Two test workers locally (four in CI) limit memory pressure from
 browser suites; see [automatic test checks](docs/guides/testing.md) for the duplicate and slow-test checks. Set `VITEST_COVERAGE_DIR` to give a concurrent coverage run its own
 report folder; two runs sharing `coverage/` overwrite each other and report false
 threshold failures.
