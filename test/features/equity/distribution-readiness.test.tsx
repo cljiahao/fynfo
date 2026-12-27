@@ -301,3 +301,33 @@ it('keeps every figure out of the page while amounts are hidden', async () => {
     expect(document.body.innerHTML).not.toContain(value);
   expect(screen.getByText('Dividend chart hidden')).toBeTruthy();
 });
+
+it.each([
+  ['fails', () => Promise.reject(new Error('offline'))],
+  ['is invalid', () => Promise.resolve(null)],
+])(
+  'shows a placeholder while the rate loads, then warns if it %s',
+  async (_case, outcome) => {
+    let settle!: () => void;
+    api.fetchExchangeRate.mockReturnValue(
+      new Promise<void>((done) => {
+        settle = done;
+      }).then(outcome)
+    );
+    api.getDividends.mockResolvedValue(history);
+    mount();
+    await screen.findByText('US$100.00');
+    const loading = () =>
+      screen.queryByRole('status', { name: 'Loading exchange rate' });
+    const warning = () => screen.queryByText(/Exchange rate unavailable/);
+    expect(loading()).toBeTruthy();
+    expect(warning()).toBeNull();
+    expect(screen.queryByText('All time')).toBeNull();
+    expect(screen.queryByText('By year')).toBeNull();
+    settle();
+    await waitFor(() => expect(warning()).toBeTruthy());
+    expect(loading()).toBeNull();
+    expect(screen.queryByText('All time')).toBeNull();
+    expect(screen.queryByText('By year')).toBeNull();
+  }
+);

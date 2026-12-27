@@ -41,7 +41,11 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
     refetch,
   } = useDividends();
   const historyReady = isSuccess && !isError;
-  const { data: rate, isError: rateError } = useExchangeRate('USD', 'SGD');
+  const {
+    data: rate,
+    isError: rateError,
+    isLoading: rateLoading,
+  } = useExchangeRate('USD', 'SGD');
   const usdSgdRate = !rateError && validExchangeRate(rate) ? rate : null;
   const rows = useMemo(() => dividends ?? [], [dividends]);
 
@@ -113,7 +117,11 @@ export function DistributionsSection({ trades }: DistributionsSectionProps) {
         <DividendTable dividends={rows} onEdit={handleEdit} />
       ) : (
         <>
-          {!metrics ? (
+          {requiresRate && rateLoading ? (
+            <div role="status" aria-label="Loading exchange rate">
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : !metrics ? (
             <p role="status" className="text-warning text-sm">
               Exchange rate unavailable. Totals and the chart are hidden; your
               payments are listed below.

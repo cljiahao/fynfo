@@ -55,6 +55,7 @@ export function DividendIncomeChart({
               formatSGDWhole(Number(value)),
               'Dividends',
             ]}
+            cursor={{ fill: 'var(--muted)' }}
             {...CHART_TOOLTIP_PROPS}
           />
           <Bar dataKey="total" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
