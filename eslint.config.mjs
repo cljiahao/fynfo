@@ -4,6 +4,7 @@ import nextTs from 'eslint-config-next/typescript';
 import prettier from 'eslint-config-prettier/flat';
 import sonarjs from 'eslint-plugin-sonarjs';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import noDuplicateTests from './eslint-rules/no-duplicate-tests.mjs';
 
 // Exact-path match: the bare barrel is blocked, date-fns/<fn> subpaths are not.
 const dateFnsBarrelRestriction = {
@@ -87,7 +88,9 @@ const eslintConfig = defineConfig([
   },
   {
     files: ['test/**/*.{ts,tsx}'],
+    plugins: { local: { rules: { 'no-duplicate-tests': noDuplicateTests } } },
     rules: {
+      'local/no-duplicate-tests': 'error',
       'no-restricted-imports': ['error', { paths: [dateFnsBarrelRestriction] }],
     },
   },
