@@ -186,11 +186,15 @@ install link, and changes to spec 233's file.
 
 ## Acceptance
 
-- [ ] `pnpm check` green
-- [ ] `pnpm test:ci` green; new tests cover the list above and fail on `main`
-- [ ] `pnpm build` green
-- [ ] Manual (owner, after deploy): confirm the iPhone's region is Singapore, update the Shortcut,
+- [x] `pnpm check` green (2026-12-28, on `1de38f85` plus the spec 239 test change)
+- [x] `pnpm test:ci` green; new tests cover the list above and fail on `main`
+      (passed on `54a4c798`: 425 files, 5414 tests, this spec's tests included; "fail on `main`"
+      was not rechecked)
+- [x] `pnpm build` green (passed on `54a4c798`)
+- [x] Manual (owner, after deploy): confirm the iPhone's region is Singapore, update the Shortcut,
       make one shop tap and see it saved on next unlock
+      (owner confirmed a real Apple Pay tap saved on 2026-12-27: $2.50, Food & Drink; the region
+      setting and the Shortcut update were not stated separately)
 - [ ] Manual (owner, first overseas tap): read the Amount text and check the tap was held, not
       filed as SGD
 - [ ] Spec hash matches at impl PR time

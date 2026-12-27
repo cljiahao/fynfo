@@ -154,7 +154,8 @@ WHERE oid = 'public.users_profile'::regclass;
 
 ## Acceptance
 
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci` and `pnpm build` green
+- [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci` and `pnpm build` green
+      (all passed on `54a4c798`, which contains this spec; `test:ci`: 425 files, 5414 tests)
 - Test-only: the time limit in `statement-review.test.tsx` is raised to 30s, with the owner's OK
   (2026-12-25), so the `test:ci` gate can pass.
 - [x] Vitest (`test/api/vault.test.ts`):
@@ -163,7 +164,7 @@ WHERE oid = 'public.users_profile'::regclass;
   - first unlock works
   - losing a first-unlock race with a wrong key gives 401
   - an RPC failure sets no cookie
-- [ ] New database test on synthetic PostgreSQL, in the style of
+- [x] New database test on synthetic PostgreSQL, in the style of
       `supabase/tests/233-capture-inbox.mjs` with Supabase-like default grants, applying the real
       migrations:
   - before B, a direct write of `vault_check_v2` as `authenticated` succeeds (proves the test sees
@@ -175,6 +176,12 @@ WHERE oid = 'public.users_profile'::regclass;
   - two concurrent initializers leave one winner and both get the same check
   - reset fires the capture purge
   - the migration B guard raises when a grant survives
+
+  All cases passed three times in a row on 2026-12-28 with
+  `node supabase/tests/239-vault-check-write-lock.mjs`. The concurrent case now sends the first
+  initializer's COMMIT only after the second is seen waiting on it, in place of a fixed 8 second
+  hold that a busy host could outlast.
+
 - [x] The existing 233 database test still passes
 - [x] `grep` confirms no other app or SQL writer of the closed columns
 - [x] Manual (owner): grants query before and after, unlock, profile save
