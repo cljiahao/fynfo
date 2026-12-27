@@ -129,7 +129,7 @@ it('retains a new draft when an existing record saves', async () => {
   render(<ExpenseTable />);
   addDraft('Unrelated generated draft', 44);
   await act(async () => {
-    fireEvent.keyDown(screen.getByDisplayValue('33'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByDisplayValue('33.00'), { key: 'Enter' });
   });
   expect(boundary.save).toHaveBeenCalledWith(
     expect.objectContaining({ id: 'synthetic-existing' })
@@ -424,6 +424,7 @@ it.each(['resolve', 'reject'] as const)(
     ];
     const view = render(<ExpenseTable />);
     fireEvent.click(screen.getByLabelText('Delete expense'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(boundary.remove).toHaveBeenCalledWith('synthetic-delete');
     view.unmount();
     await act(async () => {

@@ -3,6 +3,7 @@ import {
   PAGE_ROUTES,
   SPENDING_SETUP_APPLE_PAY,
   SPENDING_SETUP_PARAM,
+  spendingExpenseHref,
 } from '@/lib/constants/routes';
 
 export const SPENDING_ADD_MANUAL = 'manual';
@@ -30,6 +31,16 @@ export function parseSpendingAdd(
   return null;
 }
 
+// Wide enough for generated, captured and imported ids; nothing that could
+// carry markup or another query param.
+const EXPENSE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function parseSpendingExpense(
+  value: string | null | undefined
+): string | null {
+  return value && EXPENSE_ID.test(value) ? value : null;
+}
+
 /** Unknown or missing values fall back to Overview so stale links still land. */
 export function parseSpendingView(
   value: string | null | undefined
@@ -43,12 +54,23 @@ export function spendingHref({
   view,
   review = false,
   setup,
+  expense,
 }: {
   add?: ExpenseAddMode | null;
   view?: SpendingView;
   review?: boolean;
   setup?: SpendingSetup | null;
+  /** Opens Transactions at this expense, so `view` is ignored. */
+  expense?: string | null;
 } = {}): string {
+  if (expense) {
+    const rest = [
+      add ? `add=${add}` : null,
+      review ? `${SPENDING_REVIEW_PARAM}=1` : null,
+      setup ? `${SPENDING_SETUP_PARAM}=${setup}` : null,
+    ].filter((part) => part !== null);
+    return [spendingExpenseHref(expense), ...rest].join('&');
+  }
   const query = [
     view && view !== DEFAULT_SPENDING_VIEW ? `view=${view}` : null,
     add ? `add=${add}` : null,

@@ -314,6 +314,7 @@ describe('expense inline row behavioral commits', () => {
     });
     fireEvent.mouseDown(screen.getByLabelText('Delete expense'));
     fireEvent.click(screen.getByLabelText('Delete expense'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     vi.advanceTimersByTime(500);
     expect(remove).toHaveBeenCalledWith('e1');
     expect(save).not.toHaveBeenCalled();
@@ -593,6 +594,7 @@ describe('kind selector round trips', () => {
 
     const saved = mount(false);
     await press('Delete expense');
+    await press('Delete');
     expect(remove).toHaveBeenCalledWith(row.id);
     await press('Alex');
     expect(
@@ -705,10 +707,15 @@ it('shows a Captured badge only for captured rows and keeps the marker on save',
       </table>
     );
   const plain = renderRow(row);
-  expect(screen.queryByText('Captured')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('img', { name: 'Captured' })
+  ).not.toBeInTheDocument();
   plain.unmount();
   renderRow({ ...row, capture });
-  expect(screen.getByText('Captured')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Captured' })).toHaveAttribute(
+    'title',
+    'Captured'
+  );
   const amount = screen.getByRole('spinbutton', { name: 'Amount (SGD)' });
   fireEvent.change(amount, { target: { value: '91' } });
   fireEvent.keyDown(amount, { key: 'Enter' });
@@ -740,6 +747,7 @@ it('moves focus to the table when a deleted row takes its bin', async () => {
   const bin = screen.getByRole('button', { name: 'Delete expense' });
   bin.focus();
   fireEvent.click(bin);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
   await waitFor(() =>
     expect(document.activeElement).toBe(container.firstChild)
   );

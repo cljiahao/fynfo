@@ -21,6 +21,7 @@ import {
 import { MerchantRulesPanel } from '@/features/merchant-rules';
 import { ReviewMonthSheet } from '@/features/review';
 import {
+  SPENDING_EXPENSE_PARAM,
   SPENDING_SETUP_APPLE_PAY,
   SPENDING_SETUP_PARAM,
 } from '@/lib/constants/routes';
@@ -31,6 +32,7 @@ import { ExpensesSkeleton } from '../expenses/expenses-skeleton';
 import {
   ADD_EXPENSE_BUTTON_ID,
   parseSpendingAdd,
+  parseSpendingExpense,
   parseSpendingSetup,
   parseSpendingView,
   SPENDING_REVIEW_PARAM,
@@ -45,6 +47,7 @@ export function SpendingView() {
   const view = parseSpendingView(params.get('view'));
   const reviewOpen = params.get(SPENDING_REVIEW_PARAM) === '1';
   const setup = parseSpendingSetup(params.get(SPENDING_SETUP_PARAM));
+  const target = parseSpendingExpense(params.get(SPENDING_EXPENSE_PARAM));
   const { data: expenses, isLoading, isError, refetch } = useExpenses();
 
   if (isLoading) return <ExpensesSkeleton />;
@@ -61,6 +64,12 @@ export function SpendingView() {
     });
   const changeReview = (next: boolean) =>
     router.replace(spendingHref({ add, view, review: next, setup }), {
+      scroll: false,
+    });
+  const showExpense = (expense: string) =>
+    router.replace(spendingHref({ add, expense, setup }), { scroll: false });
+  const finishTarget = () =>
+    router.replace(spendingHref({ add, view, review: reviewOpen, setup }), {
       scroll: false,
     });
   const hasOwed = buildPersonGroups(expenses ?? []).length > 0;
@@ -107,6 +116,9 @@ export function SpendingView() {
       <ExpenseEntry
         add={add}
         onAddChange={changeAdd}
+        target={target}
+        onTargetDone={finishTarget}
+        onShowExpense={showExpense}
         renderViews={(transactions) => (
           <PageViews
             label="Spending views"

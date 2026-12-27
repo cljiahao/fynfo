@@ -30,11 +30,20 @@ vi.mock('@/features/expenses', () => ({
   ExpenseEntry: ({
     renderViews,
     onAddChange,
+    target,
+    onTargetDone,
+    onShowExpense,
   }: {
     renderViews: (transactions: ReactNode) => ReactNode;
     onAddChange: (next: null) => void;
+    target: string | null;
+    onTargetDone: () => void;
+    onShowExpense: (id: string) => void;
   }) => (
     <>
+      <p>target:{target ?? 'none'}</p>
+      <button onClick={onTargetDone}>target-done</button>
+      <button onClick={() => onShowExpense('exp_2')}>show-expense</button>
       <button onClick={() => onAddChange(null)}>close-add</button>
       {renderViews(<p>table</p>)}
     </>
@@ -57,6 +66,28 @@ afterEach(() => {
 });
 
 describe('SpendingView', () => {
+  it('passes ?expense to the table and drops it once reached', async () => {
+    nav.params = new URLSearchParams('view=transactions&expense=exp_1');
+    render(<SpendingView />);
+    expect(screen.getByText('target:exp_1')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'target-done' }));
+    expect(nav.replace).toHaveBeenCalledWith(
+      '/dashboard/spending?view=transactions',
+      { scroll: false }
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'show-expense' }));
+    expect(nav.replace).toHaveBeenLastCalledWith(
+      '/dashboard/spending?view=transactions&expense=exp_2',
+      { scroll: false }
+    );
+  });
+
+  it('ignores a malformed expense id', () => {
+    nav.params = new URLSearchParams('view=transactions&expense=%3Cx%3E');
+    render(<SpendingView />);
+    expect(screen.getByText('target:none')).toBeInTheDocument();
+  });
+
   it('defaults to Overview and offers the Review month button', async () => {
     render(<SpendingView />);
     expect(

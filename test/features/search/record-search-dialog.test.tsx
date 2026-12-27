@@ -11,6 +11,7 @@ import {
 import { RecordSearch } from '@/features/search';
 import * as loadedTask from '@/features/search/components/record-search-task';
 import * as taskLoader from '@/features/search/lib/load-search-task';
+import { spendingExpenseHref } from '@/lib/constants/routes';
 import {
   QueryClient,
   QueryClientProvider,
@@ -392,11 +393,14 @@ it('renders at most twenty escaped matches with honest record destinations and b
     screen.getAllByRole('link', { name: 'Edit snapshot' })[0]
   ).toHaveAttribute('href', '/dashboard/wealth?add=snapshot&edit=2026-06');
   expect(
-    screen.getAllByRole('link', { name: 'Open Salary' })[0]
+    screen.getAllByRole('link', { name: 'Open Income' })[0]
   ).toHaveAttribute('href', '/dashboard/income');
   expect(
-    screen.getAllByRole('link', { name: 'Open Expenses' })[0]
-  ).toHaveAttribute('href', '/dashboard/spending');
+    screen.getAllByRole('link', { name: 'Open expense' })[0]
+  ).toHaveAttribute(
+    'href',
+    expect.stringContaining('/dashboard/spending?view=transactions&expense=')
+  );
   expect(
     within(screen.getByRole('region', { name: 'Expenses search' })).getByText(
       '<script> expense0'
@@ -437,8 +441,8 @@ it('closes when selecting a supported result without constructing guessed edit p
   fireEvent.change(screen.getByLabelText('Search your records'), {
     target: { value: 'meal' },
   });
-  const link = screen.getByRole('link', { name: 'Open Expenses' });
-  expect(link).toHaveAttribute('href', '/dashboard/spending');
+  const link = screen.getByRole('link', { name: 'Open expense' });
+  expect(link).toHaveAttribute('href', spendingExpenseHref(expense.id));
   const click = new MouseEvent('click', { bubbles: true, cancelable: true });
   click.preventDefault();
   fireEvent(link, click);

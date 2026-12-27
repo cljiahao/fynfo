@@ -1,6 +1,6 @@
 import { CATEGORY_LABELS } from '@/features/assets';
 import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
-import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { PAGE_ROUTES, spendingExpenseHref } from '@/lib/constants/routes';
 import {
   SEARCH_EXCERPT_LIMIT,
   SEARCH_SOURCE_LIMIT,
@@ -104,7 +104,7 @@ export function searchPersonalRecords(
             )?.label ?? ''
           ) || 'Recorded month',
         href: PAGE_ROUTES.INCOME,
-        action: 'Open Salary',
+        action: 'Open Income',
       }),
       true
     ),
@@ -124,8 +124,8 @@ export function searchPersonalRecords(
             (EXPENSE_TYPE_LABELS[record.type] ?? record.type)
         ),
         context: `${record.date.slice(0, 10)} · ${EXPENSE_TYPE_LABELS[record.type] ?? record.type}`,
-        href: PAGE_ROUTES.SPENDING,
-        action: 'Open Expenses',
+        href: spendingExpenseHref(record.id),
+        action: 'Open expense',
       })
     ),
     trades: collect(
@@ -137,7 +137,7 @@ export function searchPersonalRecords(
         label: excerpt(`${record.ticker} · ${record.action}`),
         context: excerpt(`${record.date.slice(0, 10)} · ${record.broker}`),
         href: `${PAGE_ROUTES.WEALTH}?view=holdings`,
-        action: 'Open Equity',
+        action: 'Open Investments',
       })
     ),
     dividends: collect(
@@ -148,7 +148,7 @@ export function searchPersonalRecords(
         label: excerpt(`${record.ticker} · ${record.currency}`),
         context: record.date.slice(0, 10),
         href: `${PAGE_ROUTES.WEALTH}?view=dividends`,
-        action: 'Open Equity',
+        action: 'Open Dividends',
       })
     ),
   };

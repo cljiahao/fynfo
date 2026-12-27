@@ -20,10 +20,11 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { TableCell, TableRow } from '@/components/ui/table';
-import { returnFocusTo, RowActions } from '@/components/widgets';
+import { ConfirmDeleteDialog, RowActions } from '@/components/widgets';
 import { cn } from '@/lib/utils';
+import { formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
-import { CalendarIcon, Copy, Users, X } from 'lucide-react';
+import { CalendarIcon, Copy, Smartphone, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -61,6 +62,8 @@ interface EditableRowProps {
   onDelete: (id: string) => void;
   onCancel?: () => void;
   onReuse?: (expense: ExpenseData, origin: HTMLButtonElement) => void;
+  domId?: string;
+  highlighted?: boolean;
 }
 
 // One inline-editable expense row. Owns its local draft + save/blur/split
@@ -73,6 +76,8 @@ export function EditableRow({
   onDelete,
   onCancel,
   onReuse,
+  domId,
+  highlighted,
 }: EditableRowProps) {
   const { hidden, mask, canReveal, getHideEpoch } = useAmountVisibility();
   const [data, setData] = useState<ExpenseData>(row);
@@ -102,6 +107,17 @@ export function EditableRow({
     setSplitSelectOpenState(open);
   };
   const skipNextBlurRef = useRef(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Read by the blur that the opening dialog causes, before a re-render.
+  const confirmingDeleteRef = useRef(false);
+  const setDeleteConfirm = (open: boolean) => {
+    confirmingDeleteRef.current = open;
+    setConfirmingDelete(open);
+  };
+  const deleteRef = useRef<HTMLDivElement>(null);
+  // Text of the amount box while it has focus, so typing is never reformatted.
+  const [amountText, setAmountText] = useState<string | null>(null);
+  const shownAmount = amountText ?? (data.amount ? data.amount.toFixed(2) : '');
   // What was last stored or handed over to be stored. Leaving a row that still
   // matches it writes nothing.
   const submittedRef = useRef<ExpenseData | null>(row);
@@ -141,6 +157,8 @@ export function EditableRow({
     sameExpenseValues(draft, submittedRef.current);
 
   const handleRowKeyDown = (e: React.KeyboardEvent) => {
+    // The row itself is focused after a jump to it; keys there edit nothing.
+    if (e.target === e.currentTarget) return;
     if (!canReveal() || savingRef.current) {
       if (e.key === 'Enter' || e.key === 'Escape') e.preventDefault();
       return;
@@ -251,7 +269,8 @@ export function EditableRow({
       dateOpenRef.current ||
       kindOpenRef.current ||
       splitDialogOpenRef.current ||
-      splitSelectOpenRef.current
+      splitSelectOpenRef.current ||
+      confirmingDeleteRef.current
     ) {
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
@@ -280,16 +299,29 @@ export function EditableRow({
     }, 400);
   };
 
+  const deleteName = hidden
+    ? 'This expense'
+    : `"${data.item.trim() || (EXPENSE_TYPE_LABELS[data.type] ?? data.type)}" (${formatSGD(data.amount)})`;
+  const deleteDescription = `${deleteName} will be deleted.${
+    data.splits.length > 0 || row.splits.length > 0
+      ? ' Its split goes too.'
+      : ''
+  }`;
+
   const splitSummary =
     data.splits.length > 0 ? data.splits.map((s) => s.person).join(', ') : null;
 
   return (
     <>
       <TableRow
+        id={domId}
+        data-highlighted={highlighted || undefined}
         className={cn(
           'max-md:grid max-md:grid-cols-2 max-md:gap-2 max-md:rounded-lg max-md:border max-md:p-3',
           isNew && 'bg-accent/30',
-          !isSpendingRecord(data) && 'opacity-80'
+          !isSpendingRecord(data) && 'opacity-80',
+          highlighted &&
+            'bg-accent outline-ring outline-2 -outline-offset-2 motion-reduce:transition-none'
         )}
         aria-busy={saving || undefined}
         onKeyDown={handleRowKeyDown}
@@ -388,11 +420,6 @@ export function EditableRow({
               ))}
             </SelectContent>
           </Select>
-          {data.capture && (
-            <span className="bg-accent text-accent-foreground mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium">
-              Captured
-            </span>
-          )}
           {data.kind && (
             <p className="text-muted-foreground mt-1 text-[11px] leading-tight">
               {data.kind === 'refund'
@@ -402,14 +429,26 @@ export function EditableRow({
           )}
         </TableCell>
         <TableCell className="max-md:col-span-2 max-md:p-0">
-          <Input
-            value={hidden ? '' : data.item}
-            disabled={hidden || saving}
-            onChange={(e) => update({ item: e.target.value })}
-            aria-label="Edit item / brand"
-            placeholder="Brand"
-            className={cn('h-9 w-full text-xs', FAINT_BORDER)}
-          />
+          <div className="flex items-center gap-1.5">
+            {data.capture && (
+              <span
+                role="img"
+                aria-label="Captured"
+                title="Captured"
+                className="text-muted-foreground shrink-0"
+              >
+                <Smartphone aria-hidden className="size-3.5" />
+              </span>
+            )}
+            <Input
+              value={hidden ? '' : data.item}
+              disabled={hidden || saving}
+              onChange={(e) => update({ item: e.target.value })}
+              aria-label="Edit item / brand"
+              placeholder="Brand"
+              className={cn('h-9 w-full min-w-0 text-xs', FAINT_BORDER)}
+            />
+          </div>
         </TableCell>
         <TableCell className="max-md:col-span-2 max-md:p-0">
           <Input
@@ -427,9 +466,14 @@ export function EditableRow({
             aria-label="Amount (SGD)"
             step="0.01"
             min="0"
-            value={hidden ? '' : data.amount || ''}
+            value={hidden ? '' : shownAmount}
             disabled={hidden || saving}
-            onChange={(e) => update({ amount: Number(e.target.value) || 0 })}
+            onFocus={() => setAmountText(shownAmount)}
+            onBlur={() => setAmountText(null)}
+            onChange={(e) => {
+              setAmountText(e.target.value);
+              update({ amount: Number(e.target.value) || 0 });
+            }}
             placeholder="0.00"
             className={cn(
               'h-9 w-full text-right text-xs tabular-nums',
@@ -555,6 +599,7 @@ export function EditableRow({
               // Runs before the row's blur, which would otherwise save the row
               // being deleted.
               <div
+                ref={deleteRef}
                 data-slot="delete-action"
                 className="shrink-0"
                 onKeyDown={keepKeyOnButton}
@@ -572,10 +617,10 @@ export function EditableRow({
                     disabled: hidden,
                     onClick: () => {
                       if (!canReveal()) return;
-                      // The row goes at once and takes the focused bin.
-                      if (document.activeElement instanceof HTMLElement)
-                        returnFocusTo(document.activeElement)();
-                      onDelete(data.id);
+                      // Not every browser focuses a clicked button, and the
+                      // dialog returns focus to whatever had it.
+                      deleteRef.current?.querySelector('button')?.focus();
+                      setDeleteConfirm(true);
                     },
                   }}
                 />
@@ -596,6 +641,22 @@ export function EditableRow({
         initialSplits={data.splits}
         peopleSuggestions={peopleSuggestions}
         onConfirm={handleSplitConfirm}
+      />
+
+      <ConfirmDeleteDialog
+        open={confirmingDelete}
+        onOpenChange={setDeleteConfirm}
+        title="Delete expense?"
+        description={deleteDescription}
+        isPending={false}
+        disabled={hidden}
+        onConfirm={() => {
+          if (!canReveal()) return;
+          if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+          onDelete(data.id);
+          setDeleteConfirm(false);
+        }}
       />
     </>
   );

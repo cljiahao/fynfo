@@ -20,7 +20,13 @@ import {
 } from '@/components/widgets';
 import { format } from 'date-fns/format';
 import { Receipt } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import { toast } from 'sonner';
 import {
   useDeleteExpense,
@@ -31,11 +37,12 @@ import {
 import {
   expenseMonths,
   filterExpenses,
+  filtersHiding,
   sortExpenses,
   type SortDir,
   type SortKey,
 } from '../lib/expense-table';
-import { generateId, isSpendingRecord } from '../lib/utils';
+import { generateId } from '../lib/utils';
 import type { ExpenseData } from '../types';
 import { EditableRow } from './editable-expense-row';
 import {
@@ -55,13 +62,33 @@ const EMPTY_ROW: ExpenseData = {
   splits: [],
 };
 
+const rowDomId = (id: string) => `expense-row-${id}`;
+const HIGHLIGHT_MS = 2500;
+
+export interface ExpenseTableHandle {
+  /** Whether the current filters keep this expense out of the list. */
+  hides: (expense: ExpenseData) => boolean;
+  /** Clears what hides the expense, then pages, scrolls and focuses to it. */
+  show: (id: string) => void;
+}
+
 export function ExpenseTable({
+  ref,
   onReuse,
+  target,
+  onTargetDone,
+  onShow,
 }: {
+  ref?: Ref<ExpenseTableHandle>;
   onReuse?: (expense: ExpenseData, origin: HTMLButtonElement) => void;
+  /** Expense to open at, e.g. from the URL. */
+  target?: string | null;
+  onTargetDone?: () => void;
+  /** Takes over the Show action of a save toast. */
+  onShow?: (id: string) => void;
 }) {
   const { hidden, canReveal } = useAmountVisibility();
-  const { data: expenses, isLoading } = useExpenses();
+  const { data: expenses, isLoading, isFetching, refetch } = useExpenses();
   const { data: people } = useDistinctPeople();
   const upsert = useUpsertExpense();
   const remove = useDeleteExpense();
@@ -76,11 +103,11 @@ export function ExpenseTable({
   }, []);
 
   const [filters, setFilters] = useState<ToolbarFilters>(DEFAULT_FILTERS);
-  // Read when a save settles, which may be after the filter has changed.
-  const showFilterRef = useRef(filters.showFilter);
+  // Read when a save settles, which may be after the filters have changed.
+  const filtersRef = useRef(filters);
   useEffect(() => {
-    showFilterRef.current = filters.showFilter;
-  }, [filters.showFilter]);
+    filtersRef.current = filters;
+  }, [filters]);
 
   // Saving is optimistic, so a row is filtered and sorted by its pre-save values
   // until the save settles; unmounting it early would lose the typed values if
@@ -159,6 +186,92 @@ export function ExpenseTable({
     });
   };
 
+  const hides = (expense: ExpenseData) => {
+    const current = filtersRef.current;
+    const shown = canReveal() ? current : { ...current, searchQuery: '' };
+    return Object.keys(filtersHiding(expense, shown)).length > 0;
+  };
+
+  const [requested, setRequested] = useState<string | null>(null);
+  useImperativeHandle(ref, () => ({ hides, show: setRequested }));
+  const wanted = target ?? requested;
+  const [highlight, setHighlight] = useState<{ id: string } | null>(null);
+  // The URL drops its param a moment after the jump, which must not repeat it.
+  const handled = useRef<string | null>(null);
+  const lookup = useRef<{ id: string; done: boolean } | null>(null);
+  const [, setLookups] = useState(0);
+
+  useEffect(() => {
+    if (!wanted) {
+      handled.current = null;
+      lookup.current = null;
+      return;
+    }
+    if (isLoading || handled.current === wanted) return;
+    const finish = () => {
+      handled.current = wanted;
+      lookup.current = null;
+      setRequested(null);
+      onTargetDone?.();
+    };
+    const found = persisted.find((row) => row.id === wanted);
+    if (!found) {
+      if (isFetching) return;
+      // A just-captured expense can be newer than the cached list.
+      if (lookup.current?.id !== wanted) {
+        const request = { id: wanted, done: false };
+        lookup.current = request;
+        void Promise.resolve(refetch()).finally(() => {
+          request.done = true;
+          setLookups((count) => count + 1);
+        });
+        return;
+      }
+      if (!lookup.current.done) return;
+      toast.error('That expense no longer exists');
+      finish();
+      return;
+    }
+    // A frame later, so a closing menu or dialog has finished moving focus.
+    const frame = requestAnimationFrame(() => {
+      const next = { ...filters, ...filtersHiding(found, filters) };
+      const list = sortExpenses(
+        filterExpenses(placed, hidden ? { ...next, searchQuery: '' } : next),
+        sortKey,
+        sortDir
+      );
+      const index = list.findIndex((row) => row.id === wanted);
+      setFilters(next as ToolbarFilters);
+      setPage(Math.max(Math.floor(index / pageSize), 0));
+      setHighlight({ id: wanted });
+      finish();
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  useEffect(() => {
+    if (!highlight) return;
+    const row = document.getElementById(rowDomId(highlight.id));
+    if (row) {
+      // Focusable only while it holds focus, so a click on a cell's padding
+      // still leaves the row and saves it.
+      row.tabIndex = -1;
+      row.addEventListener('blur', () => row.removeAttribute('tabindex'), {
+        once: true,
+      });
+      row.focus({ preventScroll: true });
+      const still = window.matchMedia?.(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+      row.scrollIntoView?.({
+        block: 'center',
+        behavior: still ? 'auto' : 'smooth',
+      });
+    }
+    const timer = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlight]);
+
   const addRow = () => {
     if (!canReveal()) return;
     const row = {
@@ -176,14 +289,20 @@ export function ExpenseTable({
     try {
       await upsert.mutateAsync(data);
       if (!instance.active) return;
+      const added = draftIds.has(data.id);
       setNewRows((prev) => prev.filter((row) => row.id !== data.id));
-      if (!isSpendingRecord(data) && showFilterRef.current === 'spending') {
-        toast.success('Expense saved and moved out of this list', {
-          action: {
-            label: 'Show',
-            onClick: () => changeFilters({ showFilter: 'all' }),
-          },
-        });
+      if (hides(data)) {
+        toast.success(
+          added
+            ? 'Expense saved, but the filters hide it'
+            : 'Expense saved and moved out of this list',
+          {
+            action: {
+              label: 'Show',
+              onClick: () => (onShow ?? setRequested)(data.id),
+            },
+          }
+        );
       } else {
         toast.success('Expense saved');
       }
@@ -308,6 +427,8 @@ export function ExpenseTable({
               return (
                 <EditableRow
                   key={id}
+                  domId={rowDomId(id)}
+                  highlighted={highlight?.id === id}
                   row={{
                     ...expense,
                     date: format(new Date(expense.date), 'yyyy-MM-dd'),

@@ -51,7 +51,10 @@ it('matches native text with honest feature destinations and no invented currenc
   });
   expect(
     searchPersonalRecords('FOOD & DRINK', histories).expenses.results[0]
-  ).toMatchObject({ href: '/dashboard/spending', action: 'Open Expenses' });
+  ).toMatchObject({
+    href: `/dashboard/spending?view=transactions&expense=${histories.expenses[0].id}`,
+    action: 'Open expense',
+  });
   expect(
     searchPersonalRecords('[notes]', histories).expenses.results
   ).toHaveLength(1);
@@ -60,14 +63,20 @@ it('matches native text with honest feature destinations and no invented currenc
   ).toMatchObject({
     label: 'DBS · buy',
     href: '/dashboard/wealth?view=holdings',
-    action: 'Open Equity',
+    action: 'Open Investments',
   });
   expect(
     searchPersonalRecords('usd', histories).dividends.results[0].label
   ).toBe('DBS · USD');
   expect(
+    searchPersonalRecords('usd', histories).dividends.results[0]
+  ).toMatchObject({
+    href: '/dashboard/wealth?view=dividends',
+    action: 'Open Dividends',
+  });
+  expect(
     searchPersonalRecords('2026-01', histories).salary.results[0].action
-  ).toBe('Open Salary');
+  ).toBe('Open Income');
   expect(
     searchPersonalRecords('Savings', histories).snapshots.results
   ).toHaveLength(1);

@@ -1,4 +1,5 @@
 import {
+  parseSpendingExpense,
   parseSpendingSetup,
   parseSpendingView,
   spendingHref,
@@ -36,6 +37,25 @@ describe('spendingHref views', () => {
     expect(parseSpendingSetup('apple-pay')).toBe('apple-pay');
     expect(parseSpendingSetup('other')).toBeNull();
   });
+
+  it('opens Transactions at one expense whatever view was asked for', () => {
+    expect(spendingHref({ expense: 'cap_Ab-9', view: 'rules' })).toBe(
+      '/dashboard/spending?view=transactions&expense=cap_Ab-9'
+    );
+    expect(spendingHref({ expense: 'exp_1_a', add: 'manual' })).toBe(
+      '/dashboard/spending?view=transactions&expense=exp_1_a&add=manual'
+    );
+  });
+
+  it.each(['exp_1_abc', 'cap_Ab-9', '2f1c7d0e-1b2a-4c3d-9e8f-0a1b2c3d4e5f'])(
+    'accepts the expense id %s',
+    (id) => expect(parseSpendingExpense(id)).toBe(id)
+  );
+
+  it.each([null, undefined, '', 'a b', '<x>', 'a&view=rules', 'a'.repeat(65)])(
+    'rejects the expense id %j',
+    (value) => expect(parseSpendingExpense(value)).toBeNull()
+  );
 
   it('adds the review flag for the Home redirect', () => {
     expect(spendingHref({ review: true })).toBe('/dashboard/spending?review=1');

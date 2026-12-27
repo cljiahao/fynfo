@@ -259,7 +259,9 @@ describe('saving a row as a hidden kind', { timeout: 30_000 }, () => {
     );
     const [, options] = notices.success.mock.calls[0];
     act(() => options.action.onClick());
-    expect(items()).toEqual(['Moved', 'Noodles', 'Payoff', 'Return']);
+    await waitFor(() =>
+      expect(items()).toEqual(['Moved', 'Noodles', 'Payoff', 'Return'])
+    );
   });
 
   it('shows the saved values when the row remounts during the save', async () => {

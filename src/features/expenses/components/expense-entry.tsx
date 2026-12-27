@@ -9,11 +9,12 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { getExpenses } from '../actions/expense-actions';
 import { EXPENSE_KEY } from '../constants';
+import type { ExpenseData } from '../types';
 import {
   ExpenseQuickAdd,
   type ExpenseQuickAddHandle,
 } from './expense-quick-add';
-import { ExpenseTable } from './expense-table';
+import { ExpenseTable, type ExpenseTableHandle } from './expense-table';
 
 export type ExpenseAddMode = 'manual' | 'import';
 
@@ -26,10 +27,17 @@ export function ExpenseEntry({
   renderViews = (transactions) => transactions,
   add,
   onAddChange,
+  target,
+  onTargetDone,
+  onShowExpense,
 }: {
   renderViews?: (transactions: ReactNode) => ReactNode;
   add: ExpenseAddMode | null;
   onAddChange: (next: ExpenseAddMode | null) => void;
+  /** Expense the table should open at, and the callback once it has. */
+  target?: string | null;
+  onTargetDone?: () => void;
+  onShowExpense?: (id: string) => void;
 }) {
   const { hidden, canReveal, getHideEpoch } = useAmountVisibility();
   const lifetime = useRef({ active: true });
@@ -42,6 +50,19 @@ export function ExpenseEntry({
   }, []);
   const quickAdd = useRef<ExpenseQuickAddHandle>(null);
   const queryClient = useQueryClient();
+  const table = useRef<ExpenseTableHandle>(null);
+  // A save settles later, so its Show action must not use a stale URL builder.
+  const showRef = useRef(onShowExpense);
+  useEffect(() => {
+    showRef.current = onShowExpense;
+  });
+  const revealSaved = (expense: ExpenseData) =>
+    table.current?.hides(expense)
+      ? () => {
+          if (showRef.current) showRef.current(expense.id);
+          else table.current?.show(expense.id);
+        }
+      : null;
   const pendingWrites = useIsMutating();
   const pendingReuse = useRef<Parameters<
     ExpenseQuickAddHandle['requestReuse']
@@ -80,6 +101,7 @@ export function ExpenseEntry({
         </h2>
         <ExpenseQuickAdd
           ref={quickAdd}
+          revealSaved={revealSaved}
           onReturnToSource={(origin) => {
             onAddChange(null);
             origin.focus();
@@ -140,6 +162,10 @@ export function ExpenseEntry({
       </section>
       {renderViews(
         <ExpenseTable
+          ref={table}
+          target={target}
+          onTargetDone={onTargetDone}
+          onShow={onShowExpense}
           onReuse={
             hidden || pendingWrites || !reuseAvailable
               ? undefined

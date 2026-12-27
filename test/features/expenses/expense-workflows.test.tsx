@@ -169,6 +169,7 @@ describe('expense table real cache workflows', () => {
     });
     expect(saved?.id).toBeTruthy();
     await userEvent.click(screen.getByLabelText('Delete expense'));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(screen.getByText('No expenses yet')).toBeInTheDocument()
     );
@@ -187,6 +188,7 @@ describe('expense table real cache workflows', () => {
       expect(notices.error).toHaveBeenCalledWith('Failed to save expense')
     );
     await userEvent.click(screen.getAllByLabelText('Delete expense')[0]);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(notices.error).toHaveBeenCalledWith('Failed to delete')
     );
@@ -294,7 +296,7 @@ describe('quick add real mutation success and failure', () => {
     });
     expect(screen.queryByText('Pasted from Excel')).not.toBeInTheDocument();
   });
-  it('single-row failure restores cache without restoring a stale entry form', async () => {
+  it('single-row failure restores the cache and puts the values back', async () => {
     actions.upsertExpense.mockRejectedValue(new Error('failed'));
     const client = mount(<ExpenseQuickAdd />);
     pasteExpense('2026-10-01\tCafe\t25');
@@ -304,7 +306,8 @@ describe('quick add real mutation success and failure', () => {
       )
     );
     expect(client.getQueryData(['expenses'])).toEqual([]);
-    expect(screen.getByPlaceholderText('0.00')).toHaveValue(null);
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue(25);
+    expect(screen.getByPlaceholderText('e.g. Grab, NTUC')).toHaveValue('Cafe');
   });
   it('reports skipped multi-row inputs and each failed save while preserving valid optimistic entries', async () => {
     actions.upsertExpense

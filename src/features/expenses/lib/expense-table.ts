@@ -56,6 +56,28 @@ export function filterExpenses(
   });
 }
 
+const UNFILTERED: Required<ExpenseFilters> = {
+  searchQuery: '',
+  typeFilter: 'all',
+  splitFilter: 'all',
+  monthFilter: 'all',
+  showFilter: 'all',
+};
+
+/** The filter changes needed to show `expense`; empty when it already shows. */
+export function filtersHiding(
+  expense: ExpenseData,
+  filters: ExpenseFilters
+): Partial<ExpenseFilters> {
+  const patch: Partial<ExpenseFilters> = {};
+  for (const key of Object.keys(UNFILTERED) as (keyof ExpenseFilters)[]) {
+    const alone = { ...UNFILTERED, [key]: filters[key] ?? UNFILTERED[key] };
+    if (filterExpenses([expense], alone).length === 0)
+      Object.assign(patch, { [key]: UNFILTERED[key] });
+  }
+  return patch;
+}
+
 /** Every month with a record, newest first. */
 export function expenseMonths(expenses: ExpenseData[]): string[] {
   return [...new Set(expenses.map((e) => e.date.slice(0, 7)))].sort().reverse();

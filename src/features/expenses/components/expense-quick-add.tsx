@@ -44,12 +44,15 @@ export function ExpenseQuickAdd({
   onReuseAvailabilityChange,
   onSavedExpensesRead,
   onReturnToSource,
+  revealSaved,
 }: {
   ref?: Ref<ExpenseQuickAddHandle>;
   onReturnToSource?: (origin: HTMLButtonElement) => void;
   readSavedExpenses?: () => Promise<ExpenseData[]>;
   onReuseAvailabilityChange?: (available: boolean) => void;
   onSavedExpensesRead?: (records: ExpenseData[]) => void;
+  /** A way to show a saved expense that the list currently hides, else null. */
+  revealSaved?: (expense: ExpenseData) => (() => void) | null;
 } = {}) {
   const { hidden, canReveal, getHideEpoch } = useAmountVisibility();
   const upsert = useUpsertExpense();
@@ -90,6 +93,63 @@ export function ExpenseQuickAdd({
       instance.active = false;
     };
   }, []);
+
+  // What is in the form now, for a save that fails after it was cleared.
+  const formRef = useRef({ date, type, item, info, amount });
+  useEffect(() => {
+    formRef.current = { date, type, item, info, amount };
+  });
+
+  const announceSaved = (saved: ExpenseData, message: string) => {
+    const show = revealSaved?.(saved);
+    if (show)
+      toast.success(`${message}, but the filters hide it`, {
+        action: { label: 'Show', onClick: show },
+      });
+    else toast.success(message);
+  };
+
+  const saveTyped = (
+    typed: {
+      date: string;
+      type: ExpenseType;
+      item: string;
+      info: string;
+      amount: string;
+    },
+    message: string
+  ) => {
+    const instance = lifetime.current;
+    const payload = buildSelfExpense({
+      ...typed,
+      amount: Number(typed.amount),
+    });
+    void upsert
+      .mutateAsync(payload)
+      .then(() => {
+        if (instance.active) announceSaved(payload, message);
+      })
+      .catch(() => {
+        if (!instance.active) return;
+        toast.error(
+          'Expense save unconfirmed — check the list before retrying'
+        );
+        const now = formRef.current;
+        // Date and category survive a reset, so a change to either also
+        // counts as the next expense being started.
+        if (
+          now.item ||
+          now.info ||
+          now.amount ||
+          now.date !== typed.date ||
+          now.type !== typed.type
+        )
+          return;
+        setItem(typed.item);
+        setInfo(typed.info);
+        setAmount(typed.amount);
+      });
+  };
 
   const typeRef = useRef<HTMLInputElement>(null);
   const typeOpenRef = useRef(false);
@@ -181,7 +241,7 @@ export function ExpenseQuickAdd({
       await upsert.mutateAsync(payload);
       if (!instance.active) return;
       resetForm();
-      toast.success('Expense added');
+      announceSaved(payload, 'Expense added');
     } catch {
       if (!instance.active) return;
       setPhase('unconfirmed');
@@ -214,7 +274,7 @@ export function ExpenseQuickAdd({
       const saved = records.find((record) => record.id === payload.id);
       if (saved && sameExpenseValues(saved, payload)) {
         resetForm();
-        toast.success('Expense save confirmed');
+        announceSaved(saved, 'Expense save confirmed');
       } else if (saved) {
         setPhase('conflict');
         setReuseError(
@@ -316,27 +376,17 @@ export function ExpenseQuickAdd({
         setPasted(true);
         return;
       }
-      const instance = lifetime.current;
       if (nextDate && Number.isFinite(amountNum) && amountNum > 0) {
-        void upsert
-          .mutateAsync(
-            buildSelfExpense({
-              date: nextDate,
-              type: nextType,
-              item: nextItem,
-              info: nextInfo,
-              amount: amountNum,
-            })
-          )
-          .then(() => {
-            if (instance.active) toast.success('Expense added from paste');
-          })
-          .catch(() => {
-            if (instance.active)
-              toast.error(
-                'Expense save unconfirmed — check the list before retrying'
-              );
-          });
+        saveTyped(
+          {
+            date: nextDate,
+            type: nextType,
+            item: nextItem,
+            info: nextInfo,
+            amount: nextAmount,
+          },
+          'Expense added from paste'
+        );
         resetForm();
       } else {
         setPasted(true);
@@ -353,17 +403,16 @@ export function ExpenseQuickAdd({
       return;
     }
     const instance = lifetime.current;
-    const saves = valid.map((p) =>
-      upsert.mutateAsync(
-        buildSelfExpense({
-          date: p.date!,
-          type: p.type ?? type,
-          item: p.item ?? '',
-          info: p.info ?? '',
-          amount: Number(p.amount!),
-        })
-      )
+    const payloads = valid.map((p) =>
+      buildSelfExpense({
+        date: p.date!,
+        type: p.type ?? type,
+        item: p.item ?? '',
+        info: p.info ?? '',
+        amount: Number(p.amount!),
+      })
     );
+    const saves = payloads.map((payload) => upsert.mutateAsync(payload));
     // Each paste owns its settled results; optimistic rows are not confirmed saves.
     void Promise.allSettled(saves).then((results) => {
       if (!instance.active) return;
@@ -371,10 +420,19 @@ export function ExpenseQuickAdd({
         (result) => result.status === 'fulfilled'
       ).length;
       const unconfirmed = results.length - confirmed;
-      const message = `${confirmed} confirmed, ${unconfirmed} unconfirmed, ${skipped} skipped`;
-      if (unconfirmed > 0 || confirmed === 0)
-        toast.error(message + '. Check the list before retrying.');
-      else toast.success(message);
+      let show: (() => void) | null = null;
+      for (const [index, payload] of payloads.entries())
+        if (results[index].status === 'fulfilled')
+          show ??= revealSaved?.(payload) ?? null;
+      const failed = unconfirmed > 0 || confirmed === 0;
+      const message = [
+        `${confirmed} confirmed, ${unconfirmed} unconfirmed, ${skipped} skipped`,
+        show ? ', some hidden by the filters' : '',
+        failed ? '. Check the list before retrying.' : '',
+      ].join('');
+      const notify = failed ? toast.error : toast.success;
+      if (show) notify(message, { action: { label: 'Show', onClick: show } });
+      else notify(message);
     });
     resetForm();
   };
@@ -390,20 +448,7 @@ export function ExpenseQuickAdd({
     // Fire-and-forget: the hook's `onMutate` inserts the row optimistically and
     // `onError` rolls it back, so we clear the form immediately for the next row
     // instead of waiting on the server round-trip.
-    const instance = lifetime.current;
-    void upsert
-      .mutateAsync(
-        buildSelfExpense({ date, type, item, info, amount: amountNum })
-      )
-      .then(() => {
-        if (instance.active) toast.success('Expense added');
-      })
-      .catch(() => {
-        if (instance.active)
-          toast.error(
-            'Expense save unconfirmed — check the list before retrying'
-          );
-      });
+    saveTyped({ date, type, item, info, amount }, 'Expense added');
     resetForm();
   };
 

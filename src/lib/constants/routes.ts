@@ -19,6 +19,12 @@ export const SPENDING_SETUP_APPLE_PAY = 'apple-pay';
 export const APPLE_PAY_SETUP_HREF =
   `${PAGE_ROUTES.SPENDING}?${SPENDING_SETUP_PARAM}=${SPENDING_SETUP_APPLE_PAY}` as const;
 
+export const SPENDING_EXPENSE_PARAM = 'expense';
+/** Spending, opened at one expense in the Transactions table. */
+export function spendingExpenseHref(id: string): string {
+  return `${PAGE_ROUTES.SPENDING}?view=transactions&${SPENDING_EXPENSE_PARAM}=${encodeURIComponent(id)}`;
+}
+
 export const API_ROUTES = {
   HEALTH: '/api/health',
   VAULT: '/api/vault',
