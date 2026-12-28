@@ -26,6 +26,15 @@ const MODIFIERS = new Set([
   'todo',
 ]);
 const TABLE_MODIFIERS = new Set(['each', 'for']);
+// A table row holding one of these can differ each time it is evaluated.
+const FRESH_VALUE_NODES = new Set([
+  'AssignmentExpression',
+  'CallExpression',
+  'ImportExpression',
+  'NewExpression',
+  'TaggedTemplateExpression',
+  'UpdateExpression',
+]);
 
 /** Splits `it.skip.each(table)` into its root name and `.name` / `(args)` parts. */
 function readCallee(node, modifiers = [], tables = []) {
@@ -53,12 +62,24 @@ function readCallee(node, modifiers = [], tables = []) {
   }
 }
 
-function classify(node) {
+/** A function or parameter defined in the file may share a name with `it` and friends. */
+function isTestApi(name, scope) {
+  for (let current = scope; current; current = current.upper) {
+    const variable = current.set.get(name);
+    // Globals have no definition in the file.
+    if (variable)
+      return variable.defs.every((def) => def.type === 'ImportBinding');
+  }
+  return true;
+}
+
+function classify(node, scope) {
   const { parent } = node;
   // `it.each(table)` is only the first half of a test; the outer call is the test.
   if (parent.type === 'CallExpression' && parent.callee === node) return null;
   const callee = readCallee(node.callee);
   if (!callee || node.arguments.length < 2) return null;
+  if (!isTestApi(callee.root, scope)) return null;
   let { root, modifiers } = callee;
   // Playwright style `test.describe(...)`.
   if (TEST_ROOTS.has(root) && modifiers[0] === 'describe') {
@@ -134,14 +155,19 @@ const rule = {
           if (token.range[0] === hole.range[0]) values.push('<test>');
           return;
         }
-        if (token.type !== 'JSXText') {
+        // Attribute strings are typed JSXText too, but their whitespace is kept.
+        if (
+          token.type !== 'JSXText' ||
+          sourceCode.getNodeByRangeIndex(token.range[0]).type !== 'JSXText'
+        ) {
           values.push(token.value);
           return;
         }
-        // JSX drops whitespace that contains a line break, so re-indenting changes nothing.
+        // JSX drops whitespace that contains a line break, so re-indenting changes
+        // nothing. Other spaces, such as a non-breaking one, are content.
         const text = token.value
-          .replace(/^\s*\n\s*|\s*\n\s*$/g, '')
-          .replace(/\s*\n\s*/g, ' ');
+          .replace(/^[ \t\r\n]*\n[ \t\r\n]*|[ \t\r]*\n[ \t\r\n]*$/g, '')
+          .replace(/[ \t\r]*\n[ \t\r\n]*/g, ' ');
         if (text) values.push(text);
       });
       return values;
@@ -199,12 +225,19 @@ const rule = {
       return setup;
     }
 
+    function buildsFreshValue(node) {
+      if (FRESH_VALUE_NODES.has(node.type)) return true;
+      return (sourceCode.visitorKeys[node.type] ?? []).some((key) =>
+        [node[key]].flat().some((child) => child && buildsFreshValue(child))
+      );
+    }
+
     function reportRepeatedRows(call, table) {
       const array = unwrap(table);
       if (array?.type !== 'ArrayExpression') return;
       const seen = new Map();
       for (const row of array.elements) {
-        if (!row) continue;
+        if (!row || buildsFreshValue(row)) continue;
         const key = JSON.stringify(tokensOf(row));
         const first = seen.get(key);
         if (first) {
@@ -221,7 +254,7 @@ const rule = {
 
     return {
       CallExpression(node) {
-        const info = classify(node);
+        const info = classify(node, sourceCode.getScope(node));
         if (!info) return;
         calls.set(node, info);
         for (let current = node.parent; current; current = current.parent) {
