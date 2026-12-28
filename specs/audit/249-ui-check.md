@@ -2,12 +2,12 @@
 id: audit-249
 slug: ui-check
 area: audit
-status: approved # owner-authorized audit record (CONSTITUTION §7.4); findings not owner-reviewed
+status: shipped # owner-authorized audit record (CONSTITUTION §7.4); findings not owner-reviewed
 author: Claude
 created: 2026-12-28
 approved:
-shipped:
-impl_pr:
+shipped: 2026-12-28
+impl_pr: 'direct to main, 3ff46141'
 constitution_satisfies: ['§2.6', '§4.2', '§7.4']
 constitution_overrides: []
 ---
