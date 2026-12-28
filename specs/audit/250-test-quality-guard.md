@@ -1,6 +1,8 @@
 ---
 title: Duplicate-test lint and slow-test warnings
-status: draft
+status: shipped
+shipped: 2026-12-28
+impl_pr: https://github.com/cljiahao/fynfo/pull/118
 ---
 
 ## Request
@@ -10,6 +12,7 @@ through the orchestrator's brief: fail lint on duplicate test cases, warn on
 slow tests and slowdowns, and shorten the CI test step, locally and in CI,
 without deleting or merging any test. No dependency, application source or
 protected file changes. The one later removal is recorded under Known duplicate.
+The owner confirmed this authorization on 2026-12-28.
 
 ## Affected paths
 
