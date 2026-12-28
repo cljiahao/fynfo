@@ -71,12 +71,6 @@ describe('DividendCoverageSection', () => {
     expect(screen.queryByText(/more dividends a year/)).toBeNull();
   });
 
-  // eslint-disable-next-line local/no-duplicate-tests -- audit 250 §Known duplicate: repeats 'renders nothing when the average is unknown'; kept until the owner decides
-  it('renders nothing when dividends cannot be valued', () => {
-    renderSection(null);
-    expect(screen.queryByTestId('dividend-coverage')).toBeNull();
-  });
-
   it('renders nothing when living cost is not positive', () => {
     renderSection(500, 0);
     expect(screen.queryByTestId('dividend-coverage')).toBeNull();
