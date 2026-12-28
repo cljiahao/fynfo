@@ -29,3 +29,7 @@ coverage report.
 The limits are `timingLimits` in `vitest.config.ts`. Each sits above a normal CI
 run. Raise one only when the slower time is expected, using the timing line of a
 recent run; lower it when the suite gets faster.
+
+A test that its timeout fails is never reported as slow, so keep the per-test
+limit below the longest common timeout (30s). On a slow runner, a slow but
+passing test can therefore warn.
