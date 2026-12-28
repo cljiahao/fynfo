@@ -7,8 +7,8 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 // Warning limits, never failures. They sit above what a normal CI run measures
 // so that only an outlier or a real slowdown shows up (docs/guides/testing.md).
 // Hosted runners differ by up to 1.8x in speed, so the file and total limits
-// clear a slow one. The test limit cannot: it has to warn before the common 30s
-// timeout fails the test.
+// clear a slow one. The test limit cannot: it stays below the common raised 30s
+// timeout so that the warning comes before the failure.
 const timingLimits = {
   testMs: 20_000,
   fileMs: 75_000,

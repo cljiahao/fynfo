@@ -74,8 +74,62 @@ ruleTester.run('no-duplicate-tests', rule, {
         it('z', { retry: 2 }, () => { run(); });
       `,
     },
+    {
+      name: 'a local function or parameter named like a test is a plain call',
+      code: `
+        const test = (a, b) => a;
+        it('a', () => { test(x, 1); step(); test(x, 1); });
+        function check(it) { it(x, 1); it(x, 1); }
+      `,
+    },
+    {
+      name: 'a local helper named like a suite keeps its first argument',
+      code: `
+        function suite(input, body) { body(input); }
+        suite(1, () => { it('x', () => { run(); }); });
+        suite(2, () => { it('y', () => { run(); }); });
+      `,
+    },
+    {
+      name: 'a line break in a JSX attribute string is not a space',
+      code: `
+        it('x', () => { render(<A v="x\ny" />); });
+        it('y', () => { render(<A v="x y" />); });
+      `,
+    },
+    {
+      name: 'JSX keeps a non-breaking space next to a line break',
+      code: `
+        it('x', () => { render(<A>\u00a0
+        text</A>); });
+        it('y', () => { render(<A>text</A>); });
+      `,
+    },
+    {
+      name: '.each rows that build a new value each time',
+      code: `
+        it.each([Symbol(), Symbol()])('a %s', (v) => f(v));
+        it.each([nextId(), nextId()])('b %s', (v) => f(v));
+        it.each([new Date(), new Date()])('c %s', (v) => f(v));
+        it.each([[id\`a\`], [id\`a\`]])('d %s', (v) => f(v));
+        it.each([{ id: n++ }, { id: n++ }])('e %s', (v) => f(v));
+        it.each([(n += 1), (n += 1)])('f %s', (v) => f(v));
+      `,
+    },
   ],
   invalid: [
+    {
+      name: 'imported test functions',
+      code: `
+        import { describe, it as test } from 'vitest';
+        import { it } from 'vitest';
+        describe('a', () => { it('x', () => { run(); }); });
+        describe('b', () => { it('y', () => { run(); }); });
+        test('z', () => { go(); });
+        test('w', () => { go(); });
+      `,
+      errors: [duplicate('x', 4), duplicate('z', 6)],
+    },
     {
       name: 'same test under two titles',
       code: `
