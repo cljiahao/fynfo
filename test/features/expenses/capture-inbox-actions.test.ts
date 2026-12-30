@@ -3,6 +3,7 @@ import {
   discardCaptureInboxEntry,
   runCaptureInbox,
 } from '@/features/expenses/actions/capture-inbox-actions';
+import { CAPTURE_HISTORY_TIMEOUT_MS } from '@/features/expenses/constants';
 import { deriveCaptureId } from '@/features/expenses/lib/capture-id';
 import type { ExpenseData } from '@/features/expenses/types';
 import type { CaptureExpenseRow } from '@/integrations/services/capture-rpc';
@@ -24,6 +25,11 @@ const mocks = vi.hoisted(() => ({
   file: vi.fn(),
   discard: vi.fn(),
   reset: vi.fn(),
+  rulebook: vi.fn(),
+}));
+vi.mock('@/features/merchant-rules/actions/rulebook-actions', () => ({
+  getMerchantRulebook: mocks.rulebook,
+  saveMerchantRulebook: vi.fn(),
 }));
 vi.mock('@/lib/action-guard', () => ({ requireActionContext: mocks.context }));
 vi.mock('next/headers', () => ({
@@ -136,6 +142,7 @@ beforeEach(() => {
     supabase: await fakeClient(),
   }));
   mocks.expenses.mockImplementation(async () => [...history]);
+  mocks.rulebook.mockResolvedValue(null);
   mocks.hold.mockImplementation(async (_user, id, reason) => {
     const row = inbox.find((entry) => entry.id === id);
     if (!row) return false;
@@ -372,6 +379,90 @@ describe('runCaptureInbox', () => {
     const second = await runCaptureInbox();
     expect(second.hasMore).toBe(false);
     expect(second.filed).toHaveLength(1);
+  });
+});
+
+const rulebook = (over: Record<string, unknown> = {}) => ({
+  id: rowId(900),
+  revision: '1',
+  payload: {
+    schemaVersion: 1,
+    rules: [
+      {
+        id: rowId(901),
+        label: 'Invented',
+        enabled: true,
+        matchMode: 'phrase',
+        matchText: 'invented cafe',
+        bank: null,
+        displayName: 'Renamed Cafe',
+        category: 'gift',
+        ...over,
+      },
+    ],
+  },
+});
+
+describe('merchant rules when filing', () => {
+  it('reads the rulebook once per run and keeps the tapped name', async () => {
+    mocks.rulebook.mockResolvedValue(rulebook());
+    history = [saved({ item: 'Invented Cafe', type: 'travel', amount: 1 })];
+    inbox = [
+      tapRow(1, { cat: 'bills' }),
+      tapRow(2, { at: '2026-12-14T10:15:00+08:00' }),
+    ];
+    const result = await runCaptureInbox();
+    expect(
+      result.filed.map((entry) => [entry.category, entry.merchant])
+    ).toEqual([
+      ['gift', 'Invented Cafe'],
+      ['gift', 'Invented Cafe'],
+    ]);
+    expect(decryptPayload(filed[0]!.item, dek)).toBe('Invented Cafe');
+    expect(mocks.rulebook).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads no rulebook when nothing is pending', async () => {
+    inbox = [tapRow(1, {}, 'possible-duplicate')];
+    await runCaptureInbox();
+    expect(mocks.rulebook).not.toHaveBeenCalled();
+  });
+
+  it('files by the next source when the rulebook cannot be read', async () => {
+    mocks.rulebook.mockRejectedValue(new Error('unreadable'));
+    inbox = [tapRow(1, { cat: 'bills' })];
+    const result = await runCaptureInbox();
+    expect(result).toMatchObject({
+      failed: false,
+      filed: [{ category: 'bills' }],
+    });
+  });
+
+  it('files by the next source when the rulebook read times out', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.rulebook.mockReturnValue(new Promise(() => undefined));
+      inbox = [tapRow(1, { cat: 'bills' })];
+      const running = runCaptureInbox();
+      await vi.waitFor(() => expect(mocks.rulebook).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(CAPTURE_HISTORY_TIMEOUT_MS);
+      await expect(running).resolves.toMatchObject({
+        failed: false,
+        filed: [{ category: 'bills' }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('applies the rules to a held tap the owner adds, reading them once', async () => {
+    mocks.rulebook.mockResolvedValue(rulebook());
+    inbox = [tapRow(1, { cat: 'bills' }, 'possible-duplicate')];
+    await expect(addCaptureInboxEntry(rowId(1))).resolves.toMatchObject({
+      status: 'filed',
+      entry: { category: 'gift', merchant: 'Invented Cafe' },
+    });
+    expect(mocks.rulebook).toHaveBeenCalledTimes(1);
   });
 });
 
