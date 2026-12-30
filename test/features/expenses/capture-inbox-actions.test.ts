@@ -55,6 +55,12 @@ let history: ExpenseData[];
 let filed: CaptureExpenseRow[];
 let canaryKey: Buffer;
 let publicKey: string;
+/** Most rows the fake server returns for one request. */
+let serverCap: number;
+/** Page offset from which the fake server errors. */
+let failFrom: number;
+/** Changes the inbox between two page reads, once. */
+let afterPage: ((from: number) => void) | undefined;
 
 const rowId = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -97,9 +103,16 @@ async function fakeClient() {
   return {
     from(table: string) {
       let wanted: string | undefined;
+      let from = 0;
+      let to = Infinity;
       const builder = {
         select: () => builder,
         order: () => builder,
+        range: (first: number, last: number) => {
+          from = first;
+          to = last;
+          return builder;
+        },
         eq: (column: string, value: string) => {
           if (column === 'id' && table === 'expense_capture_inbox') {
             wanted = value;
@@ -113,11 +126,16 @@ async function fakeClient() {
               : { public_key: publicKey, wrapped_private_key: wrapped },
           error: null,
         }),
-        then: (resolve: (value: unknown) => unknown) =>
-          resolve({
-            data: inbox.filter((row) => !wanted || row.id === wanted),
-            error: null,
-          }),
+        then: (resolve: (value: unknown) => unknown) => {
+          const end = Math.min(to + 1, from + serverCap);
+          const data = inbox
+            .filter((row) => !wanted || row.id === wanted)
+            .slice(from, end);
+          const error = from >= failFrom ? { code: 'XX000' } : null;
+          resolve({ data: error ? null : data, error });
+          afterPage?.(from);
+          afterPage = undefined;
+        },
       };
       return builder;
     },
@@ -136,6 +154,9 @@ beforeEach(() => {
   filed = [];
   canaryKey = dek;
   publicKey = publicKeyBase64;
+  serverCap = 1000;
+  failFrom = Infinity;
+  afterPage = undefined;
   mocks.context.mockImplementation(async () => ({
     userId: USER,
     dek,
@@ -561,5 +582,60 @@ describe('discardCaptureInboxEntry', () => {
     await discardCaptureInboxEntry(rowId(1));
     expect(mocks.discard).toHaveBeenCalledWith(USER, rowId(1));
     expect(inbox).toEqual([]);
+  });
+});
+
+describe('reading the inbox in pages', () => {
+  const heldRows = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      tapRow(i + 1, {}, 'possible-duplicate')
+    );
+  const ids = async () =>
+    (await runCaptureInbox()).held.map((entry) => entry.id);
+
+  it('returns every row when the server returns fewer than asked', async () => {
+    inbox = heldRows(8);
+    serverCap = 3;
+    expect(await ids()).toEqual(inbox.map((row) => row.id));
+  });
+
+  it('includes a row that arrives between pages', async () => {
+    inbox = heldRows(4);
+    serverCap = 3;
+    afterPage = () => inbox.push(tapRow(9, {}, 'possible-duplicate'));
+    expect(await ids()).toEqual([1, 2, 3, 4, 9].map(rowId));
+  });
+
+  it('returns a row once when the pages shift', async () => {
+    inbox = heldRows(5);
+    serverCap = 3;
+    // A row sorting first pushes the last one of the page into the next.
+    afterPage = () => inbox.unshift(tapRow(9, {}, 'possible-duplicate'));
+    expect(await ids()).toEqual([1, 2, 3, 4, 5].map(rowId));
+  });
+
+  it('fails the run when a later page cannot be read', async () => {
+    inbox = heldRows(5);
+    serverCap = 3;
+    failFrom = 3;
+    await expect(runCaptureInbox()).rejects.toThrow('Capture unavailable');
+    expect(changed()).toBe(0);
+  });
+
+  it('drains a full inbox across runs', async () => {
+    inbox = Array.from({ length: 1000 }, (_, i) =>
+      tapRow(i + 1, { merchant: `Shop ${i}`, amountCents: 100 + i })
+    );
+    serverCap = 200;
+    let result = await runCaptureInbox();
+    let runs = 1;
+    while (result.hasMore && !result.failed) {
+      result = await runCaptureInbox();
+      runs += 1;
+    }
+    expect(runs).toBe(20);
+    expect(result).toMatchObject({ failed: false, held: [] });
+    expect(inbox).toEqual([]);
+    expect(new Set(filed.map((row) => row.id)).size).toBe(1000);
   });
 });

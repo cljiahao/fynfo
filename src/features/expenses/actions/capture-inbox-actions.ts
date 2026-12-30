@@ -38,6 +38,7 @@ import type { ExpenseData } from '../types';
 import { getExpenses } from './expense-actions';
 
 const BATCH_SIZE = 50;
+const INBOX_PAGE_SIZE = 500;
 
 export interface CaptureInboxResult {
   /** True when capture failed its key check and was reset; the owner must be told. */
@@ -79,19 +80,29 @@ async function readInbox(
   userId: string,
   inboxId?: string
 ): Promise<InboxRow[]> {
-  let query = supabase
-    .from('expense_capture_inbox')
-    .select('id, sealed, held_reason')
-    .eq('user_id', userId);
-  if (inboxId) query = query.eq('id', inboxId);
-  const { data, error } = await query
-    .order('received_at', { ascending: true })
-    .order('id', { ascending: true });
-  if (error) {
-    logger.error({ code: error.code }, 'failed to read capture inbox');
-    throw new AppError('INTERNAL', 'Capture unavailable');
+  // Keyed by id: a row added or removed mid-read shifts pages and can repeat one.
+  const rows = new Map<string, InboxRow>();
+  let offset = 0;
+  for (;;) {
+    let query = supabase
+      .from('expense_capture_inbox')
+      .select('id, sealed, held_reason')
+      .eq('user_id', userId);
+    if (inboxId) query = query.eq('id', inboxId);
+    const { data, error } = await query
+      .order('received_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + INBOX_PAGE_SIZE - 1);
+    if (error) {
+      logger.error({ code: error.code }, 'failed to read capture inbox');
+      throw new AppError('INTERNAL', 'Capture unavailable');
+    }
+    const page = (data ?? []) as InboxRow[];
+    for (const row of page) rows.set(row.id, row);
+    // The server may cap a page below the size asked for, so only an empty one ends the read.
+    if (inboxId || page.length === 0) return [...rows.values()];
+    offset += page.length;
   }
-  return (data ?? []) as InboxRow[];
 }
 
 function readPayload(
