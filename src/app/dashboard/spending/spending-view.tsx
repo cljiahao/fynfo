@@ -182,7 +182,7 @@ export function SpendingView() {
               {
                 id: 'rules',
                 label: 'Rules',
-                content: <MerchantRulesPanel />,
+                content: <MerchantRulesPanel expenses={expenses ?? []} />,
               },
             ]}
           />

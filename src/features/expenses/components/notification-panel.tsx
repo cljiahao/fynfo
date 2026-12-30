@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/widgets';
+import { RuleSuggestionsLine } from '@/features/merchant-rules';
 import { useAmountVisibility } from '@/features/privacy';
 import { spendingExpenseHref } from '@/lib/constants/routes';
 import { formatSGD } from '@/lib/utils/currency';
@@ -80,6 +81,15 @@ function SavedList({
   );
 }
 
+function SuggestedRules({ onOpen }: { onOpen: () => void }) {
+  const { hidden } = useAmountVisibility();
+  const { expensesReadable } = useCaptureInboxState();
+  const { data } = useExpenses({ enabled: expensesReadable });
+  // Waits for hydration and visible amounts, so no rulebook is read before then.
+  if (hidden || !expensesReadable || !data) return null;
+  return <RuleSuggestionsLine expenses={data} onOpen={onOpen} />;
+}
+
 /** Mounted only while the panel is open, so nothing is read before the bell is pressed. */
 export function NotificationPanel({
   counted,
@@ -150,6 +160,7 @@ export function NotificationPanel({
           </ul>
         </section>
       )}
+      <SuggestedRules onOpen={onOpenRow} />
       <section aria-label="Saved">
         <h3 className={HEADING}>Saved</h3>
         <SavedList counted={counted} onOpen={onOpenRow} />

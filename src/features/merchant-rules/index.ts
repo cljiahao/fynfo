@@ -6,6 +6,7 @@ export {
 } from './components/merchant-rules-dialog';
 export { MerchantRulesPanel } from './components/merchant-rules-panel';
 export { MerchantSuggestion as MerchantSuggestionReview } from './components/merchant-suggestion';
+export { RuleSuggestionsLine } from './components/rule-suggestions';
 export {
   MERCHANT_BANKS,
   MERCHANT_MATCH_MODES,

@@ -24,6 +24,9 @@ let amountsHidden = false;
 vi.mock('@/features/privacy', () => ({
   useAmountVisibility: () => ({
     mask: (value: string) => (amountsHidden ? 'Hidden' : value),
+    hidden: amountsHidden,
+    canReveal: () => !amountsHidden,
+    getHideEpoch: () => 0,
   }),
 }));
 const actions = vi.hoisted(() => ({
@@ -31,6 +34,11 @@ const actions = vi.hoisted(() => ({
   add: vi.fn(),
   discard: vi.fn(),
   expenses: vi.fn(),
+  rulebook: vi.fn(),
+}));
+vi.mock('@/features/merchant-rules/actions/rulebook-actions', () => ({
+  getMerchantRulebook: actions.rulebook,
+  saveMerchantRulebook: vi.fn(),
 }));
 vi.mock('@/features/expenses/actions/expense-actions', () => ({
   getExpenses: actions.expenses,
@@ -133,6 +141,7 @@ beforeEach(() => {
   invalidate = vi.spyOn(client, 'invalidateQueries');
   actions.run.mockResolvedValue(result());
   actions.expenses.mockResolvedValue([]);
+  actions.rulebook.mockResolvedValue(null);
 });
 afterEach(() => {
   cleanup();
@@ -733,5 +742,54 @@ describe('expense read off Home', () => {
     expect(actions.expenses).not.toHaveBeenCalled();
     await wait(4000);
     expect(actions.expenses).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('suggested rules line', () => {
+  const varied = () =>
+    ['GRAB*1', 'GRAB*2', 'GRAB*3'].map((item) => ({
+      ...expense(item),
+      item,
+      type: 'transport',
+    }));
+  const link = () =>
+    within(panel()).queryByRole('link', { name: 'Suggested rules: 1' });
+
+  it('links to the Rules tab without adding to the badge', async () => {
+    actions.expenses.mockResolvedValue(varied());
+    render(tree(true));
+    await wait();
+    expect(actions.rulebook).not.toHaveBeenCalled();
+    await openBell();
+    await wait();
+    expect(link()?.getAttribute('href')).toBe('/dashboard/spending?view=rules');
+    expect(actions.rulebook).toHaveBeenCalledTimes(1);
+    // The modal panel hides the rest of the page from the tree.
+    expect(
+      document
+        .querySelector('[aria-haspopup="dialog"]')
+        ?.getAttribute('aria-label')
+    ).toBe('Notifications');
+    await press(link()!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('reads no rules and shows no line while amounts are hidden', async () => {
+    amountsHidden = true;
+    actions.expenses.mockResolvedValue(varied());
+    render(tree(true));
+    await wait();
+    await openBell();
+    await wait();
+    expect(link()).toBeNull();
+    expect(actions.rulebook).not.toHaveBeenCalled();
+  });
+
+  it('reads no rules before hydration', async () => {
+    actions.expenses.mockResolvedValue(varied());
+    render(tree(false));
+    await wait();
+    await openBell();
+    expect(actions.rulebook).not.toHaveBeenCalled();
   });
 });

@@ -1,21 +1,38 @@
 'use client';
 
 import { SectionHeader } from '@/components/widgets';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMerchantRulebook } from '../hooks/use-merchant-rulebook';
+import type { SuggestionExpense } from '../lib/suggest-rules';
 import type { MerchantRule } from '../types';
 import { MerchantRuleManager } from './merchant-rule-manager';
+import { RuleSuggestions } from './rule-suggestions';
 
-/** The saved-rules list as a page section. */
-export function MerchantRulesPanel() {
+/** Suggested and saved rules as a page section. */
+export function MerchantRulesPanel({
+  expenses,
+}: {
+  expenses: readonly SuggestionExpense[];
+}) {
   const rulebook = useMerchantRulebook();
   const [draft, setDraft] = useState<MerchantRule | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   return (
-    <section aria-labelledby="merchant-rules" className="space-y-4">
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      aria-labelledby="merchant-rules"
+      className="space-y-4"
+    >
       <SectionHeader
         id="merchant-rules"
         title="Merchant rules"
         description="Saved rules fill matching statement rows automatically."
+      />
+      <RuleSuggestions
+        rulebook={rulebook}
+        expenses={expenses}
+        fallbackRef={sectionRef}
       />
       <MerchantRuleManager
         layout="page"
