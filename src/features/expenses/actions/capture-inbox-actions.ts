@@ -1,5 +1,6 @@
 'use server';
 
+import type { MerchantRule } from '@/features/merchant-rules';
 import {
   discardCapture,
   fileCapture,
@@ -21,6 +22,9 @@ import { checkVaultDek } from '@/lib/vault-canary';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
+// Deep import: the barrel also exports client components.
+import { getMerchantRulebook } from '../../merchant-rules/actions/rulebook-actions';
+import { CAPTURE_HISTORY_TIMEOUT_MS } from '../constants';
 import { deriveCaptureId } from '../lib/capture-id';
 import {
   isPossibleDuplicate,
@@ -29,8 +33,8 @@ import {
   type CaptureHeldReason,
 } from '../lib/capture-inbox';
 import { resolveCategory } from '../lib/category';
-import { suggestCategoryForMerchant } from '../lib/merchant-category';
-import type { ExpenseData, ExpenseType } from '../types';
+import { tapCategory } from '../lib/tap-category';
+import type { ExpenseData } from '../types';
 import { getExpenses } from './expense-actions';
 
 const BATCH_SIZE = 50;
@@ -117,15 +121,23 @@ function heldEntry(
   };
 }
 
-function categoryFor(
-  payload: CapturePayload,
-  history: readonly ExpenseData[]
-): ExpenseType {
-  return (
-    resolveCategory(payload.cat ?? '') ??
-    suggestCategoryForMerchant(payload.merchant, history) ??
-    'other'
-  );
+/** Rules only refine the category: filing goes on without them. */
+async function readRules(): Promise<readonly MerchantRule[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const book = await Promise.race([
+      getMerchantRulebook(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(reject, CAPTURE_HISTORY_TIMEOUT_MS);
+      }),
+    ]);
+    return book?.payload.rules ?? [];
+  } catch {
+    logger.warn('merchant rules unavailable for capture filing');
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Builds the sealed row, files it and returns the outcome with the plaintext it stored. */
@@ -137,12 +149,17 @@ async function fileTap(
     id: string;
     amountCents: number;
     history: readonly ExpenseData[];
+    rules: readonly MerchantRule[];
     allowHeld: boolean;
   }
 ) {
   const { userId, dek } = context;
-  const { id, amountCents, history, allowHeld } = options;
-  const type = categoryFor(payload, history);
+  const { id, amountCents, history, rules, allowHeld } = options;
+  const type = tapCategory(payload.merchant, {
+    rules,
+    history,
+    cat: resolveCategory(payload.cat ?? ''),
+  });
   const date = `${payload.at.slice(0, 10)}T00:00:00.000Z`;
   const marker = {
     v: 1 as const,
@@ -230,7 +247,8 @@ export async function runCaptureInbox(): Promise<CaptureInboxResult> {
   };
 
   try {
-    const history = [...(await getExpenses())];
+    const [expenses, rules] = await Promise.all([getExpenses(), readRules()]);
+    const history = [...expenses];
     for (const row of pending.slice(0, BATCH_SIZE)) {
       const payload = readPayload(keypair.privateKey, row.sealed);
       if (!payload) {
@@ -251,7 +269,7 @@ export async function runCaptureInbox(): Promise<CaptureInboxResult> {
         { userId, dek },
         row.id,
         payload,
-        { id, amountCents, history, allowHeld: false }
+        { id, amountCents, history, rules, allowHeld: false }
       );
       if (outcome === 'filed') {
         filed.push(entry);
@@ -304,7 +322,7 @@ export async function addCaptureInboxEntry(
   const amountCents = foreign ? entered.data : payload.amountCents;
   if (amountCents === undefined) return { status: 'needs-amount' };
 
-  const history = await getExpenses();
+  const [history, rules] = await Promise.all([getExpenses(), readRules()]);
   let id: string;
   if (row.held_reason === 'possible-duplicate') {
     // The owner says it is a second purchase.
@@ -322,6 +340,7 @@ export async function addCaptureInboxEntry(
     id,
     amountCents,
     history,
+    rules,
     allowHeld: true,
   });
   if (outcome === 'filed') return { status: outcome, entry };

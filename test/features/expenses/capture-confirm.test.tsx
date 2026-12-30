@@ -23,6 +23,11 @@ const mocks = vi.hoisted(() => ({
   capture: vi.fn(),
   remove: vi.fn(),
   history: vi.fn(),
+  rulebook: vi.fn(),
+}));
+vi.mock('@/features/merchant-rules/actions/rulebook-actions', () => ({
+  getMerchantRulebook: mocks.rulebook,
+  saveMerchantRulebook: vi.fn(),
 }));
 vi.mock('@/features/expenses/actions/capture-actions', () => ({
   captureExpense: mocks.capture,
@@ -74,6 +79,8 @@ beforeEach(() => {
   queryClient.clear();
   mocks.history.mockReset();
   mocks.history.mockResolvedValue([]);
+  mocks.rulebook.mockReset();
+  mocks.rulebook.mockResolvedValue(null);
   mocks.capture.mockResolvedValue({ status: 'saved', id: 'cap_1' });
   mocks.remove.mockResolvedValue(undefined);
 });
@@ -293,14 +300,82 @@ describe('CaptureConfirm', () => {
       );
     });
 
-    it('lets a valid cat in the link win over history', async () => {
+    const rulebook = {
+      payload: {
+        schemaVersion: 1,
+        rules: [
+          {
+            id: 'rule-1',
+            label: 'Cafe',
+            enabled: true,
+            matchMode: 'exact',
+            matchText: 'cafe',
+            bank: null,
+            displayName: 'Renamed',
+            category: 'gift',
+          },
+        ],
+      },
+    };
+
+    it.each([
+      ['history over a valid cat', 'travel', 'travel'],
+      ['cat over other-only history', 'other', 'food_drink'],
+    ])('takes %s', async (_name, pastType, expected) => {
+      mocks.history.mockResolvedValue([past(pastType)]);
+      setFragment('&cat=Food%20%26%20Drink');
+      renderPage(true);
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: expected })
+      );
+    });
+
+    it('waits for the rules and puts them first without renaming', async () => {
+      let answer: (value: unknown) => void = () => undefined;
+      mocks.rulebook.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
       mocks.history.mockResolvedValue([past('travel')]);
+      setFragment('&cat=Food%20%26%20Drink');
+      renderPage(true);
+      await waitFor(() => expect(mocks.history).toHaveBeenCalled());
+      expect(mocks.capture).not.toHaveBeenCalled();
+      await act(async () => answer(rulebook));
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(mocks.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'gift', merchant: 'Cafe' })
+      );
+    });
+
+    it('saves by the next source when the rules cannot be read', async () => {
+      mocks.rulebook.mockRejectedValue(new Error('boom'));
       setFragment('&cat=Food%20%26%20Drink');
       renderPage(true);
       expect(await screen.findByText('Saved')).toBeInTheDocument();
       expect(mocks.capture).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'food_drink' })
       );
+    });
+
+    it('saves by the next source when the rules never answer', async () => {
+      vi.useFakeTimers();
+      try {
+        mocks.rulebook.mockReturnValue(new Promise(() => undefined));
+        mocks.history.mockResolvedValue([past('travel')]);
+        setFragment();
+        renderPage(true);
+        await act(() =>
+          vi.advanceTimersByTimeAsync(CAPTURE_HISTORY_TIMEOUT_MS)
+        );
+        expect(mocks.capture).toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'travel' })
+        );
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('falls back to history when cat is invalid', async () => {
@@ -359,6 +434,8 @@ describe('CaptureConfirm', () => {
     it('auto-saves with the category from an already cached history', async () => {
       const client = new QueryClient();
       client.setQueryData(['expenses'], [past('health')]);
+      // The refetch never lands, so only the cached rows can supply the category.
+      mocks.history.mockReturnValue(new Promise(() => undefined));
       setFragment();
       render(
         <QueryClientProvider client={client}>

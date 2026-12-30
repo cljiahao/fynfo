@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useVaultLock } from '@/features/auth';
+import { getMerchantRulebook } from '@/features/merchant-rules';
 import { captureAmountSchema } from '@/lib/capture-fields';
 import { PAGE_ROUTES, spendingExpenseHref } from '@/lib/constants/routes';
 import { formatAmount } from '@/lib/utils/currency';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
   useEffect,
@@ -32,7 +33,7 @@ import { useCaptureQueue } from '../hooks/use-capture-queue';
 import { useExpenses } from '../hooks/use-expenses';
 import { parseCaptureFragment, type CaptureDraft } from '../lib/capture';
 import { readCaptureQueue } from '../lib/capture-queue';
-import { suggestCategoryForMerchant } from '../lib/merchant-category';
+import { tapCategory } from '../lib/tap-category';
 import type { ExpenseType } from '../types';
 import { CaptureQueuePanel } from './capture-queue-panel';
 import { CaptureShortcutHelp } from './capture-shortcut-help';
@@ -101,22 +102,36 @@ function CaptureBody() {
   const [merchant, setMerchant] = useState(draft?.merchant ?? '');
   const card = draft?.card ?? '';
   const [pickedType, setPickedType] = useState<ExpenseType | null>(null);
-  const [historyTimedOut, setHistoryTimedOut] = useState(false);
+  const [sourcesTimedOut, setSourcesTimedOut] = useState(false);
   const [at, setAt] = useState(draft?.at ?? '');
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Grouping by merchant needs the decrypted expenses, so it only happens in
-  // the browser and only once the vault is unlocked.
+  // Rules and past expenses are decrypted data, so the category is only
+  // worked out in the browser and only once the vault is unlocked.
   const history = useExpenses({ enabled: !locked });
+  // Read directly so hidden amounts do not block it: no rule text is shown.
+  const rulebook = useQuery({
+    queryKey: ['capture-merchant-rules'],
+    queryFn: () => getMerchantRulebook(),
+    enabled: !locked && draft !== null,
+    retry: false,
+    gcTime: 0,
+  });
   const queue = useCaptureQueue({ unlocked: !locked });
-  const needsHistory = draft !== null && draft.cat === null;
-  const suggestion = needsHistory
-    ? suggestCategoryForMerchant(draft.merchant, history.data ?? [])
-    : null;
-  const type: ExpenseType = pickedType ?? draft?.cat ?? suggestion ?? 'other';
-  const historySettled = history.isSuccess || history.isError;
-  const categoryReady = !needsHistory || historySettled || historyTimedOut;
+  const type: ExpenseType =
+    pickedType ??
+    (draft
+      ? tapCategory(draft.merchant, {
+          rules: rulebook.data?.payload.rules ?? [],
+          history: history.data ?? [],
+          cat: draft.cat,
+        })
+      : 'other');
+  const sourcesSettled =
+    (history.isSuccess || history.isError) &&
+    (rulebook.isSuccess || rulebook.isError);
+  const categoryReady = sourcesSettled || sourcesTimedOut;
 
   useEffect(() => {
     // Merchant and amount must not linger in the address bar or history.
@@ -133,13 +148,13 @@ function CaptureBody() {
   }, [categoryReady, locked]);
 
   useEffect(() => {
-    if (!autoSave || locked || !needsHistory) return;
+    if (!autoSave || locked) return;
     const timer = setTimeout(
-      () => setHistoryTimedOut(true),
+      () => setSourcesTimedOut(true),
       CAPTURE_HISTORY_TIMEOUT_MS
     );
     return () => clearTimeout(timer);
-  }, [autoSave, locked, needsHistory]);
+  }, [autoSave, locked]);
 
   useEffect(() => {
     if (phase !== 'saved' || !undoOpen) return;
