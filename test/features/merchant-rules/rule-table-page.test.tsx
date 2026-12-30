@@ -73,7 +73,7 @@ async function open() {
   render(
     <AmountVisibilityProvider>
       <AmountVisibilityToggle />
-      <MerchantRulesPanel />
+      <MerchantRulesPanel expenses={[]} />
     </AmountVisibilityProvider>
   );
   await screen.findByRole('button', { name: 'New rule' });
@@ -364,7 +364,7 @@ it('keeps the load recovery on the page', async () => {
   mocks.read.mockRejectedValueOnce(new Error('offline'));
   render(
     <AmountVisibilityProvider>
-      <MerchantRulesPanel />
+      <MerchantRulesPanel expenses={[]} />
     </AmountVisibilityProvider>
   );
   expect(

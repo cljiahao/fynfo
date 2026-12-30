@@ -26,6 +26,10 @@ export const INCOME_ADD_RECORD = 'record';
 export const INCOME_ADD_RECORD_HREF =
   `${PAGE_ROUTES.INCOME}?add=${INCOME_ADD_RECORD}` as const;
 
+/** Spending, on the merchant Rules tab. */
+export const SPENDING_RULES_HREF =
+  `${PAGE_ROUTES.SPENDING}?view=rules` as const;
+
 export const SPENDING_EXPENSE_PARAM = 'expense';
 /** Spending, opened at one expense in the Transactions table. */
 export function spendingExpenseHref(id: string): string {

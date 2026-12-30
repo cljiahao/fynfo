@@ -50,7 +50,9 @@ vi.mock('@/features/expenses', () => ({
   ),
 }));
 vi.mock('@/features/merchant-rules', () => ({
-  MerchantRulesPanel: () => <p>rules panel</p>,
+  MerchantRulesPanel: ({ expenses }: { expenses: unknown[] }) => (
+    <p>rules panel: {expenses.length}</p>
+  ),
 }));
 vi.mock('@/features/review', () => ({
   ReviewMonthSheet: ({ open }: { open: boolean }) =>
@@ -130,7 +132,7 @@ describe('SpendingView', () => {
     expect(
       screen.getByRole('button', { name: 'Rules', pressed: true })
     ).toBeInTheDocument();
-    expect(screen.getByText('rules panel')).toBeVisible();
+    expect(screen.getByText('rules panel: 0')).toBeVisible();
     expect(screen.queryByText(/Apple Pay/)).toBeNull();
   });
 

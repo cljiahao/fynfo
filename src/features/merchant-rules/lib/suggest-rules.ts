@@ -1,0 +1,218 @@
+import type { ExpenseType } from '@/lib/expense-types';
+import { MERCHANT_RULE_LIMITS } from '../constants';
+import type { MerchantRule } from '../types';
+import {
+  matchMerchantRules,
+  normalizeMerchant,
+  wordsForPrefix,
+} from './matching';
+import { NOISE_TOKENS } from './merchant-tokens';
+
+export type SuggestionExpense = {
+  item: string;
+  /** ISO date or timestamp. */
+  date: string;
+  type: ExpenseType;
+  /** Absent means a plain expense. */
+  kind?: string;
+};
+
+export type RuleSuggestion = {
+  text: string;
+  category: ExpenseType;
+  matches: number;
+  examples: string[];
+};
+
+const MIN_MATCHES = 3;
+const MIN_SPELLINGS = 2;
+const MIN_LETTERS = 3;
+const MAX_CANDIDATE_WORDS = 3;
+const MAX_EXAMPLES = 3;
+const MAX_SUGGESTIONS = 3;
+
+// Separate from NOISE_TOKENS, which also drives statement duplicate matching.
+const PAYMENT_RAILS: ReadonlySet<string> = new Set([
+  'grabpay',
+  'paypal',
+  'sq',
+  'sumup',
+  'stripe',
+  'fp',
+]);
+
+const GENERIC_WORDS: ReadonlySet<string> = new Set(
+  (
+    'the and a of my new old cafe coffee kopi restaurant bakery kopitiam food ' +
+    'foods house shop store mart market super minimart kitchen bar pte ltd co ' +
+    'www com'
+  ).split(' ')
+);
+
+type Saved = {
+  item: string;
+  name: string;
+  words: string[];
+  /** Space-led words, so a `starts` hit is always a substring of it. */
+  haystack: string;
+  day: string;
+  category: ExpenseType;
+};
+
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Where the merchant's own words begin, and how many identify it. */
+function findCandidate(words: string[]) {
+  const start = words.findIndex(
+    (word) =>
+      !/^\p{N}+$/u.test(word) &&
+      !NOISE_TOKENS.has(word) &&
+      !PAYMENT_RAILS.has(word)
+  );
+  if (start === -1) return null;
+  let length = 1;
+  const allGeneric = () =>
+    words.slice(start, start + length).every((w) => GENERIC_WORDS.has(w));
+  while (
+    allGeneric() &&
+    length < MAX_CANDIDATE_WORDS &&
+    start + length < words.length
+  )
+    length++;
+  const text = words.slice(start, start + length).join(' ');
+  if (allGeneric() || (text.match(/\p{L}/gu)?.length ?? 0) < MIN_LETTERS)
+    return null;
+  return { start, length, text };
+}
+
+/** The leading words the whole group shares, stopping at a numbered one. */
+function sharedText(group: string[][], length: number): string {
+  const [first, ...rest] = group;
+  let end = length;
+  while (
+    end < first.length &&
+    !/\p{N}/u.test(first[end - 1]) &&
+    rest.every((words) => words[end] === first[end]) &&
+    first.slice(0, end + 1).join(' ').length <= MERCHANT_RULE_LIMITS.text
+  )
+    end++;
+  return first.slice(0, end).join(' ');
+}
+
+function startsRule(text: string): MerchantRule {
+  return {
+    id: '',
+    label: text,
+    enabled: true,
+    matchMode: 'starts',
+    matchText: text,
+    bank: null,
+    displayName: null,
+    category: null,
+  };
+}
+
+// A bank-scoped rule still covers a name, so each is tried with its own bank.
+function ruleMatches(name: string, rule: MerchantRule): boolean {
+  return matchMerchantRules(name, rule.bank, [rule]).status !== 'none';
+}
+
+/**
+ * `starts` rules worth offering for merchants whose saved names vary. `today`
+ * is a `yyyy-MM-dd` date.
+ */
+export function suggestRules(
+  expenses: readonly SuggestionExpense[],
+  rules: readonly MerchantRule[],
+  today: string
+): RuleSuggestion[] {
+  if (rules.length >= MERCHANT_RULE_LIMITS.rules) return [];
+  const since = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+
+  // Newest first, so examples and ties do not depend on the input order.
+  const saved: Saved[] = expenses
+    .filter((e) => (e.kind ?? 'expense') === 'expense' && e.type !== 'other')
+    .map((e) => {
+      const words = wordsForPrefix(e.item);
+      return {
+        item: e.item,
+        name: normalizeMerchant(e.item),
+        words,
+        haystack: ` ${words.join(' ')}`,
+        day: e.date.slice(0, 10),
+        category: e.type,
+      };
+    })
+    .sort((a, b) => compare(b.day, a.day) || compare(a.item, b.item));
+
+  const groups = new Map<string, { length: number; words: string[][] }>();
+  for (const expense of saved) {
+    if (expense.day < since) continue;
+    const found = findCandidate(expense.words);
+    if (!found) continue;
+    const group = groups.get(found.text) ?? { length: found.length, words: [] };
+    group.words.push(expense.words.slice(found.start));
+    groups.set(found.text, group);
+  }
+
+  const enabled = rules.filter((rule) => rule.enabled);
+  const broad = enabled.filter((rule) => rule.matchMode !== 'exact');
+  const exact = enabled.filter((rule) => rule.matchMode === 'exact');
+  const dismissed = new Set(
+    rules
+      .filter((rule) => !rule.enabled)
+      .map((rule) => wordsForPrefix(rule.matchText).join(' '))
+  );
+
+  const found: (RuleSuggestion & { latest: string; names: Set<string> })[] = [];
+  for (const [candidate, group] of groups) {
+    const text = sharedText(group.words, group.length);
+    if (text.length > MERCHANT_RULE_LIMITS.text) continue;
+    if (dismissed.has(text) || dismissed.has(candidate)) continue;
+
+    const rule = startsRule(text);
+    const matched = saved.filter(
+      (e) => e.haystack.includes(` ${text}`) && ruleMatches(e.item, rule)
+    );
+    const names = new Set(matched.map((e) => e.name));
+    const counted = matched.filter(
+      (e) => e.day >= since && !exact.some((r) => ruleMatches(e.item, r))
+    );
+    const spellings = new Map<string, string>();
+    for (const e of counted)
+      if (!spellings.has(e.name)) spellings.set(e.name, e.item);
+    if (counted.length < MIN_MATCHES || spellings.size < MIN_SPELLINGS)
+      continue;
+    const { category } = matched[0];
+    if (matched.some((e) => e.category !== category)) continue;
+    if (matched.some((e) => broad.some((r) => ruleMatches(e.item, r))))
+      continue;
+
+    found.push({
+      text,
+      category,
+      matches: counted.length,
+      examples: [...spellings.values()].slice(0, MAX_EXAMPLES),
+      latest: counted[0].day,
+      names,
+    });
+  }
+
+  found.sort(
+    (a, b) =>
+      b.matches - a.matches ||
+      compare(b.latest, a.latest) ||
+      compare(a.text, b.text)
+  );
+  const taken = new Set<string>();
+  const result: RuleSuggestion[] = [];
+  for (const { text, category, matches, examples, names } of found) {
+    if (result.length === MAX_SUGGESTIONS) break;
+    if ([...names].some((name) => taken.has(name))) continue;
+    for (const name of names) taken.add(name);
+    result.push({ text, category, matches, examples });
+  }
+  return result;
+}
