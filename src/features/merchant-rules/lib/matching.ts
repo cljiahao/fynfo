@@ -21,7 +21,7 @@ function phraseMatches(source: string, phrase: string): boolean {
 
 // Apostrophes vanish (not split) so "McDonald's" reads as "mcdonalds";
 // all other punctuation separates words.
-function wordsForPrefix(value: string): string[] {
+export function wordsForPrefix(value: string): string[] {
   return normalizeMerchant(value)
     .replace(/['’‘ʼ]/gu, '')
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
@@ -50,7 +50,7 @@ const TIER_ORDER = ['exact', 'phrase', 'starts'] as const;
 
 export function matchMerchantRules(
   originalDescription: string,
-  bank: MerchantBank,
+  bank: MerchantBank | null,
   rules: readonly MerchantRule[]
 ): MerchantMatch {
   const source = normalizeMerchant(originalDescription);

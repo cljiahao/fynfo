@@ -2,7 +2,7 @@ import { normalizeMerchant } from './matching';
 
 // Card-network and payment-rail prefixes that banks and Wallet add in front of
 // the merchant name but a person never types.
-const NOISE_TOKENS: ReadonlySet<string> = new Set([
+export const NOISE_TOKENS: ReadonlySet<string> = new Set([
   'visa',
   'mastercard',
   'master',

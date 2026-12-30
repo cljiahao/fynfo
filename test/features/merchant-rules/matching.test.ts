@@ -208,3 +208,29 @@ describe('merchant comparison contract', () => {
       ).toBe('none');
   });
 });
+
+describe('matching without a bank', () => {
+  it('applies an any-bank rule', () => {
+    expect(matchMerchantRules('Market', null, [base]).status).toBe(
+      'suggestion'
+    );
+  });
+  it('skips a bank-scoped rule', () => {
+    expect(
+      matchMerchantRules('Market', null, [{ ...base, bank: 'uob' }]).status
+    ).toBe('none');
+  });
+  it('lets an any-bank rule win over a skipped bank-scoped rule', () => {
+    const scoped: MerchantRule = {
+      ...base,
+      id: otherId,
+      bank: 'uob',
+      matchMode: 'exact',
+      category: 'shopping',
+    };
+    expect(matchMerchantRules('Market', null, [scoped, base])).toMatchObject({
+      status: 'suggestion',
+      suggestion: { category: 'groceries' },
+    });
+  });
+});

@@ -1,8 +1,8 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
+import { EXPENSE_TYPE_LABELS } from '@/lib/expense-types';
 import { matchMerchantRules } from '../lib/matching';
 import type {
   MerchantBank,

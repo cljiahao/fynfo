@@ -1,4 +1,4 @@
-import type { ExpenseType } from '@/features/expenses';
+import type { ExpenseType } from '@/lib/expense-types';
 import type { z } from 'zod';
 import type {
   merchantRulebookPayloadSchema,

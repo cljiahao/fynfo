@@ -1,4 +1,4 @@
-import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/features/expenses';
+import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/lib/expense-types';
 import { z } from 'zod';
 import {
   MERCHANT_BANKS,

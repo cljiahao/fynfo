@@ -1,4 +1,4 @@
-import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/features/expenses';
+import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/lib/expense-types';
 import { MERCHANT_MATCH_MODE_SHORT_LABELS } from '../constants';
 import type { MerchantBank, MerchantRule } from '../types';
 import { normalizeMerchant } from './matching';

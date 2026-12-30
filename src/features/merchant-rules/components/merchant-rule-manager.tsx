@@ -17,8 +17,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { returnFocusTo } from '@/components/widgets';
-import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
 import { useAmountVisibility } from '@/features/privacy';
+import { EXPENSE_TYPE_LABELS } from '@/lib/expense-types';
 import { useId, useRef, useState } from 'react';
 import {
   MERCHANT_BANKS,

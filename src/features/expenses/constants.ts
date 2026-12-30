@@ -1,22 +1,8 @@
 import { chartColors } from '@/lib/chart-palette';
+import { EXPENSE_TYPE_LABELS, EXPENSE_TYPES } from '@/lib/expense-types';
 import type { ExpenseKind, ExpenseType } from './types';
 
-export const EXPENSE_TYPES: ExpenseType[] = [
-  'bills',
-  'charity',
-  'electronics',
-  'entertainment',
-  'food_drink',
-  'gift',
-  'groceries',
-  'health',
-  'insurance',
-  'other',
-  'shopping',
-  'subscriptions',
-  'transport',
-  'travel',
-];
+export { EXPENSE_TYPE_LABELS, EXPENSE_TYPES };
 
 export const EXPENSE_KINDS: [ExpenseKind, ...ExpenseKind[]] = [
   'expense',
@@ -37,23 +23,6 @@ export const EXPENSE_KIND_EFFECT_COPY: Record<ExpenseKind, string> = {
   refund: 'Subtracts from its category',
   transfer: 'Not counted as spending',
   card_repayment: 'Not counted as spending',
-};
-
-export const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
-  bills: 'Bills',
-  charity: 'Charity',
-  electronics: 'Electronics',
-  entertainment: 'Entertainment',
-  food_drink: 'Food & Drink',
-  gift: 'Gift',
-  groceries: 'Groceries',
-  health: 'Health',
-  insurance: 'Insurance',
-  other: 'Other',
-  shopping: 'Shopping',
-  subscriptions: 'Subscriptions',
-  transport: 'Transport',
-  travel: 'Travel',
 };
 
 /**

@@ -1,20 +1,7 @@
+import type { ExpenseType } from '@/lib/expense-types';
 import type { ExpenseCaptureMarker } from './lib/capture';
 
-export type ExpenseType =
-  | 'bills'
-  | 'charity'
-  | 'electronics'
-  | 'entertainment'
-  | 'food_drink'
-  | 'gift'
-  | 'groceries'
-  | 'health'
-  | 'insurance'
-  | 'other'
-  | 'shopping'
-  | 'subscriptions'
-  | 'transport'
-  | 'travel';
+export type { ExpenseType };
 
 export type ExpenseKind = 'expense' | 'refund' | 'transfer' | 'card_repayment';
 

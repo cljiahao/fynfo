@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { EXPENSE_TYPE_LABELS } from '@/features/expenses';
+import { EXPENSE_TYPE_LABELS } from '@/lib/expense-types';
 import { Plus, Search, X } from 'lucide-react';
 import { useRef } from 'react';
 import { MERCHANT_BANKS } from '../constants';
