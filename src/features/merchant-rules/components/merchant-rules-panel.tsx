@@ -27,7 +27,7 @@ export function MerchantRulesPanel({
       <SectionHeader
         id="merchant-rules"
         title="Merchant rules"
-        description="Saved rules fill matching statement rows automatically."
+        description="Saved rules fill matching statement rows and set the category of Apple Pay taps."
       />
       <RuleSuggestions
         rulebook={rulebook}
