@@ -2,10 +2,10 @@
 id: 251
 slug: rule-suggestions
 area: feature
-status: draft
+status: approved
 author: Claude (builder), requested by Clarence on 2026-12-30
 created: 2026-12-30
-approved:
+approved: 2026-12-30
 shipped:
 impl_pr:
 supersedes:
@@ -325,16 +325,16 @@ Gates:
 
 ## Open questions
 
-- [ ] Q: Should "Other" expenses be ignored when judging a suggestion, rather than blocking it?
+- [x] Q: Should "Other" expenses be ignored when judging a suggestion, rather than blocking it?
       Unrecognised taps land in "Other", so blocking would stop most suggestions. Owner: Clarence.
-      A: recommended yes.
-- [ ] Q: Add the unbadged bell line, or Rules tab only? Owner: Clarence. A: recommended add it.
-- [ ] Q: Is a disabled rule in the list acceptable as a "dismissed" record? Owner: Clarence. A:
-      recommended yes.
-- [ ] Q: Should the capture link page use the same category order? Owner: Clarence. A: recommended
-      yes.
-- [ ] Q: Approve part C's production migration, at 365 days and 1000 taps? Owner: Clarence. A:
+      A: recommended yes. (owner approved 2026-12-30)
+- [x] Q: Add the unbadged bell line, or Rules tab only? Owner: Clarence. A: recommended add it. (owner approved 2026-12-30)
+- [x] Q: Is a disabled rule in the list acceptable as a "dismissed" record? Owner: Clarence. A:
+      recommended yes. (owner approved 2026-12-30)
+- [x] Q: Should the capture link page use the same category order? Owner: Clarence. A: recommended
+      yes. (owner approved 2026-12-30)
+- [x] Q: Approve part C's production migration, at 365 days and 1000 taps? Owner: Clarence. A:
       recommended yes, with the paged read first; choose 500 if 1000 fake expenses would be too much
-      to clean up after a leaked key.
-- [ ] Q: Are 3 expenses, 2 spellings, 12 months and at most 3 suggestions right? Owner: Clarence.
-      A: recommended yes as a start.
+      to clean up after a leaked key. (owner approved 2026-12-30)
+- [x] Q: Are 3 expenses, 2 spellings, 12 months and at most 3 suggestions right? Owner: Clarence.
+      A: recommended yes as a start. (owner approved 2026-12-30)
