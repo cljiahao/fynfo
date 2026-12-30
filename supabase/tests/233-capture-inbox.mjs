@@ -217,18 +217,21 @@ const tests = {
     const key = await newKey(user);
     await sql(`INSERT INTO public.expense_capture_inbox(user_id, key_id, sealed, dedupe_tag)
       SELECT '${user}', '${key}', 'sealed', lpad(to_hex(n), 64, '0')
-      FROM generate_series(10000, 10198) AS n`);
+      FROM generate_series(10000, 10998) AS n`);
     const results = await contended(
       user,
       Array.from({ length: 8 }, () => () => ingest(key))
     );
     assert.deepEqual(results.sort(), [...Array(7).fill('full'), 'stored']);
-    assert.equal(await count('inbox', user), 200);
+    assert.equal(await count('inbox', user), 1000);
 
-    await sql(`UPDATE public.expense_capture_inbox SET received_at = now() - interval '91 days'
-      WHERE user_id = '${user}'`);
+    await sql(`UPDATE public.expense_capture_inbox SET received_at = now() - interval '366 days'
+      WHERE user_id = '${user}';
+      UPDATE public.expense_capture_inbox SET received_at = now() - interval '364 days'
+      WHERE user_id = '${user}' AND dedupe_tag = lpad(to_hex(10000), 64, '0')`);
     assert.equal(await ingest(key), 'stored');
-    assert.equal(await count('inbox', user), 1);
+    // The 364-day row and the new one.
+    assert.equal(await count('inbox', user), 2);
   },
 
   async 'a matching tag is stored held; discard, hold and file'() {
@@ -392,6 +395,9 @@ try {
   await sql(laterColumns);
   await sql(
     await file('../migrations/20261223000223_expense_capture_inbox.sql')
+  );
+  await sql(
+    await file('../migrations/20261231000226_capture_inbox_limits.sql')
   );
   for (const [title, run] of Object.entries(tests)) {
     await run();
