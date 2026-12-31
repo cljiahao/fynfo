@@ -5,6 +5,9 @@ export const MERCHANT_RULE_LIMITS = {
   ciphertextBytes: 262_144,
 } as const;
 
+// Server actions run one at a time, so a read that hangs would hold up the save queued behind it.
+export const MERCHANT_RULEBOOK_READ_TIMEOUT_MS = 5_000;
+
 export const MERCHANT_BANKS = [
   'uob',
   'dbs',

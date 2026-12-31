@@ -3,8 +3,12 @@
 import { requireActionContext } from '@/lib/action-guard';
 import { decryptPayload, encryptPayload } from '@/lib/crypto';
 import { AppError, throwIfSupabaseError } from '@/lib/errors';
+import { withDeadline } from '@/lib/with-deadline';
 import { z } from 'zod';
-import { MERCHANT_RULE_LIMITS } from '../constants';
+import {
+  MERCHANT_RULE_LIMITS,
+  MERCHANT_RULEBOOK_READ_TIMEOUT_MS,
+} from '../constants';
 import {
   merchantRulebookPayloadSchema,
   rulebookRevisionSchema,
@@ -19,6 +23,10 @@ const stored = z.strictObject({
 });
 
 export async function getMerchantRulebook(): Promise<MerchantRulebook | null> {
+  return withDeadline(readRulebook(), MERCHANT_RULEBOOK_READ_TIMEOUT_MS);
+}
+
+async function readRulebook(): Promise<MerchantRulebook | null> {
   const { userId, dek, supabase } = await requireActionContext();
   const { data, error } = await supabase
     .from('personal_merchant_rulebooks')

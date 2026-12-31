@@ -2,6 +2,7 @@ import {
   getMerchantRulebook,
   saveMerchantRulebook,
 } from '@/features/merchant-rules/actions/rulebook-actions';
+import { MERCHANT_RULEBOOK_READ_TIMEOUT_MS } from '@/features/merchant-rules/constants';
 import { checkRulebookSave } from '@/features/merchant-rules/lib/rulebook-state';
 import type { SaveRulebookInput } from '@/features/merchant-rules/types';
 import { decryptPayload, encryptPayload } from '@/lib/crypto';
@@ -179,6 +180,28 @@ describe('guarded encrypted merchant rulebook', () => {
     }
     setup({ selectError: { message: 'private SQL' } });
     await expect(getMerchantRulebook()).rejects.toThrow();
+  });
+  it('gives up on a read that never answers, so queued actions can run', async () => {
+    const stalled = {
+      select: () => stalled,
+      eq: () => stalled,
+      maybeSingle: () => new Promise<never>(() => {}),
+    };
+    mock.context.mockResolvedValue({
+      userId: 'synthetic-owner',
+      dek: key,
+      supabase: { from: () => stalled },
+    });
+    vi.useFakeTimers();
+    try {
+      const rejected = expect(getMerchantRulebook()).rejects.toThrow(
+        'Request timed out'
+      );
+      await vi.advanceTimersByTimeAsync(MERCHANT_RULEBOOK_READ_TIMEOUT_MS);
+      await rejected;
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('never treats missing/unchanged/newer data as confirmation of a lost acknowledgement', () => {
     const saved = { id: input.id, revision: '1', payload: input.payload };

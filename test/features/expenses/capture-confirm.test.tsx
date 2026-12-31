@@ -5,6 +5,7 @@ import {
   CAPTURE_HISTORY_TIMEOUT_MS,
   CAPTURE_UNDO_WINDOW_MS,
 } from '@/features/expenses/constants';
+import { MERCHANT_RULEBOOK_READ_TIMEOUT_MS } from '@/features/merchant-rules/constants';
 import { spendingExpenseHref } from '@/lib/constants/routes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
@@ -208,6 +209,44 @@ describe('CaptureConfirm', () => {
         screen.getByRole('link', { name: 'your expenses' })
       ).toHaveAttribute('href', spendingExpenseHref('cap_1'));
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    });
+
+    it('saves once a stalled rulebook read gives up its place in the queue', async () => {
+      // Next runs a client's server actions one at a time.
+      let tail: Promise<unknown> = Promise.resolve();
+      const queued = <T,>(action: () => Promise<T>) => {
+        const result = tail.then(action);
+        tail = result.catch(() => {});
+        return result;
+      };
+      const saved = vi.fn(async () => ({ status: 'saved', id: 'cap_1' }));
+      mocks.history.mockImplementation(() => queued(async () => []));
+      mocks.rulebook.mockImplementation(() =>
+        queued(
+          () =>
+            new Promise((_, reject) => {
+              setTimeout(reject, MERCHANT_RULEBOOK_READ_TIMEOUT_MS);
+            })
+        )
+      );
+      mocks.capture.mockImplementation(() => queued(saved));
+      setFragment();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        renderPage(true);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(CAPTURE_HISTORY_TIMEOUT_MS);
+        });
+        expect(mocks.capture).toHaveBeenCalledTimes(1);
+        expect(saved).not.toHaveBeenCalled();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(MERCHANT_RULEBOOK_READ_TIMEOUT_MS);
+        });
+        expect(await screen.findByText('Saved')).toBeInTheDocument();
+        expect(saved).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('removes Undo after the window elapses', async () => {
