@@ -13,6 +13,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { addMonths } from 'date-fns/addMonths';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { salaryRow } from '../../helpers/salary-fixture';
 
@@ -85,8 +86,10 @@ function planInput(
   targetAmount = 0,
   monthsAhead = 6
 ) {
-  const due = new Date();
-  due.setMonth(due.getMonth() + monthsAhead);
+  // addMonths clamps to the month's last day, where setMonth overflows into the next.
+  // Noon keeps the UTC date the planner reads on the same day.
+  const due = addMonths(new Date(), monthsAhead);
+  due.setHours(12, 0, 0, 0);
   const goals =
     state === 'ready' && targetAmount > 0
       ? [
