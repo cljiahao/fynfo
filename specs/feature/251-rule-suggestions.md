@@ -2,12 +2,12 @@
 id: 251
 slug: rule-suggestions
 area: feature
-status: approved
+status: shipped
 author: Claude (builder), requested by Clarence on 2026-12-30
 created: 2026-12-30
 approved: 2026-12-30
-shipped:
-impl_pr:
+shipped: 2026-12-31
+impl_pr: https://github.com/cljiahao/fynfo/commit/ea29117f82997623d31e78d55f3a146567abc81b
 supersedes:
 constitution_satisfies:
   - '§2.1'
