@@ -1,6 +1,7 @@
 import type { ExpenseType } from '@/lib/expense-types';
 import { MERCHANT_RULE_LIMITS } from '../constants';
 import type { MerchantRule } from '../types';
+import { builtInCategory } from './built-in-category';
 import {
   matchMerchantRules,
   normalizeMerchant,
@@ -176,15 +177,26 @@ function coverage(rules: readonly MerchantRule[]) {
   };
 }
 
+/** Saved names repeat, so each is looked up once. */
+function builtInCoverage() {
+  const known = new Map<string, ExpenseType | undefined>();
+  return (name: string): ExpenseType | undefined => {
+    if (!known.has(name)) known.set(name, builtInCategory(name));
+    return known.get(name);
+  };
+}
+
 /**
  * `name_start` rules worth offering for merchants whose saved names vary. `today`
- * is a `yyyy-MM-dd` date.
+ * is a `yyyy-MM-dd` date. With the built-in list on, a merchant it already files
+ * the same way is left out.
  */
 export function suggestRules(
   expenses: readonly SuggestionExpense[],
   rules: readonly MerchantRule[],
   today: string,
-  dismissedTexts: readonly string[] = []
+  dismissedTexts: readonly string[] = [],
+  builtInMerchants = true
 ): RuleSuggestion[] {
   const since = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
 
@@ -228,6 +240,7 @@ export function suggestRules(
   );
 
   const startingWith = nameStartIndex(saved);
+  const listed = builtInCoverage();
   const found: (RuleSuggestion & { latest: string; names: Set<string> })[] = [];
   for (const [candidate, group] of groups) {
     const text = sharedText(group.words, group.length);
@@ -246,6 +259,8 @@ export function suggestRules(
     const { category } = matched[0];
     if (matched.some((e) => e.category !== category)) continue;
     if (matched.some((e) => broad(e.item))) continue;
+    if (builtInMerchants && matched.every((e) => listed(e.item) === category))
+      continue;
 
     found.push({
       text,

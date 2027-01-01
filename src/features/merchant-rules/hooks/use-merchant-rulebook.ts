@@ -112,7 +112,8 @@ export function useMerchantRulebook() {
 
   async function save(
     rules: MerchantRule[],
-    dismissed: string[] = book?.payload.dismissed ?? []
+    dismissed: string[] = book?.payload.dismissed ?? [],
+    builtInMerchants: boolean = book?.payload.builtInMerchants !== false
   ): Promise<boolean> {
     if (stage !== 'ready' || !canReveal() || pending.current) return false;
     const input = saveRulebookSchema.safeParse({
@@ -123,9 +124,7 @@ export function useMerchantRulebook() {
         requestId: crypto.randomUUID(),
         rules,
         dismissed,
-        ...(book?.payload.builtInMerchants === false
-          ? { builtInMerchants: false }
-          : {}),
+        ...(builtInMerchants ? {} : { builtInMerchants: false }),
       },
     });
     if (!input.success) {
@@ -238,6 +237,8 @@ export function useMerchantRulebook() {
     load,
     rules: stage === 'ready' ? (book?.payload.rules ?? []) : [],
     dismissed: stage === 'ready' ? (book?.payload.dismissed ?? []) : [],
+    // Kept while a save runs, so the choice only moves once one is confirmed.
+    builtInMerchants: book?.payload.builtInMerchants !== false,
     canEdit: stage === 'ready' && !privacy.hidden,
   };
 }

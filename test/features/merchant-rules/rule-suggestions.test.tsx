@@ -107,7 +107,7 @@ const button = (name: string) => screen.findByRole('button', { name });
 const sent = () => mocks.save.mock.calls[0][0] as SaveRulebookInput;
 
 it('adds the rule once and moves focus to the next suggestion list', async () => {
-  show([...names('GRAB'), ...names('GOJEK')]);
+  show([...names('GRAB'), ...names('GOCAB')]);
   expect(await screen.findAllByRole('listitem')).not.toHaveLength(0);
   expect(
     screen.getAllByText(
@@ -211,10 +211,10 @@ it('asks before dropping a chosen rule alone', async () => {
 
 it('moves to another suggestion without asking only while unchanged', async () => {
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-  show([...names('GRAB'), ...names('GOJEK')]);
+  show([...names('GRAB'), ...names('GOCAB')]);
   fireEvent.click(await button('Edit: grab'));
-  fireEvent.click(behind('Edit: gojek'));
-  expect(screen.getByLabelText('Rule name')).toHaveValue('gojek');
+  fireEvent.click(behind('Edit: gocab'));
+  expect(screen.getByLabelText('Rule name')).toHaveValue('gocab');
   expect(confirm).not.toHaveBeenCalled();
   rename();
   fireEvent.click(behind('Edit: grab'));
@@ -245,7 +245,7 @@ it('keeps focus by the suggestion after reloading from a conflict', async () => 
 });
 
 it('saves the edited suggestion and focuses the remaining list', async () => {
-  show([...names('GRAB'), ...names('GOJEK')]);
+  show([...names('GRAB'), ...names('GOCAB')]);
   fireEvent.click(await button('Edit: grab'));
   fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
   await waitFor(() =>
@@ -337,8 +337,8 @@ it('refuses a dismissal past the limit without saving', async () => {
 }, 20_000);
 
 it('restores a dismissal, announces it and moves focus on', async () => {
-  seed([], ['grab', 'gojek']);
-  show([...names('GRAB'), ...names('GOJEK')]);
+  seed([], ['grab', 'gocab']);
+  show([...names('GRAB'), ...names('GOCAB')]);
   const toggle = await button('Dismissed suggestions (2)');
   expect(screen.queryByText('Suggested rules')).not.toBeInTheDocument();
   fireEvent.click(toggle);
@@ -347,15 +347,15 @@ it('restores a dismissal, announces it and moves focus on', async () => {
   first.focus();
   fireEvent.click(first);
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Restore: gojek' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Restore: gocab' })).toHaveFocus()
   );
   expect(
     screen.getByText('Restored. It is suggested again if it still qualifies.')
   ).toHaveAttribute('role', 'status');
-  expect(sent().payload.dismissed).toEqual(['gojek']);
+  expect(sent().payload.dismissed).toEqual(['gocab']);
   expect(await button('Add: grab')).toBeEnabled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Restore: gojek' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Restore: gocab' }));
   await waitFor(() =>
     expect(document.activeElement).toHaveAttribute(
       'aria-labelledby',
@@ -369,11 +369,11 @@ it('restores a dismissal, announces it and moves focus on', async () => {
 });
 
 it('focuses the disclosure button after the last entry is restored', async () => {
-  seed([], ['grab', 'gojek']);
+  seed([], ['grab', 'gocab']);
   show([]);
   const toggle = await button('Dismissed suggestions (2)');
   fireEvent.click(toggle);
-  fireEvent.click(await button('Restore: gojek'));
+  fireEvent.click(await button('Restore: gocab'));
   await waitFor(() => expect(toggle).toHaveFocus());
 });
 
@@ -422,15 +422,15 @@ it('only adds to a qualifying rule from Edit at a full list', async () => {
 });
 
 it('shows nothing while amounts are hidden', async () => {
-  seed([], ['gojek']);
-  show([...names('GRAB'), ...names('GOJEK')]);
+  seed([], ['gocab']);
+  show([...names('GRAB'), ...names('GOCAB')]);
   fireEvent.click(await button('Dismissed suggestions (1)'));
   await button('Add: grab');
   fireEvent.click(screen.getByRole('button', { name: /hide/i }));
   expect(screen.queryByText('Suggested rules')).not.toBeInTheDocument();
   expect(screen.queryByText(/GRAB\*1/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Dismissed suggestions/)).not.toBeInTheDocument();
-  expect(screen.queryByText('gojek')).not.toBeInTheDocument();
+  expect(screen.queryByText('gocab')).not.toBeInTheDocument();
 });
 
 it('does not suggest a text held as a dismissal', async () => {
@@ -438,8 +438,8 @@ it('does not suggest a text held as a dismissal', async () => {
     ...book([], 2),
     payload: { ...book([], 2).payload, dismissed: ['grab'] },
   });
-  show([...names('GRAB'), ...names('GOJEK')]);
-  await button('Add: gojek');
+  show([...names('GRAB'), ...names('GOCAB')]);
+  await button('Add: gocab');
   expect(
     screen.queryByRole('button', { name: 'Add: grab' })
   ).not.toBeInTheDocument();

@@ -44,12 +44,19 @@ function useSuggestions(
     !['idle', 'loading', 'error'].includes(rulebook.stage);
   const rules = rulebook.book?.payload.rules;
   const dismissed = rulebook.book?.payload.dismissed;
+  const { builtInMerchants } = rulebook;
   const suggestions = useMemo(
     () =>
       hidden || !known
         ? []
-        : suggestRules(expenses, rules ?? [], today, dismissed),
-    [hidden, known, expenses, rules, today, dismissed]
+        : suggestRules(
+            expenses,
+            rules ?? [],
+            today,
+            dismissed,
+            builtInMerchants
+          ),
+    [hidden, known, expenses, rules, today, dismissed, builtInMerchants]
   );
   return { suggestions, rules: rules ?? NO_RULES };
 }

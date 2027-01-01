@@ -271,3 +271,27 @@ describe('dismissed suggestions', () => {
     ]);
   });
 });
+
+describe('suggestRules and the built-in list', () => {
+  const run = (expenses: SuggestionExpense[], builtInMerchants?: boolean) =>
+    suggestRules(expenses, [], TODAY, [], builtInMerchants).map((s) => s.text);
+  const gojek = ['GOJEK*1', 'GOJEK*2', 'GOJEK*3'].map((item) => spend(item));
+
+  it('leaves out a merchant the list files the same way', () => {
+    expect(run(gojek)).toEqual([]);
+    expect(run(gojek, false)).toEqual(['gojek']);
+  });
+
+  it('keeps one when any name it would catch is unlisted', () => {
+    const partly = ['NTUC FP 1', 'NTUC FP 2', 'NTUC Foodfare'].map((item) =>
+      spend(item, { type: 'groceries' })
+    );
+    expect(run(partly.slice(0, 2).concat(partly[0]))).toEqual([]);
+    expect(run(partly)).toEqual(['ntuc']);
+  });
+
+  it('keeps one the owner files under another category', () => {
+    const food = gojek.map((e) => ({ ...e, type: 'food_drink' as const }));
+    expect(run(food)).toEqual(['gojek']);
+  });
+});

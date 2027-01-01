@@ -7,6 +7,7 @@ import { useMerchantRulebook } from '../hooks/use-merchant-rulebook';
 import { isUntouchedDraft } from '../lib/blank-rule';
 import type { SuggestionExpense } from '../lib/suggest-rules';
 import type { MerchantRule } from '../types';
+import { BuiltInMerchants } from './built-in-merchants';
 import { DismissedSuggestions } from './dismissed-suggestions';
 import { MerchantRuleManager } from './merchant-rule-manager';
 import { RuleSuggestions } from './rule-suggestions';
@@ -87,6 +88,7 @@ export function MerchantRulesPanel({
         fromSuggestion={draft !== null && draft.id === suggested?.id}
         onReturnFocus={returnFocus}
       />
+      <BuiltInMerchants rulebook={rulebook} />
     </section>
   );
 }
