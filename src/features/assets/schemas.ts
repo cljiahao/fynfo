@@ -93,6 +93,12 @@ export const scenarioInputsSchema = z.strictObject({
   insurancePctInput: z.number().min(0).max(100).optional(),
 });
 
+export const dividendAllowanceSchema = z.object({
+  spendThresholdPct: z.number().min(0).max(100),
+  spendSharePct: z.number().min(0).max(100),
+});
+export type DividendAllowanceInput = z.infer<typeof dividendAllowanceSchema>;
+
 export const scenarioPayloadSchema = z.strictObject({
   schemaVersion: z.literal(1),
   name: z.string().trim().min(1).max(80),

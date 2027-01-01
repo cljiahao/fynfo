@@ -22,6 +22,7 @@ import {
   type FreedomProjection,
 } from '../lib/freedom-projection';
 import type { SnapshotData } from '../types';
+import { DividendAllowanceSettings } from './dividend-allowance-settings';
 import { DividendCoverageSection } from './dividend-coverage-section';
 import { FreedomAssumptionsForm } from './freedom-assumptions-form';
 import {
@@ -135,9 +136,6 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
               budgets. Insurance, tithe and allowance are not included. All
               figures are in today&apos;s money.
             </p>
-            <p className="text-muted-foreground text-xs">
-              The two dividend settings are edited in your plan settings.
-            </p>
           </section>
 
           {usable && (
@@ -204,6 +202,7 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
                   }
                   sharePct={savedSettings?.dividendSpendSharePct ?? undefined}
                 />
+                <DividendAllowanceSettings />
                 {planner.safetyRelease && (
                   <p className="text-muted-foreground">
                     Once your safety goals are funded (around month{' '}
