@@ -1,5 +1,4 @@
 import {
-  MERCHANT_RULE_LIMITS,
   dismissedTextsSchema,
   merchantRulesSchema,
   merchantRulesV1Schema,
@@ -219,13 +218,11 @@ const common = {
   trades: rowList(trade),
   plannerSettings: planner.nullable(),
 };
-// A version 1 book over the save limit could never be saved again.
-const v1Rules = merchantRulesV1Schema.max(MERCHANT_RULE_LIMITS.rules);
 const v1RulesData = z.strictObject({
   ...common,
   dividends: rowList(dividend),
   scenarios: z.array(scenario).max(10),
-  merchantRules: v1Rules,
+  merchantRules: merchantRulesV1Schema,
 });
 const currentData = z.strictObject({
   ...v1RulesData.shape,
@@ -276,7 +273,7 @@ export const exportEnvelopeSchema = z.discriminatedUnion('version', [
       ...common,
       dividends: rowList(dividend),
       scenarios: z.array(scenario).max(10),
-      merchantRules: v1Rules,
+      merchantRules: merchantRulesV1Schema,
     }),
   }),
   z.strictObject({
