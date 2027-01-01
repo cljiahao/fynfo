@@ -417,6 +417,84 @@ describe('CaptureConfirm', () => {
       }
     });
 
+    describe('built-in list', () => {
+      function setListed() {
+        window.history.replaceState(
+          null,
+          '',
+          `/x#amt=4.50&cur=SGD&merchant=FairPrice&card=Visa&cat=Bills&at=${encodeURIComponent(at)}`
+        );
+      }
+
+      async function savedType() {
+        setListed();
+        renderPage(true);
+        expect(
+          await screen.findByText('Saved', {}, { timeout: 5000 })
+        ).toBeInTheDocument();
+        expect(mocks.capture).toHaveBeenCalledWith(
+          expect.objectContaining({ merchant: 'FairPrice' })
+        );
+        return mocks.capture.mock.calls[0]![0].type;
+      }
+
+      const withBook = (over: Record<string, unknown>) =>
+        mocks.rulebook.mockResolvedValue({
+          payload: { ...rulebook.payload, ...over },
+        });
+
+      it('beats cat when no rulebook is saved', async () => {
+        expect(await savedType()).toBe('groceries');
+      });
+
+      it('loses to history', async () => {
+        mocks.history.mockResolvedValue([past('travel', 'FairPrice')]);
+        expect(await savedType()).toBe('travel');
+      });
+
+      it('loses to a rule', async () => {
+        withBook({
+          rules: [{ ...rulebook.payload.rules[0], matchTexts: ['fairprice'] }],
+        });
+        expect(await savedType()).toBe('gift');
+      });
+
+      it('is skipped when switched off', async () => {
+        withBook({ builtInMerchants: false });
+        expect(await savedType()).toBe('bills');
+      });
+
+      it('is skipped when the rulebook cannot be read', async () => {
+        mocks.rulebook.mockRejectedValue(new Error('boom'));
+        expect(await savedType()).toBe('bills');
+      });
+
+      it('is skipped when history cannot be read', async () => {
+        mocks.history.mockRejectedValue(new Error('boom'));
+        expect(await savedType()).toBe('bills');
+      });
+
+      it.each([
+        ['the rulebook', mocks.rulebook],
+        ['history', mocks.history],
+      ])('is skipped when %s never answers', async (_name, read) => {
+        read.mockReturnValue(new Promise(() => undefined));
+        setListed();
+        vi.useFakeTimers();
+        try {
+          renderPage(true);
+          await act(() =>
+            vi.advanceTimersByTimeAsync(CAPTURE_HISTORY_TIMEOUT_MS)
+          );
+          expect(mocks.capture).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'bills' })
+          );
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
     it('falls back to history when cat is invalid', async () => {
       mocks.history.mockResolvedValue([past('transport')]);
       setFragment('&cat=Pizza');

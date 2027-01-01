@@ -123,8 +123,8 @@ function CaptureBody() {
     pickedType ??
     (draft
       ? tapCategory(draft.merchant, {
-          rules: rulebook.data?.payload.rules ?? [],
-          history: history.data ?? [],
+          rulebook: rulebook.data,
+          history: history.data,
           cat: draft.cat,
         })
       : 'other');
