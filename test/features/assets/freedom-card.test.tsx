@@ -437,7 +437,7 @@ describe('household unavailable', () => {
     api.getPlannerSettings.mockResolvedValue(WITH_ASSUMPTIONS);
     arrange();
     render(wrap(<Harness />));
-    await screen.findByText(/Net \(after CPF\)/);
+    await screen.findByText('You can invest each month');
     await waitFor(() => expect(published.last?.expenses).toBe(1000));
     const summary = (await screen.findByText(/\d+% of the way\. On track for/))
       .textContent;

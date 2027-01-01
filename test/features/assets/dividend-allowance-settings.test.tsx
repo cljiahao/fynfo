@@ -105,6 +105,27 @@ describe('DividendAllowanceSettings', () => {
     expect(field(SHARE).value).toBe('0');
   });
 
+  it.each([
+    ['keeps the saved value of an emptied field', '', 35],
+    ['saves a typed zero', '0', 0],
+  ])('%s', async (_name, typed, sent) => {
+    setup();
+    await waitFor(() => expect(field(THRESHOLD).value).toBe('35'));
+    type(THRESHOLD, typed);
+    api.getPlannerSettings.mockResolvedValue({
+      dividendSpendThresholdPct: sent,
+      dividendSpendSharePct: 60,
+    });
+    save();
+    await waitFor(() =>
+      expect(api.saveDividendAllowance).toHaveBeenCalledWith({
+        spendThresholdPct: sent,
+        spendSharePct: 60,
+      })
+    );
+    expect(field(THRESHOLD).value).toBe(String(sent));
+  });
+
   it('keeps what is being typed when the settings refetch', async () => {
     const { client } = setup();
     await waitFor(() => expect(field(THRESHOLD).value).toBe('35'));

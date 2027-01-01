@@ -151,6 +151,30 @@ describe('monthly plan screen', () => {
     expect(document.body).toHaveTextContent(wording);
   });
 
+  it('spells out what an over take-home plan costs the emergency fund', async () => {
+    window.localStorage.setItem(KEY, '5000');
+    mount(snapshot(30000, 0));
+    await ready();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Over 12 months this leaves 3.8 of 3 months of emergency fund.'
+    );
+  });
+
+  it('says when the lines leave nothing for the safety funds', async () => {
+    // Take-home 4,800 less 5% insurance and 10% tithe.
+    window.localStorage.setItem(KEY, '4080');
+    mount();
+    await ready();
+
+    expect(
+      screen.getByText(
+        'Nothing is left for your safety funds after the lines below.'
+      )
+    ).toBeVisible();
+    expect(document.body).not.toHaveTextContent('Nothing to invest this month');
+  });
+
   it('asks for a salary record and keeps the safety funds and what-if', async () => {
     api.getSalaryRecords.mockResolvedValue([]);
     mount();

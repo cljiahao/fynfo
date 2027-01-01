@@ -75,9 +75,12 @@ function AllowanceForm({ saved }: { saved: Draft }) {
 
   function submit() {
     if (blocked) return;
+    // An emptied field keeps its saved figure; only a typed 0 means zero.
+    const pct = (key: keyof Draft) =>
+      clampPct(shown[key].trim() === '' ? saved[key] : shown[key]);
     const input = {
-      spendThresholdPct: clampPct(shown.spendThresholdPct),
-      spendSharePct: clampPct(shown.spendSharePct),
+      spendThresholdPct: pct('spendThresholdPct'),
+      spendSharePct: pct('spendSharePct'),
     };
     // The fields show exactly what is sent.
     setDraft({
