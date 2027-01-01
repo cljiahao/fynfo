@@ -155,12 +155,15 @@ export function RuleSuggestions({
           Your rule list is full ({MERCHANT_RULE_LIMITS.rules})
         </p>
       )}
-      {refused && (
-        <p role="alert" className="text-destructive text-sm">
-          You have {MERCHANT_RULE_LIMITS.dismissed} dismissed suggestions.
-          Restore some first.
-        </p>
-      )}
+      {/* The book stays in place while a save runs, so this does not flicker. */}
+      {refused &&
+        (rulebook.book?.payload.dismissed.length ?? 0) >=
+          MERCHANT_RULE_LIMITS.dismissed && (
+          <p role="alert" className="text-destructive text-sm">
+            You have {MERCHANT_RULE_LIMITS.dismissed} dismissed suggestions.
+            Restore some first.
+          </p>
+        )}
       <ul className="space-y-2">
         {suggestions.map((suggestion) => (
           <li

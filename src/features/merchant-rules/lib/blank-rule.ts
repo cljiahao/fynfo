@@ -53,10 +53,18 @@ export function isBlankNewRule(draft: RuleDraft, saved: MerchantRule[]) {
   return sameFields(draft, createBlankRule());
 }
 
-/** True when closing the form loses nothing the owner did. */
-export function isUntouchedDraft(draft: RuleDraft, saved: MerchantRule[]) {
+/**
+ * True when closing the form loses nothing the owner did. `prefill` is what a
+ * form filled in for the owner opened with.
+ */
+export function isUntouchedDraft(
+  draft: RuleDraft,
+  saved: MerchantRule[],
+  prefill?: MerchantRule
+) {
   const stored = saved.find((rule) => rule.id === draft.id);
-  return stored
-    ? sameFields(draft, forEditing(stored))
+  if (stored) return sameFields(draft, forEditing(stored));
+  return prefill?.id === draft.id
+    ? sameFields(draft, prefill)
     : isBlankNewRule(draft, saved);
 }

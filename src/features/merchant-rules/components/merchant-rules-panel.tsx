@@ -19,13 +19,14 @@ export function MerchantRulesPanel({
 }) {
   const rulebook = useMerchantRulebook();
   const [draft, setDraft] = useState<MerchantRule | null>(null);
-  const [suggestedId, setSuggestedId] = useState<string | null>(null);
+  // The form as the suggestion filled it in.
+  const [suggested, setSuggested] = useState<MerchantRule | null>(null);
   const editedText = useRef('');
   const sectionRef = useRef<HTMLElement>(null);
   const { canReveal } = useAmountVisibility();
 
   function changeDraft(next: MerchantRule | null) {
-    if (next?.id !== suggestedId) setSuggestedId(null);
+    if (next?.id !== suggested?.id) setSuggested(null);
     setDraft(next);
   }
 
@@ -33,12 +34,12 @@ export function MerchantRulesPanel({
     if (!canReveal()) return;
     if (
       draft &&
-      !isUntouchedDraft(draft, rulebook.rules) &&
+      !isUntouchedDraft(draft, rulebook.rules, suggested ?? undefined) &&
       !window.confirm('Discard the unsaved rule draft?')
     )
       return;
     editedText.current = rule.matchTexts[0];
-    setSuggestedId(rule.id);
+    setSuggested(rule);
     setDraft(rule);
   }
 
@@ -83,7 +84,7 @@ export function MerchantRulesPanel({
         onDraft={changeDraft}
         examples={[]}
         expenses={expenses}
-        fromSuggestion={draft !== null && draft.id === suggestedId}
+        fromSuggestion={draft !== null && draft.id === suggested?.id}
         onReturnFocus={returnFocus}
       />
     </section>

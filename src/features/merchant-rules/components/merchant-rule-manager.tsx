@@ -169,12 +169,13 @@ export function MerchantRuleManager({
   const chosen = qualifying.find((rule) => rule.id === addToId);
 
   // Read once as a draft opens, including one the page or a dialog sets.
-  const [openedId, setOpenedId] = useState<string>();
+  const [opened, setOpened] = useState<MerchantRule | null>(null);
   const [staleMessage, setStaleMessage] = useState('');
-  const [lost, setLost] = useState('');
-  if (current?.id !== openedId) {
-    setOpenedId(current?.id);
-    setLost('');
+  // The choice that stopped qualifying, and whether that stopped a save.
+  const [lost, setLost] = useState<{ label: string; unsaved: boolean }>();
+  if (current?.id !== opened?.id) {
+    setOpened(current);
+    setLost(undefined);
     setAddToId('');
     if (current)
       setStaleMessage(
@@ -183,8 +184,9 @@ export function MerchantRuleManager({
   }
   if (staleMessage && rulebook.message !== staleMessage) setStaleMessage('');
 
-  function unselect() {
-    setLost(rules.find((rule) => rule.id === addToId)?.label ?? '');
+  function unselect(unsaved = false) {
+    const label = rules.find((rule) => rule.id === addToId)?.label ?? '';
+    setLost({ label, unsaved });
     setAddToId('');
   }
   if (addable && rulebook.stage === 'ready' && addToId && !chosen) unselect();
@@ -206,9 +208,11 @@ export function MerchantRuleManager({
     }
   }
   function discardDraft() {
+    const prefill = fromSuggestion ? (opened ?? undefined) : undefined;
     return (
       !current ||
-      isUntouchedDraft(current, rules) ||
+      // A chosen rule is the owner's own change, though the draft holds none.
+      (!addToId && isUntouchedDraft(current, rules, prefill)) ||
       window.confirm('Discard the unsaved rule draft?')
     );
   }
@@ -228,7 +232,7 @@ export function MerchantRuleManager({
         expenses
       ).find((entry) => entry.id === addToId);
       if (!existing || rule.bank !== null || rule.displayName !== null) {
-        unselect();
+        unselect(true);
         return null;
       }
       target = {
@@ -377,7 +381,7 @@ export function MerchantRuleManager({
           variant="outline"
           onClick={() => {
             if (canReveal() && discardDraft()) {
-              onDraft(null);
+              closeDraft();
               void rulebook.load();
             }
           }}
@@ -390,14 +394,18 @@ export function MerchantRuleManager({
   // The chosen rule keeps these; the draft's own values return on unselect.
   const shownRule = chosen ?? current;
   const qualifyingNames = qualifying.map((rule) => rule.label);
-  const addToStatus = [
-    lost && `${lost} no longer qualifies, so it is not selected.`,
+  const addToStatus =
     qualifying.length === 0
       ? 'No existing rule can take these names.'
-      : `Rules you can add to: ${qualifyingNames.slice(0, 3).join(', ')}${qualifying.length > 3 ? ` and ${qualifying.length - 3} more` : ''}.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
+      : `Rules you can add to: ${qualifyingNames.slice(0, 3).join(', ')}${qualifying.length > 3 ? ` and ${qualifying.length - 3} more` : ''}.`;
+  const lostStatus =
+    lost &&
+    [
+      `${lost.label} no longer qualifies, so ${lost.unsaved ? 'nothing was saved' : 'it is not selected'}.`,
+      full
+        ? 'Choose another rule to add to.'
+        : `Saving ${lost.unsaved ? 'again' : 'now'} makes a new rule.`,
+    ].join(' ');
   const form = current && shownRule && (
     <fieldset
       disabled={!rulebook.canEdit}
@@ -410,9 +418,6 @@ export function MerchantRuleManager({
       </legend>
       {addable && (
         <>
-          <p role="status" className="sr-only">
-            {addToStatus}
-          </p>
           {qualifying.length > 0 && (
             <div className="space-y-1">
               <Label htmlFor={`${id}-add-to`}>Add to an existing rule</Label>
@@ -420,7 +425,7 @@ export function MerchantRuleManager({
                 value={chosen?.id ?? (full ? '' : ALL)}
                 onValueChange={(value) => {
                   if (!canReveal()) return;
-                  setLost('');
+                  setLost(undefined);
                   setError('');
                   setAddToId(value === ALL ? '' : value);
                 }}
@@ -609,6 +614,13 @@ export function MerchantRuleManager({
             </p>
           )}
         </div>
+      )}
+      {addable && (
+        // By the Save button, which is where a refused save is noticed.
+        <p role="status" className={lostStatus ? 'text-sm' : 'sr-only'}>
+          {lostStatus && <span className="block">{lostStatus}</span>}
+          <span className="sr-only">{addToStatus}</span>
+        </p>
       )}
       {error && (
         <p role="alert" className="text-destructive text-sm">

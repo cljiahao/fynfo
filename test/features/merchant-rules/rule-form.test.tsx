@@ -327,6 +327,40 @@ it('unselects a chosen rule that stops qualifying and says so', async () => {
   );
 });
 
+const choose = async () =>
+  selectValue(screen.getByLabelText('Add to an existing rule'), 'Steak places');
+
+it('shows that a typed word lost the choice and a new rule follows', async () => {
+  seed([saved()]);
+  await open(suggestion());
+  await choose();
+  type('steak');
+  const text = await screen.findByText(
+    'Steak places no longer qualifies, so it is not selected. Saving now makes a new rule.',
+    {},
+    // The name is tested after a typing pause, which a loaded runner stretches.
+    { timeout: 4000 }
+  );
+  expect(text).not.toHaveClass('sr-only');
+  expect(text.closest('[role="status"]')).not.toHaveClass('sr-only');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(mocks.save).not.toHaveBeenCalled();
+}, 20_000);
+
+it('saves nothing and says so when Save finds the choice unfit', async () => {
+  seed([saved()]);
+  await open(suggestion());
+  await choose();
+  type('steak');
+  click('Save rule');
+  const message =
+    'Steak places no longer qualifies, so nothing was saved. Saving again makes a new rule.';
+  expect(screen.getAllByText(message)).toHaveLength(1);
+  expect(screen.getByText(message)).not.toHaveClass('sr-only');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(mocks.save).not.toHaveBeenCalled();
+});
+
 it('re-tests the choice as names change', async () => {
   seed([saved()]);
   await open(suggestion());

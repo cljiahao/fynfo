@@ -155,7 +155,7 @@ it('offers Add, Edit and Dismiss and nothing else', async () => {
 });
 
 it('opens a prefilled form on Edit and changes nothing on Cancel', async () => {
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   show(names('GRAB'));
   fireEvent.click(await button('Edit: grab'));
   expect(screen.getByRole('dialog', { name: 'New rule' })).toBeInTheDocument();
@@ -169,7 +169,79 @@ it('opens a prefilled form on Edit and changes nothing on Cancel', async () => {
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Edit: grab' })).toHaveFocus()
   );
+  expect(confirm).not.toHaveBeenCalled();
   expect(mocks.save).not.toHaveBeenCalled();
+});
+
+const rename = () =>
+  fireEvent.change(screen.getByLabelText('Rule name'), {
+    target: { value: 'Rides home' },
+  });
+const cancel = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel rule edit' }));
+// The open dialog hides the page from the accessibility tree.
+const behind = (name: string) =>
+  screen.getByRole('button', { name, hidden: true });
+
+it.each([
+  ['Cancel', () => cancel()],
+  [
+    'Close',
+    () => fireEvent.click(screen.getByRole('button', { name: 'Close' })),
+  ],
+])('asks before %s drops a changed suggestion form', async (_name, close) => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  show(names('GRAB'));
+  fireEvent.click(await button('Edit: grab'));
+  rename();
+  close();
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('asks before dropping a chosen rule alone', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  seed([saved()]);
+  show(names('GRAB'));
+  fireEvent.click(await button('Edit: grab'));
+  await selectValue(screen.getByLabelText('Add to an existing rule'), 'Rides');
+  cancel();
+  expect(confirm).toHaveBeenCalled();
+});
+
+it('moves to another suggestion without asking only while unchanged', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  show([...names('GRAB'), ...names('GOJEK')]);
+  fireEvent.click(await button('Edit: grab'));
+  fireEvent.click(behind('Edit: gojek'));
+  expect(screen.getByLabelText('Rule name')).toHaveValue('gojek');
+  expect(confirm).not.toHaveBeenCalled();
+  rename();
+  fireEvent.click(behind('Edit: grab'));
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('Rule name')).toHaveValue('Rides home');
+});
+
+it('keeps focus by the suggestion after reloading from a conflict', async () => {
+  seed([saved()]);
+  mocks.save.mockResolvedValueOnce({ status: 'conflict' });
+  show(names('GRAB'));
+  await button('Add: grab');
+  const earlier = await button('Edit rule Rides');
+  earlier.focus();
+  fireEvent.click(earlier);
+  cancel();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(await button('Edit: grab'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
+  fireEvent.click(await button('Reload latest rules'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() =>
+    expect([
+      screen.getByRole('button', { name: 'Edit: grab' }),
+      screen.getByRole('region', { name: 'Suggested rules' }),
+    ]).toContain(document.activeElement)
+  );
 });
 
 it('saves the edited suggestion and focuses the remaining list', async () => {
@@ -213,7 +285,6 @@ it('does not offer an existing rule to a hand-made draft', async () => {
   seed([saved()]);
   show(names('GRAB'));
   fireEvent.click(await button('Edit: grab'));
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel rule edit' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(await button('New rule'));
@@ -257,7 +328,13 @@ it('refuses a dismissal past the limit without saving', async () => {
     'You have 300 dismissed suggestions. Restore some first.'
   );
   expect(mocks.save).not.toHaveBeenCalled();
-});
+
+  fireEvent.click(await button('Dismissed suggestions (300)'));
+  fireEvent.click(await button('Restore: turned down 0'));
+  expect(screen.getByRole('alert')).toBeInTheDocument();
+  await button('Dismissed suggestions (299)');
+  expect(screen.queryByRole('alert')).toBeNull();
+}, 20_000);
 
 it('restores a dismissal, announces it and moves focus on', async () => {
   seed([], ['grab', 'gojek']);
