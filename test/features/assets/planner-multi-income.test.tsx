@@ -74,26 +74,13 @@ it('uses the recurring total of the latest month with a salary line and skips a 
   expect(await screen.findByTestId('planner-salary')).toHaveTextContent(
     '$4,000'
   );
-  const other = screen.getByTestId('planner-other-income');
-  expect(other).toHaveTextContent('$2,000');
-  expect(other).toHaveTextContent('$700');
-});
-
-it('hides the un-planned income line without bonus or one-time income', async () => {
-  api.getSalaryRecords.mockResolvedValue([
-    toSalaryData('2026-01', [
-      { id: 'a', type: 'salary', label: 'Acme', amount: 5000 },
-    ]),
-  ]);
-  mount();
-  await screen.findByTestId('planner-salary');
-  expect(screen.queryByTestId('planner-other-income')).toBeNull();
+  expect(screen.queryByText(/not planned/)).not.toBeInTheDocument();
 });
 
 it('opens the add form from Add a salary record when there is none', async () => {
   api.getSalaryRecords.mockResolvedValue([]);
   mount();
   expect(
-    await screen.findByRole('link', { name: 'Add a salary record' })
+    await screen.findByRole('link', { name: /Add a salary record/ })
   ).toHaveAttribute('href', '/dashboard/income?add=record');
 });

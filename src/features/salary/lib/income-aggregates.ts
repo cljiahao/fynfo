@@ -36,29 +36,6 @@ export function recurringByEmployer(
   return byEmployer;
 }
 
-function monthIndex(id: string): number {
-  const [year, month] = id.split('-').map(Number);
-  return year * 12 + (month - 1);
-}
-
-/** Bonus and one-time totals over the 12 calendar months ending at `upToId`. */
-export function trailingTwelveMonths(
-  months: readonly { id: string; lines: readonly IncomeLine[] }[],
-  upToId: string
-): { bonus: number; oneTime: number } {
-  const end = monthIndex(upToId);
-  let bonus = 0;
-  let oneTime = 0;
-  for (const month of months) {
-    const index = monthIndex(month.id);
-    if (index > end || index <= end - 12) continue;
-    const summary = summarizeMonth(month.lines);
-    bonus += summary.bonus;
-    oneTime += summary.oneTime;
-  }
-  return { bonus, oneTime };
-}
-
 /** Builds the consumer-facing month, keeping legacy `salary`/`bonus` populated. */
 export function toSalaryData(id: string, lines: IncomeLine[]): SalaryData {
   const summary = summarizeMonth(lines);

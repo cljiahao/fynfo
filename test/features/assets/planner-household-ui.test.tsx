@@ -154,47 +154,50 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-describe('planner expenses source', () => {
-  it('follows the recent average, then keeps a custom value until reset', async () => {
-    mount();
-    await screen.findByText(/Avg of last 2 full months/);
-    expect(screen.getByLabelText('Expenses')).toHaveValue(1000);
+const openExpenses = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: /^Expenses/ }));
+const radio = (name: RegExp) => screen.getByRole('radio', { name });
 
-    fireEvent.change(screen.getByLabelText('Expenses'), {
+describe('planner expenses source', () => {
+  it('follows the recent average, then keeps an own figure until switched back', async () => {
+    mount();
+    await openExpenses();
+    expect(radio(/12-month average \$1,000/)).toBeChecked();
+
+    fireEvent.click(radio(/My own figure/));
+    fireEvent.change(screen.getByLabelText('Monthly expenses'), {
       target: { value: '1500' },
     });
-    expect(screen.getByText('Custom')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Expenses/ })).toHaveTextContent(
+      'Your own figure'
+    );
     expect(window.localStorage.getItem(OVERRIDE_KEY)).toBe('1500');
 
-    fireEvent.click(screen.getByRole('button', { name: /Reset to average/ }));
-    await waitFor(() =>
-      expect(screen.getByLabelText('Expenses')).toHaveValue(1000)
+    fireEvent.click(radio(/12-month average/));
+    expect(screen.getByRole('button', { name: /^Expenses/ })).toHaveTextContent(
+      '12-month average'
     );
-    expect(screen.getByText(/Avg of last 2 full months/)).toBeTruthy();
     expect(window.localStorage.getItem(OVERRIDE_KEY)).toBeNull();
   });
 
-  it('restores a stored override on mount', async () => {
+  it('restores a stored own figure on mount', async () => {
     window.localStorage.setItem(OVERRIDE_KEY, '777');
     mount();
-    await screen.findByText('Custom');
-    expect(screen.getByLabelText('Expenses')).toHaveValue(777);
+    await openExpenses();
+    expect(radio(/My own figure/)).toBeChecked();
+    expect(screen.getByLabelText('Monthly expenses')).toHaveValue(777);
   });
 });
 
 async function openHousehold() {
-  fireEvent.click(
-    await screen.findByRole('button', { name: /Set aside this month/ })
-  );
+  fireEvent.click(await screen.findByRole('button', { name: /^Household/ }));
 }
 
 describe('planner household states', () => {
   it('has no Household line when there is no household', async () => {
     mount();
-    await screen.findByText(/Net \(after CPF\)/);
-    expect(
-      screen.queryByRole('button', { name: /Set aside this month/ })
-    ).toBeNull();
+    await screen.findByText('You can invest each month');
+    expect(screen.queryByRole('button', { name: /^Household/ })).toBeNull();
     expect(screen.queryByText(/Unlock your household/)).toBeNull();
   });
 
@@ -218,7 +221,7 @@ describe('planner household states', () => {
     expect(
       await screen.findByText(/could not be loaded, so they are not included/)
     ).toBeTruthy();
-    expect(screen.getByText('Gross Salary')).toBeTruthy();
+    expect(screen.getByTestId('planner-salary')).toBeTruthy();
   });
 
   it('shows the set-aside line, table and recommendations when ready', async () => {
@@ -256,7 +259,7 @@ describe('planner household states', () => {
   it('saves the household deduction in a scenario but never a reserve', async () => {
     api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
     mount();
-    await screen.findByText(/Net \(after CPF\)/);
+    await screen.findByText('You can invest each month');
     await waitFor(() =>
       expect(scenarioInputs.last).toHaveProperty('householdMonthlyDeduction')
     );
@@ -265,7 +268,7 @@ describe('planner household states', () => {
 
   it('leaves the scenario payload without household fields when there is no household', async () => {
     mount();
-    await screen.findByText(/Net \(after CPF\)/);
+    await screen.findByText('You can invest each month');
     expect(scenarioInputs.last).not.toHaveProperty('householdMonthlyDeduction');
     expect(scenarioInputs.last).not.toHaveProperty('householdReserve');
   });
@@ -273,11 +276,9 @@ describe('planner household states', () => {
   it('collapsed Household row reads as the set-aside line with a masked amount', async () => {
     api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
     mount();
-    const row = await screen.findByRole('button', {
-      name: /Set aside this month/,
-    });
+    const row = await screen.findByRole('button', { name: /^Household/ });
+    expect(row).toHaveTextContent('Your share of goals and budgets');
     expect(row.textContent).toMatch(/1,000/);
-    expect(row.textContent).not.toMatch(/Household/);
     fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
     expect(row.textContent).not.toMatch(/1,000/);
   });
@@ -319,18 +320,17 @@ describe('planner household states', () => {
         id: '2026-01',
         entries: [{ category: 'savings', account: 'Bank', amount: 1000000 }],
       });
-      await screen.findByText(/Net \(after CPF\)/);
+      await screen.findByText('You can invest each month');
       await waitFor(() => expect(plannerValues.last).not.toBeNull());
       expect(plannerValues.last?.householdEarmark).toBe(0);
     }
   );
 
-  it('does not offer a household horizon in settings', async () => {
+  it('does not offer a household horizon beside the targets', async () => {
     api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
     mount();
-    await screen.findByText(/Net \(after CPF\)/);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit plan settings' }));
-    await screen.findByLabelText('Emergency Fund (months)');
+    await screen.findByText('You can invest each month');
+    await screen.findByLabelText('Emergency fund months');
     expect(screen.queryByLabelText(/horizon/i)).toBeNull();
   });
 });

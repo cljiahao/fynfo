@@ -5,6 +5,7 @@ export { FreedomCardSkeleton } from './freedom-card-skeleton';
 export { InvestmentAllocation } from './investment-allocation';
 export { InvestmentBreakdown } from './investment-breakdown';
 export type { MarketBudgets } from './investment-breakdown';
+export { PlannerSkeleton } from './planner-skeleton';
 export { SalaryPlanner } from './salary-planner';
 export { SnapshotForm } from './snapshot-form';
 export { SnapshotTable } from './snapshot-table';

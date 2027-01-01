@@ -111,20 +111,17 @@ export function PlanningScenarios({
     }
   };
   return (
-    <section className="space-y-3 border-t pt-4" aria-label="Saved scenarios">
+    <section className="space-y-3" aria-label="Saved scenarios">
       <div className="flex items-center gap-1">
         <Button
           variant="ghost"
-          className="flex-1 justify-between"
+          className="h-10 flex-1 justify-between"
           ref={disclosureRef}
           aria-expanded={expanded}
           aria-controls="saved-scenarios-content"
           onClick={() => setExpanded(!expanded)}
         >
-          Saved scenarios{' '}
-          <span className="text-muted-foreground text-xs">
-            Private · up to 10
-          </span>
+          Try a what-if
         </Button>
         <Popover>
           <PopoverTrigger asChild>
@@ -150,7 +147,7 @@ export function PlanningScenarios({
         <div id="saved-scenarios-content" className="space-y-3">
           <p className="text-muted-foreground text-sm">
             Name a hypothetical plan and reopen its captured inputs. Saved
-            scenarios use your personal vault.
+            scenarios use your personal vault. Up to 10.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -158,7 +155,7 @@ export function PlanningScenarios({
               disabled={hidden}
               onClick={(event) => open(undefined, event.currentTarget)}
             >
-              Save current plan
+              New what-if
             </Button>
             <Button
               variant="ghost"
@@ -178,7 +175,7 @@ export function PlanningScenarios({
           )}
           {!query.isPending && !query.isError && query.data?.length === 0 && (
             <p className="text-muted-foreground text-sm">
-              No saved scenarios yet. Save current plan to capture its inputs.
+              No saved scenarios yet. New what-if captures the current inputs.
             </p>
           )}
           {!query.isError && (

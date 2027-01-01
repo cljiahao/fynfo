@@ -17,16 +17,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ColorSwatch } from '@/components/widgets/color-swatch';
 
+import { SAFETY_TOP_UP_MONTHS } from '../constants';
 import type { ExpenseTrend } from '../lib/expense-trend';
+import type { ExpensesBasis } from '../lib/planner-expenses';
 import { HALF_CENT } from '../lib/safety-funds';
 import type { SalaryPlan } from '../lib/salary-plan';
 import { PLANNER_LINE_COLORS, type PlannerLineKey } from './planner-split-bar';
 
-/** Mirrors the spread `computeSalaryPlan` uses to top up the safety funds. */
-const TOP_UP_MONTHS = 9;
 const BUFFER_ADD_PCT = 5;
-
-export type ExpensesBasis = 'avg12' | 'avg3' | 'own';
 
 export interface ExpensesReasonInput {
   /** What the user picked. */
@@ -186,6 +184,14 @@ export function PlannerLines({
     focusInput.current = inputId(key);
   };
 
+  const toggle = (key: PlannerLineKey) => {
+    const closing = open === key;
+    // A buffer closed at 0 takes its row with it, and the focused button too.
+    if (closing && key === 'buffer' && !(values.expenseBufferPct > 0))
+      focusAdd.current = true;
+    setOpen(closing ? null : key);
+  };
+
   const removeButton = (patch: Partial<PlannerLineValues>) => (
     <Button
       type="button"
@@ -207,7 +213,7 @@ export function PlannerLines({
     if (plan.savingsAmt < HALF_CENT)
       return 'Nothing left after the lines above';
     const missing = mask(formatSGD(remaining));
-    return plan.savingsAmt >= remaining / TOP_UP_MONTHS - HALF_CENT
+    return plan.savingsAmt >= remaining / SAFETY_TOP_UP_MONTHS - HALF_CENT
       ? `A ninth of the ${missing} still missing`
       : `All that is left, towards ${missing} missing`;
   };
@@ -399,7 +405,7 @@ export function PlannerLines({
                     aria-expanded={expanded}
                     aria-controls={panelId}
                     className="focus-visible:ring-ring/50 flex min-h-10 w-full items-start gap-3 rounded-md py-2 text-left outline-none focus-visible:ring-[3px]"
-                    onClick={() => setOpen(expanded ? null : line.key)}
+                    onClick={() => toggle(line.key)}
                   >
                     {summary}
                   </button>

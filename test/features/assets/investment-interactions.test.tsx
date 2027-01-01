@@ -19,6 +19,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { salaryRow } from '../../helpers/salary-fixture';
 const external = vi.hoisted(() => ({
@@ -239,48 +240,35 @@ it('uses salary and expenses to calculate goals and saves changed optional deduc
       }}
     />
   );
-  await screen.findByText('Net (after CPF)');
-  fireEvent.change(screen.getByLabelText('Expenses'), {
+  const user = userEvent.setup();
+  await screen.findByText('You can invest each month');
+  await user.click(screen.getByRole('button', { name: /^Expenses/ }));
+  await user.click(screen.getByRole('radio', { name: /My own figure/ }));
+  fireEvent.change(screen.getByLabelText('Monthly expenses'), {
     target: { value: '1000' },
   });
-  expect(screen.getByText('Custom')).toBeTruthy();
-  expect(screen.getByTestId('planner-state-line')).toHaveTextContent(
-    /Investing \$2,400/
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Edit plan settings' }));
+  expect(screen.getByText('Your own figure')).toBeInTheDocument();
   expect(
-    screen.getByRole('spinbutton', { name: 'Tithe percentage' })
-  ).toHaveValue(10);
-  expect(
-    screen.getByRole('spinbutton', { name: 'Tithe percentage' })
-  ).toBeEnabled();
-  expect(
-    screen.getByRole('spinbutton', { name: 'Allowance percentage' })
-  ).toHaveValue(5);
-  expect(
-    screen.getByRole('spinbutton', { name: 'Allowance percentage' })
-  ).toBeDisabled();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Tithe' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Allowance' }));
-  expect(
-    screen.getByRole('spinbutton', { name: 'Tithe percentage' })
-  ).toBeDisabled();
-  expect(
-    screen.getByRole('spinbutton', { name: 'Allowance percentage' })
-  ).toBeEnabled();
-  fireEvent.change(
-    screen.getByRole('spinbutton', { name: 'Allowance percentage' }),
-    {
-      target: { value: '7' },
-    }
-  );
-  fireEvent.change(screen.getByLabelText('Emergency Fund (months)'), {
+    screen.getByText('You can invest each month').parentElement
+  ).toHaveTextContent('$2,400');
+
+  await user.click(screen.getByRole('button', { name: /^Tithe/ }));
+  expect(screen.getByLabelText('Tithe (% of take-home)')).toHaveValue(10);
+  await user.click(screen.getByRole('button', { name: 'Remove this line' }));
+  await user.click(screen.getByRole('button', { name: 'Add a line' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Allowance' }));
+  const allowance = screen.getByLabelText('Allowance (% of take-home)');
+  expect(allowance).toHaveValue(5);
+  fireEvent.change(allowance, { target: { value: '7' } });
+  fireEvent.change(screen.getByLabelText('Emergency fund months'), {
     target: { value: '4' },
   });
-  fireEvent.change(screen.getByLabelText('War Chest (months)'), {
+  fireEvent.change(screen.getByLabelText('War chest months'), {
     target: { value: '8' },
   });
-  expect(screen.getByText(/Allowance 7%/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Allowance/ })).toHaveTextContent(
+    '7% of take-home'
+  );
   await waitFor(
     () =>
       expect(external.upsertPlannerSettings).toHaveBeenCalledWith({
@@ -292,8 +280,6 @@ it('uses salary and expenses to calculate goals and saves changed optional deduc
         allowancePct: 7,
         expenseBufferPct: 0,
         insurancePct: 5,
-        dividendSpendThresholdPct: 25,
-        dividendSpendSharePct: 50,
       }),
     { timeout: 2000 }
   );

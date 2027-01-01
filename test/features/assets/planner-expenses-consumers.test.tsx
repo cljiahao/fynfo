@@ -122,9 +122,10 @@ function expected(expenses: number) {
 
 describe('planned monthly expenses across consumers', () => {
   it.each([
-    ['nothing stored', null, ROWS, 2000, 'avg12'],
-    ['a stored figure', '1500', ROWS, 1500, 'own'],
-    ['the 3-month average', 'avg3', ROWS, 1000, 'avg3'],
+    ['nothing stored', null, ROWS, 2000, 'avg12', -50],
+    ['a stored figure', '1500', ROWS, 1500, 'own', 100 / 3],
+    // The drift runs against the figure in use, not against the 12 months.
+    ['the 3-month average', 'avg3', ROWS, 1000, 'avg3', 100],
     // 11,000 over six months once October is missing.
     [
       'a 3-month average with an empty month',
@@ -132,8 +133,10 @@ describe('planned monthly expenses across consumers', () => {
       ROWS.slice(0, -1),
       11000 / 6,
       'avg12',
+      // Two months of 1,000 and an empty one against the 11,000 over six.
+      (2000 / 3 / (11000 / 6) - 1) * 100,
     ],
-  ])('agree for %s', (_label, stored, history, figure, basis) => {
+  ])('agree for %s', (_label, stored, history, figure, basis, drift) => {
     if (stored !== null)
       window.localStorage.setItem('fynfo:planner-expenses-override', stored);
     rows = history;
@@ -145,6 +148,7 @@ describe('planned monthly expenses across consumers', () => {
       expenseBasis: basis,
       investmentAmount: rounded.investment,
     });
+    expect(values?.expenseDriftPct).toBeCloseTo(drift);
     expect(investable).toBe(rounded.investment);
     // The surplus follows the unrounded average, so it is not rounded here.
     expect(surplus).toBe(expected(figure).surplus);

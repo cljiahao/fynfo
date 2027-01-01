@@ -228,7 +228,7 @@ export function ScenarioDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {record ? 'Saved planning scenario' : 'Save current plan'}
+            {record ? 'Saved planning scenario' : 'New what-if'}
           </DialogTitle>
           <DialogDescription>
             Hypothetical ·{' '}

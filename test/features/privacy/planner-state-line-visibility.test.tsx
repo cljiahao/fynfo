@@ -60,15 +60,15 @@ it.each([
   {
     state: 'short of the goals',
     expenses: '1000',
-    wording: /^Savings \S+ short of emergency \+ war chest \(\S+\)$/,
+    wording: /\S+ a month goes to your safety funds first/,
   },
   {
     state: 'investing',
     expenses: null,
-    wording: /^Investing \S+ a month$/,
+    wording: /\S+% of your \S+ take-home/,
   },
 ])(
-  'masks the amounts in the plan status line when $state',
+  'masks the amounts in the headline when $state',
   async ({ expenses, wording }) => {
     if (expenses !== null)
       window.localStorage.setItem(EXPENSES_OVERRIDE_STORAGE_KEY, expenses);
@@ -86,7 +86,8 @@ it.each([
         </AmountVisibilityProvider>
       </QueryClientProvider>
     );
-    const line = await screen.findByTestId('planner-state-line');
+    const line = (await screen.findByText('You can invest each month'))
+      .parentElement as HTMLElement;
     expect(line).toHaveTextContent(wording);
     expect(line).toHaveTextContent(/\$\d/);
 

@@ -116,17 +116,14 @@ async function renderBoth(controls?: React.ReactNode) {
       </AmountVisibilityProvider>
     </QueryClientProvider>
   );
-  await screen.findByRole('button', { name: 'Edit plan settings' });
+  await screen.findByLabelText('War chest months');
   await screen.findByRole('button', { name: 'Save assumptions' });
 }
 
-async function changeWarChest() {
-  fireEvent.click(screen.getByRole('button', { name: 'Edit plan settings' }));
-  fireEvent.change(await screen.findByLabelText('War Chest (months)'), {
+function changeWarChest() {
+  fireEvent.change(screen.getByLabelText('War chest months'), {
     target: { value: '10' },
   });
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 }
 
 function saveAssumptions() {
@@ -158,7 +155,7 @@ function expectBothKept() {
 describe('plan and freedom settings', () => {
   it('keeps both when Freedom saves while the autosave is pending', async () => {
     await renderBoth();
-    await changeWarChest();
+    changeWarChest();
     saveAssumptions();
     await waitFor(() => expect(stored.freedomRealReturnPct).toBe(4));
     expect(api.upsertPlannerSettings).not.toHaveBeenCalled();
@@ -178,7 +175,7 @@ describe('plan and freedom settings', () => {
     });
     await renderBoth();
     saveAssumptions();
-    await changeWarChest();
+    changeWarChest();
     await autosaved();
     await act(async () => release());
 
@@ -188,6 +185,29 @@ describe('plan and freedom settings', () => {
     expectBothKept();
   });
 
+  // The dividend settings belong to Freedom, so a planner save must not send
+  // the values it loaded and undo a later change.
+  it('autosaves without either dividend setting', async () => {
+    stored = {
+      ...stored,
+      dividendSpendThresholdPct: 120,
+      dividendSpendSharePct: 30,
+    };
+    await renderBoth();
+    changeWarChest();
+    await autosaved();
+
+    for (const [payload] of api.upsertPlannerSettings.mock.calls) {
+      expect(payload).not.toHaveProperty('dividendSpendThresholdPct');
+      expect(payload).not.toHaveProperty('dividendSpendSharePct');
+    }
+    expect(stored).toMatchObject({
+      warChestMonths: 10,
+      dividendSpendThresholdPct: 120,
+      dividendSpendSharePct: 30,
+    });
+  });
+
   it('disables Retry while amounts are hidden', async () => {
     function Hider() {
       const { hideAmounts } = useAmountVisibility();
@@ -195,7 +215,7 @@ describe('plan and freedom settings', () => {
     }
     api.upsertPlannerSettings.mockRejectedValueOnce(new Error('offline'));
     await renderBoth(<Hider />);
-    await changeWarChest();
+    changeWarChest();
     const retry = await screen.findByRole(
       'button',
       { name: 'Retry' },
@@ -210,7 +230,7 @@ describe('plan and freedom settings', () => {
     api.upsertPlannerSettings.mockRejectedValueOnce(new Error('offline'));
     await renderBoth();
     expect(screen.queryByText('Could not save')).toBeNull();
-    await changeWarChest();
+    changeWarChest();
 
     await screen.findByText('Could not save', {}, { timeout: 3000 });
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

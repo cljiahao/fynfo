@@ -3,11 +3,7 @@ export { getSalaryRecords } from './actions/salary-actions';
 export * from './components';
 export * from './hooks';
 export { estimateRecordedCpf } from './lib/cpf-estimate';
-export {
-  recurringByEmployer,
-  summarizeMonth,
-  trailingTwelveMonths,
-} from './lib/income-aggregates';
+export { recurringByEmployer, summarizeMonth } from './lib/income-aggregates';
 export { monthlyEmployeeCpf, monthlyTakeHome } from './lib/take-home';
 export {
   calculateMonthlyCpf,

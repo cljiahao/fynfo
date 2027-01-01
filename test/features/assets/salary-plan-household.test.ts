@@ -3,12 +3,10 @@ import {
   ceilToThousand,
   computeSalaryPlan,
   computeShortfallImpact,
-  planStateLine,
   shortfallImpactMonths,
   type SalaryPlanInput,
 } from '@/features/assets/lib/salary-plan';
 import type { ExpenseData } from '@/features/expenses';
-import { formatSGD } from '@/lib/utils/currency';
 import { describe, expect, it } from 'vitest';
 
 const base: SalaryPlanInput = {
@@ -173,51 +171,6 @@ describe('computeSalaryPlan with household inputs', () => {
 
   it('has no shortfall when money is left over', () => {
     expect(computeSalaryPlan(base).householdShortfallAmt).toBe(0);
-  });
-});
-
-describe('planStateLine', () => {
-  it('uses the legacy goal wording without a household', () => {
-    const p = computeSalaryPlan(base);
-    expect(planStateLine(p, String)).toBe(
-      `Savings ${formatSGD(24000)} short of emergency + war chest (${formatSGD(24000)})`
-    );
-  });
-
-  it('words the goals gap with a household deduction and no pause', () => {
-    const p = computeSalaryPlan({
-      ...base,
-      currentSavings: 20000,
-      currentBonds: 0,
-      householdMonthlyDeduction: 800,
-    });
-    expect(planStateLine(p, String)).toBe(
-      `Savings ${formatSGD(4000)} short of emergency + war chest (${formatSGD(24000)})`
-    );
-  });
-
-  it('reads as investing when one fund is short but the two together are not', () => {
-    const p = computeSalaryPlan({
-      ...base,
-      currentSavings: 30000,
-      currentBonds: 0,
-    });
-    expect(p.goalsFulfilled).toBe(false);
-    expect(p.savingsAmt).toBe(0);
-    expect(planStateLine(p, String)).toBe(
-      `Investing ${formatSGD(p.investmentAmt)} a month`
-    );
-  });
-
-  it('reports the monthly investment when investing', () => {
-    const p = computeSalaryPlan({
-      ...base,
-      currentSavings: 6000,
-      currentBonds: 18000,
-    });
-    expect(planStateLine(p, String)).toBe(
-      `Investing ${formatSGD(4800)} a month`
-    );
   });
 });
 

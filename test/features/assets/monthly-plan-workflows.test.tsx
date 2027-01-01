@@ -119,12 +119,16 @@ function getAllocationInput(ticker: string, market: string) {
 
 it('edits the planner and shows the investment breakdown beside it', async () => {
   renderPlan();
-  expect(await screen.findByText('Net (after CPF)')).toBeTruthy();
+  expect(await screen.findByText('You can invest each month')).toBeTruthy();
   expect(screen.queryByText('Plan income')).toBeNull();
-  fireEvent.change(screen.getAllByRole('spinbutton')[0], {
+  fireEvent.click(screen.getByRole('button', { name: /^Expenses/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /My own figure/ }));
+  fireEvent.change(screen.getByLabelText('Monthly expenses'), {
     target: { value: '1000' },
   });
-  expect(screen.getByText('Custom')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Expenses/ })).toHaveTextContent(
+    'Your own figure'
+  );
   expect(
     screen.getByRole('progressbar', { name: 'Emergency fund' })
   ).toBeTruthy();
@@ -138,9 +142,10 @@ it('keeps planner inputs unavailable after an upstream error and restores calcul
   const [retryButton] = await screen.findAllByRole('button', { name: 'Retry' });
   api.getExpenses.mockResolvedValue([]);
   fireEvent.click(retryButton);
-  expect(await screen.findByText('Net (after CPF)')).toBeTruthy();
-  expect(screen.getByText('$4,000.00')).toBeTruthy();
-  expect(screen.getByTestId('planner-salary').textContent).toContain('$5,000');
+  expect(await screen.findByText('You can invest each month')).toBeTruthy();
+  const income = screen.getByTestId('planner-salary');
+  expect(income).toHaveTextContent('Salary $5,000.00');
+  expect(income).toHaveTextContent('take-home $4,000.00');
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   );
@@ -207,7 +212,7 @@ it('keeps the planner and allocation edits on screen when an expense refetch fai
   await waitFor(() =>
     expect(client.getQueryState(['expenses'])?.status).toBe('error')
   );
-  expect(screen.getByText('Net (after CPF)')).toBeVisible();
+  expect(screen.getByText('You can invest each month')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(getAllocationInput('DBS', 'SG Stocks').value).toBe('100');
 });

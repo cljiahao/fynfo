@@ -162,6 +162,14 @@ describe('PlannerHeadline', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
+  it('does not let the wording give away a one-month count', async () => {
+    const plan = planFor({ currentSavings: 10000, currentBonds: 8000 });
+    const { container } = show({ plan, remaining: plan.savingsAmt });
+    expect(container).toHaveTextContent('about 1 month (');
+    await userEvent.click(screen.getByText('hide'));
+    expect(container).toHaveTextContent(/about \S+ months \(/);
+  });
+
   it('leaves no figure while amounts are hidden', async () => {
     const { container } = show({
       plan: planFor({ currentSavings: 10000, currentBonds: 8000 }),

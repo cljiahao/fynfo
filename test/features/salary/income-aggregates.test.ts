@@ -2,7 +2,6 @@ import {
   mergeSalaryMonths,
   recurringByEmployer,
   summarizeMonth,
-  trailingTwelveMonths,
 } from '@/features/salary/lib/income-aggregates';
 import { salaryMonthSchema } from '@/features/salary/schemas';
 import type { IncomeLine, IncomeLineType } from '@/features/salary/types';
@@ -47,49 +46,6 @@ describe('recurringByEmployer', () => {
       acme: 5000,
       beta: 1000,
     });
-  });
-});
-
-describe('trailingTwelveMonths', () => {
-  const months = [
-    { id: '2025-11', lines: [line('bonus', 'B', 100)] },
-    { id: '2025-12', lines: [line('bonus', 'B', 200)] },
-    { id: '2026-05', lines: [line('one_time', 'Freelance', 50)] },
-    {
-      id: '2026-11',
-      lines: [line('salary', 'Acme', 5000), line('bonus', 'B', 400)],
-    },
-    { id: '2026-12', lines: [line('bonus', 'B', 800)] },
-  ];
-
-  it('covers the 12 calendar months ending at the given month', () => {
-    expect(trailingTwelveMonths(months, '2026-11')).toEqual({
-      bonus: 600,
-      oneTime: 50,
-    });
-  });
-
-  it('counts a month that has only one-time lines', () => {
-    expect(
-      trailingTwelveMonths(
-        [{ id: '2026-05', lines: [line('one_time', 'X', 70)] }],
-        '2026-05'
-      )
-    ).toEqual({ bonus: 0, oneTime: 70 });
-  });
-
-  it('handles two employers without double counting recurring', () => {
-    expect(
-      trailingTwelveMonths(
-        [
-          {
-            id: '2026-03',
-            lines: [line('salary', 'A', 1), line('salary', 'B', 2)],
-          },
-        ],
-        '2026-03'
-      )
-    ).toEqual({ bonus: 0, oneTime: 0 });
   });
 });
 

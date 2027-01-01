@@ -88,8 +88,11 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-describe('expense trend beside the expenses input', () => {
-  it('shows up with the rounded percent', async () => {
+const expensesRow = () => screen.findByRole('button', { name: /^Expenses/ });
+const insuranceRow = () => screen.findByRole('button', { name: /^Insurance/ });
+
+describe('expense trend in the Expenses row', () => {
+  it('says the last 3 months are higher, with the rounded percent', async () => {
     api.getExpenses.mockResolvedValue([
       expense(4, 1000),
       expense(3, 1500),
@@ -97,12 +100,12 @@ describe('expense trend beside the expenses input', () => {
       expense(1, 1500),
     ]);
     mount();
-    expect((await screen.findByTestId('expense-trend')).textContent).toMatch(
-      /9% above average/
+    expect(await expensesRow()).toHaveTextContent(
+      '12-month average; last 3 months 9% higher'
     );
   });
 
-  it('shows down with the rounded percent', async () => {
+  it('says they are lower, with the rounded percent', async () => {
     api.getExpenses.mockResolvedValue([
       expense(4, 2000),
       expense(3, 1000),
@@ -110,39 +113,28 @@ describe('expense trend beside the expenses input', () => {
       expense(1, 1000),
     ]);
     mount();
-    expect((await screen.findByTestId('expense-trend')).textContent).toMatch(
-      /20% below average/
+    expect(await expensesRow()).toHaveTextContent(
+      '12-month average; last 3 months 20% lower'
     );
   });
 
-  it('shows steady inside the 5% band', async () => {
+  it('shows no trend inside the 5% band', async () => {
     api.getExpenses.mockResolvedValue(
       [4, 3, 2, 1].map((m) => expense(m, 1000))
     );
     mount();
-    expect((await screen.findByTestId('expense-trend')).textContent).toBe(
-      'Spending is steady'
-    );
+    const row = await expensesRow();
+    expect(row).toHaveTextContent('12-month average');
+    expect(row).not.toHaveTextContent(/higher|lower/);
   });
 
-  it('is hidden until 3 full months of data', async () => {
+  it('shows none until 3 full months of data', async () => {
     api.getExpenses.mockResolvedValue([expense(2, 1000), expense(1, 2000)]);
     mount();
-    await screen.findByTestId('planner-salary');
-    expect(screen.queryByTestId('expense-trend')).toBeNull();
+    expect(await expensesRow()).not.toHaveTextContent(/higher|lower/);
   });
 
-  it('shows the planned savings rate', async () => {
-    api.getExpenses.mockResolvedValue([expense(1, 1000)]);
-    mount();
-    expect(
-      (await screen.findByTestId('planned-savings-rate')).textContent
-    ).toMatch(/Planned savings rate \d+% of take-home/);
-  });
-});
-
-describe('expense trend and an expenses override', () => {
-  it('ignores the override', async () => {
+  it('shows none beside an own figure', async () => {
     window.localStorage.setItem('fynfo:planner-expenses-override', '5000');
     api.getExpenses.mockResolvedValue([
       expense(4, 1000),
@@ -151,23 +143,21 @@ describe('expense trend and an expenses override', () => {
       expense(1, 1500),
     ]);
     mount();
-    expect((await screen.findByTestId('expense-trend')).textContent).toMatch(
-      /9% above average/
-    );
+    const row = await expensesRow();
+    expect(row).toHaveTextContent('Your own figure');
+    expect(row).not.toHaveTextContent(/higher|lower/);
   });
 });
 
-describe('premiums hint', () => {
-  it('uses the saved insurance percent', async () => {
+describe('premiums average', () => {
+  it('sits beside the saved insurance percent', async () => {
     api.getPlannerSettings.mockResolvedValue({ ...SETTINGS, insurancePct: 8 });
     api.getExpenses.mockResolvedValue([
       expense(1, 1000),
       expense(1, 300, 'insurance'),
     ]);
     mount();
-    expect((await screen.findByTestId('insurance-hint')).textContent).toMatch(
-      /planned at 8% of take-home/
-    );
+    expect(await insuranceRow()).toHaveTextContent('8% of take-home');
   });
 
   it('nets a salary above the OW ceiling differently from the 80% path', async () => {
@@ -177,9 +167,8 @@ describe('premiums hint', () => {
       expense(1, 300, 'insurance'),
     ]);
     mount();
-    const hint = await screen.findByTestId('insurance-hint');
     // 300 / 8400 take-home (CPF capped at the ceiling), not 300 / 8000 (3.8%).
-    expect(hint.textContent).toMatch(/premiums average 3\.6% of take-home/);
+    expect(await insuranceRow()).toHaveTextContent('premiums average 3.6%');
   });
 
   it('shows premiums as a share of take-home when insurance expenses exist', async () => {
@@ -188,15 +177,14 @@ describe('premiums hint', () => {
       expense(1, 300, 'insurance'),
     ]);
     mount();
-    const hint = await screen.findByTestId('insurance-hint');
-    expect(hint.textContent).toMatch(/planned at 5% of take-home/);
-    expect(hint.textContent).toMatch(/premiums average 7\.5% of take-home/);
+    expect(await insuranceRow()).toHaveTextContent(
+      '5% of take-home; premiums average 7.5%'
+    );
   });
 
-  it('is hidden without insurance expenses', async () => {
+  it('is left out without insurance expenses', async () => {
     api.getExpenses.mockResolvedValue([expense(1, 1000)]);
     mount();
-    await screen.findByTestId('planner-salary');
-    expect(screen.queryByTestId('insurance-hint')).toBeNull();
+    expect(await insuranceRow()).not.toHaveTextContent('premiums average');
   });
 });

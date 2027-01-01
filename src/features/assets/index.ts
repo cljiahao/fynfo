@@ -3,8 +3,6 @@ export { getScenarios } from './actions/scenario-actions';
 export { getSnapshots } from './actions/snapshot-actions';
 export * from './components';
 export { FreedomAssumptionsForm } from './components/freedom-assumptions-form';
-export { PlannerSettingsSheet } from './components/planner-settings-sheet';
-export type { PlannerSettingsValues } from './components/planner-settings-sheet';
 export {
   CATEGORY_LABELS,
   DEFAULT_EMERGENCY_MONTHS,
@@ -18,7 +16,6 @@ export * from './hooks';
 export {
   useExpensesChoice,
   useExpensesChoiceAtMount,
-  useExpensesOverride,
 } from './hooks/use-expenses-override';
 export {
   computeExpenseDriftPct,

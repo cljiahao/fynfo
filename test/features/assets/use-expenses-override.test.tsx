@@ -3,7 +3,6 @@ import {
   EXPENSES_OVERRIDE_STORAGE_KEY,
   useExpensesChoice,
   useExpensesChoiceAtMount,
-  useExpensesOverride,
 } from '@/features/assets/hooks/use-expenses-override';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
@@ -22,31 +21,31 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('useExpensesOverride', () => {
+describe('useExpensesChoice across callers', () => {
   it('shows one caller what another sets', () => {
-    const first = renderHook(() => useExpensesOverride());
-    const second = renderHook(() => useExpensesOverride());
+    const first = renderHook(() => useExpensesChoice());
+    const second = renderHook(() => useExpensesChoice());
 
-    act(() => first.result.current.setOverride(1234));
-    expect(second.result.current.override).toBe(1234);
+    act(() => first.result.current.setChoice(1234));
+    expect(second.result.current.choice).toBe(1234);
     expect(window.localStorage.getItem(EXPENSES_OVERRIDE_STORAGE_KEY)).toBe(
       '1234'
     );
 
-    act(() => second.result.current.setOverride(null));
-    expect(first.result.current.override).toBeNull();
+    act(() => second.result.current.setChoice('avg12'));
+    expect(first.result.current.choice).toBe('avg12');
   });
 
   it('still works, and keeps the figure, when storage refuses the write', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    const first = renderHook(() => useExpensesOverride());
-    const second = renderHook(() => useExpensesOverride());
+    const first = renderHook(() => useExpensesChoice());
+    const second = renderHook(() => useExpensesChoice());
 
-    act(() => first.result.current.setOverride(2345));
-    expect(first.result.current.override).toBe(2345);
-    expect(second.result.current.override).toBe(2345);
+    act(() => first.result.current.setChoice(2345));
+    expect(first.result.current.choice).toBe(2345);
+    expect(second.result.current.choice).toBe(2345);
     first.unmount();
     second.unmount();
     expect(renderHook(() => useExpensesChoiceAtMount()).result.current).toBe(
@@ -54,15 +53,15 @@ describe('useExpensesOverride', () => {
     );
 
     vi.restoreAllMocks();
-    const later = renderHook(() => useExpensesOverride());
-    act(() => later.result.current.setOverride(null));
-    expect(later.result.current.override).toBeNull();
+    const later = renderHook(() => useExpensesChoice());
+    act(() => later.result.current.setChoice('avg12'));
+    expect(later.result.current.choice).toBe('avg12');
   });
 
   it('follows a change made in another tab', () => {
-    const { result } = renderHook(() => useExpensesOverride());
+    const { result } = renderHook(() => useExpensesChoice());
     act(() => fromAnotherTab('3456'));
-    expect(result.current.override).toBe(3456);
+    expect(result.current.choice).toBe(3456);
   });
 
   it('keeps the figure read at mount unchanged', () => {
@@ -76,9 +75,9 @@ describe('useExpensesOverride', () => {
   it('renders no figure on the server', () => {
     window.localStorage.setItem(EXPENSES_OVERRIDE_STORAGE_KEY, '100');
     function Probe() {
-      return <>{String(useExpensesOverride().override)}</>;
+      return <>{String(useExpensesChoice().choice)}</>;
     }
-    expect(renderToString(<Probe />)).toBe('null');
+    expect(renderToString(<Probe />)).toBe('avg12');
   });
 });
 
@@ -103,20 +102,16 @@ describe('useExpensesChoice', () => {
   });
 
   it('keeps the three choices exclusive under one key', () => {
-    const { result } = renderHook(() => ({
-      ...useExpensesChoice(),
-      ...useExpensesOverride(),
-    }));
+    const { result } = renderHook(() => useExpensesChoice());
 
     act(() => result.current.setChoice('avg3'));
     expect(stored()).toBe('avg3');
-    expect(result.current.override).toBeNull();
 
-    act(() => result.current.setOverride(900));
+    act(() => result.current.setChoice(900));
     expect(result.current.choice).toBe(900);
 
     act(() => result.current.setChoice('avg12'));
     expect(stored()).toBeNull();
-    expect(result.current.override).toBeNull();
+    expect(result.current.choice).toBe('avg12');
   });
 });

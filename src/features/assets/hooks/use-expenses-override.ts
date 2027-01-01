@@ -74,19 +74,6 @@ export function useExpensesChoice() {
   return { choice, setChoice };
 }
 
-function setOverride(value: number | null): void {
-  setChoice(value ?? 'avg12');
-}
-
-/** The user's own expenses figure, or null while an average is followed. */
-export function useExpensesOverride() {
-  const { choice } = useExpensesChoice();
-  return {
-    override: typeof choice === 'number' ? choice : null,
-    setOverride,
-  };
-}
-
 /**
  * The choice as it was at mount, for work that must not repeat on every
  * keystroke, such as publishing to other systems.

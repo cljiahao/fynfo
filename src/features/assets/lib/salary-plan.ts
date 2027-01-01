@@ -4,14 +4,12 @@ import {
   isSpendingRecord,
   ledgerEffect,
 } from '@/features/expenses';
-import { formatSGD } from '@/lib/utils/currency';
 import {
   DEFAULT_INSURANCE_PCT,
   SAFETY_TOP_UP_MONTHS,
   SHORTFALL_IMPACT_MONTHS,
 } from '../constants';
 import type { AssetCategory, SnapshotData } from '../types';
-import { HALF_CENT } from './safety-funds';
 
 export function ceilToThousand(value: number): number {
   return Math.ceil(value / 1000) * 1000;
@@ -297,21 +295,6 @@ export function computeSalaryPlan(input: SalaryPlanInput): SalaryPlan {
     bufferPct,
     bufferAmt,
   };
-}
-
-/** One-line status shown above the plan; always returns text. */
-export function planStateLine(
-  plan: SalaryPlan,
-  mask: (value: string) => string
-): string {
-  const amount = (value: number) => mask(formatSGD(value));
-  // An excess in one fund covers a gap in the other, so the combined total
-  // decides; this also keeps a "$0.00 short" off the screen.
-  const short = plan.goalsNeeded - plan.goalsFunded;
-  if (short >= HALF_CENT) {
-    return `Savings ${amount(short)} short of emergency + war chest (${amount(plan.goalsNeeded)})`;
-  }
-  return `Investing ${amount(plan.investmentAmt)} a month`;
 }
 
 /**

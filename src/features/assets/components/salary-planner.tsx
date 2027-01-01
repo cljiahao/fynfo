@@ -5,60 +5,55 @@ import {
   useHouseholdPlan,
 } from '@/features/household';
 import { useAmountVisibility } from '@/features/privacy';
-import { chartColor } from '@/lib/chart-palette';
 import { formatSGD } from '@/lib/utils/currency';
 
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { QueryContent } from '@/components/widgets';
-import { useExpenses } from '@/features/expenses';
-import { trailingTwelveMonths, useSalaryRecords } from '@/features/salary';
-import { INCOME_ADD_RECORD_HREF, PAGE_ROUTES } from '@/lib/constants/routes';
+import { useExpenses, type ExpenseData } from '@/features/expenses';
+import { useSalaryRecords } from '@/features/salary';
+import { PAGE_ROUTES } from '@/lib/constants/routes';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DEFAULT_DIVIDEND_SPEND_SHARE_PCT,
-  DEFAULT_DIVIDEND_SPEND_THRESHOLD_PCT,
   DEFAULT_INSURANCE_PCT,
   EXPENSE_TREND_WINDOW_MONTHS,
 } from '../constants';
-import { useExpensesOverride } from '../hooks/use-expenses-override';
+import { useExpensesChoice } from '../hooks/use-expenses-override';
 import { computeExpenseDriftPct } from '../hooks/use-freedom-inputs';
 import {
   usePlannerSettings,
   useUpsertPlannerSettings,
 } from '../hooks/use-planner-settings';
 import { expenseTrend } from '../lib/expense-trend';
+import {
+  plannerExpensesOverride,
+  resolvePlannerExpenses,
+} from '../lib/planner-expenses';
 import { DEFAULT_PLANNER_SETTINGS } from '../lib/planner-figures';
 import { buildPlannerValues, type PlannerValues } from '../lib/planner-values';
+import { safetyFundsPosition } from '../lib/safety-funds';
 import {
   calcRecentAvgExpense,
   calcRecentInsuranceAvg,
   computeShortfallImpact,
   insuranceHintPct,
-  plannedSavingsRatePct,
-  planStateLine,
   shortfallImpactMonths,
   sumByCategory,
-  type RecentAvgExpense,
 } from '../lib/salary-plan';
 import type { PlannerSettingsData, SnapshotData } from '../types';
-import { PlannerExpensesField } from './planner-expenses-field';
-import { PlannerFlow, type FlowSegment } from './planner-flow';
+import { formatMonthLabel } from './freedom-format';
+import { PlannerExpensesChoice } from './planner-expenses-choice';
+import { PlannerHeadline } from './planner-headline';
 import {
   HouseholdBreakdown,
   HouseholdNote,
   type HouseholdQueryStatus,
 } from './planner-household';
-import { PlannerSettingsSheet } from './planner-settings-sheet';
-import { PlannerTargets, type TargetBar } from './planner-targets';
+import { PlannerLines } from './planner-lines';
+import { PlannerSafetyFunds } from './planner-safety-funds';
+import { PlannerSkeleton } from './planner-skeleton';
+import { PLANNER_LINE_COLORS, PlannerSplitBar } from './planner-split-bar';
 import { PlanningScenarios } from './planning-scenarios';
 
 export type { PlannerValues };
@@ -110,17 +105,7 @@ export function SalaryPlanner(props: SalaryPlannerProps) {
     savedSettings === undefined ||
     expenses === undefined;
   const statusContent = !isMissing ? null : isLoading || !isError ? (
-    <Card>
-      <CardContent className="space-y-4 py-6">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-32 w-full rounded-lg" />
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
-        </div>
-      </CardContent>
-    </Card>
+    <PlannerSkeleton />
   ) : isError ? (
     <Card>
       <CardHeader>
@@ -143,18 +128,6 @@ export function SalaryPlanner(props: SalaryPlannerProps) {
   const latestSalary = salaryRecords?.findLast((record) =>
     record.lines.some((line) => line.type === 'salary')
   );
-  const lastRecord = salaryRecords?.at(-1);
-  const otherIncome = lastRecord
-    ? trailingTwelveMonths(salaryRecords ?? [], lastRecord.id)
-    : { bonus: 0, oneTime: 0 };
-  const now = new Date();
-  const recentAvg = calcRecentAvgExpense(expenses, now, 12);
-  const recentShort = calcRecentAvgExpense(
-    expenses,
-    now,
-    EXPENSE_TREND_WINDOW_MONTHS
-  );
-  const insuranceAvg = calcRecentInsuranceAvg(expenses, now, 12).average;
 
   return (
     <>
@@ -163,12 +136,8 @@ export function SalaryPlanner(props: SalaryPlannerProps) {
         <SalaryPlannerInner
           {...props}
           salary={latestSalary?.recurring ?? 0}
-          otherIncome={otherIncome}
           initialSettings={savedSettings ?? DEFAULT_PLANNER_SETTINGS}
-          recentAvg={recentAvg}
-          recentShort={recentShort}
-          insuranceAvg={insuranceAvg}
-          now={now}
+          expenseRows={expenses}
         />
       </QueryContent>
     </>
@@ -179,32 +148,31 @@ function SalaryPlannerInner({
   snapshot,
   onPlannerValuesChange,
   salary,
-  otherIncome,
   initialSettings,
-  recentAvg,
-  recentShort,
-  insuranceAvg,
-  now,
+  expenseRows,
 }: SalaryPlannerProps & {
   salary: number;
-  otherIncome: { bonus: number; oneTime: number };
   initialSettings: PlannerSettingsData;
-  recentAvg: RecentAvgExpense;
-  recentShort: RecentAvgExpense;
-  insuranceAvg: number;
-  now: Date;
+  expenseRows: ExpenseData[] | undefined;
 }) {
-  const { hidden, canReveal, getHideEpoch, mask } = useAmountVisibility();
+  const { canReveal, getHideEpoch, mask } = useAmountVisibility();
   const upsertSettings = useUpsertPlannerSettings();
   const mutateRef = useRef(upsertSettings.mutate);
   useEffect(() => {
     mutateRef.current = upsertSettings.mutate;
   });
 
-  const { override: expensesOverride, setOverride: setExpensesOverride } =
-    useExpensesOverride();
-  const averageExpenses = Math.round(recentAvg.average);
-  const expenses = expensesOverride ?? averageExpenses;
+  const { choice, setChoice } = useExpensesChoice();
+  const now = new Date();
+  const resolved = resolvePlannerExpenses(choice, expenseRows, now);
+  const expenses = resolved.amount;
+  const recentAvg = calcRecentAvgExpense(expenseRows, now, 12);
+  const recentShort = calcRecentAvgExpense(
+    expenseRows,
+    now,
+    EXPENSE_TREND_WINDOW_MONTHS
+  );
+  const insuranceAvg = calcRecentInsuranceAvg(expenseRows, now, 12).average;
 
   const [settings, setSettings] = useState({
     emergencyMonths: initialSettings.emergencyMonths,
@@ -215,11 +183,6 @@ function SalaryPlannerInner({
     allowancePctInput: initialSettings.allowancePct,
     expenseBufferPct: initialSettings.expenseBufferPct ?? 0,
     insurancePct: initialSettings.insurancePct ?? DEFAULT_INSURANCE_PCT,
-    dividendSpendThresholdPct:
-      initialSettings.dividendSpendThresholdPct ??
-      DEFAULT_DIVIDEND_SPEND_THRESHOLD_PCT,
-    dividendSpendSharePct:
-      initialSettings.dividendSpendSharePct ?? DEFAULT_DIVIDEND_SPEND_SHARE_PCT,
   });
   const {
     emergencyMonths,
@@ -230,9 +193,9 @@ function SalaryPlannerInner({
     allowancePctInput,
     expenseBufferPct,
     insurancePct,
-    dividendSpendThresholdPct,
-    dividendSpendSharePct,
   } = settings;
+  const patchSettings = (patch: Partial<typeof settings>) =>
+    setSettings((current) => ({ ...current, ...patch }));
 
   // Debounced auto-save using ref to avoid unstable dependency
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -253,8 +216,6 @@ function SalaryPlannerInner({
       allowancePct: allowancePctInput,
       expenseBufferPct,
       insurancePct,
-      dividendSpendThresholdPct,
-      dividendSpendSharePct,
     }),
     [
       emergencyMonths,
@@ -265,8 +226,6 @@ function SalaryPlannerInner({
       allowancePctInput,
       expenseBufferPct,
       insurancePct,
-      dividendSpendThresholdPct,
-      dividendSpendSharePct,
     ]
   );
   const debouncedSave = useCallback(
@@ -328,11 +287,11 @@ function SalaryPlannerInner({
     household: readyInput,
     recentAvg,
     recentShort,
-    expensesOverride,
+    expensesOverride: plannerExpensesOverride(resolved),
+    expenseBasis: resolved.basis,
     now,
   });
   const householdMonthlyDeduction = householdPlan ? householdPlan.monthly : 0;
-  const { investmentAmt } = plan;
   const shortfall = plan.householdShortfallAmt;
   const recommendations =
     readyInput && householdPlan
@@ -342,119 +301,36 @@ function SalaryPlannerInner({
         })
       : [];
 
-  const { savingsAmt, netAfterCpf } = plan;
+  const { netAfterCpf } = plan;
   const publishedValues = useStableValue(values);
-  const trend = expenseTrend(
-    computeExpenseDriftPct({ override: null, recentAvg, recentShort })
-  );
-  const savingsRatePct = plannedSavingsRatePct(
-    netAfterCpf > 0 ? netAfterCpf : null,
-    investmentAmt,
-    savingsAmt
-  );
-  const premiumsPct = insuranceHintPct(insuranceAvg, netAfterCpf);
   useEffect(() => {
     onPlannerValuesChange?.(publishedValues);
   }, [publishedValues, onPlannerValuesChange]);
 
-  const segments: FlowSegment[] = [
-    {
-      key: 'expenses',
-      label: 'Expenses',
-      amount: plan.expensesAmt,
-      pct: plan.expensesPct,
-      color: chartColor(8),
-    },
-    ...(plan.bufferAmt > 0
-      ? [
-          {
-            key: 'buffer',
-            label: `Buffer ${expenseBufferPct}%`,
-            amount: plan.bufferAmt,
-            pct: plan.bufferPct,
-            color: chartColor(10),
-          },
-        ]
-      : []),
-    {
-      key: 'insurance',
-      label: 'Insurance',
-      amount: plan.insuranceAmt,
-      pct: plan.insurancePct,
-      color: chartColor(4),
-    },
-    ...(titheEnabled
-      ? [
-          {
-            key: 'tithe',
-            label: 'Tithe',
-            amount: plan.titheAmt,
-            pct: plan.tithePct,
-            color: chartColor(7),
-          },
-        ]
-      : []),
-    ...(allowanceEnabled
-      ? [
-          {
-            key: 'allowance',
-            label: 'Allowance',
-            amount: plan.allowanceAmt,
-            pct: plan.allowancePct,
-            color: chartColor(12),
-          },
-        ]
-      : []),
-    ...(readyInput && householdPlan
-      ? [
-          {
-            key: 'household',
-            label: 'Household',
-            rowLabel: 'Set aside this month',
-            amount: plan.householdAmt,
-            pct: plan.householdPct,
-            color: chartColor(2),
-            details: (
-              <HouseholdBreakdown
-                input={readyInput}
-                plan={householdPlan}
-                recommendations={recommendations}
-                now={now}
-              />
-            ),
-          },
-        ]
-      : []),
-    {
-      key: 'savings',
-      label: 'Savings',
-      amount: plan.savingsAmt,
-      pct: plan.savingsPct,
-      color: chartColor(1),
-    },
-    {
-      key: 'investment',
-      label: 'Investment',
-      amount: plan.investmentAmt,
-      pct: plan.investmentPct,
-      color: chartColor(6),
-    },
-  ];
+  const { remaining } = safetyFundsPosition({
+    savings: currentSavings,
+    bonds: currentBonds,
+    emergencyTarget: plan.emergencyFundGoal,
+    warChestTarget: plan.warChestGoal,
+  });
 
-  const targetBars: TargetBar[] = [
-    {
-      key: 'emergency',
-      label: 'Emergency fund',
-      funded: currentSavings,
-      target: plan.emergencyFundGoal,
-    },
-    {
-      key: 'war-chest',
-      label: 'War chest',
-      funded: currentBonds,
-      target: plan.warChestGoal,
-    },
-  ];
+  const splitLines = (
+    [
+      ['expenses', 'Expenses', plan.expensesAmt],
+      ['buffer', 'Buffer', plan.bufferAmt],
+      ['insurance', 'Insurance', plan.insuranceAmt],
+      ['tithe', 'Tithe', plan.titheAmt],
+      ['allowance', 'Allowance', plan.allowanceAmt],
+      ['household', 'Household', plan.householdAmt],
+      ['savings', 'Savings', plan.savingsAmt],
+      ['investment', 'Investing', plan.investmentAmt],
+    ] as const
+  ).map(([key, label, amount]) => ({
+    key,
+    label,
+    amount,
+    color: PLANNER_LINE_COLORS[key],
+  }));
 
   const impactMonths = shortfallImpactMonths(
     householdPlan?.bindingMonths ?? null
@@ -474,127 +350,107 @@ function SalaryPlannerInner({
     householdMonthlyDeduction > 0 ? { householdMonthlyDeduction } : {};
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Planner</CardTitle>
-        <CardDescription>
-          Where your monthly take-home goes, after CPF
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <p className="text-xs font-medium">Gross Salary</p>
+    <div className="grid items-start gap-4 lg:grid-cols-3">
+      <Card className="min-w-0 lg:col-span-2">
+        <CardContent className="space-y-4">
+          <PlannerHeadline
+            plan={plan}
+            hasSalary={salary > 0}
+            remaining={remaining}
+            now={now}
+            impact={impact}
+            impactMonths={impactMonths}
+            householdNote={
+              <HouseholdNote status={householdStatus} input={planInput} />
+            }
+            saveError={{ isError: upsertSettings.isError, onRetry: retrySave }}
+          />
+          {salary > 0 && (
+            <>
+              <PlannerSplitBar lines={splitLines} net={netAfterCpf} />
               <p
-                className="text-sm font-semibold tabular-nums"
+                className="text-muted-foreground text-xs"
                 data-testid="planner-salary"
               >
-                {salary > 0 ? mask(formatSGD(salary)) : 'No salary record'}
-              </p>
-              <Link
-                href={salary > 0 ? PAGE_ROUTES.INCOME : INCOME_ADD_RECORD_HREF}
-                className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-2"
-              >
-                {salary > 0
-                  ? 'From your latest salary record'
-                  : 'Add a salary record'}
-              </Link>
-              {(otherIncome.bonus > 0 || otherIncome.oneTime > 0) && (
-                <p
-                  className="text-muted-foreground text-xs"
-                  data-testid="planner-other-income"
+                Salary {mask(formatSGD(salary))} · CPF{' '}
+                {mask(formatSGD(salary - netAfterCpf))} · take-home{' '}
+                {mask(formatSGD(netAfterCpf))}{' '}
+                <Link
+                  href={PAGE_ROUTES.INCOME}
+                  className="hover:text-foreground underline underline-offset-2"
                 >
-                  Last 12 months, not planned: bonus{' '}
-                  {mask(formatSGD(otherIncome.bonus))} · one-time{' '}
-                  {mask(formatSGD(otherIncome.oneTime))}
-                </p>
-              )}
-            </div>
-            <PlannerExpensesField
-              value={expenses}
-              average={averageExpenses}
-              monthsUsed={recentAvg.monthsUsed}
-              isCustom={expensesOverride !== null}
-              onChange={setExpensesOverride}
-              onReset={() => setExpensesOverride(null)}
-              trend={trend}
-              savingsRatePct={salary > 0 ? savingsRatePct : null}
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-muted-foreground text-xs">
-              Emergency {mask(emergencyMonths)} mo · War chest{' '}
-              {mask(warChestMonths)} mo
-              {titheEnabled ? ` · Tithe ${mask(tithePctInput)}%` : ''}
-              {allowanceEnabled
-                ? ` · Allowance ${mask(allowancePctInput)}%`
-                : ''}
-            </p>
-            {premiumsPct !== null && (
-              <p
-                className="text-muted-foreground w-full text-xs"
-                data-testid="insurance-hint"
-              >
-                Insurance is planned at{' '}
-                {Math.round(plan.insurancePct * 1000) / 10}% of take-home; your
-                premiums average {premiumsPct.toFixed(1)}% of take-home.
-                Premiums paid from MediSave do not appear in expenses.
+                  From your latest salary record
+                </Link>
               </p>
-            )}
-            <PlannerSettingsSheet
-              values={settings}
-              onChange={(patch) =>
-                setSettings((current) => ({ ...current, ...patch }))
+              <PlannerLines
+                plan={plan}
+                values={{
+                  titheEnabled,
+                  tithePctInput,
+                  allowanceEnabled,
+                  allowancePctInput,
+                  expenseBufferPct,
+                  insurancePct,
+                }}
+                onChange={patchSettings}
+                premiumsPct={insuranceHintPct(insuranceAvg, netAfterCpf)}
+                expensesReason={{
+                  chosen: typeof choice === 'number' ? 'own' : choice,
+                  effective: resolved.basis,
+                  monthsWithSpend: resolved.monthsWithSpend,
+                  trend: expenseTrend(
+                    computeExpenseDriftPct({
+                      override: null,
+                      recentAvg,
+                      recentShort,
+                    })
+                  ),
+                  hasExpenses: recentAvg.monthsUsed > 0,
+                }}
+                expensesPanel={
+                  <PlannerExpensesChoice
+                    avg12={Math.round(resolved.avg12)}
+                    avg3={Math.round(resolved.avg3)}
+                    ownAmount={typeof choice === 'number' ? choice : null}
+                    chosen={typeof choice === 'number' ? 'own' : choice}
+                    effective={resolved.basis}
+                    onChange={setChoice}
+                  />
+                }
+                householdPanel={
+                  readyInput && householdPlan ? (
+                    <HouseholdBreakdown
+                      input={readyInput}
+                      plan={householdPlan}
+                      recommendations={recommendations}
+                      now={now}
+                    />
+                  ) : null
+                }
+                remaining={remaining}
+              />
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="min-w-0 space-y-4">
+        <Card>
+          <CardContent>
+            <PlannerSafetyFunds
+              savings={currentSavings}
+              bonds={currentBonds}
+              emergencyTarget={plan.emergencyFundGoal}
+              warChestTarget={plan.warChestGoal}
+              emergencyMonths={emergencyMonths}
+              warChestMonths={warChestMonths}
+              onChange={patchSettings}
+              snapshotMonthLabel={
+                snapshot ? formatMonthLabel(snapshot.id) : null
               }
             />
-          </div>
-          {upsertSettings.isError && (
-            <div role="alert" className="flex items-center gap-2">
-              <p className="text-destructive text-xs">Could not save</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={retrySave}
-                disabled={hidden}
-              >
-                Retry
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {salary > 0 && (
-          <div className="space-y-4">
-            <PlannerFlow
-              net={plan.netAfterCpf}
-              segments={segments}
-              stateLine={planStateLine(plan, mask)}
-            />
-            <HouseholdNote status={householdStatus} input={planInput} />
-            {shortfall > 0 && impact && (
-              <div
-                role="alert"
-                className="border-destructive/40 bg-destructive/10 rounded-md border p-3 text-sm"
-              >
-                <p className="font-medium">
-                  {mask(formatSGD(shortfall))} a month{' '}
-                  {plan.householdAmt > 0
-                    ? 'drawn from savings'
-                    : 'over your take-home'}
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  Savings and investment are 0. Over {mask(impactMonths)} months
-                  this leaves {mask(impact.monthsCovered.toFixed(1))} of{' '}
-                  {mask(impact.emergencyMonths)} months of emergency fund.
-                </p>
-              </div>
-            )}
-            <PlannerTargets bars={targetBars} />
-          </div>
-        )}
-
+          </CardContent>
+        </Card>
         <PlanningScenarios
           sourceSnapshotMonth={snapshot?.id}
           inputs={{
@@ -613,13 +469,7 @@ function SalaryPlannerInner({
             ...scenarioHousehold,
           }}
         />
-
-        {salary === 0 && (
-          <div className="flex-center text-muted-foreground py-8 text-sm">
-            Enter salary to see allocation
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

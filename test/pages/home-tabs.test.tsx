@@ -167,7 +167,10 @@ const freedomText = () =>
     .textContent;
 
 function typeExpenses(value: string) {
-  fireEvent.change(document.getElementById('planner-expenses')!, {
+  const row = screen.getByRole('button', { name: /^Expenses/ });
+  if (row.getAttribute('aria-expanded') === 'false') fireEvent.click(row);
+  fireEvent.click(screen.getByRole('radio', { name: /My own figure/ }));
+  fireEvent.change(screen.getByLabelText('Monthly expenses'), {
     target: { value },
   });
 }
@@ -176,7 +179,7 @@ it('switches tabs through the History API without navigating or reading again', 
   renderHome();
   await screen.findByText('At a glance');
   open('Monthly plan');
-  await screen.findByText('Net (after CPF)');
+  await screen.findByText('You can invest each month');
   open('Investing');
   await screen.findByText(/How your monthly/);
   open('Freedom');
@@ -196,7 +199,7 @@ it('switches tabs through the History API without navigating or reading again', 
 
 it('asks for trades only once Investing or Freedom is opened', async () => {
   renderHome('?view=plan');
-  await screen.findByText('Net (after CPF)');
+  await screen.findByText('You can invest each month');
   expect(api.getTrades).not.toHaveBeenCalled();
   expect(screen.queryByText(/How your monthly/)).toBeNull();
   open('Investing');
@@ -240,7 +243,7 @@ it('carries a new expenses figure to Investing and Freedom while they are open',
   await screen.findByText(/Assumes 4% real return/);
   const beforeFreedom = freedomText();
   open('Monthly plan');
-  await screen.findByText('Net (after CPF)');
+  await screen.findByText('You can invest each month');
 
   typeExpenses('500');
   await waitFor(() => expect(breakdownLine()).not.toBe(before));
@@ -248,7 +251,14 @@ it('carries a new expenses figure to Investing and Freedom while they are open',
 
   typeExpenses('9000');
   open('Investing');
-  expect(await screen.findByText('Nothing to invest this month')).toBeVisible();
+  // The plan tab stays mounted behind this one and says the same.
+  await waitFor(() =>
+    expect(
+      screen
+        .getAllByText('Nothing to invest this month')
+        .filter((element) => !element.closest('[hidden]'))
+    ).toHaveLength(1)
+  );
 });
 
 it('carries a plan setting to Investing once it saves', async () => {
@@ -261,10 +271,8 @@ it('carries a plan setting to Investing once it saves', async () => {
   await screen.findByText(/How your monthly/);
   const before = breakdownLine();
   open('Monthly plan');
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Edit plan settings' })
-  );
-  fireEvent.change(await screen.findByLabelText('Tithe percentage'), {
+  fireEvent.click(await screen.findByRole('button', { name: /^Tithe/ }));
+  fireEvent.change(screen.getByLabelText('Tithe (% of take-home)'), {
     target: { value: '20' },
   });
   expect(breakdownLine()).toBe(before);
@@ -291,10 +299,10 @@ it('never shows the empty breakdown while figures are loading', async () => {
 });
 
 it.each([
-  ['?view=plan', 'getSnapshots', 'Net (after CPF)'],
-  ['?view=plan', 'getSalaryRecords', 'Net (after CPF)'],
-  ['?view=plan', 'getPlannerSettings', 'Net (after CPF)'],
-  ['?view=plan', 'getExpenses', 'Net (after CPF)'],
+  ['?view=plan', 'getSnapshots', 'You can invest each month'],
+  ['?view=plan', 'getSalaryRecords', 'You can invest each month'],
+  ['?view=plan', 'getPlannerSettings', 'You can invest each month'],
+  ['?view=plan', 'getExpenses', 'You can invest each month'],
   ['?view=investing', 'getSnapshots', /How your monthly/],
   ['?view=investing', 'getSalaryRecords', /How your monthly/],
   ['?view=freedom', 'getPlannerSettings', /Assumes 4% real return/],
@@ -316,7 +324,7 @@ it.each([
 
 it('keeps the tab cards when a background refetch fails', async () => {
   const client = renderHome('?view=plan');
-  await screen.findByText('Net (after CPF)');
+  await screen.findByText('You can invest each month');
   open('Investing');
   await screen.findByText(/How your monthly/);
   open('Freedom');
@@ -332,7 +340,7 @@ it('keeps the tab cards when a background refetch fails', async () => {
   open('Investing');
   expect(screen.getByText(/How your monthly/)).toBeVisible();
   open('Monthly plan');
-  expect(screen.getByText('Net (after CPF)')).toBeVisible();
+  expect(screen.getByText('You can invest each month')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
 

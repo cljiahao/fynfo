@@ -37,7 +37,7 @@ function HeadlineState({
   impact,
   impactMonths,
 }: Omit<PlannerHeadlineProps, 'householdNote' | 'saveError'>) {
-  const { mask } = useAmountVisibility();
+  const { hidden, mask } = useAmountVisibility();
 
   if (!hasSalary) {
     return (
@@ -107,7 +107,8 @@ function HeadlineState({
           </p>
           <p className="text-muted-foreground text-sm">
             Keep setting that aside and they are full in about{' '}
-            {mask(fullBy.months)} {fullBy.months === 1 ? 'month' : 'months'} (
+            {mask(fullBy.months)}{' '}
+            {!hidden && fullBy.months === 1 ? 'month' : 'months'} (
             {mask(MONTH_FORMATTER.format(fullBy.month))}).
           </p>
         </>

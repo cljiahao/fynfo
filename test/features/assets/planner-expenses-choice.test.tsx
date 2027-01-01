@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-import {
-  PlannerExpensesChoice,
-  type ExpensesChoice,
-} from '@/features/assets/components/planner-expenses-choice';
+import { PlannerExpensesChoice } from '@/features/assets/components/planner-expenses-choice';
+import type { ExpensesChoice } from '@/features/assets/lib/planner-expenses';
 import {
   AmountVisibilityProvider,
   useAmountVisibility,

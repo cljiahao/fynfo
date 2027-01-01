@@ -115,8 +115,7 @@ it('cancels autosave when planner unmounts', () => {
       <SalaryPlanner />
     </QueryClientProvider>
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Edit plan settings' }));
-  fireEvent.change(screen.getAllByRole('spinbutton')[2], {
+  fireEvent.change(screen.getByLabelText('War chest months'), {
     target: { value: '6' },
   });
   view.unmount();

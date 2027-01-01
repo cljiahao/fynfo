@@ -102,7 +102,7 @@ describe('planner salary and buffer', () => {
   it('adds no buffer line by default', async () => {
     mount();
     await screen.findByTestId('planner-salary');
-    expect(screen.queryByText(/^Buffer /)).toBeNull();
+    expect(screen.queryByText('Buffer')).toBeNull();
   });
 
   it('shows a separate buffer line when a buffer is stored', async () => {
@@ -111,6 +111,8 @@ describe('planner salary and buffer', () => {
       expenseBufferPct: 10,
     });
     mount();
-    expect(await screen.findByText('Buffer 10%')).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: /^Buffer/ })
+    ).toHaveTextContent('10% on top of expenses');
   });
 });

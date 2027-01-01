@@ -1,11 +1,11 @@
 'use client';
 
-import { SalaryPlanner, useSnapshots } from '@/features/assets';
 import {
-  latestSnapshot,
-  PlannerReadError,
-  PlanTabSkeleton,
-} from './planner-reads';
+  PlannerSkeleton,
+  SalaryPlanner,
+  useSnapshots,
+} from '@/features/assets';
+import { latestSnapshot, PlannerReadError } from './planner-reads';
 
 export function MonthlyPlanTab() {
   const { data, isError, refetch } = useSnapshots();
@@ -14,7 +14,7 @@ export function MonthlyPlanTab() {
     return isError ? (
       <PlannerReadError onRetry={() => void refetch()} />
     ) : (
-      <PlanTabSkeleton label="Loading monthly plan" />
+      <PlannerSkeleton label="Loading monthly plan" />
     );
 
   // The planner shows its own loading and retry states for its other reads.

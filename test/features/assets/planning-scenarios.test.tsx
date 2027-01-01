@@ -2,7 +2,11 @@
 import { SalaryPlanner } from '@/features/assets/components/salary-planner';
 import { ScenarioDialog } from '@/features/assets/components/scenario-dialog';
 import { useScenarioMutations } from '@/features/assets/hooks/use-scenarios';
-import type { ScenarioPayload, ScenarioRecord } from '@/features/assets/types';
+import type {
+  PlannerSettingsData,
+  ScenarioPayload,
+  ScenarioRecord,
+} from '@/features/assets/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import {
@@ -26,6 +30,7 @@ const state = vi.hoisted(() => ({
   expenseWrites: vi.fn(),
   snapshotWrites: vi.fn(),
   freedomDate: vi.fn(),
+  plannerSettings: null as PlannerSettingsData | null,
 }));
 vi.mock('@/features/assets/components/freedom-scenario-date', () => ({
   FreedomScenarioDate: (props: { expenses: number }) => {
@@ -40,7 +45,11 @@ vi.mock('@/features/assets/actions/scenario-actions', () => ({
   deleteScenario: state.remove,
 }));
 vi.mock('@/features/assets/hooks/use-planner-settings', () => ({
-  usePlannerSettings: () => ({ data: null, isLoading: false, isError: false }),
+  usePlannerSettings: () => ({
+    data: state.plannerSettings,
+    isLoading: false,
+    isError: false,
+  }),
   useUpsertPlannerSettings: () => ({ mutate: state.settings }),
 }));
 vi.mock('@/features/salary/hooks/use-salary', () => ({
@@ -105,6 +114,7 @@ const mount = (element: React.ReactNode) => {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  state.plannerSettings = null;
   state.get.mockResolvedValue([record]);
   state.create.mockResolvedValue({
     status: 'CREATED',
@@ -128,7 +138,7 @@ describe('saved scenario isolation', () => {
       />
     );
     expect(state.get).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Saved scenarios/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Try a what-if/ }));
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Open Synthetic saved scenario',
@@ -378,7 +388,7 @@ it('explains a missing scenario name after interaction', () => {
 
 it('returns keyboard focus to the initiating row on Escape without saving', async () => {
   mount(<SalaryPlanner snapshot={{ id: '2026-10', entries: [] }} />);
-  fireEvent.click(screen.getByRole('button', { name: /Saved scenarios/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Try a what-if/ }));
   const opener = await screen.findByRole('button', {
     name: 'Open Synthetic saved scenario',
   });
@@ -448,11 +458,19 @@ describe('scenario models', () => {
   });
 
   it('captures the planner buffer and insurance in a new scenario', async () => {
+    state.plannerSettings = {
+      emergencyMonths: 6,
+      warChestMonths: 12,
+      titheEnabled: false,
+      tithePct: 10,
+      allowanceEnabled: false,
+      allowancePct: 5,
+      expenseBufferPct: 10,
+      insurancePct: 3,
+    };
     mount(<SalaryPlanner onPlannerValuesChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Saved scenarios/ }));
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Save current plan' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Try a what-if/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New what-if' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Scenario name'), {
       target: { value: 'New' },
@@ -463,7 +481,7 @@ describe('scenario models', () => {
     await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
     expect(state.create.mock.calls[0][0].payload).toMatchObject({
       model: 'allocation-cpf-v2',
-      inputs: { expenseBufferPct: 0, insurancePctInput: 5 },
+      inputs: { expenseBufferPct: 10, insurancePctInput: 3 },
     });
   });
 });
@@ -477,7 +495,7 @@ describe('saved scenarios explainer', () => {
       />
     );
     const info = screen.getByRole('button', { name: 'About saved scenarios' });
-    const disclosure = screen.getByRole('button', { name: /Saved scenarios/ });
+    const disclosure = screen.getByRole('button', { name: /Try a what-if/ });
     expect(disclosure).not.toContainElement(info);
     fireEvent.click(info);
     expect(

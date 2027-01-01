@@ -253,6 +253,22 @@ describe('PlannerLines', () => {
     await waitFor(() => expect(input).toHaveFocus());
   });
 
+  it('moves focus to Add a line when an open buffer at 0 is closed', async () => {
+    const user = userEvent.setup();
+    show({ values: { expenseBufferPct: 10 } });
+    await user.click(row('Buffer'));
+    fireEvent.change(screen.getByLabelText('Buffer (% of expenses)'), {
+      target: { value: '0' },
+    });
+    row('Buffer').focus();
+    await user.keyboard('{Enter}');
+
+    expect(
+      screen.queryByRole('button', { name: /^Buffer/ })
+    ).not.toBeInTheDocument();
+    expect(addButton()).toHaveFocus();
+  });
+
   it('focuses the input when the last missing line is added', async () => {
     show({ values: { expenseBufferPct: 10 } });
     await userEvent.click(addButton()!);

@@ -8,10 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 import { EXPENSE_TREND_STEADY_PCT } from '../constants';
-import type { ExpensesBasis } from './planner-lines';
-
-/** A number is the user's own monthly figure. */
-export type ExpensesChoice = 'avg12' | 'avg3' | number;
+import type { ExpensesBasis, ExpensesChoice } from '../lib/planner-expenses';
 
 export interface PlannerExpensesChoiceProps {
   avg12: number;

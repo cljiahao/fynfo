@@ -406,13 +406,13 @@ describe('usePublishSummaryOnUnlock', () => {
   });
 
   it('does not publish when the expenses figure changes, only on the next mount', async () => {
-    const { useExpensesOverride } =
+    const { useExpensesChoice } =
       await import('@/features/assets/hooks/use-expenses-override');
-    const field = renderHook(() => useExpensesOverride());
+    const field = renderHook(() => useExpensesChoice());
     const first = renderHook(() => usePublishSummaryOnUnlock('user-1'));
     expect(mutate).toHaveBeenCalledTimes(1);
 
-    act(() => field.result.current.setOverride(100));
+    act(() => field.result.current.setChoice(100));
     first.rerender();
     expect(mutate).toHaveBeenCalledTimes(1);
 
@@ -420,7 +420,7 @@ describe('usePublishSummaryOnUnlock', () => {
     renderHook(() => usePublishSummaryOnUnlock('user-1'));
     expect(mutate).toHaveBeenCalledTimes(2);
     expect(mutate.mock.calls[1]?.[0]).toMatchObject({ surplus: 4221 });
-    act(() => field.result.current.setOverride(null));
+    act(() => field.result.current.setChoice('avg12'));
   });
 
   it('publishes again after a lock and re-unlock remounts it', () => {
