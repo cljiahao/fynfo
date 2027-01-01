@@ -112,12 +112,20 @@ const expense = z
       total <= cents
     );
   }, 'Invalid expense split allocation.');
-const incomeLine = z.strictObject({
-  id: identity,
-  type: z.enum(['salary', 'bonus', 'one_time']),
-  label: identity,
-  amount: positive,
-});
+const incomeLine = z
+  .strictObject({
+    id: identity,
+    type: z.enum(['salary', 'bonus', 'one_time']),
+    label: identity,
+    amount,
+    // Stored lines carry it; lines read from a month without any do not.
+    position: z.number().int().nonnegative().optional(),
+  })
+  // A month saved before income lines with nothing earned reads as a zero line.
+  .refine(
+    (line) => line.amount > 0 || line.id.startsWith('legacy-salary-'),
+    'Enter a positive amount.'
+  );
 // Exports carry the income lines and derived totals next to the legacy fields;
 // files from before income lines have only id, salary and bonus.
 const salary = z.strictObject({

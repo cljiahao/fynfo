@@ -173,13 +173,17 @@ export function buildRestorePayload(
         month: month.id,
         salary: num(lines.length > 0 ? sum('salary') : month.salary),
         bonus: num(lines.length > 0 ? sum('bonus') : month.bonus),
-        lines: lines.map((line, position) => ({
-          id: newId(),
-          type: line.type,
-          label: encrypt(line.label),
-          amount: num(line.amount),
-          position,
-        })),
+        // A zero line stands for a month that only has the summary row; storing
+        // it would leave a line the next export cannot restore.
+        lines: lines
+          .filter((line) => line.amount > 0)
+          .map((line, index) => ({
+            id: newId(),
+            type: line.type,
+            label: encrypt(line.label),
+            amount: num(line.amount),
+            position: line.position ?? index,
+          })),
       };
     }),
     tax_reliefs: data.taxReliefs.map((relief) => ({
