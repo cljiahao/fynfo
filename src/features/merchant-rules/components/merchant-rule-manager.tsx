@@ -838,7 +838,7 @@ export function MerchantRuleManager({
             <DialogHeader>
               <div className="flex items-center justify-center gap-2 px-8 sm:justify-start sm:pl-0">
                 <DialogTitle>{draftTitle}</DialogTitle>
-                <RuleLimitsInfo />
+                <RuleLimitsInfo className="size-11" />
               </div>
             </DialogHeader>
             <p role="status" className={statusText ? 'text-sm' : 'sr-only'}>

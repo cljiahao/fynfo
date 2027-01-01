@@ -330,6 +330,13 @@ it('unselects a chosen rule that stops qualifying and says so', async () => {
 const choose = async () =>
   selectValue(screen.getByLabelText('Add to an existing rule'), 'Steak places');
 
+it('gives the limits button in the form a 44px target', async () => {
+  await open();
+  expect(
+    screen.getByRole('button', { name: 'Rule matching and limits' })
+  ).toHaveClass('size-11');
+});
+
 it('shows that a typed word lost the choice and a new rule follows', async () => {
   seed([saved()]);
   await open(suggestion());
