@@ -1,0 +1,462 @@
+'use client';
+
+import { useAmountVisibility } from '@/features/privacy';
+import { formatSGD } from '@/lib/utils/currency';
+import { cn } from '@/lib/utils/index';
+import { ChevronDown, Plus } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ColorSwatch } from '@/components/widgets/color-swatch';
+
+import type { ExpenseTrend } from '../lib/expense-trend';
+import { HALF_CENT } from '../lib/safety-funds';
+import type { SalaryPlan } from '../lib/salary-plan';
+import { PLANNER_LINE_COLORS, type PlannerLineKey } from './planner-split-bar';
+
+/** Mirrors the spread `computeSalaryPlan` uses to top up the safety funds. */
+const TOP_UP_MONTHS = 9;
+const BUFFER_ADD_PCT = 5;
+
+export type ExpensesBasis = 'avg12' | 'avg3' | 'own';
+
+export interface ExpensesReasonInput {
+  /** What the user picked. */
+  chosen: ExpensesBasis;
+  /** What the plan uses; differs when the 3-month average cannot be trusted. */
+  effective: ExpensesBasis;
+  /** How many of the last 3 full months have spending. */
+  monthsWithSpend: number;
+  trend: ExpenseTrend | null;
+  hasExpenses: boolean;
+}
+
+export function expensesReason(
+  {
+    chosen,
+    effective,
+    monthsWithSpend,
+    trend,
+    hasExpenses,
+  }: ExpensesReasonInput,
+  mask: (value: string | number) => string
+): string {
+  if (effective === 'own') return 'Your own figure';
+  if (!hasExpenses) return 'No expenses recorded yet';
+  if (chosen === 'avg3' && effective === 'avg12' && monthsWithSpend < 3) {
+    return `12-month average: ${mask(3 - monthsWithSpend)} of the last 3 months have no expenses.`;
+  }
+  const base = effective === 'avg3' ? '3-month average' : '12-month average';
+  // A month with nothing imported would read as lower spending.
+  if (monthsWithSpend < 3 || !trend || trend.direction === 'steady') {
+    return base;
+  }
+  const change = `${mask(trend.pct)}% ${trend.direction === 'up' ? 'higher' : 'lower'}`;
+  return effective === 'avg3'
+    ? `${base}; ${change} than your 12-month average`
+    : `${base}; last 3 months ${change}`;
+}
+
+export interface PlannerLineValues {
+  titheEnabled: boolean;
+  tithePctInput: number;
+  allowanceEnabled: boolean;
+  allowancePctInput: number;
+  expenseBufferPct: number;
+  insurancePct: number;
+}
+
+export interface PlannerLinesProps {
+  plan: SalaryPlan;
+  values: PlannerLineValues;
+  onChange: (patch: Partial<PlannerLineValues>) => void;
+  /** Average premiums as a percent of take-home; null when unknown. */
+  premiumsPct: number | null;
+  expensesReason: ExpensesReasonInput;
+  expensesPanel: ReactNode;
+  /** Null while the household is not ready, which leaves out its row. */
+  householdPanel: ReactNode | null;
+  /** What the safety funds still miss. */
+  remaining: number;
+}
+
+const clampPct = (value: number) => Math.min(100, Math.max(0, value));
+
+function PercentField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const { hidden, canReveal } = useAmountVisibility();
+  // Holds the typed text, so "0." survives until the decimal is typed.
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id} className="text-xs">
+        {label}
+      </Label>
+      <Input
+        id={id}
+        type="number"
+        min="0"
+        max="100"
+        placeholder="0"
+        className="h-10"
+        disabled={hidden}
+        value={hidden ? '' : (draft ?? (value || ''))}
+        onChange={(e) => {
+          if (!canReveal()) return;
+          const raw = e.target.value;
+          const typed = Number(raw) || 0;
+          const next = clampPct(typed);
+          setDraft(next === typed ? raw : String(next));
+          onChange(next);
+        }}
+        onBlur={() => setDraft(null)}
+      />
+    </div>
+  );
+}
+
+interface Line {
+  key: PlannerLineKey;
+  name: string;
+  reason: string;
+  amount: number;
+  /** Absent for rows that cannot be opened. */
+  panel?: ReactNode;
+}
+
+export function PlannerLines({
+  plan,
+  values,
+  onChange,
+  premiumsPct,
+  expensesReason: reasonInput,
+  expensesPanel,
+  householdPanel,
+  remaining,
+}: PlannerLinesProps) {
+  const { hidden, canReveal, mask } = useAmountVisibility();
+  const id = useId();
+  const [open, setOpen] = useState<PlannerLineKey | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const focusAdd = useRef(false);
+  const focusInput = useRef<string | null>(null);
+
+  // "Add a line" may only appear on the render after a line is removed.
+  useEffect(() => {
+    if (focusAdd.current && addRef.current) {
+      focusAdd.current = false;
+      addRef.current.focus();
+    }
+  });
+
+  const inputId = (key: PlannerLineKey) => `${id}-${key}-input`;
+
+  const change = (patch: Partial<PlannerLineValues>) => {
+    if (canReveal()) onChange(patch);
+  };
+
+  const remove = (patch: Partial<PlannerLineValues>) => {
+    if (!canReveal()) return;
+    onChange(patch);
+    setOpen(null);
+    focusAdd.current = true;
+  };
+
+  const add = (key: PlannerLineKey, patch: Partial<PlannerLineValues>) => {
+    if (!canReveal()) return;
+    onChange(patch);
+    setOpen(key);
+    focusInput.current = inputId(key);
+  };
+
+  const removeButton = (patch: Partial<PlannerLineValues>) => (
+    <Button
+      type="button"
+      variant="ghost"
+      className="h-10 px-2"
+      disabled={hidden}
+      onClick={() => remove(patch)}
+    >
+      Remove this line
+    </Button>
+  );
+
+  const premiums =
+    premiumsPct === null ? null : Math.round(premiumsPct * 10) / 10;
+  const usePremiums = premiums === null ? null : clampPct(premiums);
+
+  const savingsReason = () => {
+    if (remaining < HALF_CENT) return 'Safety funds are covered';
+    if (plan.savingsAmt < HALF_CENT)
+      return 'Nothing left after the lines above';
+    const missing = mask(formatSGD(remaining));
+    return plan.savingsAmt >= remaining / TOP_UP_MONTHS - HALF_CENT
+      ? `A ninth of the ${missing} still missing`
+      : `All that is left, towards ${missing} missing`;
+  };
+
+  const lines: Line[] = [
+    {
+      key: 'expenses',
+      name: 'Expenses',
+      reason: expensesReason(reasonInput, mask),
+      amount: plan.expensesAmt,
+      panel: expensesPanel,
+    },
+  ];
+  if (values.expenseBufferPct > 0 || open === 'buffer') {
+    lines.push({
+      key: 'buffer',
+      name: 'Buffer',
+      reason: `${mask(values.expenseBufferPct)}% on top of expenses`,
+      amount: plan.bufferAmt,
+      panel: (
+        <>
+          <PercentField
+            id={inputId('buffer')}
+            label="Buffer (% of expenses)"
+            value={values.expenseBufferPct}
+            onChange={(expenseBufferPct) => change({ expenseBufferPct })}
+          />
+          {removeButton({ expenseBufferPct: 0 })}
+        </>
+      ),
+    });
+  }
+  lines.push({
+    key: 'insurance',
+    name: 'Insurance',
+    reason: `${mask(values.insurancePct)}% of take-home${
+      premiums === null ? '' : `; premiums average ${mask(premiums)}%`
+    }`,
+    amount: plan.insuranceAmt,
+    panel: (
+      <>
+        <PercentField
+          id={inputId('insurance')}
+          label="Insurance (% of take-home)"
+          value={values.insurancePct}
+          onChange={(insurancePct) => change({ insurancePct })}
+        />
+        {usePremiums !== null && usePremiums !== values.insurancePct && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10"
+            disabled={hidden}
+            onClick={() => change({ insurancePct: usePremiums })}
+          >
+            Use {mask(usePremiums)}%
+          </Button>
+        )}
+        <p className="text-muted-foreground text-xs">
+          Premiums paid from MediSave do not appear in expenses.
+        </p>
+      </>
+    ),
+  });
+  if (values.titheEnabled) {
+    lines.push({
+      key: 'tithe',
+      name: 'Tithe',
+      reason: `${mask(values.tithePctInput)}% of take-home`,
+      amount: plan.titheAmt,
+      panel: (
+        <>
+          <PercentField
+            id={inputId('tithe')}
+            label="Tithe (% of take-home)"
+            value={values.tithePctInput}
+            onChange={(tithePctInput) => change({ tithePctInput })}
+          />
+          {removeButton({ titheEnabled: false })}
+        </>
+      ),
+    });
+  }
+  if (values.allowanceEnabled) {
+    lines.push({
+      key: 'allowance',
+      name: 'Allowance',
+      reason: `${mask(values.allowancePctInput)}% of take-home`,
+      amount: plan.allowanceAmt,
+      panel: (
+        <>
+          <PercentField
+            id={inputId('allowance')}
+            label="Allowance (% of take-home)"
+            value={values.allowancePctInput}
+            onChange={(allowancePctInput) => change({ allowancePctInput })}
+          />
+          {removeButton({ allowanceEnabled: false })}
+        </>
+      ),
+    });
+  }
+  if (householdPanel !== null) {
+    lines.push({
+      key: 'household',
+      name: 'Household',
+      reason: 'Your share of goals and budgets',
+      amount: plan.householdAmt,
+      panel: householdPanel,
+    });
+  }
+  lines.push(
+    {
+      key: 'savings',
+      name: 'Savings',
+      reason: savingsReason(),
+      amount: plan.savingsAmt,
+    },
+    {
+      key: 'investment',
+      name: 'Investing',
+      reason: 'What is left',
+      amount: plan.investmentAmt,
+    }
+  );
+
+  const offLines = [
+    {
+      key: 'buffer' as const,
+      name: 'Buffer',
+      patch: { expenseBufferPct: BUFFER_ADD_PCT },
+      off: !(values.expenseBufferPct > 0) && open !== 'buffer',
+    },
+    {
+      key: 'tithe' as const,
+      name: 'Tithe',
+      patch: { titheEnabled: true },
+      off: !values.titheEnabled,
+    },
+    {
+      key: 'allowance' as const,
+      name: 'Allowance',
+      patch: { allowanceEnabled: true },
+      off: !values.allowanceEnabled,
+    },
+  ].filter((line) => line.off);
+
+  return (
+    <div className="space-y-2">
+      <ul className="divide-y">
+        {lines.map((line) => {
+          const openable = line.panel !== undefined;
+          const expanded = open === line.key;
+          const panelId = `${id}-${line.key}-panel`;
+          const summary = (
+            <>
+              <ColorSwatch
+                color={PLANNER_LINE_COLORS[line.key]}
+                className="mt-1 size-2.5"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 text-sm font-medium">
+                  {line.name}
+                  {openable && (
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        'text-muted-foreground size-4',
+                        !expanded && '-rotate-90'
+                      )}
+                    />
+                  )}
+                </span>{' '}
+                <span className="text-muted-foreground block text-xs break-words">
+                  {line.reason}
+                </span>
+              </span>{' '}
+              <span className="shrink-0 text-sm tabular-nums">
+                {mask(formatSGD(line.amount))}
+              </span>
+            </>
+          );
+          return (
+            <li key={line.key}>
+              {openable ? (
+                <>
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={panelId}
+                    className="focus-visible:ring-ring/50 flex min-h-10 w-full items-start gap-3 rounded-md py-2 text-left outline-none focus-visible:ring-[3px]"
+                    onClick={() => setOpen(expanded ? null : line.key)}
+                  >
+                    {summary}
+                  </button>
+                  <div
+                    id={panelId}
+                    hidden={!expanded}
+                    className="space-y-3 pb-3 pl-5.5 text-sm"
+                  >
+                    {expanded && line.panel}
+                  </div>
+                </>
+              ) : (
+                <div className="flex min-h-10 items-start gap-3 py-2">
+                  {summary}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {offLines.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              ref={addRef}
+              type="button"
+              variant="ghost"
+              className="h-10"
+              disabled={hidden}
+            >
+              <Plus aria-hidden="true" />
+              Add a line
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            onCloseAutoFocus={(event) => {
+              // The menu would otherwise return focus to its trigger.
+              const target = focusInput.current;
+              if (target === null) return;
+              focusInput.current = null;
+              event.preventDefault();
+              document.getElementById(target)?.focus();
+            }}
+          >
+            {offLines.map((line) => (
+              <DropdownMenuItem
+                key={line.key}
+                className="min-h-10"
+                onSelect={() => add(line.key, line.patch)}
+              >
+                {line.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
