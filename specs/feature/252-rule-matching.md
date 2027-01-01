@@ -2,12 +2,12 @@
 id: 252
 slug: rule-matching
 area: feature
-status: approved
+status: shipped
 author: Claude (builder), requested by Clarence on 2027-01-01
 created: 2027-01-01
 approved: 2027-01-01
-shipped:
-impl_pr:
+shipped: 2027-01-01
+impl_pr: https://github.com/cljiahao/fynfo/commit/6048bcff5267d5aa0ae3414325a82924fc638464
 supersedes:
 constitution_satisfies:
   - '§2.1'
