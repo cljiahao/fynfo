@@ -6,6 +6,8 @@ export type SortKey = 'date' | 'type' | 'item' | 'amount' | 'splitType';
 export type SortDir = 'asc' | 'desc';
 /** `hidden` is transfers and card repayments only. */
 export type ShowFilter = 'spending' | 'hidden' | 'all';
+/** `captured` is Apple Pay only; imported and typed rows are `other`. */
+export type SourceFilter = 'all' | 'captured' | 'other';
 
 export interface ExpenseFilters {
   searchQuery: string;
@@ -14,6 +16,7 @@ export interface ExpenseFilters {
   /** `yyyy-MM`, or `all`. */
   monthFilter?: string;
   showFilter?: ShowFilter;
+  sourceFilter?: SourceFilter;
 }
 
 // Newline-joined so a search word can never match across two fields.
@@ -38,6 +41,7 @@ export function filterExpenses(
     splitFilter,
     monthFilter = 'all',
     showFilter = 'all',
+    sourceFilter = 'all',
   }: ExpenseFilters
 ): ExpenseData[] {
   const words = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
@@ -45,6 +49,11 @@ export function filterExpenses(
     if (
       showFilter !== 'all' &&
       isSpendingRecord(e) !== (showFilter === 'spending')
+    )
+      return false;
+    if (
+      sourceFilter !== 'all' &&
+      Boolean(e.capture) !== (sourceFilter === 'captured')
     )
       return false;
     if (typeFilter !== 'all' && e.type !== typeFilter) return false;
@@ -62,6 +71,7 @@ const UNFILTERED: Required<ExpenseFilters> = {
   splitFilter: 'all',
   monthFilter: 'all',
   showFilter: 'all',
+  sourceFilter: 'all',
 };
 
 /** The filter changes needed to show `expense`; empty when it already shows. */

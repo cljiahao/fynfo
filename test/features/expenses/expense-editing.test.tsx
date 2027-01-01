@@ -684,7 +684,7 @@ describe('kind selector round trips', () => {
   });
 });
 
-it('shows a Captured badge only for captured rows and keeps the marker on save', () => {
+it('marks only captured rows with a line and hidden text, and keeps the marker on save', () => {
   const save = vi.fn();
   const capture = {
     v: 1 as const,
@@ -706,16 +706,26 @@ it('shows a Captured badge only for captured rows and keeps the marker on save',
         </tbody>
       </table>
     );
+  const line = 'shadow-[inset_3px_0_0_var(--brand)]';
+  // The row carries the line as a card, its first cell from `md` up.
+  const marks = () => {
+    const tr = screen.getByRole('row');
+    return [
+      tr.classList.contains(`max-md:${line}`),
+      tr.querySelector('td')!.classList.contains(`md:${line}`),
+    ];
+  };
   const plain = renderRow(row);
-  expect(
-    screen.queryByRole('img', { name: 'Captured' })
-  ).not.toBeInTheDocument();
+  expect(marks()).toEqual([false, false]);
+  expect(screen.queryByText('Captured')).not.toBeInTheDocument();
   plain.unmount();
   renderRow({ ...row, capture });
-  expect(screen.getByRole('img', { name: 'Captured' })).toHaveAttribute(
-    'title',
-    'Captured'
+  expect(marks()).toEqual([true, true]);
+  expect(screen.getByText('Captured')).toHaveClass('sr-only');
+  expect(screen.getByText('Captured').closest('td')).toBe(
+    screen.getByRole('row').querySelector('td')
   );
+  expect(screen.queryByRole('img', { name: 'Captured' })).toBeNull();
   const amount = screen.getByRole('spinbutton', { name: 'Amount (SGD)' });
   fireEvent.change(amount, { target: { value: '91' } });
   fireEvent.keyDown(amount, { key: 'Enter' });
