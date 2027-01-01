@@ -436,12 +436,6 @@ export function MerchantRuleManager({
           {pageStatus}
         </p>
       )}
-      {!hidden && rulebook.readOnly && (
-        <p className="text-sm">
-          These rules were saved by a newer version of Fynfo. They still apply,
-          but cannot be changed here.
-        </p>
-      )}
       {!dialogOpen && recovery}
       {!hidden && (expanded || draft !== null) && (
         <div id={`${id}-manager`} className="space-y-4">

@@ -1,7 +1,7 @@
 import {
-  merchantRulebookV1PayloadSchema,
   merchantRulesV1Schema,
   merchantRuleV1Schema,
+  storedRulebookSchema,
 } from '@/features/merchant-rules/schemas';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -27,7 +27,7 @@ const payload = {
 
 describe('merchant rule boundaries', () => {
   it('preserves all entered text rather than normalizing persisted values', () => {
-    expect(merchantRulebookV1PayloadSchema.parse(payload)).toEqual(payload);
+    expect(storedRulebookSchema.parse(payload)).toEqual(payload);
   });
   it.each([
     { label: '' },
@@ -83,9 +83,9 @@ describe('merchant rule boundaries', () => {
       matchText: '界'.repeat(256),
       displayName: '界'.repeat(256),
     }));
-    expect(
-      merchantRulebookV1PayloadSchema.safeParse({ ...payload, rules }).success
-    ).toBe(false);
+    expect(storedRulebookSchema.safeParse({ ...payload, rules }).success).toBe(
+      false
+    );
   });
   it('parses v1 payloads with and without the starts mode and rejects unknown modes', () => {
     const withMode = (matchMode: string) => ({
@@ -93,26 +93,23 @@ describe('merchant rule boundaries', () => {
       rules: [{ ...rule, matchMode }],
     });
     for (const mode of ['exact', 'phrase', 'starts'])
-      expect(
-        merchantRulebookV1PayloadSchema.safeParse(withMode(mode)).success
-      ).toBe(true);
-    expect(
-      merchantRulebookV1PayloadSchema.safeParse(withMode('regex')).success
-    ).toBe(false);
+      expect(storedRulebookSchema.safeParse(withMode(mode)).success).toBe(true);
+    expect(storedRulebookSchema.safeParse(withMode('regex')).success).toBe(
+      false
+    );
   });
   it('accepts an empty retained rulebook and rejects unknown envelope versions/fields', () => {
     expect(
-      merchantRulebookV1PayloadSchema.safeParse({ ...payload, rules: [] })
-        .success
+      storedRulebookSchema.safeParse({ ...payload, rules: [] }).success
     ).toBe(true);
     expect(
-      merchantRulebookV1PayloadSchema.safeParse({
+      storedRulebookSchema.safeParse({
         ...payload,
-        schemaVersion: 2,
+        schemaVersion: 3,
       }).success
     ).toBe(false);
     expect(
-      merchantRulebookV1PayloadSchema.safeParse({
+      storedRulebookSchema.safeParse({
         ...payload,
         owner: 'unknown',
       }).success

@@ -1,4 +1,4 @@
-import { MERCHANT_RULE_LIMITS, MERCHANT_RULE_READ_LIMITS } from '../constants';
+import { MERCHANT_RULE_LIMITS } from '../constants';
 import type {
   MerchantRule,
   MerchantRulebookPayload,
@@ -27,28 +27,6 @@ export function upgradeRuleV1({
     displayName,
     category,
   };
-}
-
-/** Null when a rule holds something version 1 cannot, so nothing is dropped. */
-export function toRulesV1(
-  rules: readonly MerchantRule[]
-): MerchantRuleV1[] | null {
-  const result: MerchantRuleV1[] = [];
-  for (const rule of rules) {
-    const { id, label, enabled, matchMode, matchTexts } = rule;
-    if (matchMode === 'name_start' || matchTexts.length !== 1) return null;
-    result.push({
-      id,
-      label,
-      enabled,
-      matchMode: matchMode === 'contains' ? 'starts' : matchMode,
-      matchText: matchTexts[0],
-      bank: rule.bank,
-      displayName: rule.displayName,
-      category: rule.category,
-    });
-  }
-  return result;
 }
 
 /** The stored payload in the shape used in memory. */
@@ -108,11 +86,18 @@ export function moveDismissedRules(
     const text = rule.matchTexts[0];
     if (
       !dismissed.has(text) &&
-      dismissed.size >= MERCHANT_RULE_READ_LIMITS.dismissed
+      dismissed.size >= MERCHANT_RULE_LIMITS.dismissed
     )
       return true;
     dismissed.add(text);
     return false;
   });
   return { ...payload, rules, dismissed: [...dismissed] };
+}
+
+/** What the app works with after reading a stored or restored rulebook. */
+export function toCurrentRulebook(
+  stored: StoredRulebookPayload
+): MerchantRulebookPayload {
+  return moveDismissedRules(upgradeRulebook(stored));
 }

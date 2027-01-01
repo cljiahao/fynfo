@@ -170,7 +170,7 @@ describe('suggestRules', () => {
   });
 
   it('gives nothing when the rule list is full', () => {
-    const full = Array.from({ length: 100 }, (_, i) =>
+    const full = Array.from({ length: 500 }, (_, i) =>
       rule({ matchTexts: [`stall ${i}`] })
     );
     expect(texts(rides(), full)).toEqual([]);

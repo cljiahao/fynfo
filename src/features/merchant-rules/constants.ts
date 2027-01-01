@@ -1,19 +1,11 @@
-// What a save may write. It stays below the read limits so a build that only
-// knows version 1 can always read what this one saved.
+// 147,000 bytes is the most that still encrypts to under `ciphertextBytes`.
 export const MERCHANT_RULE_LIMITS = {
-  rules: 100,
-  text: 256,
-  payloadBytes: 131_072,
-  ciphertextBytes: 262_144,
-} as const;
-
-// What a stored or restored rulebook may hold. 147,000 bytes is the most that
-// still encrypts to under `ciphertextBytes`.
-export const MERCHANT_RULE_READ_LIMITS = {
   rules: 500,
   names: 20,
   dismissed: 300,
+  text: 256,
   payloadBytes: 147_000,
+  ciphertextBytes: 262_144,
 } as const;
 
 // Server actions run one at a time, so a read that hangs would hold up the save queued behind it.
@@ -34,7 +26,7 @@ export const MERCHANT_MATCH_MODES = [
   'phrase',
   'contains',
 ] as const;
-// The types version 1 can store, which are the ones the rule form offers.
+// The types a version 1 book can hold.
 export const MERCHANT_V1_MATCH_MODES = ['exact', 'phrase', 'starts'] as const;
 export const MERCHANT_EDITABLE_MATCH_MODES = [
   'exact',

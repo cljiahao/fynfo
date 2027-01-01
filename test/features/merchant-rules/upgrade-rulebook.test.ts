@@ -1,11 +1,10 @@
 import {
   dismissedRuleLabel,
   moveDismissedRules,
-  toRulesV1,
+  toCurrentRulebook,
   upgradeRulebook,
 } from '@/features/merchant-rules/lib/upgrade-rulebook';
 import {
-  merchantRulebookV1PayloadSchema,
   merchantRulebookV2PayloadSchema,
   saveRulebookSchema,
   storedRulebookSchema,
@@ -61,33 +60,34 @@ const v2 = (over: Partial<MerchantRulebookPayload> = {}) => ({
   ...over,
 });
 
-describe('upgrade and write back', () => {
-  it('returns a version 1 book unchanged after a load and a save', () => {
-    const payload = {
-      schemaVersion: 1 as const,
+describe('upgrade', () => {
+  it('reads every version 1 type in the version 2 shape', () => {
+    const upgraded = upgradeRulebook({
+      schemaVersion: 1,
       requestId,
       rules: [
         stored(),
         stored({ matchMode: 'exact' }),
         stored({ matchMode: 'phrase', bank: 'uob' }),
-        stored({ enabled: false, label: 'Dismissed: market' }),
       ],
-    };
-    const upgraded = upgradeRulebook(payload);
+    });
     expect(upgraded.rules.map((rule) => rule.matchMode)).toEqual([
       'contains',
       'exact',
       'phrase',
-      'contains',
     ]);
     expect(upgraded.dismissed).toEqual([]);
-    expect(
-      JSON.stringify({ ...payload, rules: toRulesV1(upgraded.rules) })
-    ).toBe(JSON.stringify(payload));
   });
-  it('refuses to write what version 1 cannot hold', () => {
-    expect(toRulesV1([memory({ matchMode: 'name_start' })])).toBeNull();
-    expect(toRulesV1([memory({ matchTexts: ['a', 'b'] })])).toBeNull();
+  it('moves dismissal rows out of either stored version', () => {
+    const row = stored({ enabled: false, label: 'Dismissed: market' });
+    for (const payload of [
+      { schemaVersion: 1 as const, requestId, rules: [row] },
+      v2({ rules: [dismissal('market')] }),
+    ])
+      expect(toCurrentRulebook(payload)).toMatchObject({
+        rules: [],
+        dismissed: ['market'],
+      });
   });
   it('keeps the built-in opt-out and drops the default', () => {
     expect(upgradeRulebook(v2({ builtInMerchants: false }))).toHaveProperty(
@@ -166,20 +166,16 @@ describe('read and save limits', () => {
     expect(reads(v2({ dismissed: many(300, () => 'gone') }))).toBe(true);
     expect(reads(v2({ dismissed: many(301, () => 'gone') }))).toBe(false);
   });
-  it('saves version 1 only, up to 100 rules', () => {
-    expect(merchantRulebookV1PayloadSchema.safeParse(v1(100)).success).toBe(
-      true
-    );
-    expect(merchantRulebookV1PayloadSchema.safeParse(v1(101)).success).toBe(
-      false
-    );
-    expect(
+  it('saves version 2 only, up to 500 rules', () => {
+    const accepts = (payload: unknown) =>
       saveRulebookSchema.safeParse({
         id: requestId,
         expectedRevision: '1',
-        payload: v2(),
-      }).success
-    ).toBe(false);
+        payload,
+      }).success;
+    expect(accepts(v1(1))).toBe(false);
+    expect(accepts(v2({ rules: many(500, () => memory()) }))).toBe(true);
+    expect(accepts(v2({ rules: many(501, () => memory()) }))).toBe(false);
   });
   it('reads 147,000 bytes, which still encrypts within the database limit', () => {
     const size = (payload: unknown) =>

@@ -134,7 +134,7 @@ it('retains frozen identity after missing acknowledgement and confirms only exac
   mocks.read.mockResolvedValue({
     id: input.id,
     revision: '1',
-    version: 1,
+    version: 2,
     payload: upgradeRulebook(input.payload),
   });
   await act(async () => {
@@ -154,7 +154,7 @@ it('freezes conflicting and deleted/missing submissions without automatic replay
   mocks.read.mockResolvedValue({
     id: input.id,
     revision: '2',
-    version: 1,
+    version: 2,
     payload: { ...upgradeRulebook(input.payload), rules: [] },
   });
   await act(async () => {
@@ -187,7 +187,7 @@ it('rejects a pending save acknowledgement after immediate Hide/Show and allows 
   mocks.read.mockResolvedValue({
     id: input.id,
     revision: '1',
-    version: 1,
+    version: 2,
     payload: upgradeRulebook(input.payload),
   });
   await act(async () => {
@@ -224,7 +224,7 @@ it('can check after Hide/Show before the old dispatched save answers, without a 
   mocks.read.mockResolvedValue({
     id: input.id,
     revision: '1',
-    version: 1,
+    version: 2,
     payload: upgradeRulebook(input.payload),
   });
   await act(async () => {
@@ -268,27 +268,132 @@ it('retains editable draft after definite rejection and handles failed confirmat
   expect(v.result.current.rules.message).toContain('could not be checked');
 });
 
-it('never saves over a version 2 book', async () => {
-  mocks.read.mockResolvedValue({
+const dismissal: MerchantRule = {
+  ...rule,
+  id: '851af27a-e752-4aa5-8294-44b02bd911cb',
+  label: 'Dismissed: kopi',
+  enabled: false,
+  matchMode: 'contains',
+  matchTexts: ['kopi'],
+  displayName: null,
+};
+function stored(
+  over: Partial<MerchantRulebook['payload']> = {},
+  version: 1 | 2 = 2
+): MerchantRulebook {
+  return {
     id: rule.id,
     revision: '1',
-    version: 2,
+    version,
     payload: {
       schemaVersion: 2,
-      requestId: 'ff65feb2-8ffa-427c-a057-8779580f162f',
+      requestId: rule.id,
       rules: [rule],
       dismissed: [],
+      ...over,
     },
-  });
+  };
+}
+async function ready() {
   const v = view();
   await waitFor(() => expect(v.result.current.rules.stage).toBe('ready'));
-  expect(v.result.current.rules.readOnly).toBe(true);
-  expect(v.result.current.rules.canEdit).toBe(false);
-  expect(v.result.current.rules.rules).toEqual([rule]);
-  // Rules that version 1 could hold are refused too.
-  for (const rules of [[rule], []])
-    await act(async () => {
-      expect(await v.result.current.rules.save(rules)).toBe(false);
-    });
+  return v;
+}
+const sent = () => mocks.save.mock.calls[0][0] as SaveRulebookInput;
+
+it('saves a version 1 book as version 2, keeping dismissals and the opt-out', async () => {
+  mocks.read.mockResolvedValue(
+    stored({ dismissed: ['soya'], builtInMerchants: false }, 1)
+  );
+  mocks.save.mockResolvedValue({ status: 'saved', revision: '2' });
+  const v = await ready();
+  expect(v.result.current.rules.dismissed).toEqual(['soya']);
   expect(mocks.save).not.toHaveBeenCalled();
+  await act(async () => {
+    await v.result.current.rules.save([rule]);
+  });
+  expect(sent().payload).toMatchObject({
+    schemaVersion: 2,
+    dismissed: ['soya'],
+    builtInMerchants: false,
+  });
+  expect(v.result.current.rules.book?.version).toBe(2);
+});
+
+it('takes a new dismissal list and never writes the built-in default', async () => {
+  mocks.read.mockResolvedValue(stored({ dismissed: ['soya'] }));
+  mocks.save.mockResolvedValue({ status: 'saved', revision: '2' });
+  const v = await ready();
+  await act(async () => {
+    await v.result.current.rules.save([rule], []);
+  });
+  expect(sent().payload.dismissed).toEqual([]);
+  expect(sent().payload).not.toHaveProperty('builtInMerchants');
+});
+
+it('holds after a save what a reload would give', async () => {
+  const v = await ready();
+  await act(async () => {
+    await v.result.current.rules.save([rule, dismissal]);
+  });
+  expect(v.result.current.rules.rules).toEqual([rule]);
+  expect(v.result.current.rules.dismissed).toEqual(['kopi']);
+});
+
+const numbered = (count: number, names = [`a`]): MerchantRule[] =>
+  Array.from({ length: count }, (_, i) => ({
+    ...rule,
+    id: `851af27a-e752-4aa5-8294-${String(i).padStart(12, '0')}`,
+    matchTexts: names,
+  }));
+
+it('saves 500 rules', async () => {
+  const v = await ready();
+  await act(async () => {
+    expect(await v.result.current.rules.save(numbered(500))).toBe(true);
+  });
+});
+
+it.each([
+  ['501 rules', numbered(501)],
+  ['too many bytes', numbered(300, [`${'a'.repeat(255)}`, 'b'.repeat(256)])],
+])('says the rules are full for %s and changes nothing', async (_, rules) => {
+  mocks.read.mockResolvedValue(stored());
+  const v = await ready();
+  const before = v.result.current.rules.book;
+  await act(async () => {
+    expect(await v.result.current.rules.save(rules)).toBe(false);
+  });
+  expect(v.result.current.rules.message).toBe(
+    'Your rules are full. Delete some rules or names to save more.'
+  );
+  expect(v.result.current.rules.book).toBe(before);
+  expect(v.result.current.rules.stage).toBe('ready');
+  expect(mocks.save).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['21 names', numbered(1, Array<string>(21).fill('a')), []],
+  ['301 dismissals', [rule], Array<string>(301).fill('a')],
+])('rejects %s as invalid values', async (_, rules, dismissed) => {
+  const v = await ready();
+  await act(async () => {
+    expect(await v.result.current.rules.save(rules, dismissed)).toBe(false);
+  });
+  expect(v.result.current.rules.message).toBe(
+    'Check rule values and size limits before saving.'
+  );
+  expect(mocks.save).not.toHaveBeenCalled();
+});
+
+it('keeps the book when the server refuses the save', async () => {
+  mocks.read.mockResolvedValue(stored());
+  mocks.save.mockResolvedValue({ status: 'not_saved' });
+  const v = await ready();
+  const before = v.result.current.rules.book;
+  await act(async () => {
+    await v.result.current.rules.save([]);
+  });
+  expect(v.result.current.rules.book).toBe(before);
+  expect(v.result.current.rules.rules).toEqual([rule]);
 });

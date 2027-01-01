@@ -147,7 +147,8 @@ function coverage(rules: readonly MerchantRule[]) {
 export function suggestRules(
   expenses: readonly SuggestionExpense[],
   rules: readonly MerchantRule[],
-  today: string
+  today: string,
+  dismissedTexts: readonly string[] = []
 ): RuleSuggestion[] {
   if (rules.length >= MERCHANT_RULE_LIMITS.rules) return [];
   const since = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
@@ -184,6 +185,7 @@ export function suggestRules(
     rules
       .filter((rule) => !rule.enabled)
       .flatMap((rule) => rule.matchTexts)
+      .concat(dismissedTexts)
       .map((text) => wordsForPrefix(text).join(' '))
   );
 

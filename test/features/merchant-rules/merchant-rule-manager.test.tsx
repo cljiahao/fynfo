@@ -112,7 +112,9 @@ it('offers the starts mode, saves it and lists it with a short label', async () 
   await screen.findByText(
     'Merchant rules saved. Existing expenses are unchanged.'
   );
-  expect(mocks.save.mock.calls[0][0].payload.rules[0].matchMode).toBe('starts');
+  expect(mocks.save.mock.calls[0][0].payload.rules[0].matchMode).toBe(
+    'contains'
+  );
   expect(screen.getByText(/Starts with: INVENTED MARKET/)).toBeInTheDocument();
 });
 it('preserves draft fields and masks native values through Hide/Show', async () => {

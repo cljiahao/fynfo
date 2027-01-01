@@ -1,8 +1,8 @@
 import {
   MERCHANT_RULE_LIMITS,
-  merchantRulebookV1PayloadSchema,
   merchantRulebookV2PayloadSchema,
-  type StoredRulebookPayload,
+  toCurrentRulebook,
+  type MerchantRulebookPayload,
 } from '@/features/merchant-rules';
 import type { ExportEnvelopeParsed } from './export-validation';
 
@@ -48,7 +48,7 @@ function seal(
 function merchantBook(
   envelope: ExportEnvelopeParsed,
   requestId: () => string
-): StoredRulebookPayload | null {
+): MerchantRulebookPayload | null {
   if (envelope.version === 8) {
     const { merchantRules, dismissedRuleTexts, builtInMerchants } =
       envelope.data;
@@ -68,23 +68,16 @@ function merchantBook(
   }
   const rules =
     'merchantRules' in envelope.data ? envelope.data.merchantRules : [];
-  // Stays version 1 so the rules remain editable by builds that only save it.
   return rules.length > 0
-    ? { schemaVersion: 1, requestId: requestId(), rules }
+    ? toCurrentRulebook({ schemaVersion: 1, requestId: requestId(), rules })
     : null;
 }
 
 function sealMerchantBook(
   encrypt: (plain: string) => string,
-  book: StoredRulebookPayload
+  book: MerchantRulebookPayload
 ): string {
-  // Version 1 is held to the save limits, so the book stays editable. Version 2
-  // is held to the read limits, past which nobody could open it.
-  const schema =
-    book.schemaVersion === 1
-      ? merchantRulebookV1PayloadSchema
-      : merchantRulebookV2PayloadSchema;
-  if (!schema.safeParse(book).success)
+  if (!merchantRulebookV2PayloadSchema.safeParse(book).success)
     throw new RestorePayloadError('too-large');
   return seal(encrypt, book, MERCHANT_RULE_LIMITS.ciphertextBytes);
 }

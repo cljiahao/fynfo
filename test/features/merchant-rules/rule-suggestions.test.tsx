@@ -87,13 +87,13 @@ it('adds the rule once and moves focus to the next suggestion list', async () =>
     ).not.toBeInTheDocument()
   );
   expect(mocks.save).toHaveBeenCalledTimes(1);
-  expect(sent().payload.schemaVersion).toBe(1);
+  expect(sent().payload.schemaVersion).toBe(2);
   expect(sent().payload.rules).toEqual([
     expect.objectContaining({
       label: 'grab',
       enabled: true,
-      matchMode: 'starts',
-      matchText: 'grab',
+      matchMode: 'contains',
+      matchTexts: ['grab'],
       bank: null,
       displayName: null,
       category: 'transport',
@@ -146,7 +146,7 @@ it.each([
 it('says the list is full in place of suggestions', async () => {
   mocks.read.mockResolvedValue(
     book(
-      Array.from({ length: 100 }, (_, i) => ({
+      Array.from({ length: 500 }, (_, i) => ({
         id: crypto.randomUUID(),
         label: `Stall ${i}`,
         enabled: true,
@@ -160,7 +160,7 @@ it('says the list is full in place of suggestions', async () => {
   );
   show(names('GRAB'));
   expect(
-    await screen.findByText(/Your rule list is full \(100\)/)
+    await screen.findByText(/Your rule list is full \(500\)/)
   ).toBeInTheDocument();
   expect(screen.queryByText('Suggested rules')).not.toBeInTheDocument();
 });
@@ -173,32 +173,14 @@ it('shows nothing while amounts are hidden', async () => {
   expect(screen.queryByText(/GRAB\*1/)).not.toBeInTheDocument();
 });
 
-it('shows a version 2 book read-only, with no suggestions', async () => {
-  mocks.read.mockResolvedValue(
-    book(
-      [
-        {
-          id: crypto.randomUUID(),
-          label: 'Noodles',
-          enabled: true,
-          matchMode: 'name_start',
-          matchTexts: ['beef noodles', 'mee'],
-          bank: null,
-          displayName: null,
-          category: 'groceries',
-        },
-      ],
-      2
-    )
-  );
-  show(names('GRAB'));
+it('does not suggest a text held as a dismissal', async () => {
+  mocks.read.mockResolvedValue({
+    ...book([], 2),
+    payload: { ...book([], 2).payload, dismissed: ['grab'] },
+  });
+  show([...names('GRAB'), ...names('GOJEK')]);
+  await button('Add rule: gojek');
   expect(
-    await screen.findByText(/saved by a newer version of Fynfo/)
-  ).toBeInTheDocument();
-  expect(screen.getByText(/beef noodles, mee/)).toBeInTheDocument();
-  expect(screen.queryByText('Suggested rules')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /new rule/i })).toBeDisabled();
-  for (const name of ['Edit rule Noodles', 'Delete rule Noodles'])
-    expect(screen.getByRole('button', { name })).toBeDisabled();
-  expect(mocks.save).not.toHaveBeenCalled();
+    screen.queryByRole('button', { name: 'Add rule: grab' })
+  ).not.toBeInTheDocument();
 });

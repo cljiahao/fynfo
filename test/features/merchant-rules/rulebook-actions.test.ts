@@ -18,25 +18,36 @@ vi.mock('@/features/expenses', async () => ({
     .EXPENSE_TYPE_LABELS,
 }));
 const key = Buffer.alloc(32, 9);
+const storedV1 = {
+  schemaVersion: 1 as const,
+  requestId: 'ff65feb2-8ffa-427c-a057-8779580f162f',
+  rules: [
+    {
+      id: '28df2170-47da-4771-90cc-9aa36eff48d5',
+      label: 'Synthetic merchant',
+      enabled: true,
+      matchMode: 'exact' as const,
+      matchText: 'MARKET',
+      bank: 'uob' as const,
+      displayName: 'Market',
+      category: 'groceries' as const,
+    },
+  ],
+};
 const input: SaveRulebookInput = {
   id: '851af27a-e752-4aa5-8294-44b02bd911ca',
   expectedRevision: '0',
-  payload: {
-    schemaVersion: 1,
-    requestId: 'ff65feb2-8ffa-427c-a057-8779580f162f',
-    rules: [
-      {
-        id: '28df2170-47da-4771-90cc-9aa36eff48d5',
-        label: 'Synthetic merchant',
-        enabled: true,
-        matchMode: 'exact',
-        matchText: 'MARKET',
-        bank: 'uob',
-        displayName: 'Market',
-        category: 'groceries',
-      },
-    ],
-  },
+  payload: upgradeRulebook(storedV1),
+};
+const dismissalRow = {
+  ...input.payload.rules[0],
+  id: '28df2170-47da-4771-90cc-9aa36eff48d6',
+  label: 'Dismissed: kopi',
+  enabled: false,
+  matchMode: 'contains' as const,
+  matchTexts: ['kopi'],
+  bank: null,
+  displayName: null,
 };
 function setup(options: Parameters<typeof makeFakeSupabase>[0] = {}) {
   const fake = makeFakeSupabase(options);
@@ -151,14 +162,14 @@ describe('guarded encrypted merchant rulebook', () => {
       selectData: {
         id: input.id,
         revision: '9007199254740993',
-        payload: encryptPayload(JSON.stringify(input.payload), key),
+        payload: encryptPayload(JSON.stringify(storedV1), key),
       },
     });
     expect(await getMerchantRulebook()).toEqual({
       id: input.id,
       revision: '9007199254740993',
       version: 1,
-      payload: upgradeRulebook(input.payload),
+      payload: upgradeRulebook(storedV1),
     });
     expect(fake.calls.queries[0].eq).toEqual([
       { column: 'user_id', value: 'synthetic-owner' },
@@ -170,11 +181,8 @@ describe('guarded encrypted merchant rulebook', () => {
     expect(await getMerchantRulebook()).toBeNull();
     for (const payload of [
       'bad-ciphertext',
-      encryptPayload(
-        JSON.stringify({ ...input.payload, schemaVersion: 2 }),
-        key
-      ),
-      encryptPayload('x'.repeat(131073), key),
+      encryptPayload(JSON.stringify({ ...storedV1, schemaVersion: 2 }), key),
+      encryptPayload('x'.repeat(147_001), key),
     ]) {
       setup({ selectData: { id: input.id, revision: '1', payload } });
       await expect(getMerchantRulebook()).rejects.toThrow(
@@ -210,7 +218,7 @@ describe('guarded encrypted merchant rulebook', () => {
     const saved = {
       id: input.id,
       revision: '1',
-      version: 1 as const,
+      version: 2 as const,
       payload: upgradeRulebook(input.payload),
     };
     expect(checkRulebookSave(input, saved)).toBe('saved');
@@ -227,7 +235,7 @@ describe('guarded encrypted merchant rulebook', () => {
         payload: { ...saved.payload, rules: [] },
       })
     ).toBe('conflict');
-    expect(checkRulebookSave(input, { ...saved, version: 2 })).toBe('conflict');
+    expect(checkRulebookSave(input, { ...saved, version: 1 })).toBe('conflict');
     expect(
       checkRulebookSave(input, { ...saved, id: input.payload.requestId })
     ).toBe('conflict');
@@ -242,7 +250,7 @@ describe('stored versions', () => {
   });
   it('reads version 1 in the version 2 shape without writing', async () => {
     const fake = setup({
-      selectData: row(input.payload),
+      selectData: row(storedV1),
     });
     expect(await getMerchantRulebook()).toMatchObject({
       version: 1,
@@ -282,14 +290,82 @@ describe('stored versions', () => {
       matchMerchantRules('Kedai 499 End', null, book!.payload.rules).status
     ).toBe('suggestion');
   });
-  it('refuses to save a version 2 payload', async () => {
+  it.each([1, 2])(
+    'moves dismissal rows on a version %i read without writing',
+    async (version) => {
+      const payload =
+        version === 1
+          ? {
+              ...storedV1,
+              rules: [
+                {
+                  ...storedV1.rules[0],
+                  label: 'Dismissed: kopi',
+                  enabled: false,
+                  matchMode: 'starts',
+                  matchText: 'kopi',
+                  bank: null,
+                  displayName: null,
+                },
+              ],
+            }
+          : { ...input.payload, rules: [dismissalRow] };
+      const fake = setup({ selectData: row(payload) });
+      expect(await getMerchantRulebook()).toMatchObject({
+        version,
+        payload: { rules: [], dismissed: ['kopi'] },
+      });
+      expect(fake.calls.rpc).toHaveLength(0);
+    }
+  );
+  it('refuses to save a version 1 payload without touching the database', async () => {
     const fake = setup();
-    expect(
+    expect(await saveMerchantRulebook({ ...input, payload: storedV1 })).toEqual(
+      { status: 'not_saved' }
+    );
+    expect(mock.context).not.toHaveBeenCalled();
+    expect(fake.calls.rpc).toHaveLength(0);
+  });
+  it('stores the built-in opt-out and never a true', async () => {
+    for (const builtInMerchants of [false, true]) {
+      const fake = setup({
+        rpcData: {
+          compare_save_personal_merchant_rulebook: [
+            { status: 'SAVED', revision: '1' },
+          ],
+        },
+      });
       await saveMerchantRulebook({
         ...input,
-        payload: upgradeRulebook(input.payload),
+        payload: { ...input.payload, builtInMerchants },
+      });
+      const args = fake.calls.rpc[0].args as Record<string, string>;
+      const written = JSON.parse(decryptPayload(args.p_payload, key));
+      if (builtInMerchants)
+        expect(written).not.toHaveProperty('builtInMerchants');
+      else expect(written.builtInMerchants).toBe(false);
+    }
+  });
+  it('confirms a submission that held a dismissal row', () => {
+    const submitted = {
+      ...input,
+      payload: {
+        ...input.payload,
+        rules: [...input.payload.rules, dismissalRow],
+      },
+    };
+    const reread = {
+      id: input.id,
+      revision: '1',
+      version: 2 as const,
+      payload: { ...input.payload, dismissed: ['kopi'] },
+    };
+    expect(checkRulebookSave(submitted, reread)).toBe('saved');
+    expect(
+      checkRulebookSave(submitted, {
+        ...reread,
+        payload: { ...input.payload, dismissed: [] },
       })
-    ).toEqual({ status: 'not_saved' });
-    expect(fake.calls.rpc).toHaveLength(0);
+    ).toBe('conflict');
   });
 });

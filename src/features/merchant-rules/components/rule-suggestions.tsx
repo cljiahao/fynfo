@@ -35,15 +35,17 @@ function useSuggestions(
   const [today] = useState(() => localToday());
   // Without a read, an empty list would suggest what is already covered.
   // A rejected first save leaves no book, but its list was read and was empty.
-  // A book this build cannot save takes no suggestion.
   const known =
-    !rulebook.readOnly &&
-    (rulebook.book !== null ||
-      !['idle', 'loading', 'error'].includes(rulebook.stage));
+    rulebook.book !== null ||
+    !['idle', 'loading', 'error'].includes(rulebook.stage);
   const rules = rulebook.book?.payload.rules;
+  const dismissed = rulebook.book?.payload.dismissed;
   const suggestions = useMemo(
-    () => (hidden || !known ? [] : suggestRules(expenses, rules ?? [], today)),
-    [hidden, known, expenses, rules, today]
+    () =>
+      hidden || !known
+        ? []
+        : suggestRules(expenses, rules ?? [], today, dismissed),
+    [hidden, known, expenses, rules, today, dismissed]
   );
   const full =
     !hidden && known && (rules?.length ?? 0) >= MERCHANT_RULE_LIMITS.rules;
