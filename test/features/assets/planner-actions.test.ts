@@ -141,6 +141,17 @@ describe('planner-actions — upsertPlannerSettings', () => {
     expect('household_horizon_months' in second).toBe(false);
   });
 
+  it('leaves the stored dividend settings alone when both are omitted', async () => {
+    const fake = setSupabase();
+    const { upsertPlannerSettings } =
+      await import('@/features/assets/actions/planner-actions');
+    await upsertPlannerSettings(VALID_SETTINGS);
+    expect(fake.calls.upsert[0]).not.toHaveProperty(
+      'dividend_spend_threshold_pct'
+    );
+    expect(fake.calls.upsert[0]).not.toHaveProperty('dividend_spend_share_pct');
+  });
+
   it('writes the expense buffer only when given', async () => {
     const fake = setSupabase();
     const { upsertPlannerSettings } =

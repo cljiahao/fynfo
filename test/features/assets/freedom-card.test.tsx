@@ -29,6 +29,7 @@ const api = vi.hoisted(() => ({
   getPlannerSettings: vi.fn(),
   upsertPlannerSettings: vi.fn(),
   saveFreedomAssumptions: vi.fn(),
+  saveDividendAllowance: vi.fn(),
   getScenarios: vi.fn(),
   getHouseholdPlanInput: vi.fn(),
 }));
@@ -42,6 +43,7 @@ vi.mock('@/features/assets/actions/planner-actions', () => ({
   getPlannerSettings: api.getPlannerSettings,
   upsertPlannerSettings: api.upsertPlannerSettings,
   saveFreedomAssumptions: api.saveFreedomAssumptions,
+  saveDividendAllowance: api.saveDividendAllowance,
 }));
 vi.mock('@/features/assets/actions/scenario-actions', () => ({
   getScenarios: api.getScenarios,
@@ -163,7 +165,7 @@ describe('FreedomCard states', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens with the assumptions, what each changes, and where the rest are set', async () => {
+  it('opens with the assumptions, what each changes, and the dividend allowance', async () => {
     renderCard(plannerValues(), 100_000);
     expect(await screen.findByDisplayValue('3.5')).toHaveAccessibleDescription(
       'A higher rate means a smaller portfolio is enough.'
@@ -177,10 +179,13 @@ describe('FreedomCard states', () => {
     expect(
       screen.getByText('Shows whether your pace gets you there by then.')
     ).toBeInTheDocument();
+    expect(screen.queryByText(/edited in your plan settings/)).toBeNull();
+    // No dividends are logged here, and the fields are still offered.
     expect(
-      screen.getByText(
-        'The two dividend settings are edited in your plan settings.'
-      )
+      screen.getByText('Dividend allowance', { selector: 'summary' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Dividend allowance starts at coverage')
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /settings/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /detail/ })).toBeNull();

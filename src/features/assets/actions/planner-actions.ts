@@ -10,7 +10,11 @@ import {
   DEFAULT_WAR_CHEST_MONTHS,
 } from '../constants';
 import type { FreedomAssumptions } from '../hooks/use-freedom-inputs';
-import { plannerSettingsSchema } from '../schemas';
+import {
+  dividendAllowanceSchema,
+  plannerSettingsSchema,
+  type DividendAllowanceInput,
+} from '../schemas';
 import type { PlannerSettingsData } from '../types';
 
 const DEFAULT_HOUSEHOLD_HORIZON_MONTHS = 24;
@@ -194,25 +198,15 @@ export async function upsertPlannerSettings(
 }
 
 /**
- * Writes the freedom columns and nothing else, so a save made from a cached copy
- * of the settings cannot undo a planner change. False means the columns do not
- * exist yet and nothing was stored.
+ * Writes the given columns of the owner's row and nothing else, so a save made
+ * from a cached copy of the settings cannot undo another editor's change. False
+ * means the columns do not exist yet and nothing was stored.
  */
-export async function saveFreedomAssumptions(
-  input: FreedomAssumptions
+async function saveOwnColumns(
+  columns: Record<string, number | null>
 ): Promise<boolean> {
-  const data = parseOrThrow(
-    freedomAssumptionsSchema,
-    input,
-    'planner.freedom.input'
-  );
   const { userId, supabase } = await requireActionContext();
 
-  const columns = {
-    freedom_real_return_pct: data.realReturnPct,
-    freedom_withdrawal_rate_pct: data.withdrawalRatePct,
-    freedom_target_year: data.targetYear,
-  };
   const update = () =>
     supabase
       .from('planner_settings')
@@ -243,4 +237,33 @@ export async function saveFreedomAssumptions(
   if (isMissingColumn(error)) return false;
   throwIfSupabaseError(error, 'planner write');
   return true;
+}
+
+export async function saveFreedomAssumptions(
+  input: FreedomAssumptions
+): Promise<boolean> {
+  const data = parseOrThrow(
+    freedomAssumptionsSchema,
+    input,
+    'planner.freedom.input'
+  );
+  return saveOwnColumns({
+    freedom_real_return_pct: data.realReturnPct,
+    freedom_withdrawal_rate_pct: data.withdrawalRatePct,
+    freedom_target_year: data.targetYear,
+  });
+}
+
+export async function saveDividendAllowance(
+  input: DividendAllowanceInput
+): Promise<boolean> {
+  const data = parseOrThrow(
+    dividendAllowanceSchema,
+    input,
+    'planner.dividend.input'
+  );
+  return saveOwnColumns({
+    dividend_spend_threshold_pct: data.spendThresholdPct,
+    dividend_spend_share_pct: data.spendSharePct,
+  });
 }
