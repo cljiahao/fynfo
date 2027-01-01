@@ -2,12 +2,12 @@
 id: 253
 slug: built-in-merchants
 area: feature
-status: approved
+status: shipped
 author: Claude (builder), requested by Clarence on 2027-01-01
 created: 2027-01-01
 approved: 2027-01-01
-shipped:
-impl_pr:
+shipped: 2027-01-01
+impl_pr: https://github.com/cljiahao/fynfo/commit/e819b98968e60a9297967fb5ca600409b2997727
 supersedes:
 constitution_satisfies:
   - '§2.1'
