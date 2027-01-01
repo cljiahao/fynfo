@@ -2,6 +2,7 @@
 
 import { IMPORT_SAVE_LIMIT, type ExpenseType } from '@/features/expenses';
 import {
+  builtInCategory,
   matchMerchantRules,
   type useMerchantRulebook,
 } from '@/features/merchant-rules';
@@ -32,7 +33,10 @@ interface ImportReadinessOptions {
   bank: StatementBank;
   period: StatementPeriod;
   totalBlocks: StatementTotalBlock[];
-  rulebook: Pick<ReturnType<typeof useMerchantRulebook>, 'stage' | 'rules'>;
+  rulebook: Pick<
+    ReturnType<typeof useMerchantRulebook>,
+    'stage' | 'rules' | 'book'
+  >;
 }
 
 export interface NeedsYouRow {
@@ -40,8 +44,8 @@ export interface NeedsYouRow {
   readiness: Extract<RowReadiness, { status: 'needs-you' }>;
 }
 
-/** Runs the duplicate check, applies rule and history categories and ticks the
- * safe rows, on top of the selection and saving state. */
+/** Runs the duplicate check, applies rule, history and built-in list categories
+ * and ticks the safe rows, on top of the selection and saving state. */
 export function useImportReadiness({
   rows,
   setRows,
@@ -61,11 +65,30 @@ export function useImportReadiness({
   // While rules are being saved the rulebook lists none, so nothing is judged.
   const rulesReady = rulebook.stage === 'ready';
   const rulesSettled = rulesReady || rulebook.stage === 'error';
+  // An unread rulebook hides the switch, and unread history could contradict the
+  // owner. No rulebook record means the list is on.
+  const listOn =
+    rulesReady &&
+    rulebook.book?.payload.builtInMerchants !== false &&
+    history !== null;
+  // A long statement makes the lookup too slow to repeat on every render.
+  const listed = useMemo(
+    () =>
+      new Map(
+        listOn
+          ? rows.map(({ originalDescription }) => [
+              originalDescription,
+              builtInCategory(originalDescription),
+            ])
+          : []
+      ),
+    [rows, listOn]
+  );
   const liveRows = rows.filter(
     (row) => !row.isSummary && !save.isRemoved(row.id)
   );
   const readiness = new Map<string, RowReadiness>();
-  // A rule or history category holds for a row flagged for another reason too,
+  // A rule, history or list category holds for a row flagged for another reason too,
   // so ticking it by hand does not save it under the import default.
   const known = new Map<string, ExpenseType>();
   for (const row of liveRows) {
@@ -75,6 +98,7 @@ export function useImportReadiness({
       rulebook.rules
     );
     const past = history ? history(row) : ({ status: 'none' } as const);
+    const builtIn = listed.get(row.originalDescription);
     readiness.set(
       row.id,
       getRowReadiness({
@@ -83,6 +107,7 @@ export function useImportReadiness({
         duplicate: save.matchFor(row.id),
         rule,
         history: past,
+        builtIn,
         reconciliation: totalCheck,
         confirmed: save.isConfirmed(row.id),
       })
@@ -91,7 +116,8 @@ export function useImportReadiness({
       rule.status === 'conflict'
         ? null
         : ((rule.status === 'suggestion' ? rule.suggestion.category : null) ??
-          (past.status === 'known' ? past.category : null));
+          (past.status === 'known' ? past.category : null) ??
+          (past.status === 'none' ? builtIn : null));
     if (category) known.set(row.id, category);
   }
 

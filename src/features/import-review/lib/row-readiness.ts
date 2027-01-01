@@ -41,6 +41,7 @@ export function getRowReadiness({
   duplicate,
   rule,
   history,
+  builtIn,
   reconciliation,
   confirmed = false,
 }: {
@@ -49,6 +50,8 @@ export function getRowReadiness({
   duplicate: DuplicateMatch | null;
   rule: MerchantMatch;
   history: CategoryHistoryResult;
+  /** The built-in merchant list's category, absent when the list is not used. */
+  builtIn?: ExpenseType;
   reconciliation: StatementReconciliation;
   /** The owner compared this scanned line with the statement image. */
   confirmed?: boolean;
@@ -83,7 +86,9 @@ export function getRowReadiness({
     return { status: 'ready', category: rule.suggestion.category };
   if (history.status === 'known')
     return { status: 'ready', category: history.category };
-  return history.status === 'mixed'
-    ? needsYou('mixed-history', history.category)
+  if (history.status === 'mixed')
+    return needsYou('mixed-history', history.category);
+  return builtIn
+    ? { status: 'ready', category: builtIn }
     : needsYou('new-merchant');
 }
