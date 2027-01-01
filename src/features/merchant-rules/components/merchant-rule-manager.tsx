@@ -172,7 +172,11 @@ export function MerchantRuleManager({
   const [opened, setOpened] = useState<MerchantRule | null>(null);
   const [staleMessage, setStaleMessage] = useState('');
   // The choice that stopped qualifying, and whether that stopped a save.
-  const [lost, setLost] = useState<{ label: string; unsaved: boolean }>();
+  const [lost, setLost] = useState<{
+    id: string;
+    label: string;
+    unsaved: boolean;
+  }>();
   if (current?.id !== opened?.id) {
     setOpened(current);
     setLost(undefined);
@@ -186,10 +190,29 @@ export function MerchantRuleManager({
 
   function unselect(unsaved = false) {
     const label = rules.find((rule) => rule.id === addToId)?.label ?? '';
-    setLost({ label, unsaved });
+    setLost({ id: addToId, label, unsaved });
     setAddToId('');
   }
   if (addable && rulebook.stage === 'ready' && addToId && !chosen) unselect();
+  // Tested against the text as typed, as Save does: the settled list lags it and
+  // would drop the message a refused save has just raised.
+  if (
+    lost &&
+    addable &&
+    takesNames &&
+    addableRules(
+      {
+        matchTexts: mergeNames(
+          current.matchTexts,
+          current.pendingText?.trim() ? [current.pendingText.trim()] : []
+        ),
+        category,
+      },
+      rules,
+      expenses
+    ).some((rule) => rule.id === lost.id)
+  )
+    setLost(undefined);
 
   // Set as the editor closes, for the focus restore that follows.
   const returnToCaller = useRef(false);
@@ -249,6 +272,7 @@ export function MerchantRuleManager({
     const target = ruleToSave(current);
     if (typeof target === 'string') setError(target);
     if (!target || typeof target === 'string') return;
+    setLost(undefined);
     const next = rules.some((rule) => rule.id === target.id)
       ? rules.map((rule) => (rule.id === target.id ? target : rule))
       : [...rules, target];
@@ -402,10 +426,14 @@ export function MerchantRuleManager({
     lost &&
     [
       `${lost.label} no longer qualifies, so ${lost.unsaved ? 'nothing was saved' : 'it is not selected'}.`,
-      full
-        ? 'Choose another rule to add to.'
-        : `Saving ${lost.unsaved ? 'again' : 'now'} makes a new rule.`,
-    ].join(' ');
+      !full
+        ? `Saving ${lost.unsaved ? 'again' : 'now'} makes a new rule.`
+        : qualifying.some((rule) => rule.id !== lost.id)
+          ? 'Choose another rule to add to.'
+          : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   const form = current && shownRule && (
     <fieldset
       disabled={!rulebook.canEdit}
@@ -616,11 +644,16 @@ export function MerchantRuleManager({
         </div>
       )}
       {addable && (
-        // By the Save button, which is where a refused save is noticed.
-        <p role="status" className={lostStatus ? 'text-sm' : 'sr-only'}>
-          {lostStatus && <span className="block">{lostStatus}</span>}
-          <span className="sr-only">{addToStatus}</span>
-        </p>
+        // Separate regions, so a change to the list does not repeat the message.
+        <>
+          {/* By the Save button, which is where a refused save is noticed. */}
+          <p role="status" className={lostStatus ? 'text-sm' : 'sr-only'}>
+            {lostStatus}
+          </p>
+          <p role="status" className="sr-only">
+            {addToStatus}
+          </p>
+        </>
       )}
       {error && (
         <p role="alert" className="text-destructive text-sm">

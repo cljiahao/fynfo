@@ -325,6 +325,22 @@ it('unselects a chosen rule that stops qualifying and says so', async () => {
   expect(screen.getByLabelText('Add to an existing rule')).toHaveTextContent(
     'No, make a new rule'
   );
+  expect(screen.queryByText(/no longer qualifies/)).toBeNull();
+});
+
+it('keeps the lost message apart from the list of rules', async () => {
+  seed([saved()]);
+  await open(suggestion());
+  await selectValue(
+    screen.getByLabelText('Add to an existing rule'),
+    'Steak places'
+  );
+  await selectValue(screen.getByLabelText('Suggested category'), 'shopping');
+  const region = screen
+    .getByText(/Steak places no longer qualifies/)
+    .closest('[role="status"]');
+  expect(region).not.toHaveTextContent('can take these names');
+  expect(region).not.toHaveTextContent('Rules you can add to');
 });
 
 const choose = async () =>
@@ -410,4 +426,15 @@ it('offers only existing rules when the list is full', async () => {
   await userEvent.keyboard('{Escape}');
   await selectValue(screen.getByLabelText('Suggested category'), 'shopping');
   expect(screen.getByRole('button', { name: 'Save rule' })).toBeDisabled();
+}, 20_000);
+
+it('offers no other rule when a full list has none left', async () => {
+  seed([saved(), ...filler()]);
+  await open(suggestion());
+  await choose();
+  await selectValue(screen.getByLabelText('Suggested category'), 'shopping');
+  expect(
+    screen.getByText('Steak places no longer qualifies, so it is not selected.')
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Choose another rule/)).toBeNull();
 }, 20_000);
