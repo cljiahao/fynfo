@@ -62,28 +62,64 @@ function compare(a: string, b: string): number {
 }
 
 /**
- * Finds what a `contains` rule would match without testing every expense:
- * the text has to begin one of the sorted word-led tails.
+ * Finds what a `name_start` rule would catch without testing every expense:
+ * the text has to begin the whole name.
  */
-function containsIndex(saved: readonly Saved[]) {
-  const tails = saved
-    .flatMap(({ words }, at) =>
-      words.map((_, i) => ({ tail: words.slice(i).join(' '), at }))
-    )
-    .sort((a, b) => compare(a.tail, b.tail));
+function nameStartIndex(saved: readonly Saved[]) {
+  const names = saved
+    .map(({ words }, at) => ({ joined: words.join(' '), at }))
+    .sort((a, b) => compare(a.joined, b.joined));
   /** Keeps the order of `saved`. */
   return (text: string): Saved[] => {
     let low = 0;
-    let high = tails.length;
+    let high = names.length;
     while (low < high) {
       const middle = (low + high) >> 1;
-      if (tails[middle].tail < text) low = middle + 1;
+      if (names[middle].joined < text) low = middle + 1;
       else high = middle;
     }
-    const hits = new Set<number>();
-    for (; low < tails.length && tails[low].tail.startsWith(text); low++)
-      hits.add(tails[low].at);
-    return [...hits].sort((a, b) => a - b).map((at) => saved[at]);
+    const hits: number[] = [];
+    for (; low < names.length && names[low].joined.startsWith(text); low++)
+      hits.push(names[low].at);
+    return hits.sort((a, b) => a - b).map((at) => saved[at]);
+  };
+}
+
+// Dismissals alone treat words that differ by one final "s" as the same word.
+function sameWord(a: string, b: string): boolean {
+  return a === b || a === `${b}s` || b === `${a}s`;
+}
+
+/** Whether the shorter list of words opens the longer one. */
+function leadingRun(a: readonly string[], b: readonly string[]): boolean {
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i++) if (!sameWord(a[i], b[i])) return false;
+  return true;
+}
+
+// Bucketed by first word, so hundreds of dismissals are not all compared.
+function dismissals(texts: readonly string[]) {
+  const key = (word: string) => word.replace(/s+$/, '');
+  const byFirst = new Map<string, string[][]>();
+  for (const text of texts) {
+    const words = wordsForPrefix(text);
+    if (words.length === 0) continue;
+    const bucket = byFirst.get(key(words[0]));
+    if (bucket) bucket.push(words);
+    else byFirst.set(key(words[0]), [words]);
+  }
+  const near = (words: readonly string[]) =>
+    words.length ? (byFirst.get(key(words[0])) ?? []) : [];
+  return {
+    /** Either one opens the other, so a broader wording cannot come back. */
+    blocks: (words: readonly string[]) =>
+      near(words).some((dismissed) => leadingRun(words, dismissed)),
+    /** The words start with a whole dismissed text. */
+    begins: (words: readonly string[]) =>
+      near(words).some(
+        (dismissed) =>
+          dismissed.length <= words.length && leadingRun(dismissed, words)
+      ),
   };
 }
 
@@ -141,7 +177,7 @@ function coverage(rules: readonly MerchantRule[]) {
 }
 
 /**
- * `contains` rules worth offering for merchants whose saved names vary. `today`
+ * `name_start` rules worth offering for merchants whose saved names vary. `today`
  * is a `yyyy-MM-dd` date.
  */
 export function suggestRules(
@@ -150,7 +186,6 @@ export function suggestRules(
   today: string,
   dismissedTexts: readonly string[] = []
 ): RuleSuggestion[] {
-  if (rules.length >= MERCHANT_RULE_LIMITS.rules) return [];
   const since = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
 
   // Newest first, so examples and ties do not depend on the input order.
@@ -168,35 +203,39 @@ export function suggestRules(
     })
     .sort((a, b) => compare(b.day, a.day) || compare(a.item, b.item));
 
+  const dismissed = dismissals(dismissedTexts);
   const groups = new Map<string, { length: number; words: string[][] }>();
   for (const expense of saved) {
     if (expense.day < since) continue;
     const found = findCandidate(expense.words);
     if (!found) continue;
+    const words = expense.words.slice(found.start);
+    // Left out of the wording only, so a narrower merchant can still surface.
+    if (dismissed.begins(expense.words) || dismissed.begins(words)) continue;
     const group = groups.get(found.text) ?? { length: found.length, words: [] };
-    group.words.push(expense.words.slice(found.start));
+    group.words.push(words);
     groups.set(found.text, group);
   }
 
   const enabled = rules.filter((rule) => rule.enabled);
   const broad = coverage(enabled.filter((rule) => rule.matchMode !== 'exact'));
   const exact = coverage(enabled.filter((rule) => rule.matchMode === 'exact'));
-  const dismissed = new Set(
+  const paused = new Set(
     rules
       .filter((rule) => !rule.enabled)
       .flatMap((rule) => rule.matchTexts)
-      .concat(dismissedTexts)
       .map((text) => wordsForPrefix(text).join(' '))
   );
 
-  const containing = containsIndex(saved);
+  const startingWith = nameStartIndex(saved);
   const found: (RuleSuggestion & { latest: string; names: Set<string> })[] = [];
   for (const [candidate, group] of groups) {
     const text = sharedText(group.words, group.length);
     if (text.length > MERCHANT_RULE_LIMITS.text) continue;
-    if (dismissed.has(text) || dismissed.has(candidate)) continue;
+    if (paused.has(text) || paused.has(candidate)) continue;
+    if (dismissed.blocks(text.split(' '))) continue;
 
-    const matched = containing(text);
+    const matched = startingWith(text);
     const names = new Set(matched.map((e) => e.name));
     const counted = matched.filter((e) => e.day >= since && !exact(e.item));
     const spellings = new Map<string, string>();

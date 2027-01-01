@@ -352,7 +352,9 @@ it.each([
     expect(
       await inside.findByRole('button', { name: recovery })
     ).toBeInTheDocument();
-    expect(inside.getByRole('status')).not.toBeEmptyDOMElement();
+    expect(
+      inside.getByText(/Rules changed elsewhere|Save unconfirmed/)
+    ).toHaveAttribute('role', 'status');
     await userEvent.click(button('Close'));
     expect(button(recovery)).toBeInTheDocument();
     expect(screen.getByRole('status')).not.toBeEmptyDOMElement();

@@ -8,6 +8,7 @@ import { localToday } from '@/lib/dates';
 import { EXPENSE_TYPE_LABELS } from '@/lib/expense-types';
 import Link from 'next/link';
 import {
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -17,15 +18,18 @@ import {
 } from 'react';
 import { MERCHANT_RULE_LIMITS } from '../constants';
 import { useMerchantRulebook } from '../hooks/use-merchant-rulebook';
+import { addableRules } from '../lib/addable-rules';
 import {
   suggestRules,
   type RuleSuggestion,
   type SuggestionExpense,
 } from '../lib/suggest-rules';
-import { dismissedRuleLabel, ruleLabel } from '../lib/upgrade-rulebook';
+import { ruleLabel } from '../lib/upgrade-rulebook';
 import type { MerchantRule } from '../types';
 
 type Rulebook = ReturnType<typeof useMerchantRulebook>;
+
+const NO_RULES: MerchantRule[] = [];
 
 function useSuggestions(
   rulebook: Rulebook,
@@ -47,20 +51,15 @@ function useSuggestions(
         : suggestRules(expenses, rules ?? [], today, dismissed),
     [hidden, known, expenses, rules, today, dismissed]
   );
-  const full =
-    !hidden && known && (rules?.length ?? 0) >= MERCHANT_RULE_LIMITS.rules;
-  return { suggestions, rules: rules ?? [], full };
+  return { suggestions, rules: rules ?? NO_RULES };
 }
 
-function toRule(
-  { text, category }: RuleSuggestion,
-  dismissed: boolean
-): MerchantRule {
+function toRule({ text, category }: RuleSuggestion): MerchantRule {
   return {
     id: crypto.randomUUID(),
-    label: dismissed ? dismissedRuleLabel(text) : ruleLabel(text),
-    enabled: !dismissed,
-    matchMode: 'contains',
+    label: ruleLabel(text),
+    enabled: true,
+    matchMode: 'name_start',
     matchTexts: [text],
     bank: null,
     displayName: null,
@@ -73,16 +72,40 @@ export function RuleSuggestions({
   rulebook,
   expenses,
   fallbackRef,
+  onEdit,
 }: {
   rulebook: Rulebook;
   expenses: readonly SuggestionExpense[];
   /** Takes focus once the last suggestion is gone. */
   fallbackRef: RefObject<HTMLElement | null>;
+  onEdit: (rule: MerchantRule) => void;
 }) {
-  const { suggestions, rules, full } = useSuggestions(rulebook, expenses);
+  const { suggestions, rules } = useSuggestions(rulebook, expenses);
+  const fullId = useId();
   const sectionRef = useRef<HTMLElement>(null);
   const saving = useRef(false);
   const [settled, setSettled] = useState(0);
+  const [refused, setRefused] = useState(false);
+  const full = rules.length >= MERCHANT_RULE_LIMITS.rules;
+  // With no room for a new rule, Edit is only of use where one can be added to.
+  const addable = useMemo(
+    () =>
+      new Set(
+        full
+          ? suggestions
+              .filter(
+                ({ text, category }) =>
+                  addableRules(
+                    { matchTexts: [text], category },
+                    rules,
+                    expenses
+                  ).length > 0
+              )
+              .map(({ text }) => text)
+          : []
+      ),
+    [full, suggestions, rules, expenses]
+  );
 
   // The pressed button is disabled or gone by now, which drops focus to the body.
   useLayoutEffect(() => {
@@ -97,22 +120,22 @@ export function RuleSuggestions({
     (sectionRef.current ?? fallbackRef.current)?.focus();
   }, [settled, fallbackRef]);
 
-  async function save(suggestion: RuleSuggestion, dismissed: boolean) {
+  async function save(next: MerchantRule[], dismissed?: string[]) {
     if (saving.current || !rulebook.canEdit) return;
     saving.current = true;
+    setRefused(false);
     // The hook reports a conflict or an unconfirmed save in the list below.
-    await rulebook.save([...rules, toRule(suggestion, dismissed)]);
+    await rulebook.save(next, dismissed);
     saving.current = false;
     setSettled((count) => count + 1);
   }
 
-  if (full)
-    return (
-      <p className="text-muted-foreground text-sm">
-        Your rule list is full ({MERCHANT_RULE_LIMITS.rules}), so no rules are
-        suggested.
-      </p>
-    );
+  function dismiss(text: string) {
+    const { dismissed } = rulebook;
+    if (dismissed.length >= MERCHANT_RULE_LIMITS.dismissed) setRefused(true);
+    else void save(rules, [...dismissed, text]);
+  }
+
   if (suggestions.length === 0) return null;
 
   return (
@@ -127,6 +150,17 @@ export function RuleSuggestions({
         level="subsection"
         title="Suggested rules"
       />
+      {full && (
+        <p id={fullId} className="text-muted-foreground text-sm">
+          Your rule list is full ({MERCHANT_RULE_LIMITS.rules})
+        </p>
+      )}
+      {refused && (
+        <p role="alert" className="text-destructive text-sm">
+          You have {MERCHANT_RULE_LIMITS.dismissed} dismissed suggestions.
+          Restore some first.
+        </p>
+      )}
       <ul className="space-y-2">
         {suggestions.map((suggestion) => (
           <li
@@ -146,11 +180,25 @@ export function RuleSuggestions({
               <Button
                 type="button"
                 className="min-h-11"
-                aria-label={`Add rule: ${suggestion.text}`}
-                disabled={!rulebook.canEdit}
-                onClick={() => void save(suggestion, false)}
+                aria-label={`Add: ${suggestion.text}`}
+                aria-describedby={full ? fullId : undefined}
+                disabled={!rulebook.canEdit || full}
+                onClick={() => void save([...rules, toRule(suggestion)])}
               >
-                Add rule
+                Add
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                aria-label={`Edit: ${suggestion.text}`}
+                data-edit-suggestion={suggestion.text}
+                disabled={
+                  !rulebook.canEdit || (full && !addable.has(suggestion.text))
+                }
+                onClick={() => onEdit(toRule(suggestion))}
+              >
+                Edit
               </Button>
               <Button
                 type="button"
@@ -158,7 +206,7 @@ export function RuleSuggestions({
                 className="min-h-11"
                 aria-label={`Dismiss: ${suggestion.text}`}
                 disabled={!rulebook.canEdit}
-                onClick={() => void save(suggestion, true)}
+                onClick={() => dismiss(suggestion.text)}
               >
                 Dismiss
               </Button>
