@@ -13,6 +13,11 @@ export {
   MERCHANT_RULE_LIMITS,
 } from './constants';
 export { useMerchantRulebook } from './hooks/use-merchant-rulebook';
+export { builtInCategory } from './lib/built-in-category';
+export {
+  BUILT_IN_MERCHANTS,
+  type BuiltInMerchant,
+} from './lib/built-in-merchants';
 export { matchMerchantRules, normalizeMerchant } from './lib/matching';
 export { merchantOverlap, merchantTokens } from './lib/merchant-tokens';
 export {
