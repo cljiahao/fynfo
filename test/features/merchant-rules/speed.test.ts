@@ -23,15 +23,15 @@ it('suggests from 5,000 expenses within the ceiling', () => {
   const expenses: SuggestionExpense[] = Array.from(
     { length: 5000 },
     (_, i) => ({
-      item: `NETS ${['tian', 'kim', 'ah', 'lee'][i % 4]}${i % 900} corner hawker #${i}`,
+      item: `${i % 5 ? '' : 'NETS '}${['tian', 'kim', 'ah', 'lee'][i % 4]}${i % 900} corner hawker #${i}`,
       date: '2026-10-01',
       type: 'groceries',
     })
   );
-  // 99 rules is the most a book may hold while suggestions are still offered.
-  const saved = rules(99);
+  const saved = rules(500);
+  const dismissed = Array.from({ length: 300 }, (_, i) => `turned down ${i}`);
   const start = performance.now();
-  const result = suggestRules(expenses, saved, '2026-10-02');
+  const result = suggestRules(expenses, saved, '2026-10-02', dismissed);
   const elapsed = performance.now() - start;
   process.stdout.write(`suggestions: ${Math.round(elapsed)} ms\n`);
   expect(result).toHaveLength(3);
@@ -51,5 +51,5 @@ it('matches 500 statement rows against 500 rules', () => {
   const elapsed = performance.now() - start;
   process.stdout.write(`statement rows: ${Math.round(elapsed)} ms\n`);
   expect(found.length).toBeGreaterThan(300);
-  expect(elapsed).toBeLessThan(1000);
+  expect(elapsed).toBeLessThan(200);
 });

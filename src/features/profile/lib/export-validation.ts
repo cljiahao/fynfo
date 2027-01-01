@@ -1,5 +1,4 @@
 import {
-  MERCHANT_RULE_LIMITS,
   dismissedTextsSchema,
   merchantRulesSchema,
   merchantRulesV1Schema,
@@ -56,7 +55,8 @@ const snapshot = z.strictObject({
 // creates a load-order cycle through the export review component.
 const captureMarker = z.strictObject({
   v: z.literal(1),
-  card: z.string().min(1).max(200),
+  // Taps carry no card; only rows from the removed card map name one.
+  card: z.string().max(200).optional(),
   at: z.iso.datetime({ offset: true }),
   sgd: z.boolean(),
 });
@@ -112,12 +112,20 @@ const expense = z
       total <= cents
     );
   }, 'Invalid expense split allocation.');
-const incomeLine = z.strictObject({
-  id: identity,
-  type: z.enum(['salary', 'bonus', 'one_time']),
-  label: identity,
-  amount: positive,
-});
+const incomeLine = z
+  .strictObject({
+    id: identity,
+    type: z.enum(['salary', 'bonus', 'one_time']),
+    label: identity,
+    amount,
+    // Stored lines carry it; lines read from a month without any do not.
+    position: z.number().int().nonnegative().optional(),
+  })
+  // A month saved before income lines with nothing earned reads as a zero line.
+  .refine(
+    (line) => line.amount > 0 || line.id.startsWith('legacy-salary-'),
+    'Enter a positive amount.'
+  );
 // Exports carry the income lines and derived totals next to the legacy fields;
 // files from before income lines have only id, salary and bonus.
 const salary = z.strictObject({
@@ -223,13 +231,11 @@ const common = {
   trades: rowList(trade),
   plannerSettings: planner.nullable(),
 };
-// A version 1 book over the save limit could never be saved again.
-const v1Rules = merchantRulesV1Schema.max(MERCHANT_RULE_LIMITS.rules);
 const v1RulesData = z.strictObject({
   ...common,
   dividends: rowList(dividend),
   scenarios: z.array(scenario).max(10),
-  merchantRules: v1Rules,
+  merchantRules: merchantRulesV1Schema,
 });
 const currentData = z.strictObject({
   ...v1RulesData.shape,
@@ -280,7 +286,7 @@ export const exportEnvelopeSchema = z.discriminatedUnion('version', [
       ...common,
       dividends: rowList(dividend),
       scenarios: z.array(scenario).max(10),
-      merchantRules: v1Rules,
+      merchantRules: merchantRulesV1Schema,
     }),
   }),
   z.strictObject({

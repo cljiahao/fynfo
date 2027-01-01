@@ -11,9 +11,13 @@ export {
   MERCHANT_BANKS,
   MERCHANT_MATCH_MODES,
   MERCHANT_RULE_LIMITS,
-  MERCHANT_RULE_READ_LIMITS,
 } from './constants';
 export { useMerchantRulebook } from './hooks/use-merchant-rulebook';
+export { builtInCategory } from './lib/built-in-category';
+export {
+  BUILT_IN_MERCHANTS,
+  type BuiltInMerchant,
+} from './lib/built-in-merchants';
 export { matchMerchantRules, normalizeMerchant } from './lib/matching';
 export { merchantOverlap, merchantTokens } from './lib/merchant-tokens';
 export {
@@ -22,7 +26,7 @@ export {
 } from './lib/review-draft';
 export {
   moveDismissedRules,
-  toRulesV1,
+  toCurrentRulebook,
   upgradeRuleV1,
   upgradeRulebook,
 } from './lib/upgrade-rulebook';
@@ -30,7 +34,6 @@ export {
   dismissedTextsSchema,
   merchantRuleSchema,
   merchantRuleV1Schema,
-  merchantRulebookV1PayloadSchema,
   merchantRulebookV2PayloadSchema,
   merchantRulesSchema,
   merchantRulesV1Schema,
@@ -44,7 +47,6 @@ export type {
   MerchantRuleV1,
   MerchantRulebook,
   MerchantRulebookPayload,
-  MerchantRulebookPayloadV1,
   MerchantSuggestion,
   StoredRulebookPayload,
 } from './types';

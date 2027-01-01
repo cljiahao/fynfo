@@ -7,10 +7,9 @@ import { withDeadline } from '@/lib/with-deadline';
 import { z } from 'zod';
 import {
   MERCHANT_RULE_LIMITS,
-  MERCHANT_RULE_READ_LIMITS,
   MERCHANT_RULEBOOK_READ_TIMEOUT_MS,
 } from '../constants';
-import { upgradeRulebook } from '../lib/upgrade-rulebook';
+import { toCurrentRulebook, upgradeRulebook } from '../lib/upgrade-rulebook';
 import {
   rulebookRevisionSchema,
   saveRulebookSchema,
@@ -41,8 +40,7 @@ async function readRulebook(): Promise<MerchantRulebook | null> {
     const row = stored.parse(data);
     const plaintext = decryptPayload(row.payload, dek);
     if (
-      Buffer.byteLength(plaintext, 'utf8') >
-      MERCHANT_RULE_READ_LIMITS.payloadBytes
+      Buffer.byteLength(plaintext, 'utf8') > MERCHANT_RULE_LIMITS.payloadBytes
     )
       throw new Error();
     const payload = storedRulebookSchema.parse(JSON.parse(plaintext));
@@ -50,7 +48,7 @@ async function readRulebook(): Promise<MerchantRulebook | null> {
       id: row.id,
       revision: row.revision,
       version: payload.schemaVersion,
-      payload: upgradeRulebook(payload),
+      payload: toCurrentRulebook(payload),
     };
   } catch {
     throw new AppError(
@@ -69,7 +67,11 @@ export async function saveMerchantRulebook(
   try {
     const { dek, supabase } = await requireActionContext();
     const value = parsed.data;
-    const ciphertext = encryptPayload(JSON.stringify(value.payload), dek);
+    // Upgrading drops a `true` opt-in, which is never stored.
+    const ciphertext = encryptPayload(
+      JSON.stringify(upgradeRulebook(value.payload)),
+      dek
+    );
     if (
       Buffer.byteLength(ciphertext, 'utf8') >
       MERCHANT_RULE_LIMITS.ciphertextBytes

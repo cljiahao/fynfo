@@ -4,7 +4,6 @@ import {
   MERCHANT_BANKS,
   MERCHANT_MATCH_MODES,
   MERCHANT_RULE_LIMITS,
-  MERCHANT_RULE_READ_LIMITS,
   MERCHANT_V1_MATCH_MODES,
 } from './constants';
 
@@ -44,10 +43,7 @@ export const merchantRuleSchema = z
   .strictObject({
     ...ruleHead,
     matchMode: z.enum(MERCHANT_MATCH_MODES),
-    matchTexts: z
-      .array(merchantText)
-      .min(1)
-      .max(MERCHANT_RULE_READ_LIMITS.names),
+    matchTexts: z.array(merchantText).min(1).max(MERCHANT_RULE_LIMITS.names),
     ...ruleTail,
   })
   .refine(suggestsSomething, SUGGESTION_REQUIRED);
@@ -61,31 +57,25 @@ export const merchantRuleV1Schema = z
   })
   .refine(suggestsSomething, SUGGESTION_REQUIRED);
 
-function ruleList<T extends z.ZodType<{ id: string }>>(rule: T, max: number) {
+function ruleList<T extends z.ZodType<{ id: string }>>(rule: T) {
   return z
     .array(rule)
-    .max(max)
+    .max(MERCHANT_RULE_LIMITS.rules)
     .refine(
       (rules) => new Set(rules.map((entry) => entry.id)).size === rules.length,
       'Rule identities must be unique.'
     );
 }
 
-export const merchantRulesSchema = ruleList(
-  merchantRuleSchema,
-  MERCHANT_RULE_READ_LIMITS.rules
-);
-export const merchantRulesV1Schema = ruleList(
-  merchantRuleV1Schema,
-  MERCHANT_RULE_READ_LIMITS.rules
-);
+export const merchantRulesSchema = ruleList(merchantRuleSchema);
+export const merchantRulesV1Schema = ruleList(merchantRuleV1Schema);
 export const dismissedTextsSchema = z
   .array(text)
-  .max(MERCHANT_RULE_READ_LIMITS.dismissed);
+  .max(MERCHANT_RULE_LIMITS.dismissed);
 
 const fits = (max: number) => (payload: unknown) =>
   new TextEncoder().encode(JSON.stringify(payload)).length <= max;
-const TOO_LARGE = 'Merchant rules exceed the supported size.';
+export const RULEBOOK_TOO_LARGE = 'Merchant rules exceed the supported size.';
 
 const payloadV1 = z.strictObject({
   schemaVersion: z.literal(1),
@@ -100,20 +90,13 @@ export const merchantRulebookV2PayloadSchema = z
     dismissed: dismissedTextsSchema,
     builtInMerchants: z.boolean().optional(),
   })
-  .refine(fits(MERCHANT_RULE_READ_LIMITS.payloadBytes), TOO_LARGE);
+  .refine(fits(MERCHANT_RULE_LIMITS.payloadBytes), RULEBOOK_TOO_LARGE);
 
 /** Either stored version, for reading. */
 export const storedRulebookSchema = z.union([
-  payloadV1.refine(fits(MERCHANT_RULE_READ_LIMITS.payloadBytes), TOO_LARGE),
+  payloadV1.refine(fits(MERCHANT_RULE_LIMITS.payloadBytes), RULEBOOK_TOO_LARGE),
   merchantRulebookV2PayloadSchema,
 ]);
-
-/** The only shape a save accepts. */
-export const merchantRulebookV1PayloadSchema = payloadV1
-  .extend({
-    rules: ruleList(merchantRuleV1Schema, MERCHANT_RULE_LIMITS.rules),
-  })
-  .refine(fits(MERCHANT_RULE_LIMITS.payloadBytes), TOO_LARGE);
 
 export const rulebookRevisionSchema = z
   .string()
@@ -124,5 +107,5 @@ export const saveRulebookSchema = z.strictObject({
   expectedRevision: z
     .union([z.literal('0'), rulebookRevisionSchema])
     .refine((value) => value !== '9223372036854775807'),
-  payload: merchantRulebookV1PayloadSchema,
+  payload: merchantRulebookV2PayloadSchema,
 });

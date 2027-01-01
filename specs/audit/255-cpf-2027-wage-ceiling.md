@@ -2,12 +2,12 @@
 id: audit-255
 slug: cpf-2027-wage-ceiling
 area: audit
-status: draft # owner-authorized audit record (CONSTITUTION §7.4); findings not owner-reviewed
+status: shipped # owner-authorized audit record (CONSTITUTION §7.4); findings not owner-reviewed
 author: Claude
 created: 2027-01-01
 approved:
-shipped:
-impl_pr:
+shipped: 2027-01-01
+impl_pr: https://github.com/cljiahao/fynfo/commit/b6a05692460ba49dc996c4a0d02e693828ae6da0
 constitution_satisfies: ['§7.4']
 constitution_overrides: []
 ---

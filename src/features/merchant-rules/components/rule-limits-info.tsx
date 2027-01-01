@@ -6,10 +6,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import { Info } from 'lucide-react';
 import { RuleLimitsText } from './rule-limits-text';
 
-export function RuleLimitsInfo() {
+export function RuleLimitsInfo({ className }: { className?: string }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -17,7 +18,7 @@ export function RuleLimitsInfo() {
           type="button"
           variant="outline"
           size="icon"
-          className="size-9 shrink-0"
+          className={cn('size-9 shrink-0', className)}
           aria-label="Rule matching and limits"
         >
           <Info className="size-4" />

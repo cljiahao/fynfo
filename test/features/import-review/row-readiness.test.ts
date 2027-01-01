@@ -198,6 +198,41 @@ describe('getRowReadiness', () => {
     ).toEqual({ status: 'ready', category: 'shopping' });
   });
 
+  it('is ready by the built-in list only when nothing else answers', () => {
+    const builtIn = 'groceries';
+    const ready = (category: string) => ({ status: 'ready', category });
+    expect(readiness({ builtIn, history: { status: 'none' } })).toEqual(
+      ready('groceries')
+    );
+    expect(
+      readiness({
+        builtIn,
+        history: { status: 'none' },
+        rule: suggestion(null),
+      })
+    ).toEqual(ready('groceries'));
+    expect(readiness({ builtIn })).toEqual(ready('food_drink'));
+    expect(readiness({ builtIn, rule: suggestion('transport') })).toEqual(
+      ready('transport')
+    );
+    expect(
+      readiness({
+        builtIn,
+        history: { status: 'mixed', category: 'food_drink' },
+      })
+    ).toMatchObject({
+      reason: 'mixed-history',
+      suggestedCategory: 'food_drink',
+    });
+    expect(
+      readiness({
+        builtIn,
+        history: { status: 'none' },
+        row: line({ confidence: 90 }),
+      })
+    ).toMatchObject({ reason: 'scanned' });
+  });
+
   it('reports the first failing check only', () => {
     expect(
       readiness({

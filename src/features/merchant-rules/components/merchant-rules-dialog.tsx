@@ -13,7 +13,7 @@ import { useAmountVisibility } from '@/features/privacy';
 import { BookMarked } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
 import { useMerchantRulebook } from '../hooks/use-merchant-rulebook';
-import { isBlankNewRule } from '../lib/blank-rule';
+import { isUntouchedDraft } from '../lib/blank-rule';
 import type { MerchantBank, MerchantRule } from '../types';
 import { MerchantRuleManager } from './merchant-rule-manager';
 
@@ -43,7 +43,7 @@ export function MerchantRulesDialog({
     if (next) return onOpenChange(true);
     if (
       draft &&
-      !isBlankNewRule(draft, rulebook.book?.payload.rules ?? []) &&
+      !isUntouchedDraft(draft, rulebook.book?.payload.rules ?? []) &&
       !window.confirm('Discard the unsaved rule?')
     )
       return;

@@ -19,21 +19,37 @@ import {
 import { returnFocusTo } from '@/components/widgets';
 import { useAmountVisibility } from '@/features/privacy';
 import { EXPENSE_TYPE_LABELS } from '@/lib/expense-types';
-import { useId, useRef, useState } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   MERCHANT_BANKS,
   MERCHANT_EDITABLE_MATCH_MODES,
   MERCHANT_MATCH_MODE_LABELS,
-  MERCHANT_MATCH_MODE_SHORT_LABELS,
   MERCHANT_RULE_LIMITS,
   MERCHANT_RULES_PER_PAGE,
 } from '../constants';
 import type { useMerchantRulebook } from '../hooks/use-merchant-rulebook';
 import { useRuleTable } from '../hooks/use-rule-table';
-import { createBlankRule, isBlankNewRule } from '../lib/blank-rule';
+import { addableRules, mergeNames } from '../lib/addable-rules';
+import {
+  createBlankRule,
+  forEditing,
+  isUntouchedDraft,
+  type RuleDraft,
+} from '../lib/blank-rule';
 import { matchMerchantRules } from '../lib/matching';
+import { ruleMatchesLabel } from '../lib/rule-table';
+import type { SuggestionExpense } from '../lib/suggest-rules';
 import { merchantRuleSchema } from '../schemas';
 import type { MerchantBank, MerchantRule } from '../types';
+import { MatchPreview } from './match-preview';
+import { MatchTextsInput } from './match-texts-input';
 import { RuleLimitsInfo } from './rule-limits-info';
 import { RuleLimitsText } from './rule-limits-text';
 import { RuleTable } from './rule-table';
@@ -46,6 +62,12 @@ type Props = {
   draft: MerchantRule | null;
   onDraft: (rule: MerchantRule | null) => void;
   examples: Array<{ description: string; bank: MerchantBank }>;
+  /** Saved expenses; without them there is no preview and no adding to a rule. */
+  expenses?: readonly SuggestionExpense[];
+  /** The open draft came from a suggestion's Edit. */
+  fromSuggestion?: boolean;
+  /** Replaces the focus restore when a suggestion's form is saved or cancelled. */
+  onReturnFocus?: () => void;
 };
 
 // Radix Select rejects empty-string item values.
@@ -58,6 +80,27 @@ const RECOVERY = {
 };
 const RECOVERY_LABELS = Object.values(RECOVERY);
 
+// A success from before the editor opened reads as if this draft were saved.
+const SUCCESS_MESSAGES = [
+  'Merchant rules saved. Existing expenses are unchanged.',
+  'Saved rules confirmed.',
+];
+
+const TYPING_PAUSE_MS = 300;
+
+/** The typed text once typing pauses; clearing it applies at once. */
+function useSettled(value: string) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => startTransition(() => setSettled(value)),
+      value ? TYPING_PAUSE_MS : 0
+    );
+    return () => clearTimeout(timer);
+  }, [value]);
+  return value ? settled : '';
+}
+
 export function MerchantRuleManager({
   rulebook,
   draft,
@@ -65,7 +108,11 @@ export function MerchantRuleManager({
   examples,
   embedded = false,
   layout = 'dialog',
+  expenses,
+  fromSuggestion = false,
+  onReturnFocus,
 }: Props) {
+  const current: RuleDraft | null = draft;
   const isPage = layout === 'page';
   // The page has its own heading, so it never needs the collapsible one.
   const inline = embedded || isPage;
@@ -80,7 +127,10 @@ export function MerchantRuleManager({
   const originRef = useRef<{ element: Element | null; name: string } | null>(
     null
   );
-  const rules = rulebook.book?.payload.rules ?? [];
+  const rules = useMemo(
+    () => rulebook.book?.payload.rules ?? [],
+    [rulebook.book]
+  );
   const table = useRuleTable(rules);
   const needle = query.trim().toLowerCase();
   const found = needle
@@ -96,33 +146,140 @@ export function MerchantRuleManager({
     currentPage * MERCHANT_RULES_PER_PAGE,
     (currentPage + 1) * MERCHANT_RULES_PER_PAGE
   );
-  function change(value: Partial<MerchantRule>) {
-    if (draft && rulebook.canEdit && canReveal()) {
-      onDraft({ ...draft, ...value });
+  const stored = rules.find((rule) => rule.id === current?.id);
+  const addable = fromSuggestion && !!current && !stored && !!expenses;
+  const full = rules.length >= MERCHANT_RULE_LIMITS.rules;
+
+  const typed = useSettled(current?.pendingText?.trim() ?? '');
+  const matchTexts = current?.matchTexts;
+  const names = useMemo(
+    () => mergeNames(matchTexts ?? [], typed ? [typed] : []),
+    [matchTexts, typed]
+  );
+  const category = current?.category ?? null;
+  const takesNames = current?.bank === null && current.displayName === null;
+  const qualifying = useMemo(
+    () =>
+      addable && takesNames
+        ? addableRules({ matchTexts: names, category }, rules, expenses)
+        : [],
+    [addable, takesNames, names, category, rules, expenses]
+  );
+  const [addToId, setAddToId] = useState('');
+  const chosen = qualifying.find((rule) => rule.id === addToId);
+
+  // Read once as a draft opens, including one the page or a dialog sets.
+  const [opened, setOpened] = useState<MerchantRule | null>(null);
+  const [staleMessage, setStaleMessage] = useState('');
+  // The choice that stopped qualifying, and whether that stopped a save.
+  const [lost, setLost] = useState<{
+    id: string;
+    label: string;
+    unsaved: boolean;
+  }>();
+  if (current?.id !== opened?.id) {
+    setOpened(current);
+    setLost(undefined);
+    setAddToId('');
+    if (current)
+      setStaleMessage(
+        SUCCESS_MESSAGES.includes(rulebook.message) ? rulebook.message : ''
+      );
+  }
+  if (staleMessage && rulebook.message !== staleMessage) setStaleMessage('');
+
+  function unselect(unsaved = false) {
+    const label = rules.find((rule) => rule.id === addToId)?.label ?? '';
+    setLost({ id: addToId, label, unsaved });
+    setAddToId('');
+  }
+  if (addable && rulebook.stage === 'ready' && addToId && !chosen) unselect();
+  // Tested against the text as typed, as Save does: the settled list lags it and
+  // would drop the message a refused save has just raised.
+  if (
+    lost &&
+    addable &&
+    takesNames &&
+    addableRules(
+      {
+        matchTexts: mergeNames(
+          current.matchTexts,
+          current.pendingText?.trim() ? [current.pendingText.trim()] : []
+        ),
+        category,
+      },
+      rules,
+      expenses
+    ).some((rule) => rule.id === lost.id)
+  )
+    setLost(undefined);
+
+  // Set as the editor closes, for the focus restore that follows.
+  const returnToCaller = useRef(false);
+  function closeDraft() {
+    const toCaller = fromSuggestion && !!onReturnFocus;
+    onDraft(null);
+    if (!toCaller) return;
+    if (isPage) returnToCaller.current = true;
+    else onReturnFocus();
+  }
+
+  function change(value: Partial<RuleDraft>) {
+    if (current && rulebook.canEdit && canReveal()) {
+      onDraft({ ...current, ...value });
       setError('');
     }
   }
   function discardDraft() {
+    const prefill = fromSuggestion ? (opened ?? undefined) : undefined;
     return (
-      !draft ||
-      isBlankNewRule(draft, rules) ||
+      !current ||
+      // A chosen rule is the owner's own change, though the draft holds none.
+      (!addToId && isUntouchedDraft(current, rules, prefill)) ||
       window.confirm('Discard the unsaved rule draft?')
     );
   }
+  function ruleToSave(draft: RuleDraft): MerchantRule | string | null {
+    const { pendingText = '', ...rule } = draft;
+    const text = pendingText.trim();
+    const names = mergeNames(rule.matchTexts, text ? [text] : []);
+    if (names.length === 0) return 'Add at least one name.';
+    if (names.length > MERCHANT_RULE_LIMITS.names)
+      return `A rule can have up to ${MERCHANT_RULE_LIMITS.names} names.`;
+    let target = { ...rule, matchTexts: names };
+    if (addable && addToId) {
+      // The typed text may not have been tested against the choice yet.
+      const existing = addableRules(
+        { matchTexts: names, category: rule.category },
+        rules,
+        expenses
+      ).find((entry) => entry.id === addToId);
+      if (!existing || rule.bank !== null || rule.displayName !== null) {
+        unselect(true);
+        return null;
+      }
+      target = {
+        ...existing,
+        matchTexts: mergeNames(existing.matchTexts, names),
+      };
+    } else if (addable && full) return 'Choose a rule to add to.';
+    const parsed = merchantRuleSchema.safeParse(target);
+    if (parsed.success) return parsed.data;
+    return parsed.error.issues[0]?.message ?? 'Check the rule fields.';
+  }
   async function saveDraft() {
-    if (!canReveal() || !rulebook.canEdit || !draft) return;
-    const parsed = merchantRuleSchema.safeParse(draft);
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Check the rule fields.');
-      return;
-    }
-    const next = rules.some((rule) => rule.id === draft.id)
-      ? rules.map((rule) => (rule.id === draft.id ? parsed.data : rule))
-      : [...rules, parsed.data];
-    if (await rulebook.save(next)) onDraft(null);
+    if (!canReveal() || !rulebook.canEdit || !current) return;
+    const target = ruleToSave(current);
+    if (typeof target === 'string') setError(target);
+    if (!target || typeof target === 'string') return;
+    setLost(undefined);
+    const next = rules.some((rule) => rule.id === target.id)
+      ? rules.map((rule) => (rule.id === target.id ? target : rule))
+      : [...rules, target];
+    if (await rulebook.save(next)) closeDraft();
   }
   function cancelDraft() {
-    if (canReveal() && discardDraft()) onDraft(null);
+    if (canReveal() && discardDraft()) closeDraft();
   }
   function rememberOrigin(name: string) {
     originRef.current = { element: document.activeElement, name };
@@ -137,6 +294,11 @@ export function MerchantRuleManager({
   }
   function restoreFocus(event: Event) {
     event.preventDefault();
+    if (returnToCaller.current) {
+      returnToCaller.current = false;
+      onReturnFocus?.();
+      return;
+    }
     const origin = originRef.current;
     const buttons = Array.from(
       sectionRef.current?.querySelectorAll('button') ?? []
@@ -165,7 +327,7 @@ export function MerchantRuleManager({
   function editRule(rule: MerchantRule) {
     if (canReveal() && discardDraft()) {
       rememberOrigin(`Edit rule ${rule.label}`);
-      onDraft({ ...rule });
+      onDraft(forEditing(rule));
       setError('');
     }
   }
@@ -186,14 +348,27 @@ export function MerchantRuleManager({
     : 'New rule';
   const canAdd = rulebook.canEdit && rules.length < MERCHANT_RULE_LIMITS.rules;
   const statusText =
-    rulebook.stage === 'loading' ? 'Loading saved rules…' : rulebook.message;
+    rulebook.stage === 'loading'
+      ? 'Loading saved rules…'
+      : rulebook.message === staleMessage
+        ? ''
+        : rulebook.message;
   const noRules = rules.length === 0 && rulebook.stage === 'ready' && (
     <p className="text-sm">
       No saved rules yet. Create one here or from a reviewed statement row.
     </p>
   );
   // One array for all rows, so the draft is prepared once.
-  const preview = draft ? [{ ...draft, enabled: true }] : [];
+  const pending = current?.pendingText?.trim();
+  const preview = current
+    ? [
+        {
+          ...current,
+          enabled: true,
+          matchTexts: mergeNames(current.matchTexts, pending ? [pending] : []),
+        },
+      ]
+    : [];
   const matches = examples.filter(
     (example) =>
       matchMerchantRules(example.description, example.bank, preview).status !==
@@ -218,7 +393,7 @@ export function MerchantRuleManager({
           variant="outline"
           disabled={rulebook.busy}
           onClick={async () => {
-            if (await rulebook.check()) onDraft(null);
+            if (await rulebook.check()) closeDraft();
           }}
         >
           {RECOVERY.check}
@@ -230,7 +405,7 @@ export function MerchantRuleManager({
           variant="outline"
           onClick={() => {
             if (canReveal() && discardDraft()) {
-              onDraft(null);
+              closeDraft();
               void rulebook.load();
             }
           }}
@@ -240,60 +415,101 @@ export function MerchantRuleManager({
       )}
     </>
   );
-  const form = draft && (
+  // The chosen rule keeps these; the draft's own values return on unselect.
+  const shownRule = chosen ?? current;
+  const qualifyingNames = qualifying.map((rule) => rule.label);
+  const addToStatus =
+    qualifying.length === 0
+      ? 'No existing rule can take these names.'
+      : `Rules you can add to: ${qualifyingNames.slice(0, 3).join(', ')}${qualifying.length > 3 ? ` and ${qualifying.length - 3} more` : ''}.`;
+  const lostStatus =
+    lost &&
+    [
+      `${lost.label} no longer qualifies, so ${lost.unsaved ? 'nothing was saved' : 'it is not selected'}.`,
+      !full
+        ? `Saving ${lost.unsaved ? 'again' : 'now'} makes a new rule.`
+        : qualifying.some((rule) => rule.id !== lost.id)
+          ? 'Choose another rule to add to.'
+          : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  const form = current && shownRule && (
     <fieldset
       disabled={!rulebook.canEdit}
-      className={inline ? 'space-y-3' : 'space-y-3 rounded-md border p-3'}
+      className={
+        inline ? 'min-w-0 space-y-3' : 'min-w-0 space-y-3 rounded-md border p-3'
+      }
     >
       <legend className={inline ? 'sr-only' : 'px-1 text-sm'}>
         {draftTitle}
       </legend>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
+      {addable && (
+        <>
+          {qualifying.length > 0 && (
+            <div className="space-y-1">
+              <Label htmlFor={`${id}-add-to`}>Add to an existing rule</Label>
+              <Select
+                value={chosen?.id ?? (full ? '' : ALL)}
+                onValueChange={(value) => {
+                  if (!canReveal()) return;
+                  setLost(undefined);
+                  setError('');
+                  setAddToId(value === ALL ? '' : value);
+                }}
+              >
+                <SelectTrigger id={`${id}-add-to`} className="min-h-11 w-full">
+                  <SelectValue placeholder="Choose a rule" />
+                </SelectTrigger>
+                <SelectContent>
+                  {!full && (
+                    <SelectItem value={ALL}>No, make a new rule</SelectItem>
+                  )}
+                  {qualifying.map((rule) => (
+                    <SelectItem key={rule.id} value={rule.id}>
+                      {rule.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {full && qualifying.length === 0 && (
+            <p className="text-sm">
+              Your rule list is full ({MERCHANT_RULE_LIMITS.rules}). No rule can
+              take this draft.
+            </p>
+          )}
+        </>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
+        <div className="space-y-1 sm:col-span-2">
           <Label htmlFor={`${id}-label`}>Rule name</Label>
           <Input
             id={`${id}-label`}
+            className="min-h-11"
             maxLength={256}
-            value={draft.label}
+            disabled={!!chosen}
+            value={shownRule.label}
             onChange={(e) => change({ label: e.target.value })}
           />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor={`${id}-bank`}>Bank scope</Label>
-          <Select
-            value={draft.bank ?? ALL}
-            onValueChange={(value) =>
-              change({
-                bank: MERCHANT_BANKS.find((bank) => bank === value) ?? null,
-              })
-            }
-          >
-            <SelectTrigger id={`${id}-bank`} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>All banks</SelectItem>
-              {MERCHANT_BANKS.map((bank) => (
-                <SelectItem key={bank} value={bank}>
-                  {bank.toUpperCase()}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor={`${id}-match`}>Matching words</Label>
-          <Input
+        <div className="sm:col-span-2">
+          <MatchTextsInput
+            key={current.id}
             id={`${id}-match`}
-            maxLength={256}
-            value={draft.matchTexts[0]}
-            onChange={(e) => change({ matchTexts: [e.target.value] })}
+            names={current.matchTexts}
+            pending={current.pendingText ?? ''}
+            onChange={(matchTexts, pendingText) =>
+              change({ matchTexts, pendingText })
+            }
           />
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-mode`}>Match type</Label>
           <Select
-            value={draft.matchMode}
+            value={shownRule.matchMode}
+            disabled={!!chosen}
             onValueChange={(value) => {
               const mode = MERCHANT_EDITABLE_MATCH_MODES.find(
                 (m) => m === value
@@ -301,7 +517,7 @@ export function MerchantRuleManager({
               if (mode) change({ matchMode: mode });
             }}
           >
-            <SelectTrigger id={`${id}-mode`} className="w-full">
+            <SelectTrigger id={`${id}-mode`} className="min-h-11 w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -313,23 +529,22 @@ export function MerchantRuleManager({
             </SelectContent>
           </Select>
           <p className="text-muted-foreground text-xs">
-            &quot;Starts with word&quot; matches &quot;mcdonald&quot; in
-            MCDONALDS and McDonald&apos;s.
+            Contains: the words appear anywhere in the name. Starts with: the
+            name begins with them. The last word can be unfinished, so steak
+            also matches Steaks.
           </p>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor={`${id}-display`}>Item / Brand</Label>
-          <Input
-            id={`${id}-display`}
-            maxLength={256}
-            value={draft.displayName ?? ''}
-            onChange={(e) => change({ displayName: e.target.value || null })}
-          />
+          {(stored?.matchMode === 'exact' ||
+            stored?.matchMode === 'phrase') && (
+            <p className="text-sm">
+              Saving changes how this rule matches. It will usually match more
+              names.
+            </p>
+          )}
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-category`}>Suggested category</Label>
           <Select
-            value={draft.category ?? ALL}
+            value={current.category ?? ALL}
             onValueChange={(value) => {
               const category = Object.keys(EXPENSE_TYPE_LABELS).find(
                 (key) => key === value
@@ -337,7 +552,7 @@ export function MerchantRuleManager({
               change({ category: category ?? null });
             }}
           >
-            <SelectTrigger id={`${id}-category`} className="w-full">
+            <SelectTrigger id={`${id}-category`} className="min-h-11 w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -350,12 +565,47 @@ export function MerchantRuleManager({
             </SelectContent>
           </Select>
         </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-display`}>Item / Brand</Label>
+          <Input
+            id={`${id}-display`}
+            className="min-h-11"
+            maxLength={256}
+            disabled={!!chosen}
+            value={shownRule.displayName ?? ''}
+            onChange={(e) => change({ displayName: e.target.value || null })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-bank`}>Bank scope</Label>
+          <Select
+            value={shownRule.bank ?? ALL}
+            disabled={!!chosen}
+            onValueChange={(value) =>
+              change({
+                bank: MERCHANT_BANKS.find((bank) => bank === value) ?? null,
+              })
+            }
+          >
+            <SelectTrigger id={`${id}-bank`} className="min-h-11 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All banks</SelectItem>
+              {MERCHANT_BANKS.map((bank) => (
+                <SelectItem key={bank} value={bank}>
+                  {bank.toUpperCase()}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      {rules.some((rule) => rule.id === draft.id) && (
-        <label className="flex items-center gap-2 text-sm">
+      {stored && (
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"
-            checked={draft.enabled}
+            checked={current.enabled}
             onChange={(e) => change({ enabled: e.target.checked })}
           />
           Apply this rule automatically
@@ -366,6 +616,15 @@ export function MerchantRuleManager({
         leave it blank to keep the extracted name. Matching ignores case and
         repeated spaces.
       </p>
+      {expenses && (
+        <MatchPreview
+          expenses={expenses}
+          names={names}
+          matchMode={shownRule.matchMode}
+          category={current.category}
+          bank={shownRule.bank}
+        />
+      )}
       {examples.length > 0 && (
         <div className="space-y-1 text-sm">
           <p>{matches.length} matching source rows in this statement:</p>
@@ -384,16 +643,38 @@ export function MerchantRuleManager({
           )}
         </div>
       )}
+      {addable && (
+        // Separate regions, so a change to the list does not repeat the message.
+        <>
+          {/* By the Save button, which is where a refused save is noticed. */}
+          <p role="status" className={lostStatus ? 'text-sm' : 'sr-only'}>
+            {lostStatus}
+          </p>
+          <p role="status" className="sr-only">
+            {addToStatus}
+          </p>
+        </>
+      )}
       {error && (
         <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => void saveDraft()}>
+        <Button
+          type="button"
+          className="min-h-11"
+          disabled={addable && full && qualifying.length === 0}
+          onClick={() => void saveDraft()}
+        >
           Save rule
         </Button>
-        <Button type="button" variant="outline" onClick={cancelDraft}>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={cancelDraft}
+        >
           Cancel rule edit
         </Button>
       </div>
@@ -436,12 +717,6 @@ export function MerchantRuleManager({
           {pageStatus}
         </p>
       )}
-      {!hidden && rulebook.readOnly && (
-        <p className="text-sm">
-          These rules were saved by a newer version of Fynfo. They still apply,
-          but cannot be changed here.
-        </p>
-      )}
       {!dialogOpen && recovery}
       {!hidden && (expanded || draft !== null) && (
         <div id={`${id}-manager`} className="space-y-4">
@@ -473,7 +748,7 @@ export function MerchantRuleManager({
                     id={`${id}-search`}
                     type="search"
                     value={query}
-                    placeholder="Rule name, matching words or Item / Brand"
+                    placeholder="Rule name, names or Item / Brand"
                     onChange={(e) => {
                       setQuery(e.target.value);
                       setPage(0);
@@ -493,8 +768,7 @@ export function MerchantRuleManager({
                     <div className="min-w-0">
                       <p className="font-medium break-words">{rule.label}</p>
                       <p className="text-muted-foreground text-sm break-words">
-                        {MERCHANT_MATCH_MODE_SHORT_LABELS[rule.matchMode]}:{' '}
-                        {rule.matchTexts.join(', ')} ·{' '}
+                        {ruleMatchesLabel(rule)} ·{' '}
                         {rule.bank?.toUpperCase() ?? 'All banks'} ·{' '}
                         {rule.enabled ? 'Active' : 'Paused'}
                       </p>
@@ -597,7 +871,7 @@ export function MerchantRuleManager({
             <DialogHeader>
               <div className="flex items-center justify-center gap-2 px-8 sm:justify-start sm:pl-0">
                 <DialogTitle>{draftTitle}</DialogTitle>
-                <RuleLimitsInfo />
+                <RuleLimitsInfo className="size-11" />
               </div>
             </DialogHeader>
             <p role="status" className={statusText ? 'text-sm' : 'sr-only'}>

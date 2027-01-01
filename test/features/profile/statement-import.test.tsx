@@ -788,6 +788,12 @@ it('saving a rule fills every matching row and invalidates checked duplicates wi
   await screen.findByText(
     'Merchant rules saved. Existing expenses are unchanged.'
   );
+  const savedRules = mocks.saveRules.mock.calls[0][0].payload.rules;
+  expect(savedRules).toHaveLength(1);
+  expect(savedRules[0]).toMatchObject({
+    matchMode: 'name_start',
+    matchTexts: ['INVENTED MARKET'],
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Close', exact: true }));
   await waitFor(() =>
     expect(

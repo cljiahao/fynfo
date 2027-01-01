@@ -7,8 +7,8 @@ import {
   saveMerchantRulebook,
 } from '../actions/rulebook-actions';
 import { checkRulebookSave } from '../lib/rulebook-state';
-import { toRulesV1, upgradeRulebook } from '../lib/upgrade-rulebook';
-import { saveRulebookSchema } from '../schemas';
+import { toCurrentRulebook } from '../lib/upgrade-rulebook';
+import { RULEBOOK_TOO_LARGE, saveRulebookSchema } from '../schemas';
 import type {
   MerchantRule,
   MerchantRulebook,
@@ -27,6 +27,8 @@ type Stage =
 export function useMerchantRulebook() {
   const privacy = useAmountVisibility();
   const [book, setBook] = useState<MerchantRulebook | null>(null);
+  // A read that finds no record leaves `book` null, so it cannot tell.
+  const [hasRead, setHasRead] = useState(false);
   const [stage, setStage] = useState<Stage>('idle');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,6 +83,7 @@ export function useMerchantRulebook() {
       const current = await getMerchantRulebook();
       if (!valid(generation, epoch)) return;
       loaded.current = true;
+      setHasRead(true);
       setBook(current);
       frozen.current = null;
       setStage('ready');
@@ -110,20 +113,34 @@ export function useMerchantRulebook() {
     if (stage === 'idle' && !privacy.hidden) void load();
   }, [stage, privacy.hidden, load]);
 
-  async function save(rules: MerchantRule[]): Promise<boolean> {
+  async function save(
+    rules: MerchantRule[],
+    dismissed: string[] = book?.payload.dismissed ?? [],
+    builtInMerchants: boolean = book?.payload.builtInMerchants !== false
+  ): Promise<boolean> {
     if (stage !== 'ready' || !canReveal() || pending.current) return false;
-    if (book?.version === 2) return false;
     const input = saveRulebookSchema.safeParse({
       id: book?.id ?? crypto.randomUUID(),
       expectedRevision: book?.revision ?? '0',
       payload: {
-        schemaVersion: 1,
+        schemaVersion: 2,
         requestId: crypto.randomUUID(),
-        rules: toRulesV1(rules),
+        rules,
+        dismissed,
+        ...(builtInMerchants ? {} : { builtInMerchants: false }),
       },
     });
     if (!input.success) {
-      setMessage('Check rule values and size limits before saving.');
+      const full = input.error.issues.some(
+        (issue) =>
+          issue.message === RULEBOOK_TOO_LARGE ||
+          (issue.code === 'too_big' && issue.path.join('.') === 'payload.rules')
+      );
+      setMessage(
+        full
+          ? 'Your rules are full. Delete some rules or names to save more.'
+          : 'Check rule values and size limits before saving.'
+      );
       return false;
     }
     frozen.current = input.data;
@@ -140,8 +157,8 @@ export function useMerchantRulebook() {
         setBook({
           id: input.data.id,
           revision: result.revision,
-          version: 1,
-          payload: upgradeRulebook(input.data.payload),
+          version: 2,
+          payload: toCurrentRulebook(input.data.payload),
         });
         frozen.current = null;
         setStage('ready');
@@ -213,8 +230,6 @@ export function useMerchantRulebook() {
     return false;
   }
 
-  const readOnly = stage === 'ready' && book?.version === 2;
-
   return {
     book,
     stage,
@@ -224,7 +239,10 @@ export function useMerchantRulebook() {
     check,
     load,
     rules: stage === 'ready' ? (book?.payload.rules ?? []) : [],
-    readOnly,
-    canEdit: stage === 'ready' && !privacy.hidden && !readOnly,
+    dismissed: stage === 'ready' ? (book?.payload.dismissed ?? []) : [],
+    hasRead,
+    // Kept while a save runs, so the choice only moves once one is confirmed.
+    builtInMerchants: book?.payload.builtInMerchants !== false,
+    canEdit: stage === 'ready' && !privacy.hidden,
   };
 }

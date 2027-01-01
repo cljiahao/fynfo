@@ -1,5 +1,9 @@
 import {
-  MERCHANT_RULE_READ_LIMITS,
+  expenseCaptureMarkerSchema,
+  type ExpenseCaptureMarker,
+} from '@/features/expenses/lib/capture';
+import {
+  MERCHANT_RULE_LIMITS,
   matchMerchantRules,
   upgradeRuleV1,
   type MerchantRule,
@@ -297,6 +301,41 @@ describe('scenario restore', () => {
   });
 });
 
+describe('restoring Apple Pay taps', () => {
+  it.each([
+    ['an empty card', { card: '' }, ''],
+    ['no card', {}, ''],
+    ['a named card', { card: 'DBS Altitude' }, 'DBS Altitude'],
+  ])('restores an exported tap with %s', (_name, card, readBack) => {
+    const marker = { v: 1, at: '2026-01-06T12:00:00+08:00', sgd: true };
+    const file = JSON.stringify(
+      buildExportEnvelope(
+        {
+          ...data,
+          expenses: [
+            {
+              ...data.expenses[1],
+              // A file can lack the card, which the app's own type fills in.
+              capture: { ...marker, ...card } as ExpenseCaptureMarker,
+            },
+          ],
+        },
+        '2026-12-01T00:00:00.000Z'
+      )
+    );
+    const result = parseExportJson(file);
+    if (!result.ok) throw new Error(result.error);
+
+    const { payload } = buildRestorePayload(result.envelope, deps);
+    const [row] = payload.expenses as { capture: string }[];
+    const restored = row.capture.slice('enc('.length, -1);
+    expect(expenseCaptureMarkerSchema.parse(JSON.parse(restored))).toEqual({
+      ...marker,
+      card: readBack,
+    });
+  });
+});
+
 describe('buildRestorePayload', () => {
   it('encrypts every sensitive field and keeps ownership out of the payload', () => {
     const { payload, counts } = buildRestorePayload(
@@ -497,7 +536,7 @@ describe('rulebook restore', () => {
   });
 
   it.each([4, 5, 6, 7] as const)(
-    'stores a version %i file as a version 1 book with its rows unchanged',
+    'stores a version %i file as a version 2 book with dismissals moved',
     (version) => {
       const dismissedRow: MerchantRuleV1 = {
         ...v1Rule(2, 'kopi'),
@@ -505,13 +544,19 @@ describe('rulebook restore', () => {
         enabled: false,
         category: 'food_drink',
       };
-      const rules = [v1Rule(1), dismissedRow];
-      const file = oldFile(version, rules);
-      expect(restoredBook(file)).toEqual({
-        schemaVersion: 1,
-        requestId: REQUEST_ID,
-        rules,
+      expect(restoredBook(oldFile(version, [v1Rule(1), dismissedRow]))).toEqual(
+        {
+          schemaVersion: 2,
+          requestId: REQUEST_ID,
+          rules: [upgradeRuleV1(v1Rule(1))],
+          dismissed: ['kopi'],
+        }
+      );
+      expect(restoredBook(oldFile(version, [dismissedRow]))).toMatchObject({
+        rules: [],
+        dismissed: ['kopi'],
       });
+      expect(restoredBook(oldFile(version, []))).toBeNull();
     }
   );
 
@@ -529,12 +574,12 @@ describe('rulebook restore', () => {
   const rulesOf = (count: number) =>
     Array.from({ length: count }, (_, index) => v1Rule(index));
 
-  it('holds old files to the 100 rules a version 1 book can save', () => {
+  it('holds old files to the 500 rules a book can save', () => {
     for (const version of [4, 5, 6, 7] as const) {
       const parse = (count: number) =>
         parseExportJson(JSON.stringify(oldFile(version, rulesOf(count))));
-      expect(parse(100).ok).toBe(true);
-      expect(parse(101).ok).toBe(false);
+      expect(parse(500).ok).toBe(true);
+      expect(parse(501).ok).toBe(false);
     }
   });
 
@@ -584,9 +629,7 @@ describe('rulebook restore', () => {
       new TextEncoder().encode(JSON.stringify(value)).length;
     const largest = {
       ...empty,
-      dismissed: [
-        'a'.repeat(MERCHANT_RULE_READ_LIMITS.payloadBytes - bytes(empty)),
-      ],
+      dismissed: ['a'.repeat(MERCHANT_RULE_LIMITS.payloadBytes - bytes(empty))],
     };
     expect(bytes(largest)).toBe(147_000);
     const sealed = encryptPayload(JSON.stringify(largest), Buffer.alloc(32, 7));

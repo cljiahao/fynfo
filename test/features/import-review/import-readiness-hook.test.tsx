@@ -71,15 +71,39 @@ const HISTORY = [
   expense('h2', 'Other Shop', 50, '2026-05-01', 'shopping'),
 ];
 
+type Rulebook = Parameters<typeof useImportReadiness>[0]['rulebook'];
+
+/** A saved record with the built-in list switched as given. */
+const record = (builtInMerchants?: boolean): Rulebook['book'] => ({
+  id: 'book',
+  revision: '1',
+  version: 2,
+  payload: {
+    schemaVersion: 2,
+    requestId: 'request',
+    rules: [],
+    dismissed: [],
+    ...(builtInMerchants === undefined ? {} : { builtInMerchants }),
+  },
+});
+
 interface Options {
   blocks?: StatementTotalBlock[];
+  lines?: typeof LINES;
+  stage?: Rulebook['stage'];
+  book?: Rulebook['book'];
 }
 
-function setup({ blocks = [] }: Options = {}) {
-  const parsed = parseStatementLines(LINES, 'dbs', period);
+function setup({
+  blocks = [],
+  lines = LINES,
+  stage = 'ready',
+  book = null,
+}: Options = {}) {
+  const parsed = parseStatementLines(lines, 'dbs', period);
   const client = new QueryClient();
   const hook = renderHook(
-    ({ rules }: { rules: MerchantRule[] }) => {
+    ({ rules, book }: { rules: MerchantRule[]; book: Rulebook['book'] }) => {
       const [rows, setRows] = useState<StatementCandidate[]>(parsed);
       const importing = useImportReadiness({
         rows,
@@ -87,12 +111,12 @@ function setup({ blocks = [] }: Options = {}) {
         bank: 'dbs',
         period,
         totalBlocks: blocks,
-        rulebook: { stage: 'ready', rules },
+        rulebook: { stage, rules, book },
       });
       return { importing, rows, setRows, privacy: useAmountVisibility() };
     },
     {
-      initialProps: { rules: [] as MerchantRule[] },
+      initialProps: { rules: [] as MerchantRule[], book },
       wrapper: ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>
           <AmountVisibilityProvider>{children}</AmountVisibilityProvider>
@@ -170,6 +194,7 @@ it('keeps his ticks through a rule pass, a recheck and hide then show', async ()
   act(() => t.current().toggle(t.row(t.late)));
   const mine = [t.shop, t.late];
   t.rerender({
+    book: null,
     rules: [
       {
         id: 'r1',
@@ -393,4 +418,139 @@ it('leaves a group choice alone while a check runs', async () => {
   await act(async () => finish([]));
   act(() => t.current().decideGroup([t.market], 'entertainment'));
   expect(t.current().selection).toEqual([t.market]);
+});
+
+const LISTED = [
+  'DBS TEST CARDS',
+  'DATE DESCRIPTION AMOUNT (S$)',
+  'NEW TRANSACTIONS TEST USER',
+  '20 DEC KFC EXAMPLE 12.50',
+  '21 DEC STARBUCKS EXAMPLE 7.00',
+  '29 DEC LATE SHOP 3.00',
+].map((text, index) => ({ page: 1, line: index + 1, text }));
+
+const listed = (options: Options = {}, saved: ExpenseData[] = []) => {
+  // The check starts on render, so the saved read is set first.
+  api.read.mockResolvedValue(saved);
+  return setup({ lines: LISTED, ...options });
+};
+
+const rule = (
+  id: string,
+  category: MerchantRule['category']
+): MerchantRule => ({
+  id,
+  label: id,
+  enabled: true,
+  matchMode: 'contains',
+  matchTexts: ['KFC'],
+  bank: 'dbs',
+  displayName: 'KFC EXAMPLE',
+  category,
+});
+
+it.each([
+  ['no rulebook record', null],
+  ['a record without the switch', record()],
+])('ticks rows only the built-in list knows, with %s', async (_name, book) => {
+  const t = listed({ book });
+  await waitFor(() =>
+    expect(t.current().selection).toEqual([t.market, t.shop])
+  );
+  expect(t.row(t.market).category).toBe('food_drink');
+  expect(t.row(t.market).manualMerchant.category).toBe(false);
+  expect(t.row(t.market).description).toBe(t.row(t.market).originalDescription);
+  expect(t.row(t.late).category).toBe('other');
+  expect(t.current().needsYou.map(({ row }) => row.id)).toEqual([t.late]);
+});
+
+it.each([
+  ['switched off', { book: record(false) }],
+  ['the rulebook cannot be read', { stage: 'error' as const }],
+])('does not use the built-in list when %s', async (_name, options) => {
+  const t = listed(options);
+  await t.checked();
+  expect(t.current().selection).toEqual([]);
+  expect(t.current().needsYou).toHaveLength(3);
+  expect(t.row(t.market).category).toBe('other');
+});
+
+it('takes the list category back when the list is switched off', async () => {
+  const t = listed();
+  await waitFor(() => expect(t.current().selection).toHaveLength(2));
+  t.rerender({ rules: [], book: record(false) });
+  await waitFor(() => expect(t.current().selection).toEqual([]));
+  expect(t.row(t.market).category).toBe('other');
+});
+
+it('does not use the built-in list when history cannot be read', async () => {
+  api.read.mockRejectedValue(new Error('down'));
+  const t = setup({ lines: LISTED });
+  await waitFor(() => expect(t.current().checkState).toBe('failed'));
+  expect(t.current().selection).toEqual([]);
+  expect(t.current().needsYou).toHaveLength(3);
+  expect(t.row(t.market).category).toBe('other');
+});
+
+it('puts history before the list and still asks when history is mixed', async () => {
+  const t = listed({}, [
+    expense('h1', 'KFC Example', 40, '2026-06-01', 'shopping'),
+    expense('h2', 'Starbucks Example', 50, '2026-05-01', 'shopping'),
+    expense('h3', 'Starbucks Example', 60, '2026-05-02', 'bills'),
+  ]);
+  await waitFor(() => expect(t.current().selection).toEqual([t.market]));
+  expect(t.row(t.market).category).toBe('shopping');
+  expect(t.current().readiness.get(t.shop)).toMatchObject({
+    reason: 'mixed-history',
+  });
+  expect(t.row(t.shop).category).toBe('other');
+});
+
+it('asks on a rule conflict and lets a rule without a category through', async () => {
+  const t = listed();
+  await waitFor(() => expect(t.current().selection).toHaveLength(2));
+  t.rerender({
+    rules: [rule('a', 'transport'), rule('b', 'shopping')],
+    book: null,
+  });
+  await waitFor(() =>
+    expect(t.current().readiness.get(t.market)).toMatchObject({
+      reason: 'rule-conflict',
+    })
+  );
+  await waitFor(() => expect(t.row(t.market).category).toBe('other'));
+  t.rerender({ rules: [rule('a', null)], book: null });
+  await waitFor(() => expect(t.row(t.market).category).toBe('food_drink'));
+  expect(t.current().readiness.get(t.market)).toMatchObject({
+    status: 'ready',
+  });
+});
+
+it('keeps a hand-set category on a listed row', async () => {
+  const t = listed();
+  await t.checked();
+  t.edit(t.market, {
+    category: 'bills',
+    manualMerchant: { description: false, category: true },
+  });
+  await waitFor(() => expect(t.current().selection).toContain(t.market));
+  expect(t.row(t.market).category).toBe('bills');
+});
+
+it('pre-fills duplicate and scanned rows without making them ready', async () => {
+  const t = listed({}, [expense('a', 'Alpha', 12.5, '2026-12-20')]);
+  await t.checked();
+  t.edit(t.shop, { confidence: 90 });
+  await waitFor(() =>
+    expect(t.current().readiness.get(t.shop)).toMatchObject({
+      reason: 'scanned',
+    })
+  );
+  expect(t.current().readiness.get(t.market)).toMatchObject({
+    reason: 'duplicate',
+  });
+  expect(t.row(t.market).category).toBe('food_drink');
+  expect(t.row(t.shop).category).toBe('food_drink');
+  expect(t.current().selection).not.toContain(t.market);
+  expect(t.current().selection).not.toContain(t.shop);
 });

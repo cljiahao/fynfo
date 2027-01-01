@@ -1,0 +1,198 @@
+import type { ExpenseType } from '@/lib/expense-types';
+
+export type BuiltInMerchant = {
+  name: string;
+  // `other` is the default rather than a choice, so the list never gives it.
+  category: Exclude<ExpenseType, 'other'>;
+  /** Texts that may sit anywhere in a name, in split form. */
+  contains?: readonly string[];
+  /** Texts for words common mid-name, which count only at the start. */
+  nameStart?: readonly string[];
+};
+
+// Written by hand from public knowledge, never from anyone's expenses. A
+// merchant belongs here only if nearly every purchase there has one category,
+// it is widely known in Singapore, and its texts cannot reasonably sit in
+// another business's name.
+export const BUILT_IN_MERCHANTS: readonly BuiltInMerchant[] = [
+  {
+    name: 'FairPrice',
+    category: 'groceries',
+    contains: ['fairprice', 'ntuc fp'],
+  },
+  {
+    name: 'Sheng Siong',
+    category: 'groceries',
+    contains: ['sheng siong', 'shengsiong'],
+  },
+  { name: 'Cold Storage', category: 'groceries', contains: ['cold storage'] },
+  { name: 'CS Fresh', category: 'groceries', contains: ['cs fresh'] },
+  {
+    name: 'Prime Supermarket',
+    category: 'groceries',
+    contains: ['prime supermarket'],
+  },
+  { name: 'RedMart', category: 'groceries', contains: ['redmart'] },
+  { name: 'Giant', category: 'groceries', nameStart: ['giant'] },
+  { name: '7-Eleven', category: 'groceries', contains: ['7 eleven'] },
+  { name: "McDonald's", category: 'food_drink', contains: ['mcdonalds'] },
+  { name: 'KFC', category: 'food_drink', contains: ['kfc'] },
+  { name: 'Burger King', category: 'food_drink', contains: ['burger king'] },
+  { name: 'Jollibee', category: 'food_drink', contains: ['jollibee'] },
+  { name: 'MOS Burger', category: 'food_drink', contains: ['mos burger'] },
+  { name: 'Pizza Hut', category: 'food_drink', contains: ['pizza hut'] },
+  { name: "Domino's", category: 'food_drink', contains: ['dominos pizza'] },
+  { name: 'Subway', category: 'food_drink', nameStart: ['subway'] },
+  { name: 'Starbucks', category: 'food_drink', contains: ['starbucks'] },
+  { name: 'Toast Box', category: 'food_drink', contains: ['toast box'] },
+  { name: 'Ya Kun', category: 'food_drink', contains: ['ya kun'] },
+  { name: 'Coffee Bean', category: 'food_drink', contains: ['coffee bean'] },
+  { name: 'Koufu', category: 'food_drink', contains: ['koufu'] },
+  { name: 'Kopitiam', category: 'food_drink', contains: ['kopitiam'] },
+  {
+    name: 'Food Republic',
+    category: 'food_drink',
+    contains: ['food republic'],
+  },
+  {
+    name: 'Old Chang Kee',
+    category: 'food_drink',
+    contains: ['old chang kee'],
+  },
+  { name: 'BreadTalk', category: 'food_drink', contains: ['breadtalk'] },
+  { name: 'LiHO', category: 'food_drink', contains: ['liho'] },
+  { name: 'CHAGEE', category: 'food_drink', contains: ['chagee'] },
+  { name: 'Din Tai Fung', category: 'food_drink', contains: ['din tai fung'] },
+  { name: 'foodpanda', category: 'food_drink', contains: ['foodpanda'] },
+  { name: 'GrabFood', category: 'food_drink', contains: ['grabfood'] },
+  { name: 'Shell Out', category: 'food_drink', nameStart: ['shell out'] },
+  {
+    name: 'SimplyGo',
+    category: 'transport',
+    contains: ['simplygo', 'bus mrt', 'transitlink'],
+  },
+  { name: 'EZ-Link', category: 'transport', contains: ['ez link'] },
+  {
+    name: 'ComfortDelGro',
+    category: 'transport',
+    contains: ['comfortdelgro', 'cdg zig'],
+  },
+  { name: 'Gojek', category: 'transport', contains: ['gojek'] },
+  { name: 'TADA', category: 'transport', nameStart: ['tada'] },
+  { name: 'Ryde', category: 'transport', nameStart: ['ryde'] },
+  { name: 'GetGo', category: 'transport', nameStart: ['getgo'] },
+  { name: 'Shell', category: 'transport', nameStart: ['shell'] },
+  { name: 'Esso', category: 'transport', contains: ['esso'] },
+  { name: 'Caltex', category: 'transport', contains: ['caltex'] },
+  { name: 'SPC', category: 'transport', nameStart: ['spc'] },
+  {
+    name: 'SP Group',
+    category: 'bills',
+    contains: ['sp group', 'sp digital', 'sp services'],
+  },
+  { name: 'Geneco', category: 'bills', contains: ['geneco'] },
+  { name: 'Senoko Energy', category: 'bills', contains: ['senoko energy'] },
+  { name: 'Singtel', category: 'bills', contains: ['singtel'] },
+  { name: 'StarHub', category: 'bills', contains: ['starhub'] },
+  { name: 'M1', category: 'bills', contains: ['m1 limited'] },
+  { name: 'SIMBA', category: 'bills', contains: ['simba telecom'] },
+  { name: 'Circles.Life', category: 'bills', contains: ['circles life'] },
+  { name: 'Town Council', category: 'bills', contains: ['town council'] },
+  { name: 'IRAS', category: 'bills', nameStart: ['iras'] },
+  { name: 'Great Eastern', category: 'insurance', contains: ['great eastern'] },
+  { name: 'Prudential', category: 'insurance', contains: ['prudential'] },
+  { name: 'AIA', category: 'insurance', nameStart: ['aia'] },
+  {
+    name: 'Income',
+    category: 'insurance',
+    contains: ['ntuc income', 'income insurance'],
+  },
+  { name: 'Singlife', category: 'insurance', contains: ['singlife'] },
+  { name: 'Manulife', category: 'insurance', contains: ['manulife'] },
+  { name: 'Tokio Marine', category: 'insurance', contains: ['tokio marine'] },
+  { name: 'Etiqa', category: 'insurance', contains: ['etiqa'] },
+  { name: 'Guardian', category: 'health', nameStart: ['guardian'] },
+  { name: 'Watsons', category: 'health', nameStart: ['watsons'] },
+  { name: 'Unity Pharmacy', category: 'health', contains: ['unity pharmacy'] },
+  { name: 'SingHealth', category: 'health', contains: ['singhealth'] },
+  {
+    name: 'Polyclinics',
+    category: 'health',
+    contains: ['polyclinic', 'polyclinics'],
+  },
+  {
+    name: 'Singapore General',
+    category: 'health',
+    contains: ['singapore general hospital'],
+  },
+  {
+    name: 'Raffles Medical',
+    category: 'health',
+    contains: ['raffles medical'],
+  },
+  {
+    name: 'Anytime Fitness',
+    category: 'health',
+    contains: ['anytime fitness'],
+  },
+  { name: 'Netflix', category: 'subscriptions', contains: ['netflix'] },
+  { name: 'Spotify', category: 'subscriptions', contains: ['spotify'] },
+  {
+    name: 'Disney+',
+    category: 'subscriptions',
+    contains: ['disney plus', 'disneyplus'],
+  },
+  {
+    name: 'YouTube Premium',
+    category: 'subscriptions',
+    contains: ['youtube premium', 'youtubepremium'],
+  },
+  {
+    name: 'ChatGPT',
+    category: 'subscriptions',
+    contains: ['chatgpt', 'openai'],
+  },
+  { name: 'Claude', category: 'subscriptions', contains: ['claude ai'] },
+  {
+    name: 'Golden Village',
+    category: 'entertainment',
+    contains: ['golden village'],
+  },
+  {
+    name: 'Shaw Theatres',
+    category: 'entertainment',
+    contains: ['shaw theatres'],
+  },
+  { name: 'SISTIC', category: 'entertainment', contains: ['sistic'] },
+  { name: 'Best Denki', category: 'electronics', contains: ['best denki'] },
+  { name: 'Challenger', category: 'electronics', nameStart: ['challenger'] },
+  { name: 'Uniqlo', category: 'shopping', contains: ['uniqlo'] },
+  { name: 'Cotton On', category: 'shopping', contains: ['cotton on'] },
+  {
+    name: 'Charles & Keith',
+    category: 'shopping',
+    contains: ['charles keith'],
+  },
+  { name: 'Decathlon', category: 'shopping', contains: ['decathlon'] },
+  { name: 'Sephora', category: 'shopping', contains: ['sephora'] },
+  { name: 'Popular', category: 'shopping', contains: ['popular book'] },
+  { name: 'Kinokuniya', category: 'shopping', contains: ['kinokuniya'] },
+  { name: 'Daiso', category: 'shopping', contains: ['daiso'] },
+  {
+    name: 'Singapore Airlines',
+    category: 'travel',
+    contains: ['singapore airlines', 'singaporeair'],
+  },
+  { name: 'Scoot', category: 'travel', nameStart: ['scoot'] },
+  { name: 'Jetstar', category: 'travel', contains: ['jetstar'] },
+  { name: 'AirAsia', category: 'travel', contains: ['airasia'] },
+  { name: 'Agoda', category: 'travel', contains: ['agoda'] },
+  { name: 'Booking.com', category: 'travel', contains: ['booking com'] },
+  { name: 'Airbnb', category: 'travel', contains: ['airbnb'] },
+  {
+    name: 'Community Chest',
+    category: 'charity',
+    contains: ['community chest'],
+  },
+  { name: 'Giving.sg', category: 'charity', contains: ['giving sg'] },
+];

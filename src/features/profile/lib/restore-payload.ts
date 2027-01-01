@@ -1,8 +1,8 @@
 import {
   MERCHANT_RULE_LIMITS,
-  merchantRulebookV1PayloadSchema,
   merchantRulebookV2PayloadSchema,
-  type StoredRulebookPayload,
+  toCurrentRulebook,
+  type MerchantRulebookPayload,
 } from '@/features/merchant-rules';
 import type { ExportEnvelopeParsed } from './export-validation';
 
@@ -48,7 +48,7 @@ function seal(
 function merchantBook(
   envelope: ExportEnvelopeParsed,
   requestId: () => string
-): StoredRulebookPayload | null {
+): MerchantRulebookPayload | null {
   if (envelope.version === 8) {
     const { merchantRules, dismissedRuleTexts, builtInMerchants } =
       envelope.data;
@@ -68,23 +68,16 @@ function merchantBook(
   }
   const rules =
     'merchantRules' in envelope.data ? envelope.data.merchantRules : [];
-  // Stays version 1 so the rules remain editable by builds that only save it.
   return rules.length > 0
-    ? { schemaVersion: 1, requestId: requestId(), rules }
+    ? toCurrentRulebook({ schemaVersion: 1, requestId: requestId(), rules })
     : null;
 }
 
 function sealMerchantBook(
   encrypt: (plain: string) => string,
-  book: StoredRulebookPayload
+  book: MerchantRulebookPayload
 ): string {
-  // Version 1 is held to the save limits, so the book stays editable. Version 2
-  // is held to the read limits, past which nobody could open it.
-  const schema =
-    book.schemaVersion === 1
-      ? merchantRulebookV1PayloadSchema
-      : merchantRulebookV2PayloadSchema;
-  if (!schema.safeParse(book).success)
+  if (!merchantRulebookV2PayloadSchema.safeParse(book).success)
     throw new RestorePayloadError('too-large');
   return seal(encrypt, book, MERCHANT_RULE_LIMITS.ciphertextBytes);
 }
@@ -180,13 +173,21 @@ export function buildRestorePayload(
         month: month.id,
         salary: num(lines.length > 0 ? sum('salary') : month.salary),
         bonus: num(lines.length > 0 ? sum('bonus') : month.bonus),
-        lines: lines.map((line, position) => ({
-          id: newId(),
-          type: line.type,
-          label: encrypt(line.label),
-          amount: num(line.amount),
-          position,
-        })),
+        // A zero line stands for a month that only has the summary row; storing
+        // it would leave a line the next export cannot restore.
+        // Renumbered because reads break a repeated position by the new random
+        // id, and the column is a 32-bit integer.
+        lines: lines
+          .filter((line) => line.amount > 0)
+          .map((line, index) => ({ line, order: line.position ?? index }))
+          .sort((a, b) => a.order - b.order)
+          .map(({ line }, position) => ({
+            id: newId(),
+            type: line.type,
+            label: encrypt(line.label),
+            amount: num(line.amount),
+            position,
+          })),
       };
     }),
     tax_reliefs: data.taxReliefs.map((relief) => ({
