@@ -487,6 +487,79 @@ describe('merchant rules when filing', () => {
   });
 });
 
+describe('built-in list when filing', () => {
+  const listed = { merchant: 'NETS FairPrice', cat: 'bills' };
+
+  // The two inbox paths: filing a run, and the owner adding a held tap.
+  const paths = [
+    [
+      'a run',
+      async () => {
+        inbox = [tapRow(1, listed)];
+        return (await runCaptureInbox()).filed[0];
+      },
+    ],
+    [
+      'an added held tap',
+      async () => {
+        inbox = [tapRow(1, listed, 'possible-duplicate')];
+        const added = await addCaptureInboxEntry(rowId(1));
+        return added.status === 'filed' ? added.entry : undefined;
+      },
+    ],
+  ] as const;
+
+  const fairPrice = (type: ExpenseData['type']) =>
+    saved({ item: 'NETS FairPrice', type, amount: 1 });
+
+  describe.each(paths)('on %s', (_name, file) => {
+    it('beats cat and keeps the tapped name', async () => {
+      await expect(file()).resolves.toMatchObject({
+        category: 'groceries',
+        merchant: 'NETS FairPrice',
+      });
+      expect(decryptPayload(filed[0]!.item, dek)).toBe('NETS FairPrice');
+    });
+
+    it('loses to history', async () => {
+      history = [fairPrice('travel')];
+      await expect(file()).resolves.toMatchObject({ category: 'travel' });
+    });
+
+    it('loses to a rule', async () => {
+      mocks.rulebook.mockResolvedValue(rulebook({ matchTexts: ['fairprice'] }));
+      await expect(file()).resolves.toMatchObject({ category: 'gift' });
+    });
+
+    it('is skipped when switched off', async () => {
+      const book = rulebook();
+      mocks.rulebook.mockResolvedValue({
+        ...book,
+        payload: { ...book.payload, builtInMerchants: false },
+      });
+      await expect(file()).resolves.toMatchObject({ category: 'bills' });
+    });
+
+    it('is skipped when the rulebook cannot be read', async () => {
+      mocks.rulebook.mockRejectedValue(new Error('unreadable'));
+      await expect(file()).resolves.toMatchObject({ category: 'bills' });
+    });
+
+    it('is skipped when the rulebook read times out', async () => {
+      vi.useFakeTimers();
+      try {
+        mocks.rulebook.mockReturnValue(new Promise(() => undefined));
+        const running = file();
+        await vi.waitFor(() => expect(mocks.rulebook).toHaveBeenCalled());
+        await vi.advanceTimersByTimeAsync(CAPTURE_HISTORY_TIMEOUT_MS);
+        await expect(running).resolves.toMatchObject({ category: 'bills' });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+});
+
 describe('addCaptureInboxEntry', () => {
   it('files a held duplicate under a distinct id', async () => {
     inbox = [tapRow(1, {}, 'possible-duplicate')];
