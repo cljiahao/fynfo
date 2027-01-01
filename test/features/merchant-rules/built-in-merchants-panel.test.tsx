@@ -99,6 +99,7 @@ const suggestion = () => screen.queryByRole('button', { name: 'Add: gojek' });
 it('is a labelled section whose checkbox is described and on by default', async () => {
   show();
   expect(checkbox()).toBeDisabled();
+  expect(checkbox()).not.toBeChecked();
   await ready();
   expect(checkbox()).toBeChecked();
   expect(checkbox()).toHaveAccessibleDescription(HELP);
@@ -106,6 +107,56 @@ it('is a labelled section whose checkbox is described and on by default', async 
   expect(
     within(section).getByRole('heading', { name: 'Built-in merchants' })
   ).toBeInTheDocument();
+});
+
+it.each([
+  ['on', stored(), true],
+  ['off', stored({ builtInMerchants: false }), false],
+  ['with no record', null, true],
+])(
+  'shows no choice until a read succeeds, then the one stored %s',
+  async (_, book, on) => {
+    let fail!: () => void;
+    mocks.read.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('offline'));
+      })
+    );
+    mocks.read.mockResolvedValue(book);
+    show();
+    await waitFor(() => expect(mocks.read).toHaveBeenCalled());
+    expect(checkbox()).not.toBeChecked();
+    expect(checkbox()).toBeDisabled();
+    fail();
+    const retry = await screen.findByRole('button', {
+      name: 'Load rules again',
+    });
+    expect(checkbox()).not.toBeChecked();
+    expect(checkbox()).toBeDisabled();
+    fireEvent.click(retry);
+    await ready();
+    expect(checkbox()).toHaveAttribute('aria-checked', String(on));
+  }
+);
+
+it.each([
+  ['on', true],
+  ['off', false],
+])('keeps showing a loaded %s while reloading', async (_, on) => {
+  const book = stored(on ? {} : { builtInMerchants: false });
+  mocks.read.mockResolvedValue(book);
+  mocks.save.mockResolvedValue({ status: 'conflict' });
+  show();
+  await ready();
+  fireEvent.click(checkbox());
+  const reload = await screen.findByRole('button', {
+    name: 'Reload latest rules',
+  });
+  mocks.read.mockReturnValue(new Promise(() => {}));
+  fireEvent.click(reload);
+  await screen.findByText('Loading saved rules…');
+  expect(checkbox()).toHaveAttribute('aria-checked', String(on));
+  expect(checkbox()).toBeDisabled();
 });
 
 it('saves a rulebook with no rules when turned off before one exists', async () => {

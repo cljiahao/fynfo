@@ -73,7 +73,9 @@ export function BuiltInMerchants({
             ref={checkboxRef}
             id={`${id}-use`}
             aria-describedby={`${id}-help`}
-            checked={rulebook.builtInMerchants}
+            // Unticked until the stored choice is known. Not 'indeterminate':
+            // the shared checkbox draws a tick for that too.
+            checked={rulebook.hasRead && rulebook.builtInMerchants}
             disabled={!rulebook.canEdit}
             onCheckedChange={(on) => void change(on === true)}
           />

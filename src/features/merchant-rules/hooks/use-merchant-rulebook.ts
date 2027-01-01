@@ -27,6 +27,8 @@ type Stage =
 export function useMerchantRulebook() {
   const privacy = useAmountVisibility();
   const [book, setBook] = useState<MerchantRulebook | null>(null);
+  // A read that finds no record leaves `book` null, so it cannot tell.
+  const [hasRead, setHasRead] = useState(false);
   const [stage, setStage] = useState<Stage>('idle');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,6 +83,7 @@ export function useMerchantRulebook() {
       const current = await getMerchantRulebook();
       if (!valid(generation, epoch)) return;
       loaded.current = true;
+      setHasRead(true);
       setBook(current);
       frozen.current = null;
       setStage('ready');
@@ -237,6 +240,7 @@ export function useMerchantRulebook() {
     load,
     rules: stage === 'ready' ? (book?.payload.rules ?? []) : [],
     dismissed: stage === 'ready' ? (book?.payload.dismissed ?? []) : [],
+    hasRead,
     // Kept while a save runs, so the choice only moves once one is confirmed.
     builtInMerchants: book?.payload.builtInMerchants !== false,
     canEdit: stage === 'ready' && !privacy.hidden,
