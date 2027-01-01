@@ -133,7 +133,6 @@ describe('SpendingView', () => {
       screen.getByRole('button', { name: 'Rules', pressed: true })
     ).toBeInTheDocument();
     expect(screen.getByText('rules panel: 0')).toBeVisible();
-    expect(screen.queryByText(/Apple Pay/)).toBeNull();
   });
 
   it('puts Review month on the tab row, on Overview only', async () => {
@@ -146,6 +145,22 @@ describe('SpendingView', () => {
       nav.params = new URLSearchParams(`view=${view}`);
       rerender(<SpendingView />);
       expect(screen.queryByRole('button', { name: 'Review month' })).toBeNull();
+    }
+  });
+
+  it('puts Apple Pay setup on the tab row, on Rules only', () => {
+    nav.params = new URLSearchParams('view=rules');
+    const { rerender } = render(<SpendingView />);
+    const button = screen.getByRole('button', { name: 'Apple Pay setup' });
+    const tabs = screen.getByRole('group', { name: 'Spending views' });
+    expect(tabs).not.toContainElement(button);
+    expect(tabs.parentElement).toContainElement(button);
+    for (const view of ['overview', 'transactions']) {
+      nav.params = new URLSearchParams(`view=${view}`);
+      rerender(<SpendingView />);
+      expect(
+        screen.queryByRole('button', { name: 'Apple Pay setup' })
+      ).toBeNull();
     }
   });
 
@@ -217,20 +232,14 @@ describe('SpendingView', () => {
     );
   });
 
-  it('opens Apple Pay setup from the Add menu without dropping the panel', async () => {
+  it('opens Apple Pay setup from the Rules button without dropping the panel', async () => {
+    nav.params = new URLSearchParams('view=rules&add=manual');
     render(<SpendingView />);
-    await userEvent.click(screen.getByRole('button', { name: /Add expense/ }));
-    const items = await screen.findAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual([
-      'Manual',
-      'Import statement',
-      'Apple Pay setup',
-    ]);
     await userEvent.click(
-      screen.getByRole('menuitem', { name: 'Apple Pay setup' })
+      screen.getByRole('button', { name: 'Apple Pay setup' })
     );
     expect(nav.push).toHaveBeenCalledWith(
-      '/dashboard/spending?setup=apple-pay'
+      '/dashboard/spending?view=rules&add=manual&setup=apple-pay'
     );
   });
 });

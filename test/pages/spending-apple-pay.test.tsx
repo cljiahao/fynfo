@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { AdvancedSection } from '@/app/dashboard/settings/_sections/advanced-section';
 import { ApplePaySheet } from '@/app/dashboard/spending/apple-pay-sheet';
+import {
+  ADD_EXPENSE_BUTTON_ID,
+  APPLE_PAY_SETUP_BUTTON_ID,
+} from '@/app/dashboard/spending/spending-views';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -48,10 +52,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function renderSheet() {
+// The page's buttons that the sheet can hand focus back to.
+function renderSheet(
+  buttonIds: string[] = [ADD_EXPENSE_BUTTON_ID, APPLE_PAY_SETUP_BUTTON_ID]
+) {
   const client = new QueryClient();
   const tree = () => (
     <QueryClientProvider client={client}>
+      {buttonIds.map((id) => (
+        <button key={id} id={id}>
+          {id}
+        </button>
+      ))}
       <ApplePaySheet />
     </QueryClientProvider>
   );
@@ -78,6 +90,28 @@ describe('Apple Pay setup sheet', () => {
       Node.DOCUMENT_POSITION_FOLLOWING
     );
     expect(sheet()).toHaveTextContent('with the key card above');
+  });
+
+  it('returns focus to the Apple Pay setup button on close', async () => {
+    const { rerender } = renderSheet();
+    nav.query = '';
+    rerender();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: APPLE_PAY_SETUP_BUTTON_ID })
+      ).toHaveFocus()
+    );
+  });
+
+  it('returns focus to Add expense when the button is not on the page', async () => {
+    const { rerender } = renderSheet([ADD_EXPENSE_BUTTON_ID]);
+    nav.query = '';
+    rerender();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: ADD_EXPENSE_BUTTON_ID })
+      ).toHaveFocus()
+    );
   });
 
   it('closes to the same tab when no key is showing', async () => {
