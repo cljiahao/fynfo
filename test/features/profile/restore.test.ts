@@ -1,3 +1,11 @@
+import {
+  MERCHANT_RULE_READ_LIMITS,
+  matchMerchantRules,
+  upgradeRuleV1,
+  type MerchantRule,
+  type MerchantRuleV1,
+  type MerchantRulebookPayload,
+} from '@/features/merchant-rules';
 import { restorePersonalData } from '@/features/profile/actions/restore-actions';
 import { openBackup, sealBackup } from '@/features/profile/lib/backup-envelope';
 import {
@@ -6,6 +14,7 @@ import {
 } from '@/features/profile/lib/export-data';
 import { parseExportJson } from '@/features/profile/lib/export-validation';
 import { buildRestorePayload } from '@/features/profile/lib/restore-payload';
+import { encryptPayload } from '@/lib/crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { salaryRow } from '../../helpers/salary-fixture';
 
@@ -141,13 +150,56 @@ const data: ExportData = {
       label: 'Coffee',
       enabled: true,
       matchMode: 'phrase',
-      matchText: 'kopi',
+      matchTexts: ['kopi'],
       bank: null,
       displayName: 'Kopi',
       category: 'food_drink',
     },
   ],
+  dismissedRuleTexts: [],
 };
+
+function v1Rule(index: number, matchText = `shop ${index}`) {
+  return {
+    id: `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`,
+    label: `Rule ${index}`,
+    enabled: true,
+    matchMode: 'starts',
+    matchText,
+    bank: null,
+    displayName: null,
+    category: 'food_drink',
+  } satisfies MerchantRuleV1;
+}
+
+/** A file as versions 4 to 7 wrote it: single-text rules and no dismissals. */
+function oldFile(version: 4 | 5 | 6 | 7, rules: MerchantRuleV1[]) {
+  const { dismissedRuleTexts: _, ...rest } = data;
+  return {
+    version,
+    app: 'fynfo',
+    exportedAt: '2026-12-01T00:00:00.000Z',
+    data: { ...rest, merchantRules: rules },
+  };
+}
+
+/** The rulebook a restore of `file` would store, or null for none. */
+function restoredBook(file: unknown): unknown {
+  const result = parseExportJson(JSON.stringify(file));
+  if (!result.ok) throw new Error(result.error);
+  const { payload } = buildRestorePayload(result.envelope, {
+    encrypt: (plain) => plain,
+    newId: () => REQUEST_ID,
+  });
+  const book = payload.merchant_rulebook as { payload: string } | null;
+  return book && JSON.parse(book.payload);
+}
+
+const version8 = (changes: Partial<ExportData>) =>
+  buildExportEnvelope(
+    { ...data, merchantRules: [], ...changes },
+    '2026-12-01T00:00:00.000Z'
+  );
 
 function parsedEnvelope() {
   const result = parseExportJson(
@@ -160,7 +212,7 @@ function parsedEnvelope() {
 let counter = 0;
 const deps = {
   encrypt: (plain: string) => `enc(${plain})`,
-  newId: () => `id-${++counter}`,
+  newId: () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`,
 };
 
 beforeEach(() => {
@@ -181,7 +233,7 @@ describe('export to restore round trip', () => {
     const result = parseExportJson(JSON.stringify(opened));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.summary.version).toBe(7);
+    expect(result.summary.version).toBe(8);
     expect(result.summary.counts).toMatchObject({
       snapshots: 1,
       expenses: 2,
@@ -250,7 +302,7 @@ describe('buildRestorePayload', () => {
   });
 
   it('restores an old export that still carries recurring templates, ignoring them', () => {
-    const file = buildExportEnvelope(data, '2026-12-01T00:00:00.000Z');
+    const file = oldFile(7, [v1Rule(1)]);
     const legacy = {
       ...file,
       data: {
@@ -287,9 +339,9 @@ describe('restorePersonalData', () => {
   it('restores an old export that still carries a card map section', async () => {
     guard.rpc.mockResolvedValue({ error: null });
     const legacy = {
-      ...input(),
+      ...oldFile(7, [v1Rule(1)]),
       data: {
-        ...input().data,
+        ...oldFile(7, [v1Rule(1)]).data,
         cardMap: [
           {
             walletCard: 'DBS Altitude',
@@ -342,5 +394,152 @@ describe('restorePersonalData', () => {
       status: 'invalid',
     });
     expect(guard.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('rulebook restore', () => {
+  const manyNames: MerchantRule = {
+    ...data.merchantRules[0],
+    matchMode: 'name_start',
+    matchTexts: ['kopi', 'toast box', 'ya kun'],
+  };
+
+  it('stores a version 8 file as a version 2 book, losing nothing', () => {
+    const changes = {
+      merchantRules: [manyNames],
+      dismissedRuleTexts: ['soya bean'],
+      builtInMerchants: false as const,
+    };
+    expect(restoredBook(version8(changes))).toEqual({
+      schemaVersion: 2,
+      requestId: REQUEST_ID,
+      rules: changes.merchantRules,
+      dismissed: changes.dismissedRuleTexts,
+      builtInMerchants: false,
+    });
+  });
+
+  it('keeps an absent opt-out absent and refuses a written true', () => {
+    expect(
+      restoredBook(version8({ merchantRules: [manyNames] }))
+    ).not.toHaveProperty('builtInMerchants');
+    const file = version8({});
+    expect(
+      parseExportJson(
+        JSON.stringify({
+          ...file,
+          data: { ...file.data, builtInMerchants: true },
+        })
+      ).ok
+    ).toBe(false);
+  });
+
+  it('creates a book for dismissals or the opt-out alone', () => {
+    expect(
+      restoredBook(version8({ dismissedRuleTexts: ['kopi'] }))
+    ).toMatchObject({ schemaVersion: 2, rules: [], dismissed: ['kopi'] });
+    expect(restoredBook(version8({ builtInMerchants: false }))).toMatchObject({
+      rules: [],
+      dismissed: [],
+      builtInMerchants: false,
+    });
+    expect(restoredBook(version8({}))).toBeNull();
+  });
+
+  it.each([4, 5, 6, 7] as const)(
+    'stores a version %i file as a version 1 book with its rows unchanged',
+    (version) => {
+      const dismissedRow: MerchantRuleV1 = {
+        ...v1Rule(2, 'kopi'),
+        label: 'Dismissed: kopi',
+        enabled: false,
+        category: 'food_drink',
+      };
+      const rules = [v1Rule(1), dismissedRow];
+      const file = oldFile(version, rules);
+      expect(restoredBook(file)).toEqual({
+        schemaVersion: 1,
+        requestId: REQUEST_ID,
+        rules,
+      });
+    }
+  );
+
+  it('restores a version 1 book exported as version 8 with the same matching', () => {
+    const before = [v1Rule(1, 'kopi'), v1Rule(2, 'kopi house')];
+    const book = restoredBook(
+      version8({ merchantRules: before.map(upgradeRuleV1) })
+    ) as MerchantRulebookPayload;
+    for (const name of ['KOPI HOUSE 12', 'the kopi stall', 'tea'])
+      expect(matchMerchantRules(name, null, book.rules)).toEqual(
+        matchMerchantRules(name, null, before.map(upgradeRuleV1))
+      );
+  });
+
+  const rulesOf = (count: number) =>
+    Array.from({ length: count }, (_, index) => v1Rule(index));
+
+  it('holds old files to the 100 rules a version 1 book can save', () => {
+    for (const version of [4, 5, 6, 7] as const) {
+      const parse = (count: number) =>
+        parseExportJson(JSON.stringify(oldFile(version, rulesOf(count))));
+      expect(parse(100).ok).toBe(true);
+      expect(parse(101).ok).toBe(false);
+    }
+  });
+
+  it('writes a version 2 book from a version 8 file of any size', () => {
+    for (const count of [1, 101, 500])
+      expect(
+        restoredBook(
+          version8({ merchantRules: rulesOf(count).map(upgradeRuleV1) })
+        )
+      ).toMatchObject({ schemaVersion: 2 });
+  });
+
+  const wideRules = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...v1Rule(index, '\u5e97'.repeat(256)),
+      label: '\u5e97'.repeat(256),
+    }));
+
+  it('refuses a book over its byte limit without writing', async () => {
+    for (const file of [
+      oldFile(7, wideRules(100)),
+      version8({ merchantRules: wideRules(100).map(upgradeRuleV1) }),
+    ]) {
+      expect(await restorePersonalData(file)).toEqual({ status: 'failed' });
+    }
+    expect(guard.rpc).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid version 8 file without writing', async () => {
+    const file = version8({ merchantRules: [manyNames] });
+    const outcome = await restorePersonalData({
+      ...file,
+      data: { ...file.data, dismissedRuleTexts: [''] },
+    });
+    expect(outcome).toEqual({ status: 'invalid' });
+    expect(guard.rpc).not.toHaveBeenCalled();
+  });
+
+  it('fits the largest readable book inside the database limit', () => {
+    const empty = {
+      schemaVersion: 2,
+      requestId: REQUEST_ID,
+      rules: [],
+      dismissed: [''],
+    };
+    const bytes = (value: unknown) =>
+      new TextEncoder().encode(JSON.stringify(value)).length;
+    const largest = {
+      ...empty,
+      dismissed: [
+        'a'.repeat(MERCHANT_RULE_READ_LIMITS.payloadBytes - bytes(empty)),
+      ],
+    };
+    expect(bytes(largest)).toBe(147_000);
+    const sealed = encryptPayload(JSON.stringify(largest), Buffer.alloc(32, 7));
+    expect(sealed.length).toBeLessThanOrEqual(262_144);
   });
 });

@@ -53,14 +53,38 @@ type Saved = {
   item: string;
   name: string;
   words: string[];
-  /** Space-led words, so a `starts` hit is always a substring of it. */
-  haystack: string;
   day: string;
   category: ExpenseType;
 };
 
 function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Finds what a `contains` rule would match without testing every expense:
+ * the text has to begin one of the sorted word-led tails.
+ */
+function containsIndex(saved: readonly Saved[]) {
+  const tails = saved
+    .flatMap(({ words }, at) =>
+      words.map((_, i) => ({ tail: words.slice(i).join(' '), at }))
+    )
+    .sort((a, b) => compare(a.tail, b.tail));
+  /** Keeps the order of `saved`. */
+  return (text: string): Saved[] => {
+    let low = 0;
+    let high = tails.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (tails[middle].tail < text) low = middle + 1;
+      else high = middle;
+    }
+    const hits = new Set<number>();
+    for (; low < tails.length && tails[low].tail.startsWith(text); low++)
+      hits.add(tails[low].at);
+    return [...hits].sort((a, b) => a - b).map((at) => saved[at]);
+  };
 }
 
 /** Where the merchant's own words begin, and how many identify it. */
@@ -101,26 +125,23 @@ function sharedText(group: string[][], length: number): string {
   return first.slice(0, end).join(' ');
 }
 
-function startsRule(text: string): MerchantRule {
-  return {
-    id: '',
-    label: text,
-    enabled: true,
-    matchMode: 'starts',
-    matchText: text,
-    bank: null,
-    displayName: null,
-    category: null,
+// A bank-scoped rule still covers a name, so coverage ignores the bank. Saved
+// names repeat, so each is looked up once.
+function coverage(rules: readonly MerchantRule[]) {
+  const anyBank = rules.map((rule) => ({ ...rule, bank: null }));
+  const known = new Map<string, boolean>();
+  return (name: string): boolean => {
+    let covered = known.get(name);
+    if (covered === undefined) {
+      covered = matchMerchantRules(name, null, anyBank).status !== 'none';
+      known.set(name, covered);
+    }
+    return covered;
   };
 }
 
-// A bank-scoped rule still covers a name, so each is tried with its own bank.
-function ruleMatches(name: string, rule: MerchantRule): boolean {
-  return matchMerchantRules(name, rule.bank, [rule]).status !== 'none';
-}
-
 /**
- * `starts` rules worth offering for merchants whose saved names vary. `today`
+ * `contains` rules worth offering for merchants whose saved names vary. `today`
  * is a `yyyy-MM-dd` date.
  */
 export function suggestRules(
@@ -140,7 +161,6 @@ export function suggestRules(
         item: e.item,
         name: normalizeMerchant(e.item),
         words,
-        haystack: ` ${words.join(' ')}`,
         day: e.date.slice(0, 10),
         category: e.type,
       };
@@ -158,28 +178,25 @@ export function suggestRules(
   }
 
   const enabled = rules.filter((rule) => rule.enabled);
-  const broad = enabled.filter((rule) => rule.matchMode !== 'exact');
-  const exact = enabled.filter((rule) => rule.matchMode === 'exact');
+  const broad = coverage(enabled.filter((rule) => rule.matchMode !== 'exact'));
+  const exact = coverage(enabled.filter((rule) => rule.matchMode === 'exact'));
   const dismissed = new Set(
     rules
       .filter((rule) => !rule.enabled)
-      .map((rule) => wordsForPrefix(rule.matchText).join(' '))
+      .flatMap((rule) => rule.matchTexts)
+      .map((text) => wordsForPrefix(text).join(' '))
   );
 
+  const containing = containsIndex(saved);
   const found: (RuleSuggestion & { latest: string; names: Set<string> })[] = [];
   for (const [candidate, group] of groups) {
     const text = sharedText(group.words, group.length);
     if (text.length > MERCHANT_RULE_LIMITS.text) continue;
     if (dismissed.has(text) || dismissed.has(candidate)) continue;
 
-    const rule = startsRule(text);
-    const matched = saved.filter(
-      (e) => e.haystack.includes(` ${text}`) && ruleMatches(e.item, rule)
-    );
+    const matched = containing(text);
     const names = new Set(matched.map((e) => e.name));
-    const counted = matched.filter(
-      (e) => e.day >= since && !exact.some((r) => ruleMatches(e.item, r))
-    );
+    const counted = matched.filter((e) => e.day >= since && !exact(e.item));
     const spellings = new Map<string, string>();
     for (const e of counted)
       if (!spellings.has(e.name)) spellings.set(e.name, e.item);
@@ -187,8 +204,7 @@ export function suggestRules(
       continue;
     const { category } = matched[0];
     if (matched.some((e) => e.category !== category)) continue;
-    if (matched.some((e) => broad.some((r) => ruleMatches(e.item, r))))
-      continue;
+    if (matched.some((e) => broad(e.item))) continue;
 
     found.push({
       text,

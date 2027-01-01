@@ -28,7 +28,7 @@ function rule(index: number): MerchantRule {
     label: `Shop ${index}`,
     enabled: true,
     matchMode: 'exact',
-    matchText: index === 7 ? 'KOPI CORNER' : `SHOP ${index}`,
+    matchTexts: [index === 7 ? 'KOPI CORNER' : `SHOP ${index}`],
     bank: null,
     displayName: index === 12 ? 'Bakery' : null,
     category: 'other',

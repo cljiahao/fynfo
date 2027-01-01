@@ -8,6 +8,8 @@ import { ExportDataCard } from '@/features/profile/components/export-data-card';
 import { useExportData } from '@/features/profile/hooks/use-export-data';
 import { openBackup } from '@/features/profile/lib/backup-envelope';
 import type { ExportData } from '@/features/profile/lib/export-data';
+import { parseExportJson } from '@/features/profile/lib/export-validation';
+import { buildRestorePayload } from '@/features/profile/lib/restore-payload';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import {
@@ -86,15 +88,17 @@ const EMPTY: ExportData = {
   plannerSettings: null,
   scenarios: [],
   merchantRules: [],
+  dismissedRuleTexts: [],
 };
 const NONEMPTY: ExportData = {
+  dismissedRuleTexts: [],
   merchantRules: [
     {
       id: '851af27a-e752-4aa5-8294-44b02bd911ca',
       label: 'Synthetic market',
       enabled: true,
       matchMode: 'exact',
-      matchText: 'MARKET',
+      matchTexts: ['MARKET'],
       bank: null,
       displayName: 'Market',
       category: 'groceries',
@@ -184,7 +188,12 @@ const NONEMPTY: ExportData = {
   },
 };
 const PASS = 'synthetic passphrase 1';
-const DOMAINS = Object.keys(EMPTY) as Array<keyof ExportData>;
+// Dismissals travel inside the rulebook read, not a read of their own.
+const DOMAINS = Object.keys(EMPTY).filter(
+  (key) => key !== 'dismissedRuleTexts'
+) as Array<
+  Exclude<keyof ExportData, 'dismissedRuleTexts' | 'builtInMerchants'>
+>;
 const download = vi.fn((_blob: Blob) => 'blob:fixture-export');
 const revoke = vi.fn();
 function seed(data: ExportData) {
@@ -195,9 +204,13 @@ function seed(data: ExportData) {
             id: '851af27a-e752-4aa5-8294-44b02bd911ca',
             revision: '12',
             payload: {
-              schemaVersion: 1,
+              schemaVersion: 2,
               requestId: 'ff65feb2-8ffa-427c-a057-8779580f162f',
               rules: data.merchantRules,
+              dismissed: data.dismissedRuleTexts,
+              ...(data.builtInMerchants === false
+                ? { builtInMerchants: false }
+                : {}),
             },
           }
         : data[domain]
@@ -246,7 +259,7 @@ it.each([
       PASS
     );
     expect(parsed).toEqual({
-      version: 7,
+      version: 8,
       app: 'fynfo',
       exportedAt: expect.any(String),
       data,
@@ -278,7 +291,7 @@ it('omits internal snapshot identity and lossless revision from the export', asy
     PASS
   );
   expect(parsed).toEqual({
-    version: 7,
+    version: 8,
     app: 'fynfo',
     exportedAt: expect.any(String),
     data: NONEMPTY,
@@ -453,4 +466,37 @@ it('rejects short and mismatched passphrases before exporting', async () => {
     fireEvent.click(submit);
   });
   await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
+});
+
+it('keeps dismissals and the opt-out of a version 2 book through restore', async () => {
+  const data: ExportData = {
+    ...NONEMPTY,
+    dismissedRuleTexts: ['soya bean', 'kopi'],
+    builtInMerchants: false,
+  };
+  seed(data);
+  const view = renderHook(() => useExportData());
+  await act(async () => {
+    await view.result.current.exportData(PASS);
+  });
+  const opened = await openBackup(
+    await readBlob(download.mock.calls[0][0]),
+    PASS
+  );
+  expect(opened).toMatchObject({ version: 8, data });
+
+  const parsed = parseExportJson(JSON.stringify(opened));
+  if (!parsed.ok) throw new Error(parsed.error);
+  const { payload } = buildRestorePayload(parsed.envelope, {
+    encrypt: (plain) => plain,
+    newId: () => 'ff65feb2-8ffa-427c-a057-8779580f162f',
+  });
+  const book = payload.merchant_rulebook as { payload: string };
+  expect(JSON.parse(book.payload)).toEqual({
+    schemaVersion: 2,
+    requestId: 'ff65feb2-8ffa-427c-a057-8779580f162f',
+    rules: data.merchantRules,
+    dismissed: data.dismissedRuleTexts,
+    builtInMerchants: false,
+  });
 });

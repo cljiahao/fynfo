@@ -156,7 +156,7 @@ export function ExportReview({
       <p id={`${inputId}-help`} className="text-muted-foreground text-sm">
         Choose a Fynfo backup file (.fynfo) and enter its passphrase. It is
         opened on this device and summarized first; nothing is uploaded or saved
-        until you confirm. Versions 1–7, up to 10,000 rows including nested
+        until you confirm. Versions 1–8, up to 10,000 rows including nested
         entries, splits and occurrence history.{' '}
         {restore ? 'Restore only works into an empty vault. ' : ''}Household
         data is excluded.

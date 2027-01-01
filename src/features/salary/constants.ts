@@ -38,6 +38,7 @@ export const CPF_ORDINARY_WAGE_CEILINGS: Readonly<Record<number, number>> = {
   2024: 6800,
   2025: 7400,
   2026: 8000,
+  2027: 8000,
 };
 // Additional tax relief catalog
 export const RELIEF_CATALOG: ReliefDefinition[] = [

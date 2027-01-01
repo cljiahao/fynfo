@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { useMerchantRulebook } from '@/features/merchant-rules/hooks/use-merchant-rulebook';
+import { upgradeRulebook } from '@/features/merchant-rules/lib/upgrade-rulebook';
 import type {
   MerchantRule,
   MerchantRulebook,
@@ -27,7 +28,7 @@ const rule: MerchantRule = {
   label: 'Market',
   enabled: true,
   matchMode: 'exact',
-  matchText: 'MARKET',
+  matchTexts: ['MARKET'],
   bank: null,
   displayName: 'Market',
   category: 'groceries',
@@ -56,10 +57,12 @@ it('preserves the draft revision through Hide/Show so a concurrent edit cannot b
   const original: MerchantRulebook = {
     id: rule.id,
     revision: '1',
+    version: 1,
     payload: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       requestId: 'ff65feb2-8ffa-427c-a057-8779580f162f',
       rules: [rule],
+      dismissed: [],
     },
   };
   mocks.read.mockResolvedValue(original);
@@ -131,7 +134,8 @@ it('retains frozen identity after missing acknowledgement and confirms only exac
   mocks.read.mockResolvedValue({
     id: input.id,
     revision: '1',
-    payload: input.payload,
+    version: 1,
+    payload: upgradeRulebook(input.payload),
   });
   await act(async () => {
     await v.result.current.rules.check();
@@ -150,7 +154,8 @@ it('freezes conflicting and deleted/missing submissions without automatic replay
   mocks.read.mockResolvedValue({
     id: input.id,
     revision: '2',
-    payload: { ...input.payload, rules: [] },
+    version: 1,
+    payload: { ...upgradeRulebook(input.payload), rules: [] },
   });
   await act(async () => {
     await v.result.current.rules.check();
@@ -182,7 +187,8 @@ it('rejects a pending save acknowledgement after immediate Hide/Show and allows 
   mocks.read.mockResolvedValue({
     id: input.id,
     revision: '1',
-    payload: input.payload,
+    version: 1,
+    payload: upgradeRulebook(input.payload),
   });
   await act(async () => {
     await v.result.current.rules.check();
@@ -218,7 +224,8 @@ it('can check after Hide/Show before the old dispatched save answers, without a 
   mocks.read.mockResolvedValue({
     id: input.id,
     revision: '1',
-    payload: input.payload,
+    version: 1,
+    payload: upgradeRulebook(input.payload),
   });
   await act(async () => {
     await v.result.current.rules.check();
@@ -259,4 +266,29 @@ it('retains editable draft after definite rejection and handles failed confirmat
   });
   expect(v.result.current.rules.stage).toBe('unconfirmed');
   expect(v.result.current.rules.message).toContain('could not be checked');
+});
+
+it('never saves over a version 2 book', async () => {
+  mocks.read.mockResolvedValue({
+    id: rule.id,
+    revision: '1',
+    version: 2,
+    payload: {
+      schemaVersion: 2,
+      requestId: 'ff65feb2-8ffa-427c-a057-8779580f162f',
+      rules: [rule],
+      dismissed: [],
+    },
+  });
+  const v = view();
+  await waitFor(() => expect(v.result.current.rules.stage).toBe('ready'));
+  expect(v.result.current.rules.readOnly).toBe(true);
+  expect(v.result.current.rules.canEdit).toBe(false);
+  expect(v.result.current.rules.rules).toEqual([rule]);
+  // Rules that version 1 could hold are refused too.
+  for (const rules of [[rule], []])
+    await act(async () => {
+      expect(await v.result.current.rules.save(rules)).toBe(false);
+    });
+  expect(mocks.save).not.toHaveBeenCalled();
 });

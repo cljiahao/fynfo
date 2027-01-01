@@ -38,7 +38,7 @@ function rule(index: number): MerchantRule {
     label: `Shop ${number}`,
     enabled: index !== 3,
     matchMode: 'exact',
-    matchText: `STALL ${number}`,
+    matchTexts: [`STALL ${number}`],
     bank: index % 2 ? 'uob' : null,
     displayName: null,
     category: 'other',

@@ -22,11 +22,16 @@ describe('monthlyTakeHome', () => {
     expect(monthlyTakeHome(records, '2022-03')).toBeNull();
   });
 
-  it('uses the newest ceiling for later years, which the plain estimate does not', () => {
+  it('caps 2027 ordinary wages at S$8,000', () => {
     const records = [salaryRow('2027-01', 9000, 0)];
-    expect(monthlyTakeHome(records, '2027-01')).toBe(7400);
-    expect(estimateRecordedCpf(records, 2027)).toBeNull();
-    expect(monthlyEmployeeCpf(records, '2027-01')).toBeNull();
+    expect(monthlyEmployeeCpf(records, '2027-01')).toBe(1600);
+  });
+
+  it('uses the newest ceiling for later years, which the plain estimate does not', () => {
+    const records = [salaryRow('2028-01', 9000, 0)];
+    expect(monthlyTakeHome(records, '2028-01')).toBe(7400);
+    expect(estimateRecordedCpf(records, 2028)).toBeNull();
+    expect(monthlyEmployeeCpf(records, '2028-01')).toBeNull();
   });
 });
 

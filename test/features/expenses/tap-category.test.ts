@@ -8,7 +8,7 @@ const rule = (over: Partial<MerchantRule> = {}): MerchantRule => ({
   label: 'Invented',
   enabled: true,
   matchMode: 'phrase',
-  matchText: 'invented cafe',
+  matchTexts: ['invented cafe'],
   bank: null,
   displayName: null,
   category: 'food_drink',
@@ -69,7 +69,7 @@ describe('tapCategory', () => {
     const rules = [
       rule(),
       rule({ id: 'b', category: 'gift' }),
-      rule({ id: 'c', matchMode: 'starts', category: 'bills' }),
+      rule({ id: 'c', matchMode: 'contains', category: 'bills' }),
     ];
     expect(categoryFor({ rules, history: [past('travel')] })).toBe('travel');
   });

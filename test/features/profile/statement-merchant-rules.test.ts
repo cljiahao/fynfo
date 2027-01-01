@@ -8,7 +8,7 @@ const rule: MerchantRule = {
   label: 'Market',
   enabled: true,
   matchMode: 'phrase',
-  matchText: 'MARKET',
+  matchTexts: ['MARKET'],
   bank: 'uob',
   displayName: 'Market',
   category: 'groceries',

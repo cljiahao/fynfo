@@ -47,7 +47,7 @@ function matchesQuery(rule: MerchantRule, words: string[]): boolean {
   const text = normalizeMerchant(
     [
       rule.label,
-      rule.matchText,
+      ...rule.matchTexts,
       rule.displayName ?? '',
       rule.category ? EXPENSE_TYPE_LABELS[rule.category] : '',
     ].join(' ')
@@ -72,7 +72,7 @@ export function filterRules(
 const SORT_TEXT: Record<RuleSortKey, (rule: MerchantRule) => string> = {
   rule: (rule) => rule.label,
   matches: (rule) =>
-    `${rule.matchText} ${MERCHANT_MATCH_MODE_SHORT_LABELS[rule.matchMode]}`,
+    `${rule.matchTexts.join(', ')} ${MERCHANT_MATCH_MODE_SHORT_LABELS[rule.matchMode]}`,
   bank: ruleBankLabel,
   category: ruleCategoryLabel,
   status: ruleStatusLabel,

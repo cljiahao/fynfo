@@ -50,7 +50,10 @@ function Controls() {
     </>
   );
 }
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 beforeEach(() => vi.clearAllMocks());
 
 it('conceals an open salary draft without discarding it and prevents direct form submission', async () => {
@@ -115,6 +118,9 @@ it('conceals salary table totals and blocks editing and deletion while preservin
 });
 
 it('masks all three summary cards while amounts are hidden', () => {
+  // The third card totals the current year only, so the clock must sit in the records' year.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
   render(
     <AmountVisibilityProvider>
       <Controls />

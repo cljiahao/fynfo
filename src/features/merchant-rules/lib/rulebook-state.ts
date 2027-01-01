@@ -1,4 +1,5 @@
 import type { MerchantRulebook, SaveRulebookInput } from '../types';
+import { upgradeRulebook } from './upgrade-rulebook';
 
 export function checkRulebookSave(
   input: SaveRulebookInput,
@@ -9,7 +10,9 @@ export function checkRulebookSave(
   if (current.revision === input.expectedRevision) return 'unconfirmed';
   return current.revision ===
     String(BigInt(input.expectedRevision) + BigInt(1)) &&
-    JSON.stringify(current.payload) === JSON.stringify(input.payload)
+    current.version === 1 &&
+    JSON.stringify(current.payload) ===
+      JSON.stringify(upgradeRulebook(input.payload))
     ? 'saved'
     : 'conflict';
 }

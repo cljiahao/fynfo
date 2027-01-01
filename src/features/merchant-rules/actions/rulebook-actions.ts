@@ -7,12 +7,14 @@ import { withDeadline } from '@/lib/with-deadline';
 import { z } from 'zod';
 import {
   MERCHANT_RULE_LIMITS,
+  MERCHANT_RULE_READ_LIMITS,
   MERCHANT_RULEBOOK_READ_TIMEOUT_MS,
 } from '../constants';
+import { upgradeRulebook } from '../lib/upgrade-rulebook';
 import {
-  merchantRulebookPayloadSchema,
   rulebookRevisionSchema,
   saveRulebookSchema,
+  storedRulebookSchema,
 } from '../schemas';
 import type { MerchantRulebook, SaveRulebookOutcome } from '../types';
 
@@ -39,13 +41,16 @@ async function readRulebook(): Promise<MerchantRulebook | null> {
     const row = stored.parse(data);
     const plaintext = decryptPayload(row.payload, dek);
     if (
-      Buffer.byteLength(plaintext, 'utf8') > MERCHANT_RULE_LIMITS.payloadBytes
+      Buffer.byteLength(plaintext, 'utf8') >
+      MERCHANT_RULE_READ_LIMITS.payloadBytes
     )
       throw new Error();
+    const payload = storedRulebookSchema.parse(JSON.parse(plaintext));
     return {
       id: row.id,
       revision: row.revision,
-      payload: merchantRulebookPayloadSchema.parse(JSON.parse(plaintext)),
+      version: payload.schemaVersion,
+      payload: upgradeRulebook(payload),
     };
   } catch {
     throw new AppError(

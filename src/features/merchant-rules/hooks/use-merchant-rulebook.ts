@@ -7,6 +7,7 @@ import {
   saveMerchantRulebook,
 } from '../actions/rulebook-actions';
 import { checkRulebookSave } from '../lib/rulebook-state';
+import { toRulesV1, upgradeRulebook } from '../lib/upgrade-rulebook';
 import { saveRulebookSchema } from '../schemas';
 import type {
   MerchantRule,
@@ -111,10 +112,15 @@ export function useMerchantRulebook() {
 
   async function save(rules: MerchantRule[]): Promise<boolean> {
     if (stage !== 'ready' || !canReveal() || pending.current) return false;
+    if (book?.version === 2) return false;
     const input = saveRulebookSchema.safeParse({
       id: book?.id ?? crypto.randomUUID(),
       expectedRevision: book?.revision ?? '0',
-      payload: { schemaVersion: 1, requestId: crypto.randomUUID(), rules },
+      payload: {
+        schemaVersion: 1,
+        requestId: crypto.randomUUID(),
+        rules: toRulesV1(rules),
+      },
     });
     if (!input.success) {
       setMessage('Check rule values and size limits before saving.');
@@ -134,7 +140,8 @@ export function useMerchantRulebook() {
         setBook({
           id: input.data.id,
           revision: result.revision,
-          payload: input.data.payload,
+          version: 1,
+          payload: upgradeRulebook(input.data.payload),
         });
         frozen.current = null;
         setStage('ready');
@@ -206,6 +213,8 @@ export function useMerchantRulebook() {
     return false;
   }
 
+  const readOnly = stage === 'ready' && book?.version === 2;
+
   return {
     book,
     stage,
@@ -215,6 +224,7 @@ export function useMerchantRulebook() {
     check,
     load,
     rules: stage === 'ready' ? (book?.payload.rules ?? []) : [],
-    canEdit: stage === 'ready' && !privacy.hidden,
+    readOnly,
+    canEdit: stage === 'ready' && !privacy.hidden && !readOnly,
   };
 }

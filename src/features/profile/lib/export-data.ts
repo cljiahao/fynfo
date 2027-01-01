@@ -11,7 +11,7 @@ import type { ProfileData } from '../types';
 
 /** Envelope schema version. Bump when `ExportData` shape changes; a future
  *  import branches on this to migrate older backups. */
-export const EXPORT_VERSION = 7;
+export const EXPORT_VERSION = 8;
 
 /** A tax-relief row carrying its year (reliefs are stored per year). */
 export type TaxReliefExport = TaxReliefData & { year: number };
@@ -27,6 +27,9 @@ export interface ExportData {
   plannerSettings: PlannerSettingsData | null;
   scenarios: ScenarioRecord[];
   merchantRules: MerchantRule[];
+  dismissedRuleTexts: string[];
+  /** Absent means on, so only the opt-out is ever written. */
+  builtInMerchants?: false;
 }
 
 export interface ExportEnvelope {

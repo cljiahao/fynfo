@@ -20,7 +20,7 @@ function rule(label: string, patch: Partial<MerchantRule>): MerchantRule {
     label,
     enabled: true,
     matchMode: 'exact',
-    matchText: label.toUpperCase(),
+    matchTexts: [label.toUpperCase()],
     bank: null,
     displayName: null,
     category: 'other',
@@ -28,15 +28,15 @@ function rule(label: string, patch: Partial<MerchantRule>): MerchantRule {
   };
 }
 const rules = [
-  rule('Cedar', { matchText: 'ZED STALL', bank: 'uob', category: null }),
+  rule('Cedar', { matchTexts: ['ZED STALL'], bank: 'uob', category: null }),
   rule('apple', {
-    matchText: 'MIDDLE MART',
+    matchTexts: ['MIDDLE MART'],
     bank: 'dbs',
     category: 'groceries',
     displayName: 'Corner shop',
     enabled: false,
   }),
-  rule('Birch', { matchText: 'ALPHA CAFE', category: 'other' }),
+  rule('Birch', { matchTexts: ['ALPHA CAFE'], category: 'other' }),
 ];
 const labels = (list: MerchantRule[]) => list.map((entry) => entry.label);
 const filtered = (patch: Partial<RuleFilters>) =>

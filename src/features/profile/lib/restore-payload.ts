@@ -1,3 +1,9 @@
+import {
+  MERCHANT_RULE_LIMITS,
+  merchantRulebookV1PayloadSchema,
+  merchantRulebookV2PayloadSchema,
+  type StoredRulebookPayload,
+} from '@/features/merchant-rules';
 import type { ExportEnvelopeParsed } from './export-validation';
 
 export interface RestorePayloadCounts {
@@ -23,7 +29,6 @@ interface Dependencies {
 
 // Mirrors the per-RPC ciphertext caps so an oversized book fails before the
 // database call rather than as an opaque constraint error.
-const MERCHANT_CIPHERTEXT_MAX = 262_144;
 const SCENARIO_CIPHERTEXT_MAX = 32_768;
 
 export class RestorePayloadError extends Error {}
@@ -39,6 +44,51 @@ function seal(
   return ciphertext;
 }
 
+/** Null when the file holds nothing a rulebook would keep. */
+function merchantBook(
+  envelope: ExportEnvelopeParsed,
+  requestId: () => string
+): StoredRulebookPayload | null {
+  if (envelope.version === 8) {
+    const { merchantRules, dismissedRuleTexts, builtInMerchants } =
+      envelope.data;
+    if (
+      merchantRules.length === 0 &&
+      dismissedRuleTexts.length === 0 &&
+      builtInMerchants !== false
+    )
+      return null;
+    return {
+      schemaVersion: 2,
+      requestId: requestId(),
+      rules: merchantRules,
+      dismissed: dismissedRuleTexts,
+      ...(builtInMerchants === false ? { builtInMerchants } : {}),
+    };
+  }
+  const rules =
+    'merchantRules' in envelope.data ? envelope.data.merchantRules : [];
+  // Stays version 1 so the rules remain editable by builds that only save it.
+  return rules.length > 0
+    ? { schemaVersion: 1, requestId: requestId(), rules }
+    : null;
+}
+
+function sealMerchantBook(
+  encrypt: (plain: string) => string,
+  book: StoredRulebookPayload
+): string {
+  // Version 1 is held to the save limits, so the book stays editable. Version 2
+  // is held to the read limits, past which nobody could open it.
+  const schema =
+    book.schemaVersion === 1
+      ? merchantRulebookV1PayloadSchema
+      : merchantRulebookV2PayloadSchema;
+  if (!schema.safeParse(book).success)
+    throw new RestorePayloadError('too-large');
+  return seal(encrypt, book, MERCHANT_RULE_LIMITS.ciphertextBytes);
+}
+
 /** Turns a validated export into the encrypted row payload that
  * `restore_personal_data` inserts. Pure: keys and ids come from `deps`. */
 export function buildRestorePayload(
@@ -49,6 +99,7 @@ export function buildRestorePayload(
   const dividends = 'dividends' in data ? data.dividends : [];
   const scenarios = 'scenarios' in data ? data.scenarios : [];
   const merchantRules = 'merchantRules' in data ? data.merchantRules : [];
+  const book = merchantBook(envelope, newId);
   const num = (value: number) => encrypt(String(value));
 
   const payload = {
@@ -174,17 +225,9 @@ export function buildRestorePayload(
       created_at: scenario.createdAt,
       updated_at: scenario.updatedAt,
     })),
-    merchant_rulebook:
-      merchantRules.length > 0
-        ? {
-            id: newId(),
-            payload: seal(
-              encrypt,
-              { schemaVersion: 1, requestId: newId(), rules: merchantRules },
-              MERCHANT_CIPHERTEXT_MAX
-            ),
-          }
-        : null,
+    merchant_rulebook: book
+      ? { id: newId(), payload: sealMerchantBook(encrypt, book) }
+      : null,
   };
 
   return {

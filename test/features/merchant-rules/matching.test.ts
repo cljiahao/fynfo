@@ -10,7 +10,7 @@ const base: MerchantRule = {
   label: 'Market',
   enabled: true,
   matchMode: 'phrase',
-  matchText: 'market',
+  matchTexts: ['market'],
   bank: null,
   displayName: 'Market',
   category: 'groceries',
@@ -52,7 +52,7 @@ describe('merchant comparison contract', () => {
     ).toBe('suggestion');
   });
   it('compares non-Latin exact and phrase rules without inferred word segmentation', () => {
-    const rule = { ...base, matchText: '市场' };
+    const rule = { ...base, matchTexts: ['市场'] };
     expect(matchMerchantRules('市场 / 北店', 'uob', [rule]).status).toBe(
       'suggestion'
     );
@@ -63,7 +63,7 @@ describe('merchant comparison contract', () => {
       ...base,
       id: otherId,
       matchMode: 'exact',
-      matchText: 'market north',
+      matchTexts: ['market north'],
       category: 'shopping',
     };
     for (const rules of [
@@ -127,8 +127,8 @@ describe('merchant comparison contract', () => {
   describe('starts-with-word mode', () => {
     const starts = (matchText: string): MerchantRule => ({
       ...base,
-      matchMode: 'starts',
-      matchText,
+      matchMode: 'contains',
+      matchTexts: [matchText],
     });
     const status = (description: string, rule: MerchantRule) =>
       matchMerchantRules(description, 'uob', [rule]).status;
@@ -165,13 +165,13 @@ describe('merchant comparison contract', () => {
         ...base,
         id: otherId,
         matchMode: 'exact' as const,
-        matchText: 'mcdonalds',
+        matchTexts: ['mcdonalds'],
         displayName: 'Exact',
       };
       const phrase = {
         ...base,
         id: otherId,
-        matchText: 'mcdonalds',
+        matchTexts: ['mcdonalds'],
         displayName: 'Phrase',
       };
       const prefix = starts('mcdonald');
@@ -192,19 +192,21 @@ describe('merchant comparison contract', () => {
           tier: 'phrase',
         });
     });
-    it('reports conflict within the starts tier', () => {
+    it('reports conflict between equal lengths in the contains tier', () => {
       expect(
         matchMerchantRules('MCDONALDS', 'uob', [
           starts('mcdonald'),
-          { ...starts('mcdon'), id: otherId, displayName: 'Other' },
+          { ...starts("mc'donald"), id: otherId, displayName: 'Other' },
         ])
-      ).toMatchObject({ status: 'conflict', tier: 'starts' });
+      ).toMatchObject({ status: 'conflict', tier: 'contains' });
     });
   });
   it('does not treat empty or punctuation-only patterns as catch-all matches', () => {
     for (const matchText of ['', ' ', '---'])
       expect(
-        matchMerchantRules('--- market', 'uob', [{ ...base, matchText }]).status
+        matchMerchantRules('--- market', 'uob', [
+          { ...base, matchTexts: [matchText] },
+        ]).status
       ).toBe('none');
   });
 });

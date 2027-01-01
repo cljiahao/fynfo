@@ -248,15 +248,15 @@ describe('buildTaxView', () => {
   });
 
   it('leaves the summaries out for a year past the CPF ceiling table', () => {
-    vi.setSystemTime(new Date('2027-03-01T04:00:00Z'));
+    vi.setSystemTime(new Date('2028-03-01T04:00:00Z'));
     const records = [
-      salaryMonth('2027-01', 5000),
-      salaryMonth('2027-02', 5000),
+      salaryMonth('2028-01', 5000),
+      salaryMonth('2028-02', 5000),
     ];
     const page = stats(records);
     expect(page.trueSummary).toBeNull();
-    const view = build(records, { today: '2027-03-01' });
-    expect(view).toMatchObject({ income_year: 2027, ya: 2028 });
+    const view = build(records, { today: '2028-03-01' });
+    expect(view).toMatchObject({ income_year: 2028, ya: 2029 });
     expect(view?.ytd).toBeUndefined();
     expect(view?.projected).toBeUndefined();
     expect(view?.relief_value).toBeUndefined();

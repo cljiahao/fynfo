@@ -83,6 +83,7 @@ export function useExportData() {
 
       if (!mounted.current || !canReveal() || getHideEpoch() !== exportEpoch)
         return;
+      const book = merchantRulebook?.payload;
       const envelope = buildExportEnvelope(
         {
           profile,
@@ -94,7 +95,11 @@ export function useExportData() {
           dividends,
           plannerSettings,
           scenarios,
-          merchantRules: merchantRulebook?.payload.rules ?? [],
+          merchantRules: book?.rules ?? [],
+          dismissedRuleTexts: book?.dismissed ?? [],
+          ...(book?.builtInMerchants === false
+            ? { builtInMerchants: false as const }
+            : {}),
         },
         new Date().toISOString()
       );

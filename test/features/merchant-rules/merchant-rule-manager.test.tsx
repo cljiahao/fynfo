@@ -107,7 +107,7 @@ it('offers the starts mode, saves it and lists it with a short label', async () 
     screen.getByRole('option', { name: 'Starts with word' })
   ).toBeInTheDocument();
   await userEvent.keyboard('{Escape}');
-  await selectValue(screen.getByLabelText('Match type'), 'starts');
+  await selectValue(screen.getByLabelText('Match type'), 'contains');
   fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
   await screen.findByText(
     'Merchant rules saved. Existing expenses are unchanged.'

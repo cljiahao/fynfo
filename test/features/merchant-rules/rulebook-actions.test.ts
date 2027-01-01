@@ -3,7 +3,9 @@ import {
   saveMerchantRulebook,
 } from '@/features/merchant-rules/actions/rulebook-actions';
 import { MERCHANT_RULEBOOK_READ_TIMEOUT_MS } from '@/features/merchant-rules/constants';
+import { matchMerchantRules } from '@/features/merchant-rules/lib/matching';
 import { checkRulebookSave } from '@/features/merchant-rules/lib/rulebook-state';
+import { upgradeRulebook } from '@/features/merchant-rules/lib/upgrade-rulebook';
 import type { SaveRulebookInput } from '@/features/merchant-rules/types';
 import { decryptPayload, encryptPayload } from '@/lib/crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -155,7 +157,8 @@ describe('guarded encrypted merchant rulebook', () => {
     expect(await getMerchantRulebook()).toEqual({
       id: input.id,
       revision: '9007199254740993',
-      payload: input.payload,
+      version: 1,
+      payload: upgradeRulebook(input.payload),
     });
     expect(fake.calls.queries[0].eq).toEqual([
       { column: 'user_id', value: 'synthetic-owner' },
@@ -204,7 +207,12 @@ describe('guarded encrypted merchant rulebook', () => {
     }
   });
   it('never treats missing/unchanged/newer data as confirmation of a lost acknowledgement', () => {
-    const saved = { id: input.id, revision: '1', payload: input.payload };
+    const saved = {
+      id: input.id,
+      revision: '1',
+      version: 1 as const,
+      payload: upgradeRulebook(input.payload),
+    };
     expect(checkRulebookSave(input, saved)).toBe('saved');
     expect(checkRulebookSave(input, null)).toBe('unconfirmed');
     expect(checkRulebookSave({ ...input, expectedRevision: '1' }, saved)).toBe(
@@ -216,11 +224,72 @@ describe('guarded encrypted merchant rulebook', () => {
     expect(
       checkRulebookSave(input, {
         ...saved,
-        payload: { ...input.payload, rules: [] },
+        payload: { ...saved.payload, rules: [] },
       })
     ).toBe('conflict');
+    expect(checkRulebookSave(input, { ...saved, version: 2 })).toBe('conflict');
     expect(
       checkRulebookSave(input, { ...saved, id: input.payload.requestId })
     ).toBe('conflict');
+  });
+});
+
+describe('stored versions', () => {
+  const row = (payload: unknown) => ({
+    id: input.id,
+    revision: '3',
+    payload: encryptPayload(JSON.stringify(payload), key),
+  });
+  it('reads version 1 in the version 2 shape without writing', async () => {
+    const fake = setup({
+      selectData: row(input.payload),
+    });
+    expect(await getMerchantRulebook()).toMatchObject({
+      version: 1,
+      payload: { rules: [{ matchTexts: ['MARKET'] }], dismissed: [] },
+    });
+    expect(fake.calls.rpc).toHaveLength(0);
+  });
+  it('reads version 2 and keeps the built-in opt-out', async () => {
+    const payload = {
+      ...upgradeRulebook(input.payload),
+      dismissed: ['soya bean'],
+      builtInMerchants: false,
+    };
+    setup({ selectData: row(payload) });
+    expect(await getMerchantRulebook()).toEqual({
+      id: input.id,
+      revision: '3',
+      version: 2,
+      payload,
+    });
+  });
+  it('reads a version 2 book of 500 rules and matches with it', async () => {
+    const [first] = upgradeRulebook(input.payload).rules;
+    const payload = {
+      ...upgradeRulebook(input.payload),
+      rules: Array.from({ length: 500 }, (_, i) => ({
+        ...first,
+        id: `28df2170-47da-4771-90cc-${String(i).padStart(12, '0')}`,
+        matchMode: 'name_start' as const,
+        matchTexts: [`stall ${i} end`, `kedai ${i} end`],
+        bank: null,
+      })),
+    };
+    setup({ selectData: row(payload) });
+    const book = await getMerchantRulebook();
+    expect(
+      matchMerchantRules('Kedai 499 End', null, book!.payload.rules).status
+    ).toBe('suggestion');
+  });
+  it('refuses to save a version 2 payload', async () => {
+    const fake = setup();
+    expect(
+      await saveMerchantRulebook({
+        ...input,
+        payload: upgradeRulebook(input.payload),
+      })
+    ).toEqual({ status: 'not_saved' });
+    expect(fake.calls.rpc).toHaveLength(0);
   });
 });
