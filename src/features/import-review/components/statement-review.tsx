@@ -676,7 +676,7 @@ function StatementReviewBody({
       label: row.description,
       enabled: true,
       matchMode: 'exact',
-      matchText: row.originalDescription,
+      matchTexts: [row.originalDescription],
       bank,
       displayName: row.description || null,
       category: row.category as ExpenseType,

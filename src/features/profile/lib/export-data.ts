@@ -5,7 +5,7 @@ import type {
 } from '@/features/assets';
 import type { DividendData, EquityTradeData } from '@/features/equity';
 import type { ExpenseData } from '@/features/expenses';
-import type { MerchantRule } from '@/features/merchant-rules';
+import type { MerchantRuleV1 } from '@/features/merchant-rules';
 import type { SalaryData, TaxReliefData } from '@/features/salary';
 import type { ProfileData } from '../types';
 
@@ -26,7 +26,7 @@ export interface ExportData {
   dividends: DividendData[];
   plannerSettings: PlannerSettingsData | null;
   scenarios: ScenarioRecord[];
-  merchantRules: MerchantRule[];
+  merchantRules: MerchantRuleV1[];
 }
 
 export interface ExportEnvelope {

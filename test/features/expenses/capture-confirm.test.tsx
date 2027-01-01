@@ -348,7 +348,7 @@ describe('CaptureConfirm', () => {
             label: 'Cafe',
             enabled: true,
             matchMode: 'exact',
-            matchText: 'cafe',
+            matchTexts: ['cafe'],
             bank: null,
             displayName: 'Renamed',
             category: 'gift',

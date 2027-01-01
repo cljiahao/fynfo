@@ -1,4 +1,4 @@
-import { merchantRulesSchema } from '@/features/merchant-rules';
+import { merchantRulesV1Schema as merchantRulesSchema } from '@/features/merchant-rules';
 import { toCents } from '@/lib/money';
 import { z } from 'zod';
 import {

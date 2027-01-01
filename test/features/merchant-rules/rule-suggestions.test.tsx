@@ -32,11 +32,17 @@ const names = (prefix: string): SuggestionExpense[] =>
     type: 'transport',
   }));
 
-function book(rules: MerchantRule[]) {
+function book(rules: MerchantRule[], version: 1 | 2 = 1) {
   return {
     id: crypto.randomUUID(),
     revision: '1',
-    payload: { schemaVersion: 1, requestId: crypto.randomUUID(), rules },
+    version,
+    payload: {
+      schemaVersion: 2,
+      requestId: crypto.randomUUID(),
+      rules,
+      dismissed: [],
+    },
   };
 }
 
@@ -145,7 +151,7 @@ it('says the list is full in place of suggestions', async () => {
         label: `Stall ${i}`,
         enabled: true,
         matchMode: 'exact' as const,
-        matchText: `stall ${i}`,
+        matchTexts: [`stall ${i}`],
         bank: null,
         displayName: null,
         category: 'other' as const,
@@ -165,4 +171,34 @@ it('shows nothing while amounts are hidden', async () => {
   fireEvent.click(screen.getByRole('button', { name: /hide/i }));
   expect(screen.queryByText('Suggested rules')).not.toBeInTheDocument();
   expect(screen.queryByText(/GRAB\*1/)).not.toBeInTheDocument();
+});
+
+it('shows a version 2 book read-only, with no suggestions', async () => {
+  mocks.read.mockResolvedValue(
+    book(
+      [
+        {
+          id: crypto.randomUUID(),
+          label: 'Noodles',
+          enabled: true,
+          matchMode: 'name_start',
+          matchTexts: ['beef noodles', 'mee'],
+          bank: null,
+          displayName: null,
+          category: 'groceries',
+        },
+      ],
+      2
+    )
+  );
+  show(names('GRAB'));
+  expect(
+    await screen.findByText(/saved by a newer version of Fynfo/)
+  ).toBeInTheDocument();
+  expect(screen.getByText(/beef noodles, mee/)).toBeInTheDocument();
+  expect(screen.queryByText('Suggested rules')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /new rule/i })).toBeDisabled();
+  for (const name of ['Edit rule Noodles', 'Delete rule Noodles'])
+    expect(screen.getByRole('button', { name })).toBeDisabled();
+  expect(mocks.save).not.toHaveBeenCalled();
 });

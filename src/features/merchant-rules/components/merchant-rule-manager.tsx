@@ -22,9 +22,9 @@ import { EXPENSE_TYPE_LABELS } from '@/lib/expense-types';
 import { useId, useRef, useState } from 'react';
 import {
   MERCHANT_BANKS,
+  MERCHANT_EDITABLE_MATCH_MODES,
   MERCHANT_MATCH_MODE_LABELS,
   MERCHANT_MATCH_MODE_SHORT_LABELS,
-  MERCHANT_MATCH_MODES,
   MERCHANT_RULE_LIMITS,
   MERCHANT_RULES_PER_PAGE,
 } from '../constants';
@@ -85,7 +85,7 @@ export function MerchantRuleManager({
   const needle = query.trim().toLowerCase();
   const found = needle
     ? rules.filter((rule) =>
-        [rule.label, rule.matchText, rule.displayName ?? ''].some((text) =>
+        [rule.label, ...rule.matchTexts, rule.displayName ?? ''].some((text) =>
           text.toLowerCase().includes(needle)
         )
       )
@@ -192,14 +192,13 @@ export function MerchantRuleManager({
       No saved rules yet. Create one here or from a reviewed statement row.
     </p>
   );
-  const matches = draft
-    ? examples.filter(
-        (example) =>
-          matchMerchantRules(example.description, example.bank, [
-            { ...draft, enabled: true },
-          ]).status !== 'none'
-      )
-    : [];
+  // One array for all rows, so the draft is prepared once.
+  const preview = draft ? [{ ...draft, enabled: true }] : [];
+  const matches = examples.filter(
+    (example) =>
+      matchMerchantRules(example.description, example.bank, preview).status !==
+      'none'
+  );
   const dialogOpen = isPage && draft !== null && !hidden;
   const pageStatus = dialogOpen ? '' : statusText;
   const recovery = !hidden && (
@@ -287,8 +286,8 @@ export function MerchantRuleManager({
           <Input
             id={`${id}-match`}
             maxLength={256}
-            value={draft.matchText}
-            onChange={(e) => change({ matchText: e.target.value })}
+            value={draft.matchTexts[0]}
+            onChange={(e) => change({ matchTexts: [e.target.value] })}
           />
         </div>
         <div className="space-y-1">
@@ -296,7 +295,9 @@ export function MerchantRuleManager({
           <Select
             value={draft.matchMode}
             onValueChange={(value) => {
-              const mode = MERCHANT_MATCH_MODES.find((m) => m === value);
+              const mode = MERCHANT_EDITABLE_MATCH_MODES.find(
+                (m) => m === value
+              );
               if (mode) change({ matchMode: mode });
             }}
           >
@@ -304,7 +305,7 @@ export function MerchantRuleManager({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {MERCHANT_MATCH_MODES.map((mode) => (
+              {MERCHANT_EDITABLE_MATCH_MODES.map((mode) => (
                 <SelectItem key={mode} value={mode}>
                   {MERCHANT_MATCH_MODE_LABELS[mode]}
                 </SelectItem>
@@ -435,6 +436,12 @@ export function MerchantRuleManager({
           {pageStatus}
         </p>
       )}
+      {!hidden && rulebook.readOnly && (
+        <p className="text-sm">
+          These rules were saved by a newer version of Fynfo. They still apply,
+          but cannot be changed here.
+        </p>
+      )}
       {!dialogOpen && recovery}
       {!hidden && (expanded || draft !== null) && (
         <div id={`${id}-manager`} className="space-y-4">
@@ -487,7 +494,7 @@ export function MerchantRuleManager({
                       <p className="font-medium break-words">{rule.label}</p>
                       <p className="text-muted-foreground text-sm break-words">
                         {MERCHANT_MATCH_MODE_SHORT_LABELS[rule.matchMode]}:{' '}
-                        {rule.matchText} ·{' '}
+                        {rule.matchTexts.join(', ')} ·{' '}
                         {rule.bank?.toUpperCase() ?? 'All banks'} ·{' '}
                         {rule.enabled ? 'Active' : 'Paused'}
                       </p>

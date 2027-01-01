@@ -22,6 +22,7 @@ import {
   type RuleSuggestion,
   type SuggestionExpense,
 } from '../lib/suggest-rules';
+import { dismissedRuleLabel, ruleLabel } from '../lib/upgrade-rulebook';
 import type { MerchantRule } from '../types';
 
 type Rulebook = ReturnType<typeof useMerchantRulebook>;
@@ -34,9 +35,11 @@ function useSuggestions(
   const [today] = useState(() => localToday());
   // Without a read, an empty list would suggest what is already covered.
   // A rejected first save leaves no book, but its list was read and was empty.
+  // A book this build cannot save takes no suggestion.
   const known =
-    rulebook.book !== null ||
-    !['idle', 'loading', 'error'].includes(rulebook.stage);
+    !rulebook.readOnly &&
+    (rulebook.book !== null ||
+      !['idle', 'loading', 'error'].includes(rulebook.stage));
   const rules = rulebook.book?.payload.rules;
   const suggestions = useMemo(
     () => (hidden || !known ? [] : suggestRules(expenses, rules ?? [], today)),
@@ -51,16 +54,12 @@ function toRule(
   { text, category }: RuleSuggestion,
   dismissed: boolean
 ): MerchantRule {
-  const label = dismissed ? `Dismissed: ${text}` : text;
   return {
     id: crypto.randomUUID(),
-    // The cut must not leave half of a surrogate pair behind.
-    label: label
-      .slice(0, MERCHANT_RULE_LIMITS.text)
-      .replace(/[\uD800-\uDBFF]$/, ''),
+    label: dismissed ? dismissedRuleLabel(text) : ruleLabel(text),
     enabled: !dismissed,
-    matchMode: 'starts',
-    matchText: text,
+    matchMode: 'contains',
+    matchTexts: [text],
     bank: null,
     displayName: null,
     category,

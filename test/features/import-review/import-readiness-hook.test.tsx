@@ -176,7 +176,7 @@ it('keeps his ticks through a rule pass, a recheck and hide then show', async ()
         label: 'Market',
         enabled: true,
         matchMode: 'exact',
-        matchText: 'EXAMPLE MARKET',
+        matchTexts: ['EXAMPLE MARKET'],
         bank: 'dbs',
         displayName: 'The Market',
         category: 'transport',

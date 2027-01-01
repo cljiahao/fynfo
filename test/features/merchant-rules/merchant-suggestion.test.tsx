@@ -17,7 +17,7 @@ const rule: MerchantRule = {
   label: 'Market rule',
   enabled: true,
   matchMode: 'exact',
-  matchText: 'MARKET',
+  matchTexts: ['MARKET'],
   bank: null,
   displayName: 'Market',
   category: 'groceries',

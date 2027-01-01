@@ -23,8 +23,8 @@ function rule(over: Partial<MerchantRule>): MerchantRule {
     id: crypto.randomUUID(),
     label: 'Rule',
     enabled: true,
-    matchMode: 'starts',
-    matchText: 'grab',
+    matchMode: 'contains',
+    matchTexts: ['grab'],
     bank: null,
     displayName: null,
     category: 'transport',
@@ -119,13 +119,13 @@ describe('suggestRules', () => {
     ).toEqual(['the coffee bean']);
   });
 
-  it.each(['phrase', 'starts'] as const)(
+  it.each(['phrase', 'contains'] as const)(
     'drops a candidate an enabled %s rule of any bank covers',
     (matchMode) => {
       for (const bank of [null, 'uob'] as const) {
         const cover = rule({
           matchMode,
-          matchText: matchMode === 'phrase' ? 'b-2' : 'b',
+          matchTexts: [matchMode === 'phrase' ? 'b-2' : 'b'],
           bank,
         });
         expect(texts(rides(), [cover])).toEqual([]);
@@ -136,7 +136,7 @@ describe('suggestRules', () => {
   it('does not count names an exact rule covers', () => {
     const exact = rule({
       matchMode: 'exact',
-      matchText: 'grab*a-1',
+      matchTexts: ['grab*a-1'],
       bank: 'dbs',
     });
     expect(texts(rides(), [exact])).toEqual([]);
@@ -144,7 +144,7 @@ describe('suggestRules', () => {
   });
 
   it('drops a dismissed candidate until the disabled rule is deleted', () => {
-    const dismissed = rule({ enabled: false, matchText: 'GRAB' });
+    const dismissed = rule({ enabled: false, matchTexts: ['GRAB'] });
     expect(texts(rides(), [dismissed])).toEqual([]);
     expect(texts(rides(), [])).toEqual(['grab']);
   });
@@ -171,7 +171,7 @@ describe('suggestRules', () => {
 
   it('gives nothing when the rule list is full', () => {
     const full = Array.from({ length: 100 }, (_, i) =>
-      rule({ matchText: `stall ${i}` })
+      rule({ matchTexts: [`stall ${i}`] })
     );
     expect(texts(rides(), full)).toEqual([]);
   });

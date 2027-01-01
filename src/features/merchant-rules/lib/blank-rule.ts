@@ -6,7 +6,7 @@ export function createBlankRule(): MerchantRule {
     label: '',
     enabled: true,
     matchMode: 'exact',
-    matchText: '',
+    matchTexts: [''],
     bank: null,
     displayName: null,
     category: 'other',
@@ -21,6 +21,10 @@ export function isBlankNewRule(draft: MerchantRule, saved: MerchantRule[]) {
   if (saved.some((rule) => rule.id === draft.id)) return false;
   const blank = createBlankRule();
   return (Object.keys(blank) as Array<keyof MerchantRule>).every(
-    (key) => key === 'id' || draft[key] === blank[key]
+    (key) =>
+      key === 'id' ||
+      (key === 'matchTexts'
+        ? draft.matchTexts.join('\n') === blank.matchTexts.join('\n')
+        : draft[key] === blank[key])
   );
 }

@@ -414,7 +414,7 @@ const rulebook = (over: Record<string, unknown> = {}) => ({
         label: 'Invented',
         enabled: true,
         matchMode: 'phrase',
-        matchText: 'invented cafe',
+        matchTexts: ['invented cafe'],
         bank: null,
         displayName: 'Renamed Cafe',
         category: 'gift',

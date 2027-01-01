@@ -153,7 +153,7 @@ export function RuleTable({ view, canEdit, onEdit, onDelete }: Props) {
                 </Cell>
                 <Cell label="Matches">
                   {MERCHANT_MATCH_MODE_SHORT_LABELS[rule.matchMode]}:{' '}
-                  {rule.matchText}
+                  {rule.matchTexts.join(', ')}
                 </Cell>
                 <Cell label="Fills in">
                   {rule.displayName ?? 'Keeps extracted name'}

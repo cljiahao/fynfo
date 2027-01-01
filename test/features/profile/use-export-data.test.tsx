@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { SnapshotRecord } from '@/features/assets/types';
+import { upgradeRuleV1 } from '@/features/merchant-rules/lib/upgrade-rulebook';
 import {
   AmountVisibilityProvider,
   useAmountVisibility,
@@ -197,7 +198,7 @@ function seed(data: ExportData) {
             payload: {
               schemaVersion: 1,
               requestId: 'ff65feb2-8ffa-427c-a057-8779580f162f',
-              rules: data.merchantRules,
+              rules: data.merchantRules.map(upgradeRuleV1),
             },
           }
         : data[domain]
