@@ -1,3 +1,4 @@
+import { expenseCaptureMarkerSchema } from '@/features/expenses/lib/capture';
 import { EXPORT_REVIEW_MAX_BYTES } from '@/features/profile/lib/export-review-constants';
 import { reviewExportJson } from '@/features/profile/lib/export-validation';
 import { guardReviewJson } from '@/features/profile/lib/json-review-guard';
@@ -613,6 +614,42 @@ it('validates the capture marker on exported expenses', () => {
     false
   );
   expect(reviewExportJson(JSON.stringify(base)).ok).toBe(true);
+});
+
+it('accepts exactly the capture markers the expenses schema accepts', () => {
+  const base = sample();
+  const marker = { v: 1, at: '2026-10-08T12:00:00+08:00', sgd: true };
+  const samples: unknown[] = [
+    marker,
+    { ...marker, card: '' },
+    { ...marker, card: 'DBS Altitude' },
+    { ...marker, card: 'x'.repeat(200) },
+    { ...marker, card: 'x'.repeat(201) },
+    { ...marker, card: null },
+    { ...marker, card: 5 },
+    { ...marker, v: 2 },
+    { ...marker, at: '2026-10-08T12:00:00' },
+    { ...marker, sgd: 'yes' },
+    { v: 1, at: marker.at },
+    { ...marker, extra: true },
+  ];
+  const accepted = samples.map((capture) => {
+    const file = {
+      ...base,
+      version: 6,
+      data: {
+        ...base.data,
+        merchantRules: [],
+        recurringTemplates: [],
+        expenses: base.data.expenses.map((e) => ({ ...e, capture })),
+      },
+    };
+    return reviewExportJson(JSON.stringify(file)).ok;
+  });
+  expect(accepted).toEqual(
+    samples.map((s) => expenseCaptureMarkerSchema.safeParse(s).success)
+  );
+  expect(accepted.filter(Boolean)).toHaveLength(4);
 });
 
 it('accepts and ignores a legacy card map section in a version 7 export', () => {

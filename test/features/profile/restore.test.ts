@@ -1,4 +1,8 @@
 import {
+  expenseCaptureMarkerSchema,
+  type ExpenseCaptureMarker,
+} from '@/features/expenses/lib/capture';
+import {
   MERCHANT_RULE_LIMITS,
   matchMerchantRules,
   upgradeRuleV1,
@@ -243,6 +247,41 @@ describe('export to restore round trip', () => {
       dividends: 1,
       scenarios: 1,
       merchantRules: 1,
+    });
+  });
+});
+
+describe('restoring Apple Pay taps', () => {
+  it.each([
+    ['an empty card', { card: '' }, ''],
+    ['no card', {}, ''],
+    ['a named card', { card: 'DBS Altitude' }, 'DBS Altitude'],
+  ])('restores an exported tap with %s', (_name, card, readBack) => {
+    const marker = { v: 1, at: '2026-01-06T12:00:00+08:00', sgd: true };
+    const file = JSON.stringify(
+      buildExportEnvelope(
+        {
+          ...data,
+          expenses: [
+            {
+              ...data.expenses[1],
+              // A file can lack the card, which the app's own type fills in.
+              capture: { ...marker, ...card } as ExpenseCaptureMarker,
+            },
+          ],
+        },
+        '2026-12-01T00:00:00.000Z'
+      )
+    );
+    const result = parseExportJson(file);
+    if (!result.ok) throw new Error(result.error);
+
+    const { payload } = buildRestorePayload(result.envelope, deps);
+    const [row] = payload.expenses as { capture: string }[];
+    const restored = row.capture.slice('enc('.length, -1);
+    expect(expenseCaptureMarkerSchema.parse(JSON.parse(restored))).toEqual({
+      ...marker,
+      card: readBack,
     });
   });
 });

@@ -55,7 +55,8 @@ const snapshot = z.strictObject({
 // creates a load-order cycle through the export review component.
 const captureMarker = z.strictObject({
   v: z.literal(1),
-  card: z.string().min(1).max(200),
+  // Taps carry no card; only rows from the removed card map name one.
+  card: z.string().max(200).optional(),
   at: z.iso.datetime({ offset: true }),
   sgd: z.boolean(),
 });
