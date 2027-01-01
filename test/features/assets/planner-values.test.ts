@@ -134,7 +134,7 @@ describe('buildPlannerValues', () => {
       householdIncluded: true,
       expenseDriftPct: -0.6410256410256483,
       expensesOverridden: false,
-      safetyRelease: { monthly: 1222.222222222222, fromMonth: 11 },
+      safetyRelease: { monthly: 1222.222222222222, fromMonth: 10 },
     });
   });
 
@@ -220,6 +220,32 @@ describe('buildPlannerValues', () => {
       '2027-06',
       '2028-03',
     ]);
+  });
+
+  it('releases an exact ninth after nine months, not ten', () => {
+    // 4800 * ((3000 / 9) / 4800) divides 3000 as 9.000000000000002 times.
+    const values = buildPlannerValues({
+      salary: 6000,
+      expenses: 2000,
+      settings: plannerFormSettings({
+        emergencyMonths: 3,
+        warChestMonths: 9,
+        titheEnabled: true,
+        tithePct: 10,
+        allowanceEnabled: false,
+        allowancePct: 5,
+      }),
+      snapshot: {
+        entries: [{ category: 'savings', account: 'a', amount: 21000 }],
+      },
+      household: null,
+      recentAvg: calcRecentAvgExpense(EXPENSES, NOW, 12),
+      recentShort: calcRecentAvgExpense(EXPENSES, NOW, 3),
+      expensesOverride: 2000,
+      now: NOW,
+    }).values;
+    expect(values.netAfterCpf).toBe(4800);
+    expect(values.safetyRelease?.fromMonth).toBe(10);
   });
 
   it('has no safety release when no savings are set aside', () => {

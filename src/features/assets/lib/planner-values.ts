@@ -147,9 +147,12 @@ export function buildPlannerValues(
       savingsAmt > 0
         ? {
             monthly: savingsAmt,
+            // The tolerance stops float noise such as 9.000000000000002
+            // from adding a month.
             fromMonth:
               Math.ceil(
-                Math.max(plan.goalsNeeded - plan.goalsFunded, 0) / savingsAmt
+                Math.max(plan.goalsNeeded - plan.goalsFunded, 0) / savingsAmt -
+                  1e-9
               ) + 1,
           }
         : null,
