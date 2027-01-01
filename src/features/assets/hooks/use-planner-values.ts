@@ -6,13 +6,17 @@ import { useSalaryRecords } from '@/features/salary';
 import { useMemo, useState } from 'react';
 import { EXPENSE_TREND_WINDOW_MONTHS } from '../constants';
 import {
+  plannerExpensesOverride,
+  resolvePlannerExpenses,
+} from '../lib/planner-expenses';
+import {
   DEFAULT_PLANNER_SETTINGS,
   plannerFormSettings,
 } from '../lib/planner-figures';
 import { buildPlannerValues, type PlannerValues } from '../lib/planner-values';
 import { calcRecentAvgExpense } from '../lib/salary-plan';
 import type { SnapshotData } from '../types';
-import { useExpensesOverride } from './use-expenses-override';
+import { useExpensesChoice } from './use-expenses-override';
 import { usePlannerSettings } from './use-planner-settings';
 
 /**
@@ -29,7 +33,7 @@ export function usePlannerValues(
   const settings = usePlannerSettings();
   const expenses = useExpenses();
   const household = useHouseholdPlan();
-  const { override } = useExpensesOverride();
+  const { choice } = useExpensesChoice();
   const [now] = useState(() => new Date());
 
   // Cached data counts as loaded: a failed background refetch must not take
@@ -40,6 +44,8 @@ export function usePlannerValues(
   const householdSettled = household.data !== undefined || household.isError;
   const householdInput =
     household.data && household.data.state === 'ready' ? household.data : null;
+
+  const resolved = resolvePlannerExpenses(choice, expenseRows, now);
 
   const built =
     salaryRecords !== undefined &&
@@ -52,9 +58,7 @@ export function usePlannerValues(
             salaryRecords.findLast((record) =>
               record.lines.some((line) => line.type === 'salary')
             )?.recurring ?? 0,
-          expenses:
-            override ??
-            Math.round(calcRecentAvgExpense(expenseRows, now, 12).average),
+          expenses: resolved.amount,
           settings: plannerFormSettings(
             savedSettings ?? DEFAULT_PLANNER_SETTINGS
           ),
@@ -66,7 +70,8 @@ export function usePlannerValues(
             now,
             EXPENSE_TREND_WINDOW_MONTHS
           ),
-          expensesOverride: override,
+          expensesOverride: plannerExpensesOverride(resolved),
+          expenseBasis: resolved.basis,
           now,
         }).values
       : null;

@@ -117,10 +117,13 @@ describe('formatLever', () => {
       driftPct: 14.6,
       monthsLater: 3,
     };
-    expect(formatLever(lever, identity, true)).toBe(
+    expect(formatLever(lever, identity, 'own')).toBe(
       'Your 12-month spending is 15% above the expenses entered in the planner. If it stays there, your date moves back 3 months.'
     );
-    expect(formatLever(lever, identity, false)).toContain(
+    expect(formatLever(lever, identity, 'avg3')).toBe(
+      'Your 12-month average is 15% above the 3-month average the planner uses. If it stays there, your date moves back 3 months.'
+    );
+    expect(formatLever(lever, identity, 'avg12')).toContain(
       'above your 12-month average'
     );
   });

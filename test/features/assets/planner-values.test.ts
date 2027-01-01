@@ -133,7 +133,7 @@ describe('buildPlannerValues', () => {
       ],
       householdIncluded: true,
       expenseDriftPct: -0.6410256410256483,
-      expensesOverridden: false,
+      expenseBasis: 'avg12',
       safetyRelease: { monthly: 1222.222222222222, fromMonth: 10 },
     });
   });
@@ -154,7 +154,7 @@ describe('buildPlannerValues', () => {
       householdGoalEnds: [],
       householdIncluded: true,
       expenseDriftPct: -0.6410256410256483,
-      expensesOverridden: false,
+      expenseBasis: 'avg12',
       safetyRelease: null,
     });
   });
@@ -175,7 +175,7 @@ describe('buildPlannerValues', () => {
       householdGoalEnds: [],
       householdIncluded: false,
       expenseDriftPct: -0.6410256410256483,
-      expensesOverridden: false,
+      expenseBasis: 'avg12',
       safetyRelease: null,
     });
   });
@@ -210,7 +210,7 @@ describe('buildPlannerValues', () => {
       ],
       householdIncluded: true,
       expenseDriftPct: -0.6410256410256483,
-      expensesOverridden: false,
+      expenseBasis: 'avg12',
       safetyRelease: {
         monthly: 1000,
         fromMonth: 10,
@@ -269,9 +269,27 @@ describe('buildPlannerValues', () => {
       householdGoalEnds: [],
       householdIncluded: true,
       expenseDriftPct: 30,
-      expensesOverridden: true,
+      expenseBasis: 'own',
       safetyRelease: null,
     });
+  });
+
+  it('keeps a 3-month basis apart from an own figure', () => {
+    const recentAvg = calcRecentAvgExpense(EXPENSES, NOW, 12);
+    const { values } = buildPlannerValues({
+      salary: 6000,
+      expenses: 800,
+      settings: SETTINGS,
+      snapshot: FULL,
+      household: null,
+      recentAvg,
+      recentShort: calcRecentAvgExpense(EXPENSES, NOW, 3),
+      expensesOverride: 800,
+      expenseBasis: 'avg3',
+      now: NOW,
+    });
+    expect(values.expenseBasis).toBe('avg3');
+    expect(values.expenseDriftPct).toBe(30);
   });
 
   it('plans from zero when there is no salary', () => {
@@ -290,7 +308,7 @@ describe('buildPlannerValues', () => {
       householdGoalEnds: [],
       householdIncluded: false,
       expenseDriftPct: -0.6410256410256483,
-      expensesOverridden: false,
+      expenseBasis: 'avg12',
       safetyRelease: null,
     });
   });

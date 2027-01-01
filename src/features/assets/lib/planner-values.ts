@@ -6,6 +6,7 @@ import {
 import { computeExpenseDriftPct } from '../hooks/use-freedom-inputs';
 import type { SnapshotData } from '../types';
 import type { FreedomGoalEnd } from './freedom-projection';
+import type { ExpensesBasis } from './planner-expenses';
 import {
   computePlannerFigures,
   type PlannerFigures,
@@ -33,8 +34,8 @@ export interface PlannerValues {
   householdGoalEnds: FreedomGoalEnd[];
   householdIncluded: boolean;
   expenseDriftPct: number | null;
-  /** True when the drift percent is measured against the owner's planner expenses rather than the 12-month average. */
-  expensesOverridden: boolean;
+  /** What `expenses` is; unless 'avg12', the drift percent is measured against it. */
+  expenseBasis: ExpensesBasis;
   /** Safety savings that join investing once the safety goals are funded. */
   safetyRelease: { monthly: number; fromMonth: number } | null;
 }
@@ -54,7 +55,7 @@ export const EMPTY_PLANNER_VALUES: PlannerValues = {
   householdGoalEnds: [],
   householdIncluded: false,
   expenseDriftPct: null,
-  expensesOverridden: false,
+  expenseBasis: 'avg12',
   safetyRelease: null,
 };
 
@@ -83,7 +84,7 @@ export function goalEnds(
 
 export interface BuildPlannerValuesArgs {
   salary: number;
-  /** Monthly expenses: the per-browser override, else the rounded recent average. */
+  /** Monthly expenses: the resolved per-browser choice. */
   expenses: number;
   settings: PlannerFiguresInput['settings'];
   snapshot?: Pick<SnapshotData, 'entries'>;
@@ -92,6 +93,8 @@ export interface BuildPlannerValuesArgs {
   recentAvg: RecentAvgExpense;
   recentShort: RecentAvgExpense;
   expensesOverride: number | null;
+  /** Needed only to tell a 3-month average from an own figure. */
+  expenseBasis?: ExpensesBasis;
   now: Date;
 }
 
@@ -142,7 +145,8 @@ export function buildPlannerValues(
       recentAvg,
       recentShort,
     }),
-    expensesOverridden: expensesOverride !== null,
+    expenseBasis:
+      args.expenseBasis ?? (expensesOverride === null ? 'avg12' : 'own'),
     safetyRelease:
       savingsAmt > 0
         ? {

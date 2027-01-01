@@ -1,9 +1,10 @@
 'use client';
 
 import {
-  calcRecentAvgExpense,
   derivePersonalSurplus,
-  useExpensesOverride,
+  plannerExpensesOverride,
+  resolvePlannerExpenses,
+  useExpensesChoice,
   usePlannerSettings,
   useSnapshots,
 } from '@/features/assets';
@@ -19,15 +20,16 @@ function usePersonalSurplus(): number | null {
   const snapshots = useSnapshots();
   const settings = usePlannerSettings();
   const expenses = useExpenses();
-  const { override } = useExpensesOverride();
+  const { choice } = useExpensesChoice();
   const [now] = useState(() => new Date());
 
   if (!snapshots.data || !settings.isSuccess || !expenses.data) return null;
+  const resolved = resolvePlannerExpenses(choice, expenses.data, now);
   return derivePersonalSurplus({
     snapshots: snapshots.data,
     settings: settings.data,
-    averageExpense: calcRecentAvgExpense(expenses.data, now, 12).average,
-    override,
+    averageExpense: resolved.avg12,
+    override: plannerExpensesOverride(resolved),
   });
 }
 

@@ -101,7 +101,7 @@ function plannerValues(over: Partial<PlannerValues> = {}): PlannerValues {
     householdGoalEnds: [],
     householdIncluded: false,
     expenseDriftPct: null,
-    expensesOverridden: false,
+    expenseBasis: 'avg12',
     safetyRelease: null,
     ...over,
   };
@@ -364,7 +364,7 @@ describe('FreedomCard levers', () => {
   });
 
   it('words the drift against planner expenses when an override is active', async () => {
-    renderCard(withLevers({ expensesOverridden: true }), 100_000);
+    renderCard(withLevers({ expenseBasis: 'own' }), 100_000);
     const levers = await openLevers();
     expect(levers).toHaveTextContent(
       /12-month spending is 20% above the expenses entered in the planner/

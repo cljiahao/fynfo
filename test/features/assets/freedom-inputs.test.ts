@@ -23,7 +23,7 @@ const planner: PlannerValues = {
   householdGoalEnds: [],
   householdIncluded: true,
   expenseDriftPct: 12,
-  expensesOverridden: false,
+  expenseBasis: 'avg12',
   safetyRelease: { monthly: 500, fromMonth: 4 },
 };
 
@@ -58,6 +58,18 @@ describe('computeExpenseDriftPct', () => {
         lastMonth: 5000,
       })
     ).toBeCloseTo(25);
+  });
+
+  it('measures the drift from a 3-month figure in either direction', () => {
+    const recentAvg = { average: 1000, monthsUsed: 12 };
+    const recentShort = { average: 800, monthsUsed: 3 };
+    expect(
+      computeExpenseDriftPct({ override: 800, recentAvg, recentShort })
+    ).toBeCloseTo(25);
+    // Negative, so no lever fires when recent spending is the higher figure.
+    expect(
+      computeExpenseDriftPct({ override: 1250, recentAvg, recentShort })
+    ).toBeCloseTo(-20);
   });
 
   it('needs three months of history and positive figures', () => {

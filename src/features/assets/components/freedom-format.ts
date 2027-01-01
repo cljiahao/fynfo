@@ -9,6 +9,7 @@ import type {
   FreedomLever,
   FreedomProjection,
 } from '../lib/freedom-projection';
+import type { ExpensesBasis } from '../lib/planner-expenses';
 
 export const CAP_YEARS = 60;
 
@@ -62,13 +63,16 @@ export function freedomSummary(projection: FreedomProjection): string {
 export function formatLever(
   lever: FreedomLever,
   mask: (text: string) => string,
-  expensesOverridden = false
+  expenseBasis: ExpensesBasis = 'avg12'
 ): string {
   switch (lever.kind) {
     case 'extra-monthly':
       return `Investing ${mask(formatSGDWhole(lever.amount))} more a month brings your date forward ${plural(lever.monthsEarlier, 'month')}.`;
     case 'expense-drift':
-      if (expensesOverridden) {
+      if (expenseBasis === 'avg3') {
+        return `Your 12-month average is ${Math.round(lever.driftPct)}% above the 3-month average the planner uses. If it stays there, your date moves back ${plural(lever.monthsLater, 'month')}.`;
+      }
+      if (expenseBasis === 'own') {
         return `Your 12-month spending is ${Math.round(lever.driftPct)}% above the expenses entered in the planner. If it stays there, your date moves back ${plural(lever.monthsLater, 'month')}.`;
       }
       return `Your last 3 months of spending run ${Math.round(lever.driftPct)}% above your 12-month average. If it stays there, your date moves back ${plural(lever.monthsLater, 'month')}.`;

@@ -1,28 +1,30 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
+import type { ExpensesChoice } from '../lib/planner-expenses';
 
 export const EXPENSES_OVERRIDE_STORAGE_KEY = 'fynfo:planner-expenses-override';
 
 // Storage can be missing or throw (private windows, blocked site data); the
-// planner then just follows the average.
-function readStored(): number | null {
+// planner then just follows the 12-month average.
+function readStored(): ExpensesChoice {
   try {
     const raw = window.localStorage.getItem(EXPENSES_OVERRIDE_STORAGE_KEY);
-    if (raw === null) return null;
+    if (raw === 'avg3') return 'avg3';
+    if (raw === null || raw.trim() === '') return 'avg12';
     const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? value : null;
+    return Number.isFinite(value) && value >= 0 ? value : 'avg12';
   } catch {
-    return null;
+    return 'avg12';
   }
 }
 
-// Held only while storage refuses the latest figure, so every reader still sees
-// what was typed.
-let unsaved: { value: number | null } | null = null;
+// Held only while storage refuses the latest choice, so every reader still sees
+// what was picked.
+let unsaved: { value: ExpensesChoice } | null = null;
 const listeners = new Set<() => void>();
 
-function currentOverride(): number | null {
+function currentChoice(): ExpensesChoice {
   return unsaved ? unsaved.value : readStored();
 }
 
@@ -30,9 +32,11 @@ function notify(): void {
   listeners.forEach((listener) => listener());
 }
 
-function setOverride(value: number | null): void {
+// The default is stored as no entry, and the key is shared with the own figure
+// so the three choices exclude each other.
+function setChoice(value: ExpensesChoice): void {
   try {
-    if (value === null)
+    if (value === 'avg12')
       window.localStorage.removeItem(EXPENSES_OVERRIDE_STORAGE_KEY);
     else window.localStorage.setItem(EXPENSES_OVERRIDE_STORAGE_KEY, `${value}`);
     unsaved = null;
@@ -58,27 +62,36 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-const serverSnapshot = () => null;
+const serverSnapshot = (): ExpensesChoice => 'avg12';
 
 /**
- * The user's own expenses figure, or null while the planner should follow the
- * recent average. Every caller sees a change at once. Kept per browser: it is a
- * plaintext amount, which personal tables must not store.
+ * Which monthly expenses figure the planner follows. Every caller sees a change
+ * at once. Kept per browser: an own figure is a plaintext amount, which personal
+ * tables must not store.
  */
+export function useExpensesChoice() {
+  const choice = useSyncExternalStore(subscribe, currentChoice, serverSnapshot);
+  return { choice, setChoice };
+}
+
+function setOverride(value: number | null): void {
+  setChoice(value ?? 'avg12');
+}
+
+/** The user's own expenses figure, or null while an average is followed. */
 export function useExpensesOverride() {
-  const override = useSyncExternalStore(
-    subscribe,
-    currentOverride,
-    serverSnapshot
-  );
-  return { override, setOverride };
+  const { choice } = useExpensesChoice();
+  return {
+    override: typeof choice === 'number' ? choice : null,
+    setOverride,
+  };
 }
 
 /**
- * The figure as it was at mount, for work that must not repeat on every
+ * The choice as it was at mount, for work that must not repeat on every
  * keystroke, such as publishing to other systems.
  */
-export function useExpensesOverrideAtMount(): number | null {
-  const [override] = useState(currentOverride);
-  return override;
+export function useExpensesChoiceAtMount(): ExpensesChoice {
+  const [choice] = useState(currentChoice);
+  return choice;
 }

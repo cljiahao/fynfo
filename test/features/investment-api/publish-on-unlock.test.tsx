@@ -48,8 +48,16 @@ const investableFor = (deployableCash: number) => ({
   },
 });
 
+// Only the averages are faked; the resolver that reads the stored choice is real.
+let recentMonthsWithSpend = 3;
+vi.mock('@/features/assets/lib/salary-plan', () => ({
+  calcRecentAvgExpense: (_rows: unknown, _now: Date, months: number) =>
+    months === 3
+      ? { average: 800, monthsWithSpend: recentMonthsWithSpend }
+      : { average: 1000, monthsWithSpend: 12 },
+}));
 vi.mock('@/features/assets', async () => ({
-  calcRecentAvgExpense: () => ({ average: 1000 }),
+  ...(await import('@/features/assets/lib/planner-expenses')),
   derivePersonalSurplus: ({
     snapshots: s,
     override,
@@ -58,9 +66,9 @@ vi.mock('@/features/assets', async () => ({
     override: number | null;
   }) => (s.length > 0 ? 4321 - (override ?? 0) : null),
   // The real store, so a change to the figure is seen exactly as in the app.
-  useExpensesOverrideAtMount: (
+  useExpensesChoiceAtMount: (
     await import('@/features/assets/hooks/use-expenses-override')
-  ).useExpensesOverrideAtMount,
+  ).useExpensesChoiceAtMount,
   useInvestableBudgets: () => budgets,
   usePlannerSettings: () => settings,
   useSnapshots: () => snapshots,
@@ -233,6 +241,8 @@ beforeEach(() => {
   snapshots = { data: [{ entries: [] }] };
   settings = { isSuccess: true, data: null };
   expenses = { data: [] };
+  recentMonthsWithSpend = 3;
+  window.localStorage.clear();
   budgets = makeBudgets(2000);
   trades = { isSuccess: true, isError: false, data: [] };
 });
@@ -497,6 +507,41 @@ describe('usePublishSummaryOnUnlock', () => {
     });
     expect(mutate).toHaveBeenCalledTimes(2);
   });
+});
+
+describe('usePublishSummaryOnUnlock: expenses choice', () => {
+  beforeEach(() => {
+    household = settled({ state: 'none', goals: [] });
+    profile = settled({ birthYear: 1995 });
+    salary = settled([]);
+    snapshots = settled([{ entries: [] }]) as typeof snapshots;
+    expenses = settled([]) as typeof expenses;
+    dividends = settled([]);
+  });
+
+  it.each([
+    ['nothing stored', null, 3, null],
+    ['a stored figure', '100', 3, 100],
+    ['the 3-month average', 'avg3', 3, 800],
+    ['a 3-month average with an empty month', 'avg3', 2, null],
+  ])(
+    'publishes the surplus and views from one figure for %s',
+    (_label, stored, monthsWithSpend, override) => {
+      if (stored !== null)
+        window.localStorage.setItem('fynfo:planner-expenses-override', stored);
+      recentMonthsWithSpend = monthsWithSpend;
+      renderHook(() => usePublishSummaryOnUnlock('u1'));
+
+      expect(mutate.mock.calls[0]?.[0]).toMatchObject({
+        surplus: 4321 - (override ?? 0),
+      });
+      const figures = { averageExpense: 1000, override };
+      expect(buildPlanningView.mock.calls.at(-1)?.[0]).toMatchObject({
+        reserves: figures,
+      });
+      expect(buildPortfolioView.mock.calls.at(-1)?.[0]).toMatchObject(figures);
+    }
+  );
 });
 
 describe('usePublishSummaryOnUnlock: planning view (spec 215)', () => {

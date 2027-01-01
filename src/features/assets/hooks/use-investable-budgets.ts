@@ -5,13 +5,13 @@ import { useHouseholdPlan } from '@/features/household';
 import { useSalaryRecords } from '@/features/salary';
 import { useState } from 'react';
 import type { MarketBudgets } from '../lib/investment-math';
+import { resolvePlannerExpenses } from '../lib/planner-expenses';
 import {
   computePlannerFigures,
   DEFAULT_PLANNER_SETTINGS,
   plannerFormSettings,
 } from '../lib/planner-figures';
-import { calcRecentAvgExpense } from '../lib/salary-plan';
-import { useExpensesOverrideAtMount } from './use-expenses-override';
+import { useExpensesChoiceAtMount } from './use-expenses-override';
 import {
   loadCashAlloc,
   loadRatios,
@@ -31,7 +31,7 @@ export function useInvestableBudgets(): MarketBudgets | null {
   const expenses = useExpenses();
   const snapshots = useSnapshots();
   const household = useHouseholdPlan();
-  const override = useExpensesOverrideAtMount();
+  const choice = useExpensesChoiceAtMount();
   const [now] = useState(() => new Date());
   // Read once like the breakdown card does; a later edit applies on the next load.
   const [ratios] = useState(loadRatios);
@@ -56,9 +56,7 @@ export function useInvestableBudgets(): MarketBudgets | null {
             salary.data.findLast((record) =>
               record.lines.some((line) => line.type === 'salary')
             )?.recurring ?? 0,
-          expenses:
-            override ??
-            Math.round(calcRecentAvgExpense(expenses.data, now, 12).average),
+          expenses: resolvePlannerExpenses(choice, expenses.data, now).amount,
           settings: plannerFormSettings(
             settings.data ?? DEFAULT_PLANNER_SETTINGS
           ),

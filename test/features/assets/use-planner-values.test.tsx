@@ -86,8 +86,21 @@ describe('usePlannerValues', () => {
       netAfterCpf: 4800,
       householdIncluded: true,
       budgetsMonthly: 250,
-      expensesOverridden: false,
+      expenseBasis: 'avg12',
     });
+  });
+
+  it.each([
+    ['2500', 2500, 'own'],
+    // No history at all, so the 3-month figure cannot be trusted.
+    ['avg3', 0, 'avg12'],
+  ])('plans on %s as stored', async (stored, expenses, expenseBasis) => {
+    window.localStorage.setItem('fynfo:planner-expenses-override', stored);
+    const { result } = renderHook(() => usePlannerValues(SNAPSHOT, true), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(result.current).toMatchObject({ expenses, expenseBasis });
   });
 
   it('stays null until the snapshot read has succeeded', async () => {

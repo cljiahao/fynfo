@@ -223,7 +223,7 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
                       : visibleFreedomLevers(levers).shown
                     ).map((lever, index) => (
                       <li key={`${lever.kind}-${index}`}>
-                        {formatLever(lever, mask, planner.expensesOverridden)}
+                        {formatLever(lever, mask, planner.expenseBasis)}
                       </li>
                     ))}
                   </ul>

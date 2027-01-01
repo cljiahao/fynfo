@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import {
   EXPENSES_OVERRIDE_STORAGE_KEY,
+  useExpensesChoice,
+  useExpensesChoiceAtMount,
   useExpensesOverride,
-  useExpensesOverrideAtMount,
 } from '@/features/assets/hooks/use-expenses-override';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
@@ -48,7 +49,7 @@ describe('useExpensesOverride', () => {
     expect(second.result.current.override).toBe(2345);
     first.unmount();
     second.unmount();
-    expect(renderHook(() => useExpensesOverrideAtMount()).result.current).toBe(
+    expect(renderHook(() => useExpensesChoiceAtMount()).result.current).toBe(
       2345
     );
 
@@ -66,7 +67,7 @@ describe('useExpensesOverride', () => {
 
   it('keeps the figure read at mount unchanged', () => {
     window.localStorage.setItem(EXPENSES_OVERRIDE_STORAGE_KEY, '100');
-    const atMount = renderHook(() => useExpensesOverrideAtMount());
+    const atMount = renderHook(() => useExpensesChoiceAtMount());
     act(() => fromAnotherTab('200'));
     atMount.rerender();
     expect(atMount.result.current).toBe(100);
@@ -78,5 +79,44 @@ describe('useExpensesOverride', () => {
       return <>{String(useExpensesOverride().override)}</>;
     }
     expect(renderToString(<Probe />)).toBe('null');
+  });
+});
+
+describe('useExpensesChoice', () => {
+  const stored = () =>
+    window.localStorage.getItem(EXPENSES_OVERRIDE_STORAGE_KEY);
+
+  it.each([
+    [null, 'avg12'],
+    ['avg3', 'avg3'],
+    ['2500', 2500],
+    ['0', 0],
+    ['', 'avg12'],
+    ['-1', 'avg12'],
+    ['avg6', 'avg12'],
+    ['Infinity', 'avg12'],
+  ] as const)('reads a stored %j as %j', (raw, expected) => {
+    if (raw !== null)
+      window.localStorage.setItem(EXPENSES_OVERRIDE_STORAGE_KEY, raw);
+    const { result } = renderHook(() => useExpensesChoice());
+    expect(result.current.choice).toBe(expected);
+  });
+
+  it('keeps the three choices exclusive under one key', () => {
+    const { result } = renderHook(() => ({
+      ...useExpensesChoice(),
+      ...useExpensesOverride(),
+    }));
+
+    act(() => result.current.setChoice('avg3'));
+    expect(stored()).toBe('avg3');
+    expect(result.current.override).toBeNull();
+
+    act(() => result.current.setOverride(900));
+    expect(result.current.choice).toBe(900);
+
+    act(() => result.current.setChoice('avg12'));
+    expect(stored()).toBeNull();
+    expect(result.current.override).toBeNull();
   });
 });

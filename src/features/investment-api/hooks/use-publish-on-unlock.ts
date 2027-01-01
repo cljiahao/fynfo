@@ -1,9 +1,10 @@
 'use client';
 
 import {
-  calcRecentAvgExpense,
   derivePersonalSurplus,
-  useExpensesOverrideAtMount,
+  plannerExpensesOverride,
+  resolvePlannerExpenses,
+  useExpensesChoiceAtMount,
   useInvestableBudgets,
   usePlannerSettings,
   useSnapshots,
@@ -76,7 +77,7 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const expenses = useExpenses();
   const budgets = useInvestableBudgets();
   const trades = useTrades();
-  const override = useExpensesOverrideAtMount();
+  const choice = useExpensesChoiceAtMount();
   const [now] = useState(() => new Date());
   const day = useToday();
   const { mutate } = usePublishSummary();
@@ -91,15 +92,18 @@ export function usePublishSummaryOnUnlock(userId: string): void {
   const viewsPublished = useRef<Partial<Record<ViewName, string>>>({});
   const viewsInFlight = useRef<Partial<Record<ViewName, string>>>({});
 
+  const resolved = resolvePlannerExpenses(choice, expenses.data, now);
+  const override = plannerExpensesOverride(resolved);
+  const averageExpense = expenses.data ? resolved.avg12 : null;
+
   // Memoised so the summary effect does not re-run on every render of the dashboard.
   const surplus = useMemo(
     () =>
-      snapshots.data && settings.isSuccess && expenses.data
+      snapshots.data && settings.isSuccess && averageExpense !== null
         ? derivePersonalSurplus({
             snapshots: snapshots.data,
             settings: settings.data,
-            averageExpense: calcRecentAvgExpense(expenses.data, now, 12)
-              .average,
+            averageExpense,
             override,
           })
         : null,
@@ -107,8 +111,7 @@ export function usePublishSummaryOnUnlock(userId: string): void {
       snapshots.data,
       settings.isSuccess,
       settings.data,
-      expenses.data,
-      now,
+      averageExpense,
       override,
     ]
   );
@@ -157,9 +160,6 @@ export function usePublishSummaryOnUnlock(userId: string): void {
 
   // The planning view waits until every input has settled, so a key left out means
   // its read failed or it is unset, never that it was still loading.
-  const averageExpense = expenses.data
-    ? calcRecentAvgExpense(expenses.data, now, 12).average
-    : null;
   const planningSettled =
     (snapshots.isSuccess || snapshots.isError) &&
     (settings.isSuccess || settings.isError) &&

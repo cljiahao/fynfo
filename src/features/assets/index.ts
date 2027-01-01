@@ -16,8 +16,9 @@ export {
 } from './constants';
 export * from './hooks';
 export {
+  useExpensesChoice,
+  useExpensesChoiceAtMount,
   useExpensesOverride,
-  useExpensesOverrideAtMount,
 } from './hooks/use-expenses-override';
 export {
   computeExpenseDriftPct,
@@ -61,6 +62,15 @@ export type {
   PersonalReserves,
   PersonalSurplusInput,
 } from './lib/personal-surplus';
+export {
+  plannerExpensesOverride,
+  resolvePlannerExpenses,
+} from './lib/planner-expenses';
+export type {
+  ExpensesBasis,
+  ExpensesChoice,
+  PlannerExpenses,
+} from './lib/planner-expenses';
 export { DEFAULT_PLANNER_SETTINGS } from './lib/planner-figures';
 export { EMPTY_PLANNER_VALUES } from './lib/planner-values';
 export type { PlannerValues } from './lib/planner-values';
