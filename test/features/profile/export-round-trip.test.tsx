@@ -17,7 +17,7 @@ import { parseExportJson } from '@/features/profile/lib/export-validation';
 import { buildRestorePayload } from '@/features/profile/lib/restore-payload';
 import type { ProfileData } from '@/features/profile/types';
 import type { IncomeLine, SalaryData } from '@/features/salary';
-import { encryptPayload } from '@/lib/crypto';
+import { decryptPayload, encryptPayload } from '@/lib/crypto';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -219,7 +219,7 @@ const rule = {
   bank: 'dbs',
   displayName: 'Kopi',
   category: 'food_drink',
-};
+} satisfies Required<MerchantRule>;
 const rulebookRow = (payload: object) => ({
   id: UUID(4),
   revision: '1',
@@ -346,6 +346,30 @@ const full: Database = {
   ],
 };
 
+const expectedLines: (Required<IncomeLine> & { position: number })[] = [
+  {
+    id: 'l1',
+    type: 'salary',
+    label: 'Acme',
+    amount: 5000,
+    position: 0,
+  },
+  {
+    id: 'l2',
+    type: 'bonus',
+    label: 'Annual',
+    amount: 1000,
+    position: 1,
+  },
+  {
+    id: 'l3',
+    type: 'one_time',
+    label: 'Referral',
+    amount: 200,
+    position: 2,
+  },
+];
+
 // Annotated with `Required` so that a field added to a domain type fails the
 // typecheck until this file, and therefore the review schema, covers it.
 const expected: Required<ExportData> = {
@@ -397,11 +421,7 @@ const expected: Required<ExportData> = {
   salary: [
     {
       id: '2026-01',
-      lines: [
-        { id: 'l1', type: 'salary', label: 'Acme', amount: 5000 },
-        { id: 'l2', type: 'bonus', label: 'Annual', amount: 1000 },
-        { id: 'l3', type: 'one_time', label: 'Referral', amount: 200 },
-      ].map((entry, position) => ({ ...(entry as IncomeLine), position })),
+      lines: expectedLines,
       salary: 5000,
       bonus: 1000,
       recurring: 5000,
@@ -478,7 +498,7 @@ const expected: Required<ExportData> = {
       } satisfies Required<ScenarioRecord['payload']>,
     } satisfies Required<ScenarioRecord>,
   ],
-  merchantRules: [rule as Required<MerchantRule>],
+  merchantRules: [rule],
   dismissedRuleTexts: ['grab'],
   builtInMerchants: false,
 };
@@ -635,21 +655,27 @@ describe('salary lines', () => {
     },
   });
   const a = { id: 'a', type: 'salary', label: 'A', amount: 10 };
-  const b = { id: 'b', type: 'one_time', label: 'B', amount: 5 };
 
-  it('keeps the file order for lines without a position', () => {
-    const [restored] = restoreRows(month([a, b])).salary;
-    expect(restored.lines.map((row) => row.position)).toEqual([0, 1]);
-  });
-
-  it('writes the exported position back', () => {
-    const [restored] = restoreRows(
-      month([
-        { ...a, position: 2 },
-        { ...b, position: 5 },
-      ])
-    ).salary;
-    expect(restored.lines.map((row) => row.position)).toEqual([2, 5]);
+  it.each([
+    ['no positions', [undefined, undefined, undefined], 'abc'],
+    ['repeated positions', [1, 1, 1], 'abc'],
+    ['some positions', [1, undefined, 0], 'cab'],
+    ['positions out of order', [2, 0, 1], 'bca'],
+    ['gaps', [7, 2, 40], 'bac'],
+    ['a position past the column range', [2147483648, 0, 1], 'bca'],
+  ])('numbers lines with %s in their read order', (_, positions, order) => {
+    const lines = positions.map((position, index) => ({
+      id: 'abc'[index],
+      type: 'one_time',
+      label: 'abc'[index],
+      amount: 1,
+      position,
+    }));
+    const [restored] = restoreRows(month(lines)).salary;
+    expect(
+      restored.lines.map((row) => decryptPayload(row.label as string, DEK))
+    ).toEqual([...order]);
+    expect(restored.lines.map((row) => row.position)).toEqual([0, 1, 2]);
   });
 
   it.each([

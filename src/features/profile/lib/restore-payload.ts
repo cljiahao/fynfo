@@ -175,14 +175,18 @@ export function buildRestorePayload(
         bonus: num(lines.length > 0 ? sum('bonus') : month.bonus),
         // A zero line stands for a month that only has the summary row; storing
         // it would leave a line the next export cannot restore.
+        // Renumbered because reads break a repeated position by the new random
+        // id, and the column is a 32-bit integer.
         lines: lines
           .filter((line) => line.amount > 0)
-          .map((line, index) => ({
+          .map((line, index) => ({ line, order: line.position ?? index }))
+          .sort((a, b) => a.order - b.order)
+          .map(({ line }, position) => ({
             id: newId(),
             type: line.type,
             label: encrypt(line.label),
             amount: num(line.amount),
-            position: line.position ?? index,
+            position,
           })),
       };
     }),
