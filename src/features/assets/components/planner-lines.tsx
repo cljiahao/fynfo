@@ -267,7 +267,11 @@ export function PlannerLines({
             variant="outline"
             className="h-10"
             disabled={hidden}
-            onClick={() => change({ insurancePct: usePremiums })}
+            onClick={() => {
+              change({ insurancePct: usePremiums });
+              // The button is gone once the figure is used.
+              document.getElementById(inputId('insurance'))?.focus();
+            }}
           >
             Use {mask(usePremiums)}%
           </Button>

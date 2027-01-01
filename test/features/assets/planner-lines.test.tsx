@@ -290,6 +290,7 @@ describe('PlannerLines', () => {
     await userEvent.click(row('Insurance'));
     await userEvent.click(screen.getByRole('button', { name: 'Use 4.2%' }));
     expect(onChange).toHaveBeenCalledWith({ insurancePct: 4.2 });
+    expect(screen.getByLabelText('Insurance (% of take-home)')).toHaveFocus();
     expect(screen.queryByRole('button', { name: /^Use / })).toBeNull();
   });
 

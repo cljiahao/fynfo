@@ -48,7 +48,7 @@ export function DividendAllowanceSettings() {
 
   return (
     <details>
-      <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">
+      <summary className="min-h-10 cursor-pointer py-2.5 text-sm font-medium">
         Dividend allowance
       </summary>
       {/* Values shown before the stored ones arrive could be saved over them. */}
