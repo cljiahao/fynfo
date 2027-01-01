@@ -2,12 +2,12 @@
 id: 254
 slug: monthly-plan-redesign
 area: feature
-status: approved
+status: shipped
 author: Claude (builder), requested by Clarence on 2027-01-01
 created: 2027-01-01
 approved: 2027-01-01
-shipped:
-impl_pr:
+shipped: 2027-01-02
+impl_pr: https://github.com/cljiahao/fynfo/commit/815acb30cba1bc07cae7fe93fbe2a88fa5b1ffe7
 supersedes:
 constitution_satisfies:
   - '§1.2'
