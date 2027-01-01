@@ -9,7 +9,7 @@ import {
 } from '@/features/assets';
 import { getDividends, getTrades } from '@/features/equity';
 import { getExpenses } from '@/features/expenses';
-import { getMerchantRulebook, toRulesV1 } from '@/features/merchant-rules';
+import { getMerchantRulebook } from '@/features/merchant-rules';
 import { getAllTaxReliefs, getSalaryRecords } from '@/features/salary';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -83,9 +83,7 @@ export function useExportData() {
 
       if (!mounted.current || !canReveal() || getHideEpoch() !== exportEpoch)
         return;
-      const merchantRules = toRulesV1(merchantRulebook?.payload.rules ?? []);
-      // Failing is safer than a backup that silently leaves rules out.
-      if (!merchantRules) throw new Error();
+      const book = merchantRulebook?.payload;
       const envelope = buildExportEnvelope(
         {
           profile,
@@ -97,7 +95,11 @@ export function useExportData() {
           dividends,
           plannerSettings,
           scenarios,
-          merchantRules,
+          merchantRules: book?.rules ?? [],
+          dismissedRuleTexts: book?.dismissed ?? [],
+          ...(book?.builtInMerchants === false
+            ? { builtInMerchants: false as const }
+            : {}),
         },
         new Date().toISOString()
       );

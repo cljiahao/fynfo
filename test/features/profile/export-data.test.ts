@@ -17,6 +17,7 @@ const empty: ExportData = {
   plannerSettings: null,
   scenarios: [],
   merchantRules: [],
+  dismissedRuleTexts: [],
 };
 
 describe('buildExportEnvelope', () => {
@@ -35,6 +36,7 @@ describe('buildExportEnvelope', () => {
     };
     const env = buildExportEnvelope(data, 'now');
     expect(Object.keys(env.data).sort()).toEqual([
+      'dismissedRuleTexts',
       'dividends',
       'expenses',
       'merchantRules',
@@ -73,7 +75,7 @@ it('exports version 6 dividend values without loss', () => {
     ],
   };
   const parsed = JSON.parse(JSON.stringify(buildExportEnvelope(data, 'now')));
-  expect(parsed.version).toBe(7);
+  expect(parsed.version).toBe(8);
   expect(parsed.data.dividends).toEqual(data.dividends);
 });
 

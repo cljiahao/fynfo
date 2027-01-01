@@ -1,4 +1,9 @@
-import { merchantRulesV1Schema as merchantRulesSchema } from '@/features/merchant-rules';
+import {
+  MERCHANT_RULE_LIMITS,
+  dismissedTextsSchema,
+  merchantRulesSchema,
+  merchantRulesV1Schema,
+} from '@/features/merchant-rules';
 import { toCents } from '@/lib/money';
 import { z } from 'zod';
 import {
@@ -214,17 +219,25 @@ const common = {
   trades: rowList(trade),
   plannerSettings: planner.nullable(),
 };
-const currentData = z.strictObject({
+// A version 1 book over the save limit could never be saved again.
+const v1Rules = merchantRulesV1Schema.max(MERCHANT_RULE_LIMITS.rules);
+const v1RulesData = z.strictObject({
   ...common,
   dividends: rowList(dividend),
   scenarios: z.array(scenario).max(10),
+  merchantRules: v1Rules,
+});
+const currentData = z.strictObject({
+  ...v1RulesData.shape,
   merchantRules: merchantRulesSchema,
+  dismissedRuleTexts: dismissedTextsSchema,
+  builtInMerchants: z.literal(false).optional(),
 });
 // Exports written before the card map and recurring templates were removed
 // carry those sections; they are accepted and discarded so those backups
 // still restore.
 const legacyRecurringData = z.strictObject({
-  ...currentData.shape,
+  ...v1RulesData.shape,
   recurringTemplates: z.array(z.unknown()).max(50).optional(),
 });
 const legacyCardMapData = z.strictObject({
@@ -263,7 +276,7 @@ export const exportEnvelopeSchema = z.discriminatedUnion('version', [
       ...common,
       dividends: rowList(dividend),
       scenarios: z.array(scenario).max(10),
-      merchantRules: merchantRulesSchema,
+      merchantRules: v1Rules,
     }),
   }),
   z.strictObject({
@@ -284,10 +297,16 @@ export const exportEnvelopeSchema = z.discriminatedUnion('version', [
     exportedAt: timestamp,
     data: legacyCardMapData,
   }),
+  z.strictObject({
+    version: z.literal(8),
+    app: z.literal('fynfo'),
+    exportedAt: timestamp,
+    data: currentData,
+  }),
 ]);
 
 export interface ExportReviewSummary {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   exportedAt: string;
   counts: Record<ExportReviewDomain, number | null>;
   warnings: string[];
@@ -347,7 +366,7 @@ export function parseExportJson(content: string): ExportParseResult {
       ok: false,
       error: label
         ? `${label} contains unsupported or invalid fields. Check that domain in the original export; no records were changed.`
-        : 'This file does not match a supported Fynfo export (versions 1–7). Check its version and required fields; no records were changed.',
+        : 'This file does not match a supported Fynfo export (versions 1–8). Check its version and required fields; no records were changed.',
     };
   }
   const { data, version, exportedAt } = result.data;

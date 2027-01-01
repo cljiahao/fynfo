@@ -5,13 +5,13 @@ import type {
 } from '@/features/assets';
 import type { DividendData, EquityTradeData } from '@/features/equity';
 import type { ExpenseData } from '@/features/expenses';
-import type { MerchantRuleV1 } from '@/features/merchant-rules';
+import type { MerchantRule } from '@/features/merchant-rules';
 import type { SalaryData, TaxReliefData } from '@/features/salary';
 import type { ProfileData } from '../types';
 
 /** Envelope schema version. Bump when `ExportData` shape changes; a future
  *  import branches on this to migrate older backups. */
-export const EXPORT_VERSION = 7;
+export const EXPORT_VERSION = 8;
 
 /** A tax-relief row carrying its year (reliefs are stored per year). */
 export type TaxReliefExport = TaxReliefData & { year: number };
@@ -26,7 +26,10 @@ export interface ExportData {
   dividends: DividendData[];
   plannerSettings: PlannerSettingsData | null;
   scenarios: ScenarioRecord[];
-  merchantRules: MerchantRuleV1[];
+  merchantRules: MerchantRule[];
+  dismissedRuleTexts: string[];
+  /** Absent means on, so only the opt-out is ever written. */
+  builtInMerchants?: false;
 }
 
 export interface ExportEnvelope {
