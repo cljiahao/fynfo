@@ -675,7 +675,7 @@ function StatementReviewBody({
       id: crypto.randomUUID(),
       label: row.description,
       enabled: true,
-      matchMode: 'exact',
+      matchMode: 'name_start',
       matchTexts: [row.originalDescription],
       bank,
       displayName: row.description || null,
