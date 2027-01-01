@@ -74,6 +74,24 @@ describe('encrypted scenario actions', () => {
     expect(args.p_payload).not.toContain('Synthetic');
     expect(JSON.parse(decryptPayload(args.p_payload, dek))).toEqual(payload);
   });
+  it('stores a CPF model scenario with its buffer and insurance inputs', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [{ status: 'CREATED', id, revision: '1' }],
+      error: null,
+    });
+    const current = {
+      ...payload,
+      model: 'allocation-cpf-v2' as const,
+      inputs: {
+        ...payload.inputs,
+        expenseBufferPct: 10,
+        insurancePctInput: 3,
+      },
+    };
+    await createScenario({ creationRequestId: request, payload: current });
+    const args = mocks.rpc.mock.calls[0][1];
+    expect(JSON.parse(decryptPayload(args.p_payload, dek))).toEqual(current);
+  });
   it.each(['EXISTING', 'CAPACITY'])(
     'returns %s without pretending to overwrite payload',
     async (status) => {

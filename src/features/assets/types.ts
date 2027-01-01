@@ -77,7 +77,7 @@ export interface PlannerSettingsData {
 export interface ScenarioPayload {
   schemaVersion: 1;
   name: string;
-  model: 'allocation-flat-cpf-v1';
+  model: 'allocation-flat-cpf-v1' | 'allocation-cpf-v2';
   currency: 'SGD';
   capturedAt: string;
   sourceSnapshotMonth?: string;

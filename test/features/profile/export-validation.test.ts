@@ -152,6 +152,18 @@ function review(mutator: (file: Fixture) => void) {
   return reviewExportJson(JSON.stringify(file));
 }
 
+it.each([
+  ['household', { householdMonthlyDeduction: 500, householdReserve: 9000 }],
+  ['buffer and insurance', { expenseBufferPct: 10, insurancePctInput: 3 }],
+])('accepts a scenario with %s inputs', (_, extra) => {
+  const result = review((file) => {
+    const { payload } = file.data.scenarios![0];
+    payload.model = 'allocation-cpf-v2';
+    Object.assign(payload.inputs, extra);
+  });
+  expect(result.ok).toBe(true);
+});
+
 describe('income lines in exports', () => {
   it('accepts the new lines shape and legacy rows in the same file', () => {
     const file = sample();

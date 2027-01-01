@@ -25,6 +25,13 @@ const state = vi.hoisted(() => ({
   salaryWrites: vi.fn(),
   expenseWrites: vi.fn(),
   snapshotWrites: vi.fn(),
+  freedomDate: vi.fn(),
+}));
+vi.mock('@/features/assets/components/freedom-scenario-date', () => ({
+  FreedomScenarioDate: (props: { expenses: number }) => {
+    state.freedomDate(props);
+    return null;
+  },
 }));
 vi.mock('@/features/assets/actions/scenario-actions', () => ({
   getScenarios: state.get,
@@ -402,6 +409,65 @@ it('keeps a scenario with overflowing displayed percentages unavailable without 
   expect(screen.queryByText(/Infinity/)).toBeNull();
   expect(state.create).not.toHaveBeenCalled();
 });
+describe('scenario models', () => {
+  const current: ScenarioPayload = {
+    ...payload,
+    model: 'allocation-cpf-v2',
+    capturedAt: '2026-06-15T00:00:00.000Z',
+    inputs: {
+      ...payload.inputs,
+      expenseBufferPct: 10,
+      insurancePctInput: 3,
+    },
+  };
+
+  it('states the CPF rules and shows the buffer for a new-model scenario', () => {
+    mount(<ScenarioDialog initialPayload={current} onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        /CPF on this salary with the Jun 2026 OW ceiling, insurance 3%, buffer 10% of expenses, reserves funded over 9 months/
+      )
+    ).toBeVisible();
+    expect(within(dialog).getByText(/Buffer \(/)).toBeInTheDocument();
+    expect(state.freedomDate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expenses: 1100 })
+    );
+  });
+
+  it('states the flat rules and no buffer for a flat-CPF scenario', () => {
+    mount(<ScenarioDialog initialPayload={payload} onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(/fixed 5% insurance, no buffer/)
+    ).toBeVisible();
+    expect(within(dialog).queryByText(/Buffer \(/)).not.toBeInTheDocument();
+    expect(state.freedomDate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expenses: 1000 })
+    );
+  });
+
+  it('captures the planner buffer and insurance in a new scenario', async () => {
+    mount(<SalaryPlanner onPlannerValuesChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Saved scenarios/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save current plan' })
+    );
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Scenario name'), {
+      target: { value: 'New' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Save as new' })
+    );
+    await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+    expect(state.create.mock.calls[0][0].payload).toMatchObject({
+      model: 'allocation-cpf-v2',
+      inputs: { expenseBufferPct: 0, insurancePctInput: 5 },
+    });
+  });
+});
+
 describe('saved scenarios explainer', () => {
   it('opens the explainer from a separate button without expanding the section', async () => {
     mount(

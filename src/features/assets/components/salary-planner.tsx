@@ -608,6 +608,8 @@ function SalaryPlannerInner({
             allowancePctInput,
             currentSavings,
             currentBonds,
+            expenseBufferPct,
+            insurancePctInput: insurancePct,
             ...scenarioHousehold,
           }}
         />

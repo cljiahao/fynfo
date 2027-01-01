@@ -179,7 +179,7 @@ const scenarioPayload = z
       .min(1)
       .max(80)
       .refine((value) => value.trim() === value),
-    model: z.literal('allocation-flat-cpf-v1'),
+    model: z.enum(['allocation-flat-cpf-v1', 'allocation-cpf-v2']),
     currency: z.literal('SGD'),
     capturedAt: z.iso.datetime(),
     sourceSnapshotMonth: month.optional(),
@@ -194,6 +194,10 @@ const scenarioPayload = z
       allowancePctInput: percentage,
       currentSavings: z.number().finite().min(-1e9).max(1e9),
       currentBonds: z.number().finite().min(-1e9).max(1e9),
+      householdMonthlyDeduction: amount.max(1e9).optional(),
+      householdReserve: amount.max(1e9).optional(),
+      expenseBufferPct: percentage.optional(),
+      insurancePctInput: percentage.optional(),
     }),
   })
   .refine(

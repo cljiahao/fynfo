@@ -15,12 +15,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatSGD } from '@/lib/utils/currency';
 import { useEffect, useId, useRef, useState } from 'react';
-import { SCENARIO_SLICES } from '../constants';
+import {
+  DEFAULT_INSURANCE_PCT,
+  SAFETY_TOP_UP_MONTHS,
+  SCENARIO_SLICES,
+} from '../constants';
 import { useScenarioMutations, useScenarios } from '../hooks/use-scenarios';
-import { computeSalaryPlan, type SalaryPlanInput } from '../lib/salary-plan';
-import { isScenarioPlanFinite } from '../lib/scenario-plan';
+import type { SalaryPlanInput } from '../lib/salary-plan';
+import { isScenarioPlanFinite, scenarioPlan } from '../lib/scenario-plan';
 import { scenarioPayloadSchema } from '../schemas';
 import type { ScenarioPayload, ScenarioRecord } from '../types';
+import { formatMonthLabel } from './freedom-format';
 import { FreedomScenarioDate } from './freedom-scenario-date';
 import { PlannerInputs } from './planner-inputs';
 import { PlannerResults } from './planner-results';
@@ -77,7 +82,7 @@ export function ScenarioDialog({
       ...draft,
       inputs: { ...draft.inputs, [key]: value },
     }));
-  const plan = computeSalaryPlan(payload.inputs);
+  const plan = scenarioPlan(payload);
   const valid =
     scenarioPayloadSchema.safeParse(payload).success &&
     isScenarioPlanFinite(plan);
@@ -86,20 +91,28 @@ export function ScenarioDialog({
       ...payload,
       name: payload.name.trim() || 'Draft',
     }).success && isScenarioPlanFinite(plan);
-  const pieData = SCENARIO_SLICES.filter(
-    (slice) => !('enabled' in slice) || payload.inputs[slice.enabled]
-  ).map((slice) => ({
+  const slices = SCENARIO_SLICES.filter(
+    (slice) =>
+      (!('enabled' in slice) || payload.inputs[slice.enabled]) &&
+      (!('hiddenWhenZero' in slice) || plan[slice.amount] > 0)
+  );
+  const pieData = slices.map((slice) => ({
     name: slice.label,
     value: Math.max(plan[slice.amount], 0),
     fill: slice.color,
   }));
-  const breakdownItems = SCENARIO_SLICES.filter(
-    (slice) => !('enabled' in slice) || payload.inputs[slice.enabled]
-  ).map((slice) => ({
+  const breakdownItems = slices.map((slice) => ({
     label: `${slice.label} (${(plan[slice.percent] * 100).toFixed(1)}%)`,
     value: plan[slice.amount],
     color: slice.color,
   }));
+  const capturedMonth = new Date(payload.capturedAt);
+  const modelRules =
+    payload.model === 'allocation-flat-cpf-v1'
+      ? 'Flat 20% CPF (the live plan applies the CPF OW ceiling), fixed 5% insurance, no buffer'
+      : `CPF on this salary with the ${formatMonthLabel(
+          `${capturedMonth.getFullYear()}-${String(capturedMonth.getMonth() + 1).padStart(2, '0')}`
+        )} OW ceiling, insurance ${payload.inputs.insurancePctInput ?? DEFAULT_INSURANCE_PCT}%, buffer ${payload.inputs.expenseBufferPct ?? 0}% of expenses`;
   const reload = async () => {
     if (pending.current) return;
     pending.current = true;
@@ -222,8 +235,8 @@ export function ScenarioDialog({
             {record
               ? `saved ${new Date(record.updatedAt).toLocaleDateString()}`
               : `captured ${new Date(payload.capturedAt).toLocaleDateString()}`}{' '}
-            · SGD. Flat 20% CPF (the live plan applies the CPF OW ceiling),
-            fixed 5% insurance, reserves funded over 9 months.
+            · SGD. {modelRules}, reserves funded over {SAFETY_TOP_UP_MONTHS}{' '}
+            months.
           </DialogDescription>
         </DialogHeader>
         <AmountsHiddenNotice />
@@ -276,7 +289,7 @@ export function ScenarioDialog({
           />
           {inputsValid && (
             <FreedomScenarioDate
-              expenses={payload.inputs.expenses}
+              expenses={payload.inputs.expenses + plan.bufferAmt}
               investmentAmt={plan.investmentAmt}
               netAfterCpf={plan.netAfterCpf}
               savingsAmt={plan.savingsAmt}

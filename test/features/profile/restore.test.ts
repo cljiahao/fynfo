@@ -247,6 +247,56 @@ describe('export to restore round trip', () => {
   });
 });
 
+describe('scenario restore', () => {
+  const [saved] = data.scenarios;
+  const scenarios: ExportData['scenarios'] = [
+    saved,
+    {
+      ...saved,
+      id: '33333333-3333-4333-8333-333333333334',
+      creationRequestId: '44444444-4444-4444-8444-444444444445',
+      payload: {
+        ...saved.payload,
+        model: 'allocation-cpf-v2',
+        inputs: {
+          ...saved.payload.inputs,
+          expenseBufferPct: 10,
+          insurancePctInput: 3,
+        },
+      },
+    },
+    {
+      ...saved,
+      id: '33333333-3333-4333-8333-333333333335',
+      creationRequestId: '44444444-4444-4444-8444-444444444446',
+      payload: {
+        ...saved.payload,
+        inputs: {
+          ...saved.payload.inputs,
+          householdMonthlyDeduction: 500,
+          householdReserve: 9000,
+        },
+      },
+    },
+  ];
+
+  it.each([
+    [7, { ...oldFile(7, []), data: { ...oldFile(7, []).data, scenarios } }],
+    [8, version8({ scenarios })],
+  ])('keeps every scenario input of a version %i file', (_, file) => {
+    const result = parseExportJson(JSON.stringify(file));
+    if (!result.ok) throw new Error(result.error);
+    const { payload } = buildRestorePayload(result.envelope, {
+      encrypt: (plain) => plain,
+      newId: () => REQUEST_ID,
+    });
+    const restored = payload.scenarios as { payload: string }[];
+    expect(restored.map((row) => JSON.parse(row.payload))).toEqual(
+      scenarios.map((scenario) => scenario.payload)
+    );
+  });
+});
+
 describe('buildRestorePayload', () => {
   it('encrypts every sensitive field and keeps ownership out of the payload', () => {
     const { payload, counts } = buildRestorePayload(

@@ -4,6 +4,8 @@ import type { AssetCategory } from './types';
 export const DEFAULT_EMERGENCY_MONTHS = 3;
 export const DEFAULT_WAR_CHEST_MONTHS = 9;
 export const DEFAULT_INSURANCE_PCT = 5;
+/** The safety funds' gap is set aside over this many months, not all at once. */
+export const SAFETY_TOP_UP_MONTHS = 9;
 
 /** Fractions of monthly living cost that dividends cover. */
 export const DIVIDEND_COVERAGE_MILESTONES: readonly number[] = [
@@ -66,6 +68,13 @@ export const SCENARIO_SLICES = [
     amount: 'expensesAmt',
     percent: 'expensesPct',
     color: 'var(--loss)',
+  },
+  {
+    label: 'Buffer',
+    amount: 'bufferAmt',
+    percent: 'bufferPct',
+    color: 'var(--cat-10)',
+    hiddenWhenZero: true,
   },
   {
     label: 'Insurance',

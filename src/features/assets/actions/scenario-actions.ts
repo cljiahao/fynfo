@@ -4,8 +4,7 @@ import { requireActionContext } from '@/lib/action-guard';
 import { decryptPayload, encryptPayload } from '@/lib/crypto';
 import { AppError, throwIfSupabaseError } from '@/lib/errors';
 import { z } from 'zod';
-import { computeSalaryPlan } from '../lib/salary-plan';
-import { isScenarioPlanFinite } from '../lib/scenario-plan';
+import { isScenarioPlanFinite, scenarioPlan } from '../lib/scenario-plan';
 import {
   createScenarioSchema,
   scenarioIdentitySchema,
@@ -36,8 +35,7 @@ function qualifyPayload(value: unknown): ScenarioPayload {
   const payload = validate(scenarioPayloadSchema, value);
   if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 8192)
     return unavailable();
-  if (!isScenarioPlanFinite(computeSalaryPlan(payload.inputs)))
-    return unavailable();
+  if (!isScenarioPlanFinite(scenarioPlan(payload))) return unavailable();
   return payload;
 }
 function seal(payload: ScenarioPayload, dek: Buffer): string {

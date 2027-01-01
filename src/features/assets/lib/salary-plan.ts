@@ -5,8 +5,13 @@ import {
   ledgerEffect,
 } from '@/features/expenses';
 import { formatSGD } from '@/lib/utils/currency';
-import { DEFAULT_INSURANCE_PCT, SHORTFALL_IMPACT_MONTHS } from '../constants';
+import {
+  DEFAULT_INSURANCE_PCT,
+  SAFETY_TOP_UP_MONTHS,
+  SHORTFALL_IMPACT_MONTHS,
+} from '../constants';
 import type { AssetCategory, SnapshotData } from '../types';
+import { HALF_CENT } from './safety-funds';
 
 export function ceilToThousand(value: number): number {
   return Math.ceil(value / 1000) * 1000;
@@ -173,8 +178,8 @@ export interface SalaryPlan {
 
 /**
  * Monthly take-home allocation. Net is salary after the employee CPF passed
- * in (which honours the OW ceiling), or a flat 20% when none is given; saved
- * scenarios always use the flat 20%. Fixed slices (expenses, insurance,
+ * in (which honours the OW ceiling), or a flat 20% when none is given, as for
+ * scenarios saved under the flat-CPF model. Fixed slices (expenses, insurance,
  * optional tithe/allowance) are taken first;
  * the remainder funds savings until the emergency + war-chest goals are met,
  * then flows to investment. Pure — all inputs passed in.
@@ -200,7 +205,7 @@ export function computeSalaryPlan(input: SalaryPlanInput): SalaryPlan {
   const bufferAmt = (expenses * bufferInputPct) / 100;
 
   const cpf = input.employeeCpfMonthly;
-  // Legacy flat 20% keeps saved scenarios (model allocation-flat-cpf-v1) stable.
+  // The flat 20% keeps saved scenarios of model allocation-flat-cpf-v1 stable.
   const netAfterCpf =
     cpf !== undefined && cpf !== null && Number.isFinite(cpf) && cpf >= 0
       ? Math.max(0, salary - cpf)
@@ -254,7 +259,7 @@ export function computeSalaryPlan(input: SalaryPlanInput): SalaryPlan {
   if (netAfterCpf > 0) {
     if (!goalsFulfilled && usedPct < 1) {
       const remaining = Math.max(goalsNeeded - goalsFunded, 0);
-      const average = remaining / 9;
+      const average = remaining / SAFETY_TOP_UP_MONTHS;
       const cappedAmount = cappedPct * netAfterCpf;
       savingsPct = average < cappedAmount ? average / netAfterCpf : cappedPct;
     }
@@ -296,8 +301,10 @@ export function planStateLine(
   mask: (value: string) => string
 ): string {
   const amount = (value: number) => mask(formatSGD(value));
-  if (!plan.goalsFulfilled) {
-    const short = Math.max(0, plan.goalsNeeded - plan.goalsFunded);
+  // An excess in one fund covers a gap in the other, so the combined total
+  // decides; this also keeps a "$0.00 short" off the screen.
+  const short = plan.goalsNeeded - plan.goalsFunded;
+  if (short >= HALF_CENT) {
     return `Savings ${amount(short)} short of emergency + war chest (${amount(plan.goalsNeeded)})`;
   }
   return `Investing ${amount(plan.investmentAmt)} a month`;

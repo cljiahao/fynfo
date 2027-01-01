@@ -58,7 +58,7 @@ export function PlanningScenarios({
     const payload: ScenarioPayload = record?.payload ?? {
       schemaVersion: 1,
       name: '',
-      model: 'allocation-flat-cpf-v1',
+      model: 'allocation-cpf-v2',
       currency: 'SGD',
       capturedAt: new Date().toISOString(),
       ...(sourceSnapshotMonth ? { sourceSnapshotMonth } : {}),

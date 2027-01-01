@@ -21,8 +21,9 @@ interface FreedomScenarioDateProps {
 
 /**
  * Read-only freedom date for a hypothetical plan. It uses the live portfolio
- * and assumptions but the scenario's own spending and investing, with no
- * buffer, household or dividend effects, so it is labelled as its own basis.
+ * and assumptions but the scenario's own spending (buffer included) and
+ * investing, with no household or dividend effects, so it is labelled as its
+ * own basis.
  */
 export function FreedomScenarioDate({
   expenses,

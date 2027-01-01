@@ -187,12 +187,25 @@ describe('planStateLine', () => {
   it('words the goals gap with a household deduction and no pause', () => {
     const p = computeSalaryPlan({
       ...base,
-      currentSavings: 30000,
+      currentSavings: 20000,
       currentBonds: 0,
       householdMonthlyDeduction: 800,
     });
     expect(planStateLine(p, String)).toBe(
-      `Savings ${formatSGD(0)} short of emergency + war chest (${formatSGD(24000)})`
+      `Savings ${formatSGD(4000)} short of emergency + war chest (${formatSGD(24000)})`
+    );
+  });
+
+  it('reads as investing when one fund is short but the two together are not', () => {
+    const p = computeSalaryPlan({
+      ...base,
+      currentSavings: 30000,
+      currentBonds: 0,
+    });
+    expect(p.goalsFulfilled).toBe(false);
+    expect(p.savingsAmt).toBe(0);
+    expect(planStateLine(p, String)).toBe(
+      `Investing ${formatSGD(p.investmentAmt)} a month`
     );
   });
 

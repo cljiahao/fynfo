@@ -89,12 +89,14 @@ export const scenarioInputsSchema = z.strictObject({
   householdMonthlyDeduction: z.number().min(0).max(1e9).optional(),
   // Ignored by the planner; kept so older saved scenarios still parse.
   householdReserve: z.number().min(0).max(1e9).optional(),
+  expenseBufferPct: z.number().min(0).max(100).optional(),
+  insurancePctInput: z.number().min(0).max(100).optional(),
 });
 
 export const scenarioPayloadSchema = z.strictObject({
   schemaVersion: z.literal(1),
   name: z.string().trim().min(1).max(80),
-  model: z.literal('allocation-flat-cpf-v1'),
+  model: z.enum(['allocation-flat-cpf-v1', 'allocation-cpf-v2']),
   currency: z.literal('SGD'),
   capturedAt: z.iso.datetime(),
   sourceSnapshotMonth: YYYY_MM.optional(),
