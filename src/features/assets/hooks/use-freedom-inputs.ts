@@ -75,12 +75,14 @@ export function cpfFromSnapshot(snapshot: SnapshotData | undefined) {
   return snapshot ? sumByCategory(snapshot.entries, 'pension') : 0;
 }
 
+type DriftAverage = Pick<RecentAvgExpense, 'average' | 'monthsUsed'>;
+
 interface DriftArgs {
-  /** The owner's own planner figure when one is set. */
+  /** The planner's figure when it is not the 12-month average. */
   override: number | null;
-  recentAvg: RecentAvgExpense;
+  recentAvg: DriftAverage;
   /** Average over the last 3 full months; the short side of the trend. */
-  recentShort?: RecentAvgExpense;
+  recentShort?: DriftAverage;
   /** Spend of the last completed month; used only when recentShort is absent. */
   lastMonth?: number;
 }
@@ -89,9 +91,10 @@ const MIN_DRIFT_MONTHS = 3;
 
 /**
  * Percent by which spending runs above its comparison figure. With an
- * override the 12-month average is compared against it; without one the
- * 3-month average is compared against the 12-month average, and needs a full
- * 3 months of data so one odd month cannot swing it.
+ * override (an own figure or the 3-month average) the 12-month average is
+ * compared against it; without one the 3-month average is compared against the
+ * 12-month average, and needs a full 3 months of data so one odd month cannot
+ * swing it.
  */
 export function computeExpenseDriftPct({
   override,

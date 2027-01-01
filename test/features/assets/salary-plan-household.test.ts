@@ -278,10 +278,12 @@ describe('calcRecentAvgExpense', () => {
     expect(calcRecentAvgExpense(undefined, NOW)).toEqual({
       average: 0,
       monthsUsed: 0,
+      monthsWithSpend: 0,
     });
     expect(calcRecentAvgExpense([], NOW)).toEqual({
       average: 0,
       monthsUsed: 0,
+      monthsWithSpend: 0,
     });
   });
 
@@ -293,7 +295,7 @@ describe('calcRecentAvgExpense', () => {
       ],
       NOW
     );
-    expect(r).toEqual({ average: 100, monthsUsed: 1 });
+    expect(r).toEqual({ average: 100, monthsUsed: 1, monthsWithSpend: 1 });
   });
 
   it('honours an explicit 6 month window', () => {
@@ -306,7 +308,7 @@ describe('calcRecentAvgExpense', () => {
       NOW,
       6
     );
-    expect(r).toEqual({ average: 400 / 6, monthsUsed: 6 });
+    expect(r).toEqual({ average: 400 / 6, monthsUsed: 6, monthsWithSpend: 2 });
   });
 
   it('defaults to the last 12 full months', () => {
@@ -318,7 +320,7 @@ describe('calcRecentAvgExpense', () => {
       ],
       NOW
     );
-    expect(r).toEqual({ average: 400 / 12, monthsUsed: 12 });
+    expect(r).toMatchObject({ average: 400 / 12, monthsUsed: 12 });
   });
 
   it('divides by 12 when more than 12 months of data exist', () => {
@@ -329,7 +331,7 @@ describe('calcRecentAvgExpense', () => {
       })
     );
     const r = calcRecentAvgExpense(data, NOW);
-    expect(r).toEqual({ average: 120, monthsUsed: 12 });
+    expect(r).toMatchObject({ average: 120, monthsUsed: 12 });
   });
 
   it('divides by 3 when the first expense is 3 full months back', () => {
@@ -341,7 +343,7 @@ describe('calcRecentAvgExpense', () => {
       ],
       NOW
     );
-    expect(r).toEqual({ average: 300, monthsUsed: 3 });
+    expect(r).toMatchObject({ average: 300, monthsUsed: 3 });
   });
 
   it('counts a gap month inside the range as zero', () => {
@@ -353,7 +355,7 @@ describe('calcRecentAvgExpense', () => {
       ],
       NOW
     );
-    expect(r).toEqual({ average: 300, monthsUsed: 3 });
+    expect(r).toMatchObject({ average: 300, monthsUsed: 3 });
   });
 
   it('subtracts other people portions of shared expenses', () => {
@@ -368,7 +370,7 @@ describe('calcRecentAvgExpense', () => {
       ],
       NOW
     );
-    expect(r).toEqual({ average: 30, monthsUsed: 2 });
+    expect(r).toMatchObject({ average: 30, monthsUsed: 2 });
   });
 
   it('ignores insurance and honours a custom window', () => {
@@ -381,7 +383,7 @@ describe('calcRecentAvgExpense', () => {
       NOW,
       1
     );
-    expect(r).toEqual({ average: 300, monthsUsed: 1 });
+    expect(r).toMatchObject({ average: 300, monthsUsed: 1 });
   });
 
   it('crosses a year boundary', () => {
@@ -392,7 +394,7 @@ describe('calcRecentAvgExpense', () => {
       ],
       new Date(2026, 0, 10)
     );
-    expect(r).toEqual({ average: 500, monthsUsed: 2 });
+    expect(r).toMatchObject({ average: 500, monthsUsed: 2 });
   });
 });
 

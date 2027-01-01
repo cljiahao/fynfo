@@ -29,6 +29,8 @@ export function sumByCategory(
 export interface RecentAvgExpense {
   average: number;
   monthsUsed: number;
+  /** Months in the window whose spending comes to more than zero. */
+  monthsWithSpend: number;
 }
 
 /**
@@ -45,7 +47,8 @@ function recentMonthlyAverage(
   include: (e: ExpenseData) => boolean,
   historyInclude: (e: ExpenseData) => boolean = include
 ): RecentAvgExpense {
-  if (!expenses?.length || months <= 0) return { average: 0, monthsUsed: 0 };
+  const none = { average: 0, monthsUsed: 0, monthsWithSpend: 0 };
+  if (!expenses?.length || months <= 0) return none;
   const monthKey = (y: number, m: number) =>
     `${y}-${String(m + 1).padStart(2, '0')}`;
   const end = monthKey(now.getFullYear(), now.getMonth());
@@ -66,14 +69,15 @@ function recentMonthlyAverage(
     if (!isSpendingRecord(e) || !include(e)) continue;
     monthTotals.set(key, (monthTotals.get(key) ?? 0) + ledgerEffect(e));
   }
-  if (monthTotals.size === 0 || first === null) {
-    return { average: 0, monthsUsed: 0 };
-  }
+  if (monthTotals.size === 0 || first === null) return none;
   const total = Array.from(monthTotals.values()).reduce((a, v) => a + v, 0);
   const [fy, fm] = first.split('-').map(Number);
   const span = (now.getFullYear() - fy) * 12 + (now.getMonth() + 1 - fm);
   const monthsUsed = Math.min(months, Math.max(1, span));
-  return { average: total / monthsUsed, monthsUsed };
+  const monthsWithSpend = Array.from(monthTotals.values()).filter(
+    (monthTotal) => monthTotal > 0
+  ).length;
+  return { average: total / monthsUsed, monthsUsed, monthsWithSpend };
 }
 
 export function calcRecentAvgExpense(

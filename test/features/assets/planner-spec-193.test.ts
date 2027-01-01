@@ -124,7 +124,7 @@ describe('calcRecentInsuranceAvg and hint', () => {
     const r = calcRecentInsuranceAvg(list, NOW);
     expect(r.monthsUsed).toBe(10);
     expect(r.average).toBeCloseTo(120);
-    expect(calcRecentAvgExpense(list, NOW)).toEqual({
+    expect(calcRecentAvgExpense(list, NOW)).toMatchObject({
       average: 10,
       monthsUsed: 10,
     });
