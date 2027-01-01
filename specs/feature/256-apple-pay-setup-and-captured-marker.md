@@ -2,10 +2,10 @@
 id: '256'
 slug: apple-pay-setup-and-captured-marker
 area: feature
-status: draft
+status: approved
 author: Claude Code
 created: 2027-01-02
-approved:
+approved: 2027-01-02
 shipped:
 impl_pr:
 supersedes: # none; reverses the Add menu placement of Apple Pay setup in spec 235
@@ -210,7 +210,7 @@ Manual:
 
 ## Open questions
 
-Owner checks on a real iPhone, answered before the setup wording is fixed. None of these is a known fact.
+Owner checks on a real iPhone, answered before the setup wording is fixed. None of these is a known fact. Slice 2 stays blocked on them; slices 1 and 3 may proceed.
 
 - [ ] Q: On iOS 27, what does the automation trigger screen show (trigger name, card choice, the run-without-asking control)? — Owner: Clarence — A:
 - [ ] Q: Does Use Model run while the phone is locked? If not, should the steps drop it or warn? — Owner: Clarence — A:
@@ -218,4 +218,4 @@ Owner checks on a real iPhone, answered before the setup wording is fixed. None 
 
 Decisions to confirm at approval:
 
-- [ ] Q: The guide only covers the old link method. Is rewriting it to lead with the background method, as in the table above, in scope? Proposed: yes, because the new steps have nowhere else to go. — Owner: Clarence — A:
+- [x] Q: The guide only covers the old link method. Is rewriting it to lead with the background method, as in the table above, in scope? Proposed: yes, because the new steps have nowhere else to go. — Owner: Clarence — A: yes, owner approved 2027-01-02.
