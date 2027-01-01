@@ -1,5 +1,5 @@
 import { EXPENSE_TYPE_LABELS, type ExpenseType } from '@/lib/expense-types';
-import { MERCHANT_MATCH_MODE_SHORT_LABELS } from '../constants';
+import { MERCHANT_MATCH_MODE_LABELS } from '../constants';
 import type { MerchantBank, MerchantRule } from '../types';
 import { normalizeMerchant } from './matching';
 
@@ -38,6 +38,12 @@ export function ruleCategoryLabel(rule: MerchantRule): string {
     : 'Keep current category';
 }
 
+/** The match type and the first two names, such as "Contains: steak, wagyu +2". */
+export function ruleMatchesLabel(rule: MerchantRule): string {
+  const more = rule.matchTexts.length - 2;
+  return `${MERCHANT_MATCH_MODE_LABELS[rule.matchMode]}: ${rule.matchTexts.slice(0, 2).join(', ')}${more > 0 ? ` +${more}` : ''}`;
+}
+
 export function ruleStatusLabel(rule: MerchantRule): string {
   return rule.enabled ? 'Active' : 'Paused';
 }
@@ -47,6 +53,7 @@ function matchesQuery(rule: MerchantRule, words: string[]): boolean {
   const text = normalizeMerchant(
     [
       rule.label,
+      MERCHANT_MATCH_MODE_LABELS[rule.matchMode],
       ...rule.matchTexts,
       rule.displayName ?? '',
       rule.category ? EXPENSE_TYPE_LABELS[rule.category] : '',
@@ -72,7 +79,7 @@ export function filterRules(
 const SORT_TEXT: Record<RuleSortKey, (rule: MerchantRule) => string> = {
   rule: (rule) => rule.label,
   matches: (rule) =>
-    `${rule.matchTexts.join(', ')} ${MERCHANT_MATCH_MODE_SHORT_LABELS[rule.matchMode]}`,
+    `${rule.matchTexts.join(', ')} ${MERCHANT_MATCH_MODE_LABELS[rule.matchMode]}`,
   bank: ruleBankLabel,
   category: ruleCategoryLabel,
   status: ruleStatusLabel,

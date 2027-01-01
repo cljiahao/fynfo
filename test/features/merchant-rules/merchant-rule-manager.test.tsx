@@ -79,7 +79,7 @@ async function fill() {
   fireEvent.change(screen.getByLabelText('Rule name'), {
     target: { value: 'Market category' },
   });
-  fireEvent.change(screen.getByLabelText('Matching words'), {
+  fireEvent.change(screen.getByLabelText('Names'), {
     target: { value: 'INVENTED MARKET' },
   });
   await selectValue(screen.getByLabelText('Suggested category'), 'groceries');
@@ -100,20 +100,21 @@ it('previews source matches and saves only on explicit activation', async () => 
     'groceries'
   );
 });
-it('offers the starts mode, saves it and lists it with a short label', async () => {
+it('offers the two match types, saves one and lists it by name', async () => {
   await fill();
   await userEvent.click(screen.getByLabelText('Match type'));
   expect(
-    screen.getByRole('option', { name: 'Starts with word' })
+    screen.getByRole('option', { name: 'Starts with' })
   ).toBeInTheDocument();
+  expect(screen.getAllByRole('option')).toHaveLength(2);
   await userEvent.keyboard('{Escape}');
-  await selectValue(screen.getByLabelText('Match type'), 'contains');
+  await selectValue(screen.getByLabelText('Match type'), 'name_start');
   fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
   await screen.findByText(
     'Merchant rules saved. Existing expenses are unchanged.'
   );
   expect(mocks.save.mock.calls[0][0].payload.rules[0].matchMode).toBe(
-    'contains'
+    'name_start'
   );
   expect(screen.getByText(/Starts with: INVENTED MARKET/)).toBeInTheDocument();
 });
@@ -128,7 +129,7 @@ it('preserves draft fields and masks native values through Hide/Show', async () 
 });
 it('keeps rejected validation visible and refuses canceled discard', async () => {
   await fill();
-  fireEvent.change(screen.getByLabelText('Matching words'), {
+  fireEvent.change(screen.getByLabelText('Names'), {
     target: { value: '---' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));

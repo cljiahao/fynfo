@@ -22,12 +22,12 @@ import {
   TableFrame,
 } from '@/components/widgets';
 import type { ReactNode } from 'react';
-import { MERCHANT_MATCH_MODE_SHORT_LABELS } from '../constants';
 import type { useRuleTable } from '../hooks/use-rule-table';
 import {
   RULE_SORT_KEYS,
   ruleBankLabel,
   ruleCategoryLabel,
+  ruleMatchesLabel,
   ruleStatusLabel,
   type RuleSortKey,
 } from '../lib/rule-table';
@@ -151,10 +151,7 @@ export function RuleTable({ view, canEdit, onEdit, onDelete }: Props) {
                 <Cell>
                   <span className="font-medium">{rule.label}</span>
                 </Cell>
-                <Cell label="Matches">
-                  {MERCHANT_MATCH_MODE_SHORT_LABELS[rule.matchMode]}:{' '}
-                  {rule.matchTexts.join(', ')}
-                </Cell>
+                <Cell label="Matches">{ruleMatchesLabel(rule)}</Cell>
                 <Cell label="Fills in">
                   {rule.displayName ?? 'Keeps extracted name'}
                   <span className="text-muted-foreground block text-xs">

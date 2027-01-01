@@ -224,7 +224,7 @@ it.each(['the list', 'the editor'])(
     screen.getByRole('button', { name: 'Rule matching and limits' }).focus();
     await userEvent.keyboard('{Enter}');
     expect(
-      screen.getByText(/Exact matches take precedence/)
+      screen.getByText(/Older Exact rules still come first/)
     ).toBeInTheDocument();
   }
 );
@@ -306,7 +306,7 @@ it.each(['the close button', 'Escape', 'an outside tap'])(
     await open();
     for (const opener of ['New rule', 'Edit rule Shop 01']) {
       await userEvent.click(button(opener));
-      if (opener === 'New rule') typeName('Draft');
+      typeName('Draft');
       vi.mocked(window.confirm).mockReturnValue(false);
       await close();
       expect(window.confirm).toHaveBeenLastCalledWith(

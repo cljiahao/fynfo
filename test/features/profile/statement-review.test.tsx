@@ -643,9 +643,9 @@ it('previews both original values before restoring and opens row rules in a dial
   expectSelected(screen.getByLabelText('Category'), 'Other');
   fireEvent.click(screen.getByRole('button', { name: 'Create rule' }));
   expect(screen.getByRole('dialog', { name: 'Review rule' })).toBeVisible();
-  expect(screen.getByLabelText('Matching words')).toHaveValue(
-    'SYNTHETIC MARKET'
-  );
+  expect(
+    screen.getByRole('button', { name: 'Remove SYNTHETIC MARKET' })
+  ).toBeVisible();
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 it('pins the row pager, numbers rows across pages and focuses the first card after paging', async () => {
