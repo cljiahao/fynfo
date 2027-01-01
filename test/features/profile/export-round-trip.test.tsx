@@ -197,6 +197,8 @@ const FULL_INPUTS = {
   ...INPUTS,
   expenseBufferPct: 10,
   insurancePctInput: 3,
+  householdMonthlyDeduction: 500,
+  householdReserve: 9000,
 };
 const scenarioPayload = {
   schemaVersion: 1,
@@ -350,6 +352,7 @@ const full: Database = {
     scenarioRow({
       ...scenarioPayload,
       sourceSnapshotMonth: '2026-01',
+      model: 'allocation-cpf-v2',
       inputs: FULL_INPUTS,
     }),
   ],
@@ -493,16 +496,12 @@ const expected: Required<ExportData> = {
       payload: {
         schemaVersion: 1,
         name: 'Base',
-        model: 'allocation-flat-cpf-v1',
+        model: 'allocation-cpf-v2',
         currency: 'SGD',
         capturedAt: AT,
         sourceSnapshotMonth: '2026-01',
-        // The review schema does not accept the household inputs.
         inputs: FULL_INPUTS satisfies Required<
-          Omit<
-            z.infer<typeof scenarioInputsSchema>,
-            'householdMonthlyDeduction' | 'householdReserve'
-          >
+          z.infer<typeof scenarioInputsSchema>
         >,
       } satisfies Required<ScenarioRecord['payload']>,
     } satisfies Required<ScenarioRecord>,
