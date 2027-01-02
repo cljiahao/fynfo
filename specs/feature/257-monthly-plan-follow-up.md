@@ -2,12 +2,12 @@
 id: 257
 slug: monthly-plan-follow-up
 area: feature
-status: approved
+status: shipped
 author: Claude (builder), requested by Clarence on 2027-01-02
 created: 2027-01-02
 approved: 2027-01-02
-shipped:
-impl_pr:
+shipped: 2027-01-02
+impl_pr: https://github.com/cljiahao/fynfo/commit/5d2fe5a3ff742e75d2a9321af61e562c1d2d999b
 supersedes:
 constitution_satisfies:
   - '§1.2'
@@ -222,21 +222,21 @@ Tests to add:
 
 ## Acceptance
 
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green.
-- [ ] Every openable row shows its word and it flips when open; Savings and Investing have none;
+- [x] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` green.
+- [x] Every openable row shows its word and it flips when open; Savings and Investing have none;
       amounts line up.
 - [ ] With a mouse the controls match the B table; with touch every target is at least 40px and no
-      input zooms on iOS.
-- [ ] Each household state renders as in the C table; no household shows no row; Unlock works without
+      input zooms on iOS. (iOS zoom not tested on a device; 16px computed under touch emulation.)
+- [x] Each household state renders as in the C table; no household shows no row; Unlock works without
       leaving the tab.
-- [ ] Monthly plan has no what-if; Freedom does, with the saved scenarios listed.
-- [ ] An unedited new what-if reads "same as your live date", unlocked and locked.
-- [ ] Hidden amounts: no plan figure in any text, value or accessible name; scenario editing stays
+- [x] Monthly plan has no what-if; Freedom does, with the saved scenarios listed.
+- [x] An unedited new what-if reads "same as your live date", unlocked and locked.
+- [x] Hidden amounts: no plan figure in any text, value or accessible name; scenario editing stays
       disabled.
-- [ ] Browser, desktop (about 1140px) and 375px, light and dark: no horizontal scroll or clipping.
-- [ ] Browser, keyboard only: open, edit and close each row, Unlock, and open a what-if; focus is
+- [x] Browser, desktop (about 1140px) and 375px, light and dark: no horizontal scroll or clipping.
+- [x] Browser, keyboard only: open, edit and close each row, Unlock, and open a what-if; focus is
       visible and returns as before.
-- [ ] Browser, hidden amounts, and a locked (fresh session before unlocking) and unlocked household.
+- [x] Browser, hidden amounts, and a locked (fresh session before unlocking) and unlocked household.
 - [ ] Spec hash matches at impl PR time.
 
 ## Risk & reversibility
