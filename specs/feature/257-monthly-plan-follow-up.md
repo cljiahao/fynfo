@@ -2,10 +2,10 @@
 id: 257
 slug: monthly-plan-follow-up
 area: feature
-status: draft
+status: approved
 author: Claude (builder), requested by Clarence on 2027-01-02
 created: 2027-01-02
-approved:
+approved: 2027-01-02
 shipped:
 impl_pr:
 supersedes:
@@ -89,15 +89,16 @@ Fixed    ■  Savings                      $500.00
 "Fine" is a mouse or trackpad; "coarse" uses Tailwind's `pointer-coarse:` variant, already used in
 `market-allocation-table.tsx:258`.
 
-| Control                                    | Fine                                | Coarse                             |
-| ------------------------------------------ | ----------------------------------- | ---------------------------------- |
-| Labels and "Plan on" legend                | `text-xs`                           | same                               |
-| Radio option row                           | `min-h-7 gap-2 text-xs`, no spacing | `pointer-coarse:min-h-10`          |
-| Radio dot                                  | `size-3.5`                          | same (the label row is the target) |
-| Percent field                              | `h-8 w-20 px-2`                     | `pointer-coarse:h-10`              |
-| Own-figure money field                     | `h-8 w-32 px-2`                     | `pointer-coarse:h-10`              |
-| "Use M%", "Remove this line", "Add a line" | `Button size="sm"`, `text-xs`       | `pointer-coarse:h-10`              |
-| "Add a line" menu items                    | default height                      | `pointer-coarse:min-h-10`          |
+| Control                                                                | Fine                                | Coarse                             |
+| ---------------------------------------------------------------------- | ----------------------------------- | ---------------------------------- |
+| Labels and "Plan on" legend                                            | `text-xs`                           | same                               |
+| Radio option row                                                       | `min-h-7 gap-2 text-xs`, no spacing | `pointer-coarse:min-h-10`          |
+| Radio dot                                                              | `size-3.5`                          | same (the label row is the target) |
+| Percent field                                                          | `h-8 w-20 px-2`                     | `pointer-coarse:h-10`              |
+| Own-figure money field                                                 | `h-8 w-32 px-2`                     | `pointer-coarse:h-10`              |
+| "Use M%", "Remove this line", "Add a line"                             | `Button size="sm"`, `text-xs`       | `pointer-coarse:h-10`              |
+| "Add a line" menu items                                                | default height                      | `pointer-coarse:min-h-10`          |
+| Safety funds month inputs (`planner-safety-funds.tsx`, always visible) | `h-8 px-2`                          | `pointer-coarse:h-10`              |
 
 - Do not set a text size on the inputs. `components/ui/input.tsx` gives `text-base md:text-sm`, which
   keeps 16px on phones so iOS does not zoom; add `pointer-coarse:text-base` for wide touch screens.
@@ -199,10 +200,10 @@ overrides only what the scenario changes:
 Build in this order and push both together (after slice 1 alone, the old Monthly plan entry still
 works but shows no what-if date). No file is in two slices.
 
-| #   | Slice                 | Source files                                                                                                                                                                                                    | Tests (`test/features/...`)                                                                                                                                                                                                                     |
-| --- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | D: what-if on Freedom | `freedom-card.tsx`, `planning-scenarios.tsx` (new live-input prop, optional so the planner still compiles), `scenario-dialog.tsx`, `freedom-scenario-date.tsx`, `lib/scenario-plan.ts`, `lib/planner-values.ts` | `assets/freedom-card`, `assets/freedom-scenario-date`, `assets/planning-scenarios`, `assets/planner-values`                                                                                                                                     |
-| 2   | A, B, C and removal   | `planner-lines.tsx`, `planner-expenses-choice.tsx`, `planner-headline.tsx`, `planner-household.tsx`, `salary-planner.tsx`, `household/index.ts`                                                                 | `assets/planner-lines`, `assets/planner-expenses-choice`, `assets/planner-headline`, `assets/planner-household-ui`, `assets/planner-household-masking`, `assets/planner-screen`, `assets/failed-reads`, `privacy/planner-state-line-visibility` |
+| #   | Slice                 | Source files                                                                                                                                                                                                    | Tests (`test/features/...`)                                                                                                                                                                                                                                                    |
+| --- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | D: what-if on Freedom | `freedom-card.tsx`, `planning-scenarios.tsx` (new live-input prop, optional so the planner still compiles), `scenario-dialog.tsx`, `freedom-scenario-date.tsx`, `lib/scenario-plan.ts`, `lib/planner-values.ts` | `assets/freedom-card`, `assets/freedom-scenario-date`, `assets/planning-scenarios`, `assets/planner-values`                                                                                                                                                                    |
+| 2   | A, B, C and removal   | `planner-lines.tsx`, `planner-expenses-choice.tsx`, `planner-headline.tsx`, `planner-household.tsx`, `salary-planner.tsx`, `household/index.ts`, `planner-safety-funds.tsx`                                     | `assets/planner-lines`, `assets/planner-expenses-choice`, `assets/planner-headline`, `assets/planner-household-ui`, `assets/planner-household-masking`, `assets/planner-screen`, `assets/planner-safety-funds`, `assets/failed-reads`, `privacy/planner-state-line-visibility` |
 
 Tests to add:
 
@@ -216,7 +217,7 @@ Tests to add:
 ## Out of scope
 
 - Withholding or relabelling published or Freedom figures while the household is locked.
-- Safety funds month inputs (Q3), the what-if dialog's own controls, and the Safety funds layout.
+- The what-if dialog's own controls and the Safety funds layout (Q3 resizes only its month inputs).
 - Changing plan, scenario or projection maths, or recomputing the household offset per scenario.
 
 ## Acceptance
@@ -248,12 +249,13 @@ Tests to add:
 
 ## Open questions
 
-- [ ] Q1: While locked, published investable budgets and the Freedom date are too optimistic. Change
+- [x] Q1: While locked, published investable budgets and the Freedom date are too optimistic. Change
       them? **Recommended: not in this spec**; Unlock on the plan now makes it easy to fix, and
-      withholding figures needs its own decision. — Owner: Clarence — A:
-- [ ] Q2: Should a saved what-if's date use today's household or the amount captured with it?
+      withholding figures needs its own decision. — Owner: Clarence — A: Clarence,
+      2027-01-02: not in this spec; figures while locked stay as they are.
+- [x] Q2: Should a saved what-if's date use today's household or the amount captured with it?
       **Recommended: today's**, like the portfolio and assumptions, so the comparison with the live
-      date is fair. — Owner: Clarence — A:
-- [ ] Q3: Make the always-visible Safety funds month inputs (`planner-safety-funds.tsx`, `h-10`)
+      date is fair. — Owner: Clarence — A: Clarence, 2027-01-02: today's household amounts.
+- [x] Q3: Make the always-visible Safety funds month inputs (`planner-safety-funds.tsx`, `h-10`)
       compact too? **Recommended: yes**, same B sizes, adding that file to slice 2. — Owner:
-      Clarence — A:
+      Clarence — A: Clarence, 2027-01-02: yes, the same compact B sizes.
