@@ -388,6 +388,9 @@ describe('planner household states', () => {
       expect(unlock).toHaveAttribute('aria-disabled', 'false')
     );
     expect(unlock).toHaveTextContent('Unlock');
+    expect(api.toastError).toHaveBeenCalledExactlyOnceWith(
+      'Household unlocked, but the plan could not be loaded. Try again.'
+    );
 
     unlock.blur();
     api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
@@ -395,6 +398,17 @@ describe('planner household states', () => {
     expect(
       await screen.findByRole('button', { name: /^Household/ })
     ).not.toHaveFocus();
+  });
+
+  it('shows no error when Unlock finds no household', async () => {
+    const { held } = await unlockHeld();
+    held.resolve(planInput('none'));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Unlock/ })
+      ).not.toBeInTheDocument()
+    );
+    expect(api.toastError).not.toHaveBeenCalled();
   });
 
   it('leaves focus alone on an ordinary load', async () => {

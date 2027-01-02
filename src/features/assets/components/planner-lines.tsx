@@ -121,11 +121,14 @@ function PercentField({
   label,
   value,
   onChange,
+  children,
 }: {
   id: string;
   label: string;
   value: number;
   onChange: (value: number) => void;
+  /** Buttons that act on this field. */
+  children?: ReactNode;
 }) {
   const { hidden, canReveal } = useAmountVisibility();
   // Holds the typed text, so "0." survives until the decimal is typed.
@@ -135,25 +138,28 @@ function PercentField({
       <Label htmlFor={id} className="text-xs">
         {label}
       </Label>
-      <Input
-        id={id}
-        type="number"
-        min="0"
-        max="100"
-        placeholder="0"
-        className={cn(FIELD_CLASS, 'w-20')}
-        disabled={hidden}
-        value={hidden ? '' : (draft ?? (value || ''))}
-        onChange={(e) => {
-          if (!canReveal()) return;
-          const raw = e.target.value;
-          const typed = Number(raw) || 0;
-          const next = clampPct(typed);
-          setDraft(next === typed ? raw : String(next));
-          onChange(next);
-        }}
-        onBlur={() => setDraft(null)}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id={id}
+          type="number"
+          min="0"
+          max="100"
+          placeholder="0"
+          className={cn(FIELD_CLASS, 'w-20')}
+          disabled={hidden}
+          value={hidden ? '' : (draft ?? (value || ''))}
+          onChange={(e) => {
+            if (!canReveal()) return;
+            const raw = e.target.value;
+            const typed = Number(raw) || 0;
+            const next = clampPct(typed);
+            setDraft(next === typed ? raw : String(next));
+            onChange(next);
+          }}
+          onBlur={() => setDraft(null)}
+        />
+        {children}
+      </div>
     </div>
   );
 }
@@ -312,15 +318,14 @@ export function PlannerLines({
       reason: `${mask(values.expenseBufferPct)}% on top of expenses`,
       amount: plan.bufferAmt,
       panel: (
-        <div className="flex flex-wrap items-end gap-2">
-          <PercentField
-            id={inputId('buffer')}
-            label="Buffer (% of expenses)"
-            value={values.expenseBufferPct}
-            onChange={(expenseBufferPct) => change({ expenseBufferPct })}
-          />
+        <PercentField
+          id={inputId('buffer')}
+          label="Buffer (% of expenses)"
+          value={values.expenseBufferPct}
+          onChange={(expenseBufferPct) => change({ expenseBufferPct })}
+        >
           {removeButton({ expenseBufferPct: 0 })}
-        </div>
+        </PercentField>
       ),
     });
   }
@@ -333,13 +338,12 @@ export function PlannerLines({
     amount: plan.insuranceAmt,
     panel: (
       <>
-        <div className="flex flex-wrap items-end gap-2">
-          <PercentField
-            id={inputId('insurance')}
-            label="Insurance (% of take-home)"
-            value={values.insurancePct}
-            onChange={(insurancePct) => change({ insurancePct })}
-          />
+        <PercentField
+          id={inputId('insurance')}
+          label="Insurance (% of take-home)"
+          value={values.insurancePct}
+          onChange={(insurancePct) => change({ insurancePct })}
+        >
           {usePremiums !== null && usePremiums !== values.insurancePct && (
             <Button
               type="button"
@@ -356,7 +360,7 @@ export function PlannerLines({
               Use {mask(usePremiums)}%
             </Button>
           )}
-        </div>
+        </PercentField>
         <p className="text-muted-foreground text-xs">
           Premiums paid from MediSave do not appear in expenses.
         </p>
@@ -370,15 +374,14 @@ export function PlannerLines({
       reason: `${mask(values.tithePctInput)}% of take-home`,
       amount: plan.titheAmt,
       panel: (
-        <div className="flex flex-wrap items-end gap-2">
-          <PercentField
-            id={inputId('tithe')}
-            label="Tithe (% of take-home)"
-            value={values.tithePctInput}
-            onChange={(tithePctInput) => change({ tithePctInput })}
-          />
+        <PercentField
+          id={inputId('tithe')}
+          label="Tithe (% of take-home)"
+          value={values.tithePctInput}
+          onChange={(tithePctInput) => change({ tithePctInput })}
+        >
           {removeButton({ titheEnabled: false })}
-        </div>
+        </PercentField>
       ),
     });
   }
@@ -389,15 +392,14 @@ export function PlannerLines({
       reason: `${mask(values.allowancePctInput)}% of take-home`,
       amount: plan.allowanceAmt,
       panel: (
-        <div className="flex flex-wrap items-end gap-2">
-          <PercentField
-            id={inputId('allowance')}
-            label="Allowance (% of take-home)"
-            value={values.allowancePctInput}
-            onChange={(allowancePctInput) => change({ allowancePctInput })}
-          />
+        <PercentField
+          id={inputId('allowance')}
+          label="Allowance (% of take-home)"
+          value={values.allowancePctInput}
+          onChange={(allowancePctInput) => change({ allowancePctInput })}
+        >
           {removeButton({ allowanceEnabled: false })}
-        </div>
+        </PercentField>
       ),
     });
   }

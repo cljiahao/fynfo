@@ -41,10 +41,13 @@ export function HouseholdBreakdown({
       </p>
       <ul className="space-y-0.5">
         {goalLines.map((goal) => (
-          <li key={goal.goalId} className="flex justify-between gap-2">
+          <li
+            key={goal.goalId}
+            className="flex justify-between gap-2 pointer-coarse:items-center"
+          >
             <Link
               href={goalHref(goal.goalId)}
-              className="min-w-0 break-words underline"
+              className="min-w-0 break-words underline pointer-coarse:py-2.5"
             >
               {mask(goalNames.get(goal.goalId) ?? 'Goal')}
             </Link>

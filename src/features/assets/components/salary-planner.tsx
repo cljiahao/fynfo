@@ -371,7 +371,14 @@ function SalaryPlannerInner({
                     queryClient.getQueryData<HouseholdPlanInput>(
                       HOUSEHOLD_PLAN_KEY
                     );
-                  if (read?.state !== 'ready') abandonFocus();
+                  if (read?.state === 'ready') return;
+                  abandonFocus();
+                  // The row falls back to Locked, which alone looks like
+                  // nothing happened.
+                  if (read?.state !== 'none')
+                    toast.error(
+                      'Household unlocked, but the plan could not be loaded. Try again.'
+                    );
                 },
                 onError: () => {
                   abandonFocus();
