@@ -188,6 +188,48 @@ describe('transactions search and filters', { timeout: 30_000 }, () => {
     expect(items()).toEqual(['Noodles', 'Return']);
   });
 
+  const tapped = [
+    record({
+      item: 'Tapped',
+      capture: {
+        v: 1,
+        card: 'DBS Altitude',
+        at: '2026-10-05T12:00:00Z',
+        sgd: true,
+      },
+    }),
+    record({ item: 'Typed' }),
+  ];
+
+  it('counts and clears the source filter', async () => {
+    await mount(tapped);
+    const filtersButton = () =>
+      screen.getByRole('button', { name: /^Filters/ });
+    await chooseInFilters('Source', 'Captured');
+    expect(items()).toEqual(['Tapped']);
+    expect(filtersButton()).toHaveTextContent('1');
+    await chooseInFilters('Source', 'Not captured');
+    expect(items()).toEqual(['Typed']);
+    await userEvent.click(filtersButton());
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear filters' })
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(filtersButton()).not.toHaveTextContent(/\d/);
+    expect(items()).toEqual(['Tapped', 'Typed']);
+  });
+
+  it('applies the source filter while amounts are hidden', async () => {
+    await mount(tapped);
+    await chooseInFilters('Source', 'Captured');
+    await userEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+    expect(screen.getAllByPlaceholderText('Brand')).toHaveLength(1);
+    expect(screen.getByText('Captured')).toBeInTheDocument();
+    await chooseInFilters('Source', 'Not captured');
+    expect(screen.getAllByPlaceholderText('Brand')).toHaveLength(1);
+    expect(screen.queryByText('Captured')).not.toBeInTheDocument();
+  });
+
   it('returns to the first page on every filter change', async () => {
     await mount(
       Array.from({ length: 30 }, (_, index) =>
