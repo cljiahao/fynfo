@@ -3,6 +3,7 @@
 import {
   householdRecommendations,
   useHouseholdPlan,
+  useUnlockHousehold,
 } from '@/features/household';
 import { useAmountVisibility } from '@/features/privacy';
 import { formatSGD } from '@/lib/utils/currency';
@@ -15,6 +16,7 @@ import { useSalaryRecords } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   DEFAULT_INSURANCE_PCT,
   EXPENSE_TREND_WINDOW_MONTHS,
@@ -45,16 +47,11 @@ import type { PlannerSettingsData, SnapshotData } from '../types';
 import { formatMonthLabel } from './freedom-format';
 import { PlannerExpensesChoice } from './planner-expenses-choice';
 import { PlannerHeadline } from './planner-headline';
-import {
-  HouseholdBreakdown,
-  HouseholdNote,
-  type HouseholdQueryStatus,
-} from './planner-household';
-import { PlannerLines } from './planner-lines';
+import { HouseholdBreakdown, HouseholdNote } from './planner-household';
+import { PlannerLines, type HouseholdRow } from './planner-lines';
 import { PlannerSafetyFunds } from './planner-safety-funds';
 import { PlannerSkeleton } from './planner-skeleton';
 import { PLANNER_LINE_COLORS, PlannerSplitBar } from './planner-split-bar';
-import { PlanningScenarios } from './planning-scenarios';
 
 export type { PlannerValues };
 
@@ -258,11 +255,9 @@ function SalaryPlannerInner({
 
   const planQuery = useHouseholdPlan();
   const planInput = planQuery.data;
-  const householdStatus: HouseholdQueryStatus = planQuery.isError
-    ? 'error'
-    : planQuery.isPending
-      ? 'loading'
-      : 'ready';
+  // A failed refetch keeps the cached plan, which is still what is deducted.
+  const householdFailed = planInput === undefined && planQuery.isError;
+  const unlock = useUnlockHousehold();
   const readyInput =
     planInput && planInput.state === 'ready' ? planInput : null;
 
@@ -291,7 +286,6 @@ function SalaryPlannerInner({
     expenseBasis: resolved.basis,
     now,
   });
-  const householdMonthlyDeduction = householdPlan ? householdPlan.monthly : 0;
   const shortfall = plan.householdShortfallAmt;
   const recommendations =
     readyInput && householdPlan
@@ -346,8 +340,36 @@ function SalaryPlannerInner({
         })
       : null;
 
-  const scenarioHousehold =
-    householdMonthlyDeduction > 0 ? { householdMonthlyDeduction } : {};
+  const householdRow: HouseholdRow | null =
+    readyInput && householdPlan
+      ? {
+          state: 'ready',
+          panel: (
+            <HouseholdBreakdown
+              input={readyInput}
+              plan={householdPlan}
+              recommendations={recommendations}
+              now={now}
+            />
+          ),
+        }
+      : planInput?.state === 'locked'
+        ? {
+            state: 'locked',
+            pending: unlock.isPending,
+            onUnlock: (onFailed) =>
+              unlock.mutate(undefined, {
+                onError: () => {
+                  onFailed();
+                  toast.error(
+                    'Unlock your personal vault first, then try again.'
+                  );
+                },
+              }),
+          }
+        : householdFailed
+          ? { state: 'failed', onRetry: () => void planQuery.refetch() }
+          : null;
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-3">
@@ -361,7 +383,14 @@ function SalaryPlannerInner({
             impact={impact}
             impactMonths={impactMonths}
             householdNote={
-              <HouseholdNote status={householdStatus} input={planInput} />
+              <HouseholdNote
+                loading={planInput === undefined && !householdFailed}
+                input={planInput}
+              />
+            }
+            beforeHousehold={
+              householdRow?.state === 'locked' ||
+              householdRow?.state === 'failed'
             }
             saveError={{ isError: upsertSettings.isError, onRetry: retrySave }}
           />
@@ -417,16 +446,7 @@ function SalaryPlannerInner({
                     onChange={setChoice}
                   />
                 }
-                householdPanel={
-                  readyInput && householdPlan ? (
-                    <HouseholdBreakdown
-                      input={readyInput}
-                      plan={householdPlan}
-                      recommendations={recommendations}
-                      now={now}
-                    />
-                  ) : null
-                }
+                household={householdRow}
                 remaining={remaining}
               />
             </>
@@ -451,24 +471,6 @@ function SalaryPlannerInner({
             />
           </CardContent>
         </Card>
-        <PlanningScenarios
-          sourceSnapshotMonth={snapshot?.id}
-          inputs={{
-            salary,
-            expenses,
-            emergencyMonths,
-            warChestMonths,
-            titheEnabled,
-            tithePctInput,
-            allowanceEnabled,
-            allowancePctInput,
-            currentSavings,
-            currentBonds,
-            expenseBufferPct,
-            insurancePctInput: insurancePct,
-            ...scenarioHousehold,
-          }}
-        />
       </div>
     </div>
   );

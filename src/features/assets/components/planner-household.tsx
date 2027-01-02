@@ -12,8 +12,6 @@ import { PAGE_ROUTES } from '@/lib/constants/routes';
 import { formatSGD } from '@/lib/utils/currency';
 import Link from 'next/link';
 
-export type HouseholdQueryStatus = 'loading' | 'error' | 'ready';
-
 function goalHref(goalId: string): string {
   return `${PAGE_ROUTES.HOUSEHOLD}/goals/${goalId}`;
 }
@@ -78,36 +76,20 @@ export function HouseholdBreakdown({
 }
 
 interface HouseholdNoteProps {
-  status: HouseholdQueryStatus;
+  /** Nothing has been read yet. */
+  loading: boolean;
   input: HouseholdPlanInput | undefined;
 }
 
-/** Why the household may be missing from the plan; nothing for "no household". */
-export function HouseholdNote({ status, input }: HouseholdNoteProps) {
-  if (status === 'loading')
+/** What the headline figure assumes about the household; its row says the rest. */
+export function HouseholdNote({ loading, input }: HouseholdNoteProps) {
+  if (loading)
     return (
       <p className="text-muted-foreground text-xs">
         Loading household commitments. Household not included yet.
       </p>
     );
-  if (status === 'error' || !input)
-    return (
-      <p className="text-muted-foreground text-xs">
-        Household commitments could not be loaded, so they are not included.
-      </p>
-    );
-  if (input.state === 'locked')
-    return (
-      <p className="text-xs">
-        <Link href={PAGE_ROUTES.HOUSEHOLD} className="underline">
-          Unlock your household to include shared commitments.
-        </Link>{' '}
-        <span className="text-muted-foreground">
-          Household not included, so the investment figure is not final.
-        </span>
-      </p>
-    );
-  if (input.state === 'ready' && input.isDefaultSplit)
+  if (input?.state === 'ready' && input.isDefaultSplit)
     return (
       <p className="text-muted-foreground text-xs">
         Using a 50/50 household split.{' '}

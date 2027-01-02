@@ -3,8 +3,15 @@
 import { useAmountVisibility } from '@/features/privacy';
 import { formatSGD } from '@/lib/utils/currency';
 import { cn } from '@/lib/utils/index';
-import { ChevronDown, Plus } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Plus } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -25,6 +32,14 @@ import type { SalaryPlan } from '../lib/salary-plan';
 import { PLANNER_LINE_COLORS, type PlannerLineKey } from './planner-split-bar';
 
 const BUFFER_ADD_PCT = 5;
+
+// Compact with a mouse, full size on touch, where 16px text also stops iOS zooming.
+const FIELD_CLASS = 'h-8 px-2 pointer-coarse:h-10 pointer-coarse:text-base';
+const PANEL_BUTTON_CLASS = 'text-xs pointer-coarse:h-10';
+const ACTION_CLASS =
+  'text-primary w-12 shrink-0 text-right text-xs leading-5 underline';
+// Rows bleed into the card padding so the hover fill does not shift any text.
+const ROW_CLASS = '-mx-2 flex min-h-10 items-start gap-3 rounded-md px-2 py-2';
 
 export interface ExpensesReasonInput {
   /** What the user picked. */
@@ -72,6 +87,15 @@ export interface PlannerLineValues {
   insurancePct: number;
 }
 
+export type HouseholdRow =
+  | { state: 'ready'; panel: ReactNode }
+  | {
+      state: 'locked';
+      pending: boolean;
+      onUnlock: (onFailed: () => void) => void;
+    }
+  | { state: 'failed'; onRetry: () => void };
+
 export interface PlannerLinesProps {
   plan: SalaryPlan;
   values: PlannerLineValues;
@@ -80,8 +104,8 @@ export interface PlannerLinesProps {
   premiumsPct: number | null;
   expensesReason: ExpensesReasonInput;
   expensesPanel: ReactNode;
-  /** Null while the household is not ready, which leaves out its row. */
-  householdPanel: ReactNode | null;
+  /** Null with no household, or before it is known whether there is one. */
+  household: HouseholdRow | null;
   /** What the safety funds still miss. */
   remaining: number;
 }
@@ -113,7 +137,7 @@ function PercentField({
         min="0"
         max="100"
         placeholder="0"
-        className="h-10"
+        className={cn(FIELD_CLASS, 'w-20')}
         disabled={hidden}
         value={hidden ? '' : (draft ?? (value || ''))}
         onChange={(e) => {
@@ -134,9 +158,30 @@ interface Line {
   key: PlannerLineKey;
   name: string;
   reason: string;
-  amount: number;
+  /** Text stands in for a figure that is not available. */
+  amount: number | string;
   /** Absent for rows that cannot be opened. */
   panel?: ReactNode;
+  /** Words on the row's own button when they are not "Edit" and "Done". */
+  words?: { closed: string; open: string };
+  /** The control of a row that cannot be opened. */
+  action?: ReactNode;
+}
+
+/** The control of a row that cannot be opened, 40px tall for touch. */
+function RowAction(
+  props: Omit<ComponentProps<'button'>, 'type' | 'className'>
+) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        ACTION_CLASS,
+        'focus-visible:ring-ring/50 -my-2 flex min-h-10 items-start justify-end rounded-md py-2 outline-none focus-visible:ring-[3px] disabled:opacity-50'
+      )}
+      {...props}
+    />
+  );
 }
 
 export function PlannerLines({
@@ -146,7 +191,7 @@ export function PlannerLines({
   premiumsPct,
   expensesReason: reasonInput,
   expensesPanel,
-  householdPanel,
+  household,
   remaining,
 }: PlannerLinesProps) {
   const { hidden, canReveal, mask } = useAmountVisibility();
@@ -155,12 +200,19 @@ export function PlannerLines({
   const addRef = useRef<HTMLButtonElement>(null);
   const focusAdd = useRef(false);
   const focusInput = useRef<string | null>(null);
+  const householdRef = useRef<HTMLButtonElement>(null);
+  const focusHousehold = useRef(false);
 
   // "Add a line" may only appear on the render after a line is removed.
   useEffect(() => {
     if (focusAdd.current && addRef.current) {
       focusAdd.current = false;
       addRef.current.focus();
+    }
+    // The row becomes openable only once the unlocked plan has been read.
+    if (focusHousehold.current && householdRef.current) {
+      focusHousehold.current = false;
+      householdRef.current.focus();
     }
   });
 
@@ -196,7 +248,8 @@ export function PlannerLines({
     <Button
       type="button"
       variant="ghost"
-      className="h-10 px-2"
+      size="sm"
+      className={cn(PANEL_BUTTON_CLASS, 'px-2')}
       disabled={hidden}
       onClick={() => remove(patch)}
     >
@@ -234,7 +287,7 @@ export function PlannerLines({
       reason: `${mask(values.expenseBufferPct)}% on top of expenses`,
       amount: plan.bufferAmt,
       panel: (
-        <>
+        <div className="flex flex-wrap items-end gap-2">
           <PercentField
             id={inputId('buffer')}
             label="Buffer (% of expenses)"
@@ -242,7 +295,7 @@ export function PlannerLines({
             onChange={(expenseBufferPct) => change({ expenseBufferPct })}
           />
           {removeButton({ expenseBufferPct: 0 })}
-        </>
+        </div>
       ),
     });
   }
@@ -255,27 +308,30 @@ export function PlannerLines({
     amount: plan.insuranceAmt,
     panel: (
       <>
-        <PercentField
-          id={inputId('insurance')}
-          label="Insurance (% of take-home)"
-          value={values.insurancePct}
-          onChange={(insurancePct) => change({ insurancePct })}
-        />
-        {usePremiums !== null && usePremiums !== values.insurancePct && (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10"
-            disabled={hidden}
-            onClick={() => {
-              change({ insurancePct: usePremiums });
-              // The button is gone once the figure is used.
-              document.getElementById(inputId('insurance'))?.focus();
-            }}
-          >
-            Use {mask(usePremiums)}%
-          </Button>
-        )}
+        <div className="flex flex-wrap items-end gap-2">
+          <PercentField
+            id={inputId('insurance')}
+            label="Insurance (% of take-home)"
+            value={values.insurancePct}
+            onChange={(insurancePct) => change({ insurancePct })}
+          />
+          {usePremiums !== null && usePremiums !== values.insurancePct && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={PANEL_BUTTON_CLASS}
+              disabled={hidden}
+              onClick={() => {
+                change({ insurancePct: usePremiums });
+                // The button is gone once the figure is used.
+                document.getElementById(inputId('insurance'))?.focus();
+              }}
+            >
+              Use {mask(usePremiums)}%
+            </Button>
+          )}
+        </div>
         <p className="text-muted-foreground text-xs">
           Premiums paid from MediSave do not appear in expenses.
         </p>
@@ -289,7 +345,7 @@ export function PlannerLines({
       reason: `${mask(values.tithePctInput)}% of take-home`,
       amount: plan.titheAmt,
       panel: (
-        <>
+        <div className="flex flex-wrap items-end gap-2">
           <PercentField
             id={inputId('tithe')}
             label="Tithe (% of take-home)"
@@ -297,7 +353,7 @@ export function PlannerLines({
             onChange={(tithePctInput) => change({ tithePctInput })}
           />
           {removeButton({ titheEnabled: false })}
-        </>
+        </div>
       ),
     });
   }
@@ -308,7 +364,7 @@ export function PlannerLines({
       reason: `${mask(values.allowancePctInput)}% of take-home`,
       amount: plan.allowanceAmt,
       panel: (
-        <>
+        <div className="flex flex-wrap items-end gap-2">
           <PercentField
             id={inputId('allowance')}
             label="Allowance (% of take-home)"
@@ -316,18 +372,50 @@ export function PlannerLines({
             onChange={(allowancePctInput) => change({ allowancePctInput })}
           />
           {removeButton({ allowanceEnabled: false })}
-        </>
+        </div>
       ),
     });
   }
-  if (householdPanel !== null) {
-    lines.push({
-      key: 'household',
-      name: 'Household',
-      reason: 'Your share of goals and budgets',
-      amount: plan.householdAmt,
-      panel: householdPanel,
-    });
+  if (household !== null) {
+    const row = { key: 'household' as const, name: 'Household' };
+    if (household.state === 'ready') {
+      lines.push({
+        ...row,
+        reason: 'Your share of goals and budgets',
+        amount: plan.householdAmt,
+        panel: household.panel,
+        words: { closed: 'Details', open: 'Hide' },
+      });
+    } else {
+      lines.push({
+        ...row,
+        reason: 'Shared goals and budgets are not included',
+        ...(household.state === 'locked'
+          ? {
+              amount: 'Locked',
+              action: (
+                <RowAction
+                  aria-label={
+                    household.pending ? undefined : 'Unlock household'
+                  }
+                  disabled={household.pending}
+                  onClick={() => {
+                    focusHousehold.current = true;
+                    household.onUnlock(() => {
+                      focusHousehold.current = false;
+                    });
+                  }}
+                >
+                  {household.pending ? 'Unlocking' : 'Unlock'}
+                </RowAction>
+              ),
+            }
+          : {
+              amount: 'Not loaded',
+              action: <RowAction onClick={household.onRetry}>Retry</RowAction>,
+            }),
+      });
+    }
   }
   lines.push(
     {
@@ -379,27 +467,19 @@ export function PlannerLines({
                 className="mt-1 size-2.5"
               />
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-sm font-medium">
-                  {line.name}
-                  {openable && (
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={cn(
-                        'text-muted-foreground size-4',
-                        !expanded && '-rotate-90'
-                      )}
-                    />
-                  )}
-                </span>{' '}
+                <span className="block text-sm font-medium">{line.name}</span>{' '}
                 <span className="text-muted-foreground block text-xs break-words">
                   {line.reason}
                 </span>
               </span>{' '}
               <span className="shrink-0 text-sm tabular-nums">
-                {mask(formatSGD(line.amount))}
-              </span>
+                {typeof line.amount === 'number'
+                  ? mask(formatSGD(line.amount))
+                  : line.amount}
+              </span>{' '}
             </>
           );
+          const words = line.words ?? { closed: 'Edit', open: 'Done' };
           return (
             <li key={line.key}>
               {openable ? (
@@ -408,10 +488,17 @@ export function PlannerLines({
                     type="button"
                     aria-expanded={expanded}
                     aria-controls={panelId}
-                    className="focus-visible:ring-ring/50 flex min-h-10 w-full items-start gap-3 rounded-md py-2 text-left outline-none focus-visible:ring-[3px]"
+                    ref={line.key === 'household' ? householdRef : undefined}
+                    className={cn(
+                      ROW_CLASS,
+                      'hover:bg-muted/50 focus-visible:ring-ring/50 w-[calc(100%+1rem)] text-left outline-none focus-visible:ring-[3px]'
+                    )}
                     onClick={() => toggle(line.key)}
                   >
                     {summary}
+                    <span className={ACTION_CLASS}>
+                      {expanded ? words.open : words.closed}
+                    </span>
                   </button>
                   <div
                     id={panelId}
@@ -422,8 +509,9 @@ export function PlannerLines({
                   </div>
                 </>
               ) : (
-                <div className="flex min-h-10 items-start gap-3 py-2">
+                <div className={ROW_CLASS}>
                   {summary}
+                  {line.action ?? <span className="w-12 shrink-0" />}
                 </div>
               )}
             </li>
@@ -437,7 +525,8 @@ export function PlannerLines({
               ref={addRef}
               type="button"
               variant="ghost"
-              className="h-10"
+              size="sm"
+              className={PANEL_BUTTON_CLASS}
               disabled={hidden}
             >
               <Plus aria-hidden="true" />
@@ -458,7 +547,7 @@ export function PlannerLines({
             {offLines.map((line) => (
               <DropdownMenuItem
                 key={line.key}
-                className="min-h-10"
+                className="pointer-coarse:min-h-10"
                 onSelect={() => add(line.key, line.patch)}
               >
                 {line.name}

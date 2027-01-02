@@ -20,7 +20,7 @@ import { ScenarioDialog } from './scenario-dialog';
 interface PlanningScenariosProps {
   inputs: SalaryPlanInput;
   sourceSnapshotMonth?: string;
-  live?: LiveFreedomBasis;
+  live: LiveFreedomBasis;
 }
 
 export function PlanningScenarios({

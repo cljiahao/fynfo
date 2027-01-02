@@ -37,8 +37,7 @@ import { PlannerResults } from './planner-results';
 interface ScenarioDialogProps {
   initialPayload: ScenarioPayload;
   initialRecord?: ScenarioRecord;
-  /** Without it there is no live date to compare with, so no date is shown. */
-  live?: LiveFreedomBasis;
+  live: LiveFreedomBasis;
   onClose: () => void;
   onSaved?: () => void;
   onReturnFocus?: () => void;
@@ -294,7 +293,7 @@ export function ScenarioDialog({
             setEmergencyMonths={(value) => change('emergencyMonths', value)}
             setWarChestMonths={(value) => change('warChestMonths', value)}
           />
-          {inputsValid && live && (
+          {inputsValid && (
             <FreedomScenarioDate scenario={payload} live={live} />
           )}
           {inputsValid ? (

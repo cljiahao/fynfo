@@ -79,7 +79,7 @@ function Harness({
       premiumsPct={null}
       expensesReason={baseReason}
       expensesPanel={<p>expenses panel</p>}
-      householdPanel={null}
+      household={null}
       remaining={0}
       {...props}
       plan={plan}
@@ -157,7 +157,7 @@ describe('PlannerLines', () => {
   it('lists the lines in order, with savings and investing not openable', () => {
     show({
       values: { expenseBufferPct: 10, allowanceEnabled: true },
-      householdPanel: <p>household panel</p>,
+      household: { state: 'ready', panel: <p>household panel</p> },
     });
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     [
@@ -319,6 +319,71 @@ describe('PlannerLines', () => {
     expect(
       screen.getByText('Nothing left after the lines above')
     ).toBeInTheDocument();
+  });
+
+  it('says Edit or Done on each openable row, inside its one button', async () => {
+    show({
+      values: { expenseBufferPct: 10, allowanceEnabled: true },
+      household: { state: 'ready', panel: <p>household panel</p> },
+    });
+    const words = [
+      ['Expenses', 'Edit', 'Done'],
+      ['Buffer', 'Edit', 'Done'],
+      ['Insurance', 'Edit', 'Done'],
+      ['Tithe', 'Edit', 'Done'],
+      ['Allowance', 'Edit', 'Done'],
+      ['Household', 'Details', 'Hide'],
+    ];
+    for (const [name, closed, opened] of words) {
+      const button = row(name);
+      expect(button.closest('li')!.querySelectorAll('button')).toHaveLength(1);
+      expect(button).not.toHaveAttribute('aria-label');
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button).toHaveAccessibleName(new RegExp(` ${closed}$`));
+      await userEvent.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(button).toHaveAccessibleName(new RegExp(` ${opened}$`));
+      await userEvent.click(button);
+      expect(button).toHaveAccessibleName(new RegExp(` ${closed}$`));
+    }
+    for (const item of screen.getAllByRole('listitem').slice(-2)) {
+      expect(item.querySelector('button')).toBeNull();
+      expect(item).not.toHaveTextContent(/Edit|Done|Details|Hide/);
+    }
+  });
+
+  it('keeps a locked household row with only an Unlock button', async () => {
+    const onUnlock = vi.fn();
+    show({ household: { state: 'locked', pending: false, onUnlock } });
+    const unlock = screen.getByRole('button', { name: 'Unlock household' });
+    expect(unlock).toHaveTextContent('Unlock');
+    expect(unlock).not.toHaveAttribute('aria-expanded');
+    const item = unlock.closest('li')!;
+    expect(item).toHaveTextContent(
+      'Household Shared goals and budgets are not included Locked'
+    );
+    expect(item.querySelectorAll('button')).toHaveLength(1);
+
+    await userEvent.click(screen.getByText('hide'));
+    expect(unlock).toBeEnabled();
+    await userEvent.click(unlock);
+    expect(onUnlock).toHaveBeenCalledOnce();
+  });
+
+  it('disables the button while unlocking', () => {
+    show({ household: { state: 'locked', pending: true, onUnlock: vi.fn() } });
+    expect(screen.getByRole('button', { name: 'Unlocking' })).toBeDisabled();
+  });
+
+  it('offers Retry when the household was not loaded', async () => {
+    const onRetry = vi.fn();
+    show({ household: { state: 'failed', onRetry } });
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.closest('li')).toHaveTextContent(
+      'Household Shared goals and budgets are not included Not loaded'
+    );
+    await userEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it('opens rows but shows no figure while amounts are hidden', async () => {

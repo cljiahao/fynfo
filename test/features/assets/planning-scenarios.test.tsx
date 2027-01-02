@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { PlanningScenarios } from '@/features/assets/components/planning-scenarios';
 import { SalaryPlanner } from '@/features/assets/components/salary-planner';
 import { ScenarioDialog } from '@/features/assets/components/scenario-dialog';
 import { useScenarioMutations } from '@/features/assets/hooks/use-scenarios';
@@ -125,6 +126,25 @@ const LIVE = {
   budgetsMonthly: 0,
   householdIncluded: false,
 };
+const INPUTS: ScenarioPayload['inputs'] = {
+  salary: 5000,
+  expenses: 2000,
+  emergencyMonths: 3,
+  warChestMonths: 9,
+  titheEnabled: false,
+  tithePctInput: 10,
+  allowanceEnabled: false,
+  allowancePctInput: 5,
+  currentSavings: 0,
+  currentBonds: 0,
+};
+const section = (inputs = INPUTS) => (
+  <PlanningScenarios
+    inputs={inputs}
+    live={LIVE}
+    sourceSnapshotMonth="2026-10"
+  />
+);
 const mount = (element: React.ReactNode) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -150,13 +170,18 @@ describe('saved scenario isolation', () => {
   it('loads only expanded scenarios and edits actual mounted dialog without live/settings mutations or duplicate label IDs', async () => {
     const live = vi.fn();
     mount(
-      <SalaryPlanner
-        snapshot={{
-          id: '2026-10',
-          entries: [{ category: 'savings', account: 'Synthetic', amount: 999 }],
-        }}
-        onPlannerValuesChange={live}
-      />
+      <>
+        <SalaryPlanner
+          snapshot={{
+            id: '2026-10',
+            entries: [
+              { category: 'savings', account: 'Synthetic', amount: 999 },
+            ],
+          }}
+          onPlannerValuesChange={live}
+        />
+        {section()}
+      </>
     );
     expect(state.get).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Try a what-if/ }));
@@ -237,6 +262,7 @@ describe('saved scenario isolation', () => {
     state.update.mockResolvedValue({ status: 'CONFLICT' });
     mount(
       <ScenarioDialog
+        live={LIVE}
         initialPayload={payload}
         initialRecord={record}
         onClose={vi.fn()}
@@ -268,6 +294,7 @@ describe('saved scenario isolation', () => {
     const saved = vi.fn();
     mount(
       <ScenarioDialog
+        live={LIVE}
         initialPayload={payload}
         onClose={vi.fn()}
         onSaved={saved}
@@ -298,7 +325,7 @@ describe('saved scenario isolation', () => {
         })
     );
     const first = mount(
-      <ScenarioDialog initialPayload={payload} onClose={vi.fn()} />
+      <ScenarioDialog live={LIVE} initialPayload={payload} onClose={vi.fn()} />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save as new' }));
     expect(screen.getByLabelText('Scenario name')).toBeDisabled();
@@ -313,6 +340,7 @@ describe('saved scenario isolation', () => {
     first.unmount();
     mount(
       <ScenarioDialog
+        live={LIVE}
         initialPayload={{ ...payload, name: 'New draft' }}
         onClose={vi.fn()}
       />
@@ -325,12 +353,15 @@ describe('saved scenario isolation', () => {
   });
   it('shows capacity refresh and rejects nonfinite computed results before save', async () => {
     state.create.mockResolvedValue({ status: 'CAPACITY' });
-    mount(<ScenarioDialog initialPayload={payload} onClose={vi.fn()} />);
+    mount(
+      <ScenarioDialog live={LIVE} initialPayload={payload} onClose={vi.fn()} />
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Save as new' }));
     await screen.findByText(/No available scenario slot/);
     cleanup();
     mount(
       <ScenarioDialog
+        live={LIVE}
         initialPayload={{
           ...payload,
           inputs: { ...payload.inputs, salary: 1e-320 },
@@ -398,6 +429,7 @@ it('does not refresh or alter drafts on uncertain mutation errors', async () => 
 it('explains a missing scenario name after interaction', () => {
   mount(
     <ScenarioDialog
+      live={LIVE}
       initialPayload={{ ...payload, name: '' }}
       onClose={vi.fn()}
     />
@@ -408,7 +440,7 @@ it('explains a missing scenario name after interaction', () => {
 });
 
 it('returns keyboard focus to the initiating row on Escape without saving', async () => {
-  mount(<SalaryPlanner snapshot={{ id: '2026-10', entries: [] }} />);
+  mount(section());
   fireEvent.click(screen.getByRole('button', { name: /Try a what-if/ }));
   const opener = await screen.findByRole('button', {
     name: 'Open Synthetic saved scenario',
@@ -428,6 +460,7 @@ it('returns keyboard focus to the initiating row on Escape without saving', asyn
 it('keeps a scenario with overflowing displayed percentages unavailable without showing Infinity', () => {
   mount(
     <ScenarioDialog
+      live={LIVE}
       initialPayload={{
         ...payload,
         inputs: { ...payload.inputs, salary: 1e-300, expenses: 1e8 },
@@ -482,23 +515,8 @@ describe('scenario models', () => {
     );
   });
 
-  it('shows no date without a live date to compare with', () => {
-    mount(<ScenarioDialog initialPayload={current} onClose={vi.fn()} />);
-    expect(state.freedomDate).not.toHaveBeenCalled();
-  });
-
   it('captures the planner buffer and insurance in a new scenario', async () => {
-    state.plannerSettings = {
-      emergencyMonths: 6,
-      warChestMonths: 12,
-      titheEnabled: false,
-      tithePct: 10,
-      allowanceEnabled: false,
-      allowancePct: 5,
-      expenseBufferPct: 10,
-      insurancePct: 3,
-    };
-    mount(<SalaryPlanner onPlannerValuesChange={vi.fn()} />);
+    mount(section({ ...INPUTS, expenseBufferPct: 10, insurancePctInput: 3 }));
     fireEvent.click(screen.getByRole('button', { name: /Try a what-if/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'New what-if' }));
     const dialog = screen.getByRole('dialog');
@@ -518,12 +536,7 @@ describe('scenario models', () => {
 
 describe('saved scenarios explainer', () => {
   it('opens the explainer from a separate button without expanding the section', async () => {
-    mount(
-      <SalaryPlanner
-        snapshot={{ id: '2026-10', entries: [] }}
-        onPlannerValuesChange={vi.fn()}
-      />
-    );
+    mount(section());
     const info = screen.getByRole('button', { name: 'About saved scenarios' });
     const disclosure = screen.getByRole('button', { name: /Try a what-if/ });
     expect(disclosure).not.toContainElement(info);

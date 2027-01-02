@@ -175,7 +175,7 @@ describe('monthly plan screen', () => {
     expect(document.body).not.toHaveTextContent('Nothing to invest this month');
   });
 
-  it('asks for a salary record and keeps the safety funds and what-if', async () => {
+  it('asks for a salary record and keeps the safety funds', async () => {
     api.getSalaryRecords.mockResolvedValue([]);
     mount();
     await ready();
@@ -188,9 +188,7 @@ describe('monthly plan screen', () => {
     expect(screen.queryByRole('img', { name: /Take-home split/ })).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();
     expect(screen.getByLabelText('War chest months')).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Try a what-if' })
-    ).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /what-if/i })).toBeNull();
   });
 
   it.each([

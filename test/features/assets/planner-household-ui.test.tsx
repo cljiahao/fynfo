@@ -22,8 +22,13 @@ const api = vi.hoisted(() => ({
   getExpenses: vi.fn(),
   getPlannerSettings: vi.fn(),
   upsertPlannerSettings: vi.fn(),
-  getScenarios: vi.fn(),
   getHouseholdPlanInput: vi.fn(),
+  unlockHousehold: vi.fn(),
+  toastError: vi.fn(),
+}));
+vi.mock('sonner', () => ({ toast: { error: api.toastError } }));
+vi.mock('@/features/household/actions/household-actions', () => ({
+  unlockHousehold: api.unlockHousehold,
 }));
 vi.mock('@/features/salary/actions/salary-actions', () => ({
   getSalaryRecords: api.getSalaryRecords,
@@ -35,25 +40,12 @@ vi.mock('@/features/assets/actions/planner-actions', () => ({
   getPlannerSettings: api.getPlannerSettings,
   upsertPlannerSettings: api.upsertPlannerSettings,
 }));
-vi.mock('@/features/assets/actions/scenario-actions', () => ({
-  getScenarios: api.getScenarios,
-  createScenario: vi.fn(),
-  updateScenario: vi.fn(),
-  deleteScenario: vi.fn(),
-}));
 vi.mock('@/features/household/actions/plan-actions', () => ({
   getHouseholdPlanInput: api.getHouseholdPlanInput,
 }));
 
-const scenarioInputs = vi.hoisted(() => ({ last: null as unknown }));
 const plannerValues = vi.hoisted(() => ({
   last: null as null | { householdEarmark: number },
-}));
-vi.mock('@/features/assets/components/planning-scenarios', () => ({
-  PlanningScenarios: ({ inputs }: { inputs: unknown }) => {
-    scenarioInputs.last = inputs;
-    return null;
-  },
 }));
 
 const OVERRIDE_KEY = 'fynfo:planner-expenses-override';
@@ -134,6 +126,7 @@ function mount(
       </AmountVisibilityProvider>
     </QueryClientProvider>
   );
+  return client;
 }
 
 beforeEach(() => {
@@ -146,7 +139,6 @@ beforeEach(() => {
   ]);
   api.getPlannerSettings.mockResolvedValue(null);
   api.upsertPlannerSettings.mockResolvedValue(undefined);
-  api.getScenarios.mockResolvedValue([]);
   api.getHouseholdPlanInput.mockResolvedValue(planInput('none'));
 });
 afterEach(() => {
@@ -193,35 +185,145 @@ async function openHousehold() {
   fireEvent.click(await screen.findByRole('button', { name: /^Household/ }));
 }
 
+const heading = () =>
+  screen.getByRole('heading', { name: /^You can invest each month/ })
+    .textContent;
+const PLAIN = 'You can invest each month';
+const BEFORE = 'You can invest each month, before household goals';
+const unlockButton = () =>
+  screen.findByRole('button', { name: 'Unlock household' });
+
 describe('planner household states', () => {
   it('has no Household line when there is no household', async () => {
     mount();
-    await screen.findByText('You can invest each month');
-    expect(screen.queryByRole('button', { name: /^Household/ })).toBeNull();
-    expect(screen.queryByText(/Unlock your household/)).toBeNull();
+    await screen.findByText(PLAIN);
+    await waitFor(() =>
+      expect(screen.queryByText(/Loading household/)).toBeNull()
+    );
+    expect(screen.queryByText('Household')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Unlock|^Retry|^Household/ })
+    ).toBeNull();
+    expect(heading()).toBe(PLAIN);
   });
 
-  it('prompts to unlock when the household key is not in session', async () => {
+  it('keeps the row with Unlock while the household is locked', async () => {
     api.getHouseholdPlanInput.mockResolvedValue(planInput('locked'));
     mount();
-    expect(await screen.findByText(/Unlock your household/)).toBeTruthy();
+    const row = (await unlockButton()).closest('li');
+    expect(row).toHaveTextContent(
+      'Household Shared goals and budgets are not included Locked'
+    );
+    expect(screen.queryByRole('button', { name: /^Household/ })).toBeNull();
+    expect(screen.queryByText(/Unlock your household/)).toBeNull();
+    expect(heading()).toBe(BEFORE);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+    expect(await unlockButton()).toBeEnabled();
   });
 
-  it('says household is not included while loading', async () => {
+  it('says household is not included while loading, with no row', async () => {
     api.getHouseholdPlanInput.mockReturnValue(new Promise(() => undefined));
     mount();
     expect(
       await screen.findByText(/Loading household commitments/)
-    ).toBeTruthy();
+    ).toBeVisible();
+    expect(screen.queryByText('Household')).toBeNull();
+    expect(heading()).toBe(PLAIN);
   });
 
-  it('says household is not included when the plan fails to load', async () => {
-    api.getHouseholdPlanInput.mockRejectedValue(new Error('boom'));
+  it('keeps the row with Retry when the plan was not loaded', async () => {
+    api.getHouseholdPlanInput.mockRejectedValueOnce(new Error('boom'));
+    mount();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(retry.closest('li')).toHaveTextContent(
+      'Household Shared goals and budgets are not included Not loaded'
+    );
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+    expect(heading()).toBe(BEFORE);
+
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByText('Household')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText(/Loading household/)).toBeNull()
+    );
+    expect(api.getHouseholdPlanInput).toHaveBeenCalledTimes(2);
+    expect(heading()).toBe(PLAIN);
+  });
+
+  it('unlocks in place and moves focus to the Household row', async () => {
+    let finish = () => {};
+    api.getHouseholdPlanInput.mockResolvedValueOnce(planInput('locked'));
+    api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
+    api.unlockHousehold.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      })
+    );
+    mount();
+    fireEvent.click(await unlockButton());
+    expect(
+      await screen.findByRole('button', { name: 'Unlocking' })
+    ).toBeDisabled();
+
+    finish();
+    const row = await screen.findByRole('button', { name: /^Household/ });
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(row).toHaveTextContent('Details');
+    expect(heading()).toBe(PLAIN);
+    expect(api.toastError).not.toHaveBeenCalled();
+  });
+
+  it('says to unlock the vault first when Unlock fails', async () => {
+    api.getHouseholdPlanInput.mockResolvedValue(planInput('locked'));
+    api.unlockHousehold.mockRejectedValue(new Error('boom'));
+    const client = mount();
+    fireEvent.click(await unlockButton());
+    await waitFor(() =>
+      expect(api.toastError).toHaveBeenCalledWith(
+        'Unlock your personal vault first, then try again.'
+      )
+    );
+    expect(await unlockButton()).toBeEnabled();
+
+    // An unlock that did not happen here must not take focus later.
+    api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
+    await client.refetchQueries();
+    expect(
+      await screen.findByRole('button', { name: /^Household/ })
+    ).not.toHaveFocus();
+  });
+
+  it('leaves focus alone on an ordinary load', async () => {
+    api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
     mount();
     expect(
-      await screen.findByText(/could not be loaded, so they are not included/)
-    ).toBeTruthy();
-    expect(screen.getByTestId('planner-salary')).toBeTruthy();
+      await screen.findByRole('button', { name: /^Household/ })
+    ).not.toHaveFocus();
+  });
+
+  it('keeps the deducted household when a refetch fails', async () => {
+    api.getHouseholdPlanInput.mockResolvedValueOnce(planInput('ready', 6000));
+    api.getHouseholdPlanInput.mockRejectedValue(new Error('boom'));
+    const client = mount();
+    const row = await screen.findByRole('button', { name: /^Household/ });
+    await client.refetchQueries();
+    await waitFor(() =>
+      expect(api.getHouseholdPlanInput).toHaveBeenCalledTimes(2)
+    );
+    expect(row.textContent).toMatch(/1,000/);
+    expect(screen.queryByText('Not loaded')).toBeNull();
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+    expect(heading()).toBe(PLAIN);
+  });
+
+  it('has no what-if on Monthly plan', async () => {
+    mount();
+    await screen.findByLabelText('Emergency fund months');
+    expect(screen.queryByRole('button', { name: /what-if/i })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'About saved scenarios' })
+    ).toBeNull();
   });
 
   it('shows the set-aside line, table and recommendations when ready', async () => {
@@ -254,23 +356,6 @@ describe('planner household states', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/a month/);
     expect(alert).toHaveTextContent(/Savings and investment are 0/);
-  });
-
-  it('saves the household deduction in a scenario but never a reserve', async () => {
-    api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
-    mount();
-    await screen.findByText('You can invest each month');
-    await waitFor(() =>
-      expect(scenarioInputs.last).toHaveProperty('householdMonthlyDeduction')
-    );
-    expect(scenarioInputs.last).not.toHaveProperty('householdReserve');
-  });
-
-  it('leaves the scenario payload without household fields when there is no household', async () => {
-    mount();
-    await screen.findByText('You can invest each month');
-    expect(scenarioInputs.last).not.toHaveProperty('householdMonthlyDeduction');
-    expect(scenarioInputs.last).not.toHaveProperty('householdReserve');
   });
 
   it('collapsed Household row reads as the set-aside line with a masked amount', async () => {
@@ -320,7 +405,7 @@ describe('planner household states', () => {
         id: '2026-01',
         entries: [{ category: 'savings', account: 'Bank', amount: 1000000 }],
       });
-      await screen.findByText('You can invest each month');
+      await screen.findByText(/^You can invest each month/);
       await waitFor(() => expect(plannerValues.last).not.toBeNull());
       expect(plannerValues.last?.householdEarmark).toBe(0);
     }

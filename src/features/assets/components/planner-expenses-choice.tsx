@@ -77,12 +77,12 @@ export function PlannerExpensesChoice({
         {options.map((option) => (
           <label
             key={option.basis}
-            className="flex min-h-10 items-center gap-2 text-sm"
+            className="flex min-h-7 items-center gap-2 text-xs pointer-coarse:min-h-10"
           >
             <input
               type="radio"
               name={id}
-              className="accent-primary size-4 shrink-0"
+              className="accent-primary size-3.5 shrink-0"
               disabled={hidden}
               checked={picked === option.basis}
               onChange={() => pick(option.choice)}
@@ -100,7 +100,7 @@ export function PlannerExpensesChoice({
             id={`${id}-own`}
             type="number"
             min="0"
-            className="h-10"
+            className="h-8 w-32 px-2 pointer-coarse:h-10 pointer-coarse:text-base"
             disabled={hidden}
             value={hidden ? '' : (draft ?? ownAmount ?? '')}
             onChange={(e) => {

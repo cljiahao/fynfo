@@ -77,7 +77,7 @@ function Fund({
         type="number"
         min={1}
         step={1}
-        className="h-10"
+        className="h-8 px-2 pointer-coarse:h-10 pointer-coarse:text-base"
         disabled={hidden}
         value={hidden ? '' : months || ''}
         onChange={(e) =>

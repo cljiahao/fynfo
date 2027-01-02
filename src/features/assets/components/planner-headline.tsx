@@ -26,6 +26,8 @@ export interface PlannerHeadlineProps {
   impact: ShortfallImpact | null;
   impactMonths: number;
   householdNote?: ReactNode;
+  /** The figure has no household deduction although one may be due. */
+  beforeHousehold?: boolean;
   saveError: { isError: boolean; onRetry: () => void };
 }
 
@@ -36,7 +38,10 @@ function HeadlineState({
   now,
   impact,
   impactMonths,
-}: Omit<PlannerHeadlineProps, 'householdNote' | 'saveError'>) {
+}: Omit<
+  PlannerHeadlineProps,
+  'householdNote' | 'beforeHousehold' | 'saveError'
+>) {
   const { hidden, mask } = useAmountVisibility();
 
   if (!hasSalary) {
@@ -120,6 +125,7 @@ function HeadlineState({
 /** The plan's answer: what can be invested each month, or why nothing can. */
 export function PlannerHeadline({
   householdNote,
+  beforeHousehold,
   saveError,
   ...state
 }: PlannerHeadlineProps) {
@@ -128,6 +134,7 @@ export function PlannerHeadline({
     <div className="space-y-2">
       <h2 className="text-muted-foreground text-sm font-medium">
         You can invest each month
+        {beforeHousehold && state.hasSalary && ', before household goals'}
       </h2>
       <HeadlineState {...state} />
       {saveError.isError && (

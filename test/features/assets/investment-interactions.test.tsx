@@ -241,7 +241,7 @@ it('uses salary and expenses to calculate goals and saves changed optional deduc
     />
   );
   const user = userEvent.setup();
-  await screen.findByText('You can invest each month');
+  await screen.findByText(/^You can invest each month/);
   await user.click(screen.getByRole('button', { name: /^Expenses/ }));
   await user.click(screen.getByRole('radio', { name: /My own figure/ }));
   fireEvent.change(screen.getByLabelText('Monthly expenses'), {
@@ -249,7 +249,7 @@ it('uses salary and expenses to calculate goals and saves changed optional deduc
   });
   expect(screen.getByText('Your own figure')).toBeInTheDocument();
   expect(
-    screen.getByText('You can invest each month').parentElement
+    screen.getByText(/^You can invest each month/).parentElement
   ).toHaveTextContent('$2,400');
 
   await user.click(screen.getByRole('button', { name: /^Tithe/ }));

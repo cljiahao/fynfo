@@ -66,6 +66,20 @@ function show(props: Partial<PlannerHeadlineProps> = {}) {
 }
 
 describe('PlannerHeadline', () => {
+  it('says when the figure is before household goals', () => {
+    show({ beforeHousehold: true });
+    expect(screen.getByRole('heading')).toHaveTextContent(
+      'You can invest each month, before household goals'
+    );
+  });
+
+  it('does not qualify the label without a figure', () => {
+    show({ beforeHousehold: true, hasSalary: false });
+    expect(screen.getByRole('heading').textContent).toBe(
+      'You can invest each month'
+    );
+  });
+
   it('asks for a salary record and drops the household note', () => {
     show({ hasSalary: false, householdNote: <p>note</p> });
     expect(
