@@ -13,17 +13,20 @@ import { Info } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useScenarioMutations, useScenarios } from '../hooks/use-scenarios';
 import type { SalaryPlanInput } from '../lib/salary-plan';
+import type { LiveFreedomBasis } from '../lib/scenario-plan';
 import type { ScenarioPayload, ScenarioRecord } from '../types';
 import { ScenarioDialog } from './scenario-dialog';
 
 interface PlanningScenariosProps {
   inputs: SalaryPlanInput;
   sourceSnapshotMonth?: string;
+  live?: LiveFreedomBasis;
 }
 
 export function PlanningScenarios({
   inputs,
   sourceSnapshotMonth,
+  live,
 }: PlanningScenariosProps) {
   const { hidden, mask, canReveal } = useAmountVisibility();
   const [expanded, setExpanded] = useState(false);
@@ -267,6 +270,7 @@ export function PlanningScenarios({
           key={editor.key}
           initialPayload={editor.payload}
           initialRecord={editor.record}
+          live={live}
           onClose={() => setEditor(null)}
           onSaved={() => setMessage('Scenario saved.')}
           onReturnFocus={() => {

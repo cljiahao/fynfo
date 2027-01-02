@@ -22,7 +22,11 @@ import {
 } from '../constants';
 import { useScenarioMutations, useScenarios } from '../hooks/use-scenarios';
 import type { SalaryPlanInput } from '../lib/salary-plan';
-import { isScenarioPlanFinite, scenarioPlan } from '../lib/scenario-plan';
+import {
+  isScenarioPlanFinite,
+  scenarioPlan,
+  type LiveFreedomBasis,
+} from '../lib/scenario-plan';
 import { scenarioPayloadSchema } from '../schemas';
 import type { ScenarioPayload, ScenarioRecord } from '../types';
 import { formatMonthLabel } from './freedom-format';
@@ -33,6 +37,8 @@ import { PlannerResults } from './planner-results';
 interface ScenarioDialogProps {
   initialPayload: ScenarioPayload;
   initialRecord?: ScenarioRecord;
+  /** Without it there is no live date to compare with, so no date is shown. */
+  live?: LiveFreedomBasis;
   onClose: () => void;
   onSaved?: () => void;
   onReturnFocus?: () => void;
@@ -41,6 +47,7 @@ interface ScenarioDialogProps {
 export function ScenarioDialog({
   initialPayload,
   initialRecord,
+  live,
   onClose,
   onSaved,
   onReturnFocus,
@@ -287,13 +294,8 @@ export function ScenarioDialog({
             setEmergencyMonths={(value) => change('emergencyMonths', value)}
             setWarChestMonths={(value) => change('warChestMonths', value)}
           />
-          {inputsValid && (
-            <FreedomScenarioDate
-              expenses={payload.inputs.expenses + plan.bufferAmt}
-              investmentAmt={plan.investmentAmt}
-              netAfterCpf={plan.netAfterCpf}
-              savingsAmt={plan.savingsAmt}
-            />
+          {inputsValid && live && (
+            <FreedomScenarioDate scenario={payload} live={live} />
           )}
           {inputsValid ? (
             <PlannerResults

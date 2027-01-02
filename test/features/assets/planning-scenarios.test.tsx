@@ -33,7 +33,7 @@ const state = vi.hoisted(() => ({
   plannerSettings: null as PlannerSettingsData | null,
 }));
 vi.mock('@/features/assets/components/freedom-scenario-date', () => ({
-  FreedomScenarioDate: (props: { expenses: number }) => {
+  FreedomScenarioDate: (props: unknown) => {
     state.freedomDate(props);
     return null;
   },
@@ -103,6 +103,27 @@ const record: ScenarioRecord = {
   createdAt: payload.capturedAt,
   updatedAt: payload.capturedAt,
   payload,
+};
+const LIVE = {
+  input: {
+    now: new Date(2027, 0, 2),
+    portfolio: 0,
+    annualCost: 12000,
+    withdrawalRatePct: 3.5,
+    realReturnPct: 4,
+    returnSpreadPct: 1,
+    targetYear: null,
+    monthlyInvesting: 1000,
+    safetyRelease: null,
+    householdGoalsToday: 0,
+    householdGoalsMonthlyByYear: [],
+    netMonthlyIncome: null,
+    savingsMonthly: 0,
+    dividendAvgMonthly: null,
+  },
+  goalsMonthly: 0,
+  budgetsMonthly: 0,
+  householdIncluded: false,
 };
 const mount = (element: React.ReactNode) => {
   const client = new QueryClient({
@@ -432,7 +453,9 @@ describe('scenario models', () => {
   };
 
   it('states the CPF rules and shows the buffer for a new-model scenario', () => {
-    mount(<ScenarioDialog initialPayload={current} onClose={vi.fn()} />);
+    mount(
+      <ScenarioDialog initialPayload={current} live={LIVE} onClose={vi.fn()} />
+    );
     const dialog = screen.getByRole('dialog');
     expect(
       within(dialog).getByText(
@@ -441,20 +464,27 @@ describe('scenario models', () => {
     ).toBeVisible();
     expect(within(dialog).getByText(/Buffer \(/)).toBeInTheDocument();
     expect(state.freedomDate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ expenses: 1100 })
+      expect.objectContaining({ scenario: current, live: LIVE })
     );
   });
 
   it('states the flat rules and no buffer for a flat-CPF scenario', () => {
-    mount(<ScenarioDialog initialPayload={payload} onClose={vi.fn()} />);
+    mount(
+      <ScenarioDialog initialPayload={payload} live={LIVE} onClose={vi.fn()} />
+    );
     const dialog = screen.getByRole('dialog');
     expect(
       within(dialog).getByText(/fixed 5% insurance, no buffer/)
     ).toBeVisible();
     expect(within(dialog).queryByText(/Buffer \(/)).not.toBeInTheDocument();
     expect(state.freedomDate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ expenses: 1000 })
+      expect.objectContaining({ scenario: payload, live: LIVE })
     );
+  });
+
+  it('shows no date without a live date to compare with', () => {
+    mount(<ScenarioDialog initialPayload={current} onClose={vi.fn()} />);
+    expect(state.freedomDate).not.toHaveBeenCalled();
   });
 
   it('captures the planner buffer and insurance in a new scenario', async () => {

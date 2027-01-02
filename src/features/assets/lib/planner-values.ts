@@ -13,6 +13,7 @@ import {
   type PlannerFiguresInput,
 } from './planner-figures';
 import type { RecentAvgExpense } from './salary-plan';
+import { safetyReleaseFor } from './scenario-plan';
 
 export interface PlannerValues {
   investmentAmount: number;
@@ -147,19 +148,7 @@ export function buildPlannerValues(
     }),
     expenseBasis:
       args.expenseBasis ?? (expensesOverride === null ? 'avg12' : 'own'),
-    safetyRelease:
-      savingsAmt > 0
-        ? {
-            monthly: savingsAmt,
-            // The tolerance stops float noise such as 9.000000000000002
-            // from adding a month.
-            fromMonth:
-              Math.ceil(
-                Math.max(plan.goalsNeeded - plan.goalsFunded, 0) / savingsAmt -
-                  1e-9
-              ) + 1,
-          }
-        : null,
+    safetyRelease: safetyReleaseFor(plan),
   };
   return { ...figures, values };
 }

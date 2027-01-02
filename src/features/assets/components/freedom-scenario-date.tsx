@@ -1,99 +1,80 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
-  portfolioFromSnapshot,
-  useFreedomAssumptions,
-} from '../hooks/use-freedom-inputs';
-import { useSnapshots } from '../hooks/use-snapshots';
-import {
-  DEFAULT_RETURN_SPREAD_PCT,
   projectFreedom,
+  type FreedomProjection,
 } from '../lib/freedom-projection';
-import { formatMonthLabel } from './freedom-format';
+import {
+  whatIfFreedomInput,
+  type LiveFreedomBasis,
+} from '../lib/scenario-plan';
+import type { ScenarioPayload } from '../types';
+import { formatMonthLabel, plural } from './freedom-format';
 
 interface FreedomScenarioDateProps {
-  expenses: number;
-  investmentAmt: number;
-  netAfterCpf: number;
-  savingsAmt: number;
+  scenario: Pick<ScenarioPayload, 'model' | 'capturedAt' | 'inputs'>;
+  live: LiveFreedomBasis;
 }
 
-/**
- * Read-only freedom date for a hypothetical plan. It uses the live portfolio
- * and assumptions but the scenario's own spending (buffer included) and
- * investing, with no household or dividend effects, so it is labelled as its
- * own basis.
- */
-export function FreedomScenarioDate({
-  expenses,
-  investmentAmt,
-  netAfterCpf,
-  savingsAmt,
-}: FreedomScenarioDateProps) {
-  const { data: snapshots } = useSnapshots();
-  const { assumptions } = useFreedomAssumptions();
-  const [now] = useState(() => new Date());
-  const latest = (snapshots ?? []).reduce<
-    NonNullable<typeof snapshots>[number] | undefined
-  >(
-    (current, snapshot) =>
-      !current || snapshot.id > current.id ? snapshot : current,
-    undefined
-  );
+function isProjected({ status }: FreedomProjection): boolean {
+  return status === 'ok' || status === 'no_portfolio';
+}
 
-  const projection = useMemo(
-    () =>
-      projectFreedom({
-        now,
-        portfolio: portfolioFromSnapshot(latest),
-        annualCost: expenses * 12,
-        withdrawalRatePct: assumptions.withdrawalRatePct,
-        realReturnPct: assumptions.realReturnPct,
-        returnSpreadPct: DEFAULT_RETURN_SPREAD_PCT,
-        targetYear: assumptions.targetYear,
-        monthlyInvesting: investmentAmt,
-        safetyRelease: null,
-        householdGoalsToday: 0,
-        householdGoalsMonthlyByYear: [],
-        netMonthlyIncome: netAfterCpf > 0 ? netAfterCpf : null,
-        savingsMonthly: savingsAmt,
-        dividendAvgMonthly: null,
-      }),
-    [
-      now,
-      latest,
-      expenses,
-      investmentAmt,
-      netAfterCpf,
-      savingsAmt,
-      assumptions.withdrawalRatePct,
-      assumptions.realReturnPct,
-      assumptions.targetYear,
-    ]
-  );
+function dateText({ date, reached }: FreedomProjection['base']): string {
+  if (date === null) return 'not reached within 60 years';
+  return reached ? 'already reached' : formatMonthLabel(date);
+}
 
-  if (!latest) return null;
-  if (projection.status !== 'ok' && projection.status !== 'no_portfolio') {
-    return null;
+function comparison(
+  whatIf: FreedomProjection['base'],
+  live: FreedomProjection['base']
+): string {
+  if (whatIf.months === null || live.months === null) {
+    return whatIf.months === live.months
+      ? ', same as your live date'
+      : `; your live date: ${dateText(live)}`;
   }
+  const difference = whatIf.months - live.months;
+  if (difference === 0) return ', same as your live date';
+  return `, ${plural(Math.abs(difference), 'month')} ${difference > 0 ? 'later' : 'earlier'} than your live date`;
+}
 
-  const { base } = projection;
+/** Read-only freedom date for a hypothetical plan, set against the live one. */
+export function FreedomScenarioDate({
+  scenario,
+  live,
+}: FreedomScenarioDateProps) {
+  const projection = useMemo(
+    () => projectFreedom(whatIfFreedomInput(live, scenario)),
+    [live, scenario]
+  );
+  const liveProjection = useMemo(
+    () => projectFreedom(live.input),
+    [live.input]
+  );
+
+  if (!isProjected(projection)) return null;
+
   return (
-    <p className="text-sm" data-testid="scenario-freedom-date">
-      <span className="text-muted-foreground">
-        Projected freedom date (scenario basis):{' '}
-      </span>
-      {base.date === null
-        ? 'not reached within 60 years'
-        : base.reached
-          ? 'already reached'
-          : formatMonthLabel(base.date)}
-      <span className="text-muted-foreground">
-        {' '}
-        (at {assumptions.realReturnPct}% real return,{' '}
-        {assumptions.withdrawalRatePct}% withdrawal rate)
-      </span>
-    </p>
+    <div className="space-y-1">
+      <p className="text-sm" data-testid="scenario-freedom-date">
+        <span className="text-muted-foreground">What-if freedom date: </span>
+        {dateText(projection.base)}
+        {/* A live plan with no projection has no date to compare against. */}
+        {isProjected(liveProjection) &&
+          comparison(projection.base, liveProjection.base)}
+        <span className="text-muted-foreground">
+          {' '}
+          (at {live.input.realReturnPct}% real return,{' '}
+          {live.input.withdrawalRatePct}% withdrawal rate)
+        </span>
+      </p>
+      <p className="text-muted-foreground text-xs">
+        {live.householdIncluded
+          ? "Uses today's portfolio, household and assumptions."
+          : 'Household goals not included, as in your live date.'}
+      </p>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable, TableFrame } from '@/components/widgets';
 import { useAmountVisibility } from '@/features/privacy';
+import { useSalaryRecords } from '@/features/salary';
 import { formatSGDWhole } from '@/lib/utils/currency';
 import { useMemo, useState } from 'react';
 import {
@@ -21,6 +22,11 @@ import {
   visibleFreedomLevers,
   type FreedomProjection,
 } from '../lib/freedom-projection';
+import {
+  DEFAULT_PLANNER_SETTINGS,
+  plannerFormSettings,
+} from '../lib/planner-figures';
+import { sumByCategory, type SalaryPlanInput } from '../lib/salary-plan';
 import type { SnapshotData } from '../types';
 import { DividendAllowanceSettings } from './dividend-allowance-settings';
 import { DividendCoverageSection } from './dividend-coverage-section';
@@ -33,6 +39,7 @@ import {
   monthsByYear,
   plural,
 } from './freedom-format';
+import { PlanningScenarios } from './planning-scenarios';
 import type { PlannerValues } from './salary-planner';
 
 const MAX_TABLE_ROWS = 60;
@@ -68,6 +75,7 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
   const dividendAvgMonthly = useDividendAvgMonthly();
   const { assumptions, save, isSaving, persisted } = useFreedomAssumptions();
   const { data: savedSettings } = usePlannerSettings();
+  const { data: salaryRecords } = useSalaryRecords();
 
   const input = useMemo(
     () =>
@@ -88,6 +96,36 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
       }),
     [input, planner, snapshot, mask]
   );
+
+  const live = useMemo(
+    () => ({
+      input,
+      goalsMonthly: planner.goalsMonthly,
+      budgetsMonthly: planner.budgetsMonthly,
+      householdIncluded: planner.householdIncluded,
+    }),
+    [input, planner]
+  );
+  // Starts from saved settings, as the live date does, so that an unedited
+  // what-if lands on the same month.
+  const scenarioInputs = (): SalaryPlanInput => {
+    const { insurancePct, ...settings } = plannerFormSettings(
+      savedSettings ?? DEFAULT_PLANNER_SETTINGS
+    );
+    const deduction = planner.goalsMonthly + planner.budgetsMonthly;
+    return {
+      ...settings,
+      insurancePctInput: insurancePct,
+      salary:
+        salaryRecords?.findLast((record) =>
+          record.lines.some((line) => line.type === 'salary')
+        )?.recurring ?? 0,
+      expenses: planner.expenses,
+      currentSavings: sumByCategory(snapshot?.entries ?? [], 'savings'),
+      currentBonds: sumByCategory(snapshot?.entries ?? [], 'bonds'),
+      ...(deduction > 0 ? { householdMonthlyDeduction: deduction } : {}),
+    };
+  };
 
   const usable =
     projection.status === 'ok' || projection.status === 'no_portfolio';
@@ -241,6 +279,15 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
             </>
           )}
         </div>
+
+        {/* A what-if captures these, so it waits for them to be read. */}
+        {savedSettings !== undefined && salaryRecords !== undefined && (
+          <PlanningScenarios
+            sourceSnapshotMonth={snapshot?.id}
+            inputs={scenarioInputs()}
+            live={live}
+          />
+        )}
       </CardContent>
     </Card>
   );

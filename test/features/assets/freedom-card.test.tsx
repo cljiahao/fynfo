@@ -4,6 +4,8 @@ import {
   SalaryPlanner,
   type PlannerValues,
 } from '@/features/assets/components/salary-planner';
+import { EXPENSES_OVERRIDE_STORAGE_KEY } from '@/features/assets/hooks/use-expenses-override';
+import { usePlannerValues } from '@/features/assets/hooks/use-planner-values';
 import {
   AmountVisibilityProvider,
   useAmountVisibility,
@@ -19,7 +21,7 @@ import {
   within,
 } from '@testing-library/react';
 import { format } from 'date-fns/format';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { salaryRow } from '../../helpers/salary-fixture';
 
@@ -53,9 +55,6 @@ vi.mock('@/features/assets/actions/scenario-actions', () => ({
 }));
 vi.mock('@/features/household/actions/plan-actions', () => ({
   getHouseholdPlanInput: api.getHouseholdPlanInput,
-}));
-vi.mock('@/features/assets/components/planning-scenarios', () => ({
-  PlanningScenarios: () => null,
 }));
 vi.mock('@/features/equity', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/equity')>()),
@@ -497,5 +496,106 @@ describe('household unavailable', () => {
       goalsMonthly: 0,
       householdEarmark: 0,
     });
+  });
+});
+
+describe('FreedomCard what-if', () => {
+  const budgets = [{ id: 'b1', monthlyAmount: 1000, share: 0.5 }];
+  const goals = [
+    {
+      id: 'g1',
+      name: 'Holiday',
+      targetDate: new Date(new Date().getFullYear() + 2, 0, 15).toISOString(),
+      createdAt: '2026-10-01T00:00:00.000Z',
+      targetAmount: 12000,
+      contributed: 0,
+      remaining: 12000,
+      share: 1,
+      items: [],
+    },
+  ];
+  const household = (state: 'ready' | 'locked') => ({
+    state,
+    isDefaultSplit: false,
+    callerShares: { default: 0.5 },
+    goals: state === 'ready' ? goals : [],
+    budgets: state === 'ready' ? budgets : [],
+  });
+
+  function Live({ stocks }: { stocks: number | null }) {
+    const current = stocks === null ? undefined : snapshot(stocks);
+    const planner = usePlannerValues(current, true);
+    useEffect(() => {
+      published.last = planner;
+    }, [planner]);
+    if (planner === null) return null;
+    return <FreedomCard planner={planner} snapshot={current} />;
+  }
+
+  async function openWhatIf(
+    state: 'ready' | 'locked',
+    stocks: number | null = 100_000
+  ) {
+    published.last = null;
+    api.getSalaryRecords.mockResolvedValue([salaryRow('2026-01', 8000, 0)]);
+    api.getExpenses.mockResolvedValue([]);
+    window.localStorage.setItem(EXPENSES_OVERRIDE_STORAGE_KEY, '3000');
+    api.getPlannerSettings.mockResolvedValue({
+      ...WITH_ASSUMPTIONS,
+      expenseBufferPct: 10,
+    });
+    api.getHouseholdPlanInput.mockResolvedValue(household(state));
+    render(wrap(<Live stocks={stocks} />));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Try a what-if/ })
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'New what-if' }));
+    return screen.getByRole('dialog');
+  }
+
+  it('reads the same as the live date with household goals, budgets and a safety release', async () => {
+    const dialog = await openWhatIf('ready');
+    expect(published.last?.goalsMonthly).toBeGreaterThan(0);
+    expect(published.last?.budgetsMonthly).toBe(500);
+    expect(published.last?.safetyRelease).not.toBeNull();
+    expect(
+      within(dialog).getByTestId('scenario-freedom-date')
+    ).toHaveTextContent('same as your live date');
+
+    fireEvent.change(within(dialog).getByLabelText(/Est\. Expenses/), {
+      target: { value: '4000' },
+    });
+    expect(
+      within(dialog).getByTestId('scenario-freedom-date')
+    ).toHaveTextContent(/later than your live date/);
+  });
+
+  it('reads the same as the live date while the household is locked', async () => {
+    const dialog = await openWhatIf('locked');
+    expect(
+      within(dialog).getByTestId('scenario-freedom-date')
+    ).toHaveTextContent('same as your live date');
+    expect(
+      within(dialog).getByText(
+        'Household goals not included, as in your live date.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('shows the date with no snapshot', async () => {
+    const dialog = await openWhatIf('ready', null);
+    expect(
+      within(dialog).getByTestId('scenario-freedom-date')
+    ).toHaveTextContent('same as your live date');
+  });
+
+  it('is there without assumptions, and hidden amounts keep it disabled', async () => {
+    api.getSalaryRecords.mockResolvedValue([salaryRow('2026-01', 8000, 0)]);
+    renderCard(plannerValues(), 100_000, SETTINGS);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Try a what-if/ })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
+    expect(screen.getByRole('button', { name: 'New what-if' })).toBeDisabled();
   });
 });
