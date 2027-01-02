@@ -15,7 +15,7 @@ Replace `<your-fynfo-domain>` everywhere below with the address you use to open 
 
 - An iPhone.
 - A Fynfo account and your vault PIN.
-- A capture key: open Apple Pay setup in Fynfo (under Spending, Rules tab), create one and copy it. It is shown only once.
+- A capture key: open Apple Pay setup in Fynfo (under Spending, Transactions tab), create one and copy it. It is shown only once.
 - Optional, for the Use Model step that suggests a category: an iPhone 15 Pro, 15 Pro Max, or iPhone 16 or later, with Apple Intelligence on.
 
 ## Install

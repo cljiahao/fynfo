@@ -717,15 +717,20 @@ it('marks only captured rows with a line and hidden text, and keeps the marker o
   };
   const plain = renderRow(row);
   expect(marks()).toEqual([false, false]);
-  expect(screen.queryByText('Captured')).not.toBeInTheDocument();
+  expect(screen.queryByText('Captured from Apple Pay')).not.toBeInTheDocument();
+  expect(screen.queryByTitle('Captured from Apple Pay')).toBeNull();
   plain.unmount();
   renderRow({ ...row, capture });
   expect(marks()).toEqual([true, true]);
-  expect(screen.getByText('Captured')).toHaveClass('sr-only');
-  expect(screen.getByText('Captured').closest('td')).toBe(
-    screen.getByRole('row').querySelector('td')
+  const firstCell = screen.getByRole('row').querySelector('td');
+  expect(screen.getByText('Captured from Apple Pay')).toHaveClass('sr-only');
+  expect(screen.getByText('Captured from Apple Pay').closest('td')).toBe(
+    firstCell
   );
-  expect(screen.queryByRole('img', { name: 'Captured' })).toBeNull();
+  expect(screen.getByTitle('Captured from Apple Pay')).toBe(firstCell);
+  expect(
+    screen.queryByRole('img', { name: 'Captured from Apple Pay' })
+  ).toBeNull();
   const amount = screen.getByRole('spinbutton', { name: 'Amount (SGD)' });
   fireEvent.change(amount, { target: { value: '91' } });
   fireEvent.keyDown(amount, { key: 'Enter' });

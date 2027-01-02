@@ -67,16 +67,16 @@ Owner review, 2027-01-02. Three things are wrong:
 
 ## Solution shape
 
-### A. Apple Pay setup is a Rules tab button
+### A. Apple Pay setup is a Transactions tab button
 
 - Remove the menu item. The Add expense menu keeps Manual and Import statement.
-- When the Rules view is open, `PageViews` `action` is an outline button "Apple Pay setup" with the `Smartphone` icon. Overview keeps "Review month". Transactions keeps `null`.
+- When the Transactions view is open, `PageViews` `action` is an outline button "Apple Pay setup" with the `Smartphone` icon. Overview keeps "Review month". Rules has `null`.
 - It pushes the same URL as the menu item does now, so browser Back closes the sheet.
 - Phone (below `sm`): copy the Review month treatment. Icon only, `36px` wide, the label kept as `sr-only` text, and the overlay that widens the touch area to 44px.
 - New constant `APPLE_PAY_SETUP_BUTTON_ID` in `spending-views.ts`, set on the button.
-- Focus on close: the Apple Pay setup button if it is on the page, otherwise the Add expense button. The fallback covers a direct link that opened the sheet on Overview or Transactions. It does not switch tabs. Update the comment above `restoreFocus`, which mentions the menu item.
+- Focus on close: the Apple Pay setup button if it is on the page, otherwise the Add expense button. The fallback covers a direct link that opened the sheet on Overview or Rules. It does not switch tabs. Update the comment above `restoreFocus`, which mentions the menu item.
 - Unchanged: the sheet, `?setup=apple-pay`, capture keys, the held-key guard, revoke, and the links from the confirm page and the key reset banner.
-- This reverses the Apple Pay part of spec 235. A top-of-tab button fixes what 235 complained about (hidden at the bottom of Rules). A separate tab was rejected because setup is rarely opened again.
+- This reverses the Apple Pay part of spec 235. A top-of-tab button fixes what 235 complained about (hidden at the bottom of Rules). It sits on Transactions rather than Rules (owner decision 2027-01-02, after seeing it live): setup is about how expenses get in, and captured expenses and the Source filter are on Transactions. A separate tab was rejected because setup is rarely opened again.
 
 ### B. Setup steps for iOS 27
 
@@ -141,7 +141,8 @@ Owner review, 2027-01-02. Three things are wrong:
 
 - With the new-row tint: a new row never has `capture`, so they do not meet.
 - With the jump-to state: the tint sits behind the line. The outline is `--ring`, which equals `--brand`, so for a few seconds the line merges into the outline. It returns when the highlight ends.
-- Screen readers: keep the word "Captured" as `sr-only` text in the row's first cell.
+- Screen readers: "Captured from Apple Pay" as `sr-only` text in the row's first cell.
+- Saying what the line means (owner decision 2027-01-02, after seeing it live, asking for an "(i) or hover"). A hover does nothing on a phone, so there are both: a muted text line between the toolbar and the table, a 3px `--brand` bar (`aria-hidden`) followed by "Captured from Apple Pay", shown only while a row on the current page is captured; and a native `title` with the same words on a captured row's first cell. While amounts are hidden both stay, like the line. The filter option labels are unchanged.
 
 ### C. Source filter
 
@@ -175,7 +176,8 @@ The owner checks in Open questions were answered 2027-01-02, so no slice is wait
 Slice 1:
 
 - [ ] `spending-page.test.tsx`: "offers only the two add modes in the Add expense menu".
-- [ ] `spending-view.test.tsx`: "puts Apple Pay setup on the tab row, on Rules only"; "opens Apple Pay setup from the Rules button without dropping the panel". The existing tests that use the menu item, or expect no "Apple Pay" text on Rules, are updated.
+- [ ] `spending-view.test.tsx`: "puts Apple Pay setup on the tab row, on Transactions only"; "opens Apple Pay setup from the Transactions button without dropping the panel". The existing tests that use the menu item are updated.
+- [ ] `spending-page.test.tsx`: "returns focus to the Transactions setup button when the sheet closes".
 - [ ] `spending-apple-pay.test.tsx`: "returns focus to the Apple Pay setup button on close"; "returns focus to Add expense when the button is not on the page".
 
 Slice 2:
@@ -185,7 +187,8 @@ Slice 2:
 
 Slice 3:
 
-- [ ] `expense-editing.test.tsx`: "marks only captured rows with a line and hidden text, and keeps the marker on save" (replaces the icon test).
+- [ ] `expense-editing.test.tsx`: "marks only captured rows with a line and hidden text, and keeps the marker on save" (replaces the icon test), covering the `title`.
+- [ ] `expense-table-filters.test.tsx`: "explains the captured line only while a captured row is on the page"; "shows no captured legend when nothing was captured".
 - [ ] `expense-table.test.ts`: "filters by source"; "filtersHiding clears the source filter".
 - [ ] `expense-table-filters.test.tsx`: "counts and clears the source filter"; "applies the source filter while amounts are hidden".
 - [ ] `expense-jump.test.tsx`: "clears the source filter to show the target".
@@ -197,7 +200,7 @@ All:
 
 Manual:
 
-- [ ] At 375px the Rules tab row fits three tabs and the icon button, and the button can be tapped just outside its border.
+- [ ] At 375px the Transactions tab row fits three tabs and the icon button, and the button can be tapped just outside its border.
 - [ ] Open and close the sheet from the button, and from a direct link on Overview. Focus lands as described.
 - [ ] Light and dark, desktop and 375px: the line shows on captured rows, including a transfer and a jumped-to row. Row heights and Item boxes match uncaptured rows.
 - [ ] Desktop Safari or iPhone Safari shows the line, since shadows on table parts differ between browsers.
@@ -220,3 +223,5 @@ Owner checks on a real iPhone, answered before the setup wording is fixed. They 
 Decisions to confirm at approval:
 
 - [x] Q: The guide only covers the old link method. Is rewriting it to lead with the background method, as in the table above, in scope? Proposed: yes, because the new steps have nowhere else to go. — Owner: Clarence — A: yes, owner approved 2027-01-02.
+- [x] Q: Does the setup button belong on the Rules tab or the Transactions tab? — Owner: Clarence — A: Transactions, decided 2027-01-02 after seeing it live. Setup is about how expenses get in, and captured expenses and the Source filter are on Transactions.
+- [x] Q: How does someone learn what the blue line means? — Owner: Clarence — A: asked for an "(i) or hover", 2027-01-02. Answered with a legend above the table, which works on a phone, and a hover title on the row.

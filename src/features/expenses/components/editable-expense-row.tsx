@@ -357,8 +357,11 @@ export function EditableRow({
       >
         <TableCell
           className={cn('max-md:p-0', data.capture && CAPTURED_CELL_LINE)}
+          title={data.capture ? 'Captured from Apple Pay' : undefined}
         >
-          {data.capture && <span className="sr-only">Captured</span>}
+          {data.capture && (
+            <span className="sr-only">Captured from Apple Pay</span>
+          )}
           <Popover
             open={dateOpen && !saving && !hidden}
             onOpenChange={(open) => {
