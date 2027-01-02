@@ -2,12 +2,12 @@
 id: '256'
 slug: apple-pay-setup-and-captured-marker
 area: feature
-status: approved
+status: shipped
 author: Claude Code
 created: 2027-01-02
 approved: 2027-01-02
-shipped:
-impl_pr:
+shipped: 2027-01-02
+impl_pr: https://github.com/cljiahao/fynfo/commit/faca725c5d628403d967961a42939bbfe0df88a0
 supersedes: # none; reverses the Add menu placement of Apple Pay setup in spec 235
 constitution_satisfies:
   - '§1.1'
