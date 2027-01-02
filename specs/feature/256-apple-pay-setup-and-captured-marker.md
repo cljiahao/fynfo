@@ -161,7 +161,7 @@ No two slices share a file. Each can ship alone.
 | 2 Steps     | `src/features/expenses/components/capture-shortcut-help.tsx`; `docs/guides/apple-pay-shortcut.md`; `test/features/expenses/capture-shortcut-help.test.tsx`                                                                                                                                                            |
 | 3 Marker    | `src/features/expenses/components/{editable-expense-row,expense-table-toolbar}.tsx`; `src/features/expenses/lib/expense-table.ts`; `test/features/expenses/{expense-editing.test.tsx,expense-table.test.ts,expense-table-filters.test.tsx,expense-jump.test.tsx}`. `expense-table.tsx` only if the new type needs it. |
 
-Slice 2 waits for the owner checks in Open questions.
+The owner checks in Open questions were answered 2027-01-02, so no slice is waiting on them.
 
 ## Out of scope
 
@@ -211,7 +211,7 @@ Manual:
 
 ## Open questions
 
-Owner checks on a real iPhone, answered before the setup wording is fixed. None of these is a known fact. Slice 2 stays blocked on them; slices 1 and 3 may proceed.
+Owner checks on a real iPhone, answered before the setup wording is fixed. They were answered 2027-01-02, before the setup wording was fixed. Two things remain unconfirmed on a real phone: that Info > Privacy > "Allow Running When Locked" exists on the owner's phone, and a real tap from the lock screen.
 
 - [x] Q: On iOS 27, what does the automation trigger screen show (trigger name, card choice, the run-without-asking control)? — Owner: Clarence — A: answered by owner screenshots 2027-01-02. The trigger block reads "When Any Card is tapped"; "Any Card" picks cards; the arrow beside it opens Categories, Merchants, an Automation switch and a Notify switch. The Info button's Privacy screen is not in the screenshots.
 - [x] Q: Does Use Model run while the phone is locked? If not, should the steps drop it or warn? — Owner: Clarence — A: not tested; the step stays optional and says it has not been tested with the phone locked.

@@ -147,13 +147,13 @@ Set up the trigger as in steps 2 and 3 above, then build and open the link.
 
 In Fynfo, open Apple Pay setup, expand "Old link method (fallback)" and tap **Copy my link**. It copies your own address already filled in.
 
-Add one Text action and paste it. Then replace each `<...>` part with the matching variable from the Transaction (and, if you did step 2, the Use Model result):
+Add one Text action and paste it. Then replace each `<...>` part with the matching variable from the Transaction (and, if you did step 5 of "Set it up", the Use Model result):
 
 ```text
 https://<your-fynfo-domain>/dashboard/expenses/capture#amt=<Amount>&merchant=<Merchant>
 ```
 
-Only if you did step 2, add `&cat=<Model result>` after the merchant part.
+Only if you did step 5, add `&cat=<Model result>` after the merchant part.
 
 Insert Amount as it is, currency symbol included. Do not strip it to digits: it may be the only sign that a tap is foreign.
 
