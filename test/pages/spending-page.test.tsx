@@ -89,14 +89,14 @@ describe('spending page', () => {
     expect(screen.getByText(`add-mode ${mode}`)).toBeVisible();
   });
 
-  it('offers the two add modes and Apple Pay setup in the Add expense menu', async () => {
+  it('offers only the two add modes in the Add expense menu', async () => {
     nav.query = '';
     render(<SpendingPage />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Add expense/ }));
     expect(
-      screen.getByRole('menuitem', { name: 'Apple Pay setup' })
-    ).toBeInTheDocument();
+      screen.getAllByRole('menuitem').map((item) => item.textContent)
+    ).toEqual(['Manual', 'Import statement']);
     await user.click(screen.getByRole('menuitem', { name: 'Manual' }));
     expect(nav.push).toHaveBeenCalledWith('/dashboard/spending?add=manual');
     await user.click(screen.getByRole('button', { name: /Add expense/ }));

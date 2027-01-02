@@ -192,6 +192,34 @@ describe('opening the table at one expense', { timeout: 30_000 }, () => {
     await landed('Moved');
   });
 
+  it('clears the source filter to show the target', async () => {
+    const tapped = record({
+      item: 'Tapped',
+      capture: {
+        v: 1,
+        card: 'DBS Altitude',
+        at: '2026-10-05T12:00:00Z',
+        sgd: true,
+      },
+    });
+    const view = mount(<ExpenseTable />, [tapped, record({ item: 'Typed' })]);
+    await screen.findByRole('table');
+    const filtersButton = () =>
+      screen.getByRole('button', { name: /^Filters/ });
+    await userEvent.click(filtersButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('combobox', {
+        name: 'Source',
+      })
+    );
+    await userEvent.click(screen.getByRole('option', { name: 'Captured' }));
+    await userEvent.keyboard('{Escape}');
+    expect(row('Typed')).toBeNull();
+    view.rerender(<ExpenseTable target="Typed" />);
+    await landed('Typed');
+    expect(filtersButton()).not.toHaveTextContent(/\d/);
+  });
+
   it('ignores Enter on the focused row itself', async () => {
     mount(<ExpenseTable target="Row0" />);
     await landed('Row0');

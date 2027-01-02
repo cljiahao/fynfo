@@ -22,7 +22,7 @@ import { formatRecordedMonth } from '@/lib/utils/month';
 import { ListFilter, Plus, Search, X } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { EXPENSE_TYPE_LABELS, EXPENSE_TYPES } from '../constants';
-import type { ShowFilter } from '../lib/expense-table';
+import type { ShowFilter, SourceFilter } from '../lib/expense-table';
 
 export interface ToolbarFilters {
   searchQuery: string;
@@ -30,6 +30,7 @@ export interface ToolbarFilters {
   monthFilter: string;
   splitFilter: string;
   showFilter: ShowFilter;
+  sourceFilter: SourceFilter;
 }
 
 export const DEFAULT_FILTERS: ToolbarFilters = {
@@ -38,6 +39,7 @@ export const DEFAULT_FILTERS: ToolbarFilters = {
   monthFilter: 'all',
   splitFilter: 'all',
   showFilter: 'spending',
+  sourceFilter: 'all',
 };
 
 interface ExpenseTableToolbarProps {
@@ -58,11 +60,19 @@ export function ExpenseTableToolbar({
   const searchRef = useRef<HTMLInputElement>(null);
   const splitId = useId();
   const showId = useId();
-  const { searchQuery, typeFilter, monthFilter, splitFilter, showFilter } =
-    filters;
+  const sourceId = useId();
+  const {
+    searchQuery,
+    typeFilter,
+    monthFilter,
+    splitFilter,
+    showFilter,
+    sourceFilter,
+  } = filters;
   const popoverCount = [
     splitFilter !== DEFAULT_FILTERS.splitFilter,
     showFilter !== DEFAULT_FILTERS.showFilter,
+    sourceFilter !== DEFAULT_FILTERS.sourceFilter,
   ].filter(Boolean).length;
   const isDefault = Object.entries(DEFAULT_FILTERS).every(
     ([key, value]) => filters[key as keyof ToolbarFilters] === value
@@ -187,6 +197,31 @@ export function ExpenseTableToolbar({
                     Transfers and repayments
                   </SelectItem>
                   <SelectItem value="all">Everything</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={sourceId}>Source</Label>
+              <Select
+                value={sourceFilter}
+                onValueChange={(v) =>
+                  onFiltersChange({ sourceFilter: v as SourceFilter })
+                }
+              >
+                <SelectTrigger id={sourceId} className="h-9 w-full text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="captured">
+                    {/* Matches the row line, so the colour explains itself. */}
+                    <span
+                      aria-hidden
+                      className="bg-brand h-3.5 w-[3px] shrink-0"
+                    />
+                    Captured
+                  </SelectItem>
+                  <SelectItem value="other">Not captured</SelectItem>
                 </SelectContent>
               </Select>
             </div>

@@ -24,7 +24,7 @@ import { ConfirmDeleteDialog, RowActions } from '@/components/widgets';
 import { cn } from '@/lib/utils';
 import { formatSGD } from '@/lib/utils/currency';
 import { format } from 'date-fns/format';
-import { CalendarIcon, Copy, Smartphone, Users, X } from 'lucide-react';
+import { CalendarIcon, Copy, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -47,6 +47,11 @@ import { SplitDialog } from './split-dialog';
 
 // Half strength, so a page of always-open boxes reads as a table.
 const FAINT_BORDER = 'border-input/50 dark:border-input/50';
+
+// A shadow, so the marker takes no layout space. The row is its left edge as a
+// card below `md`; from there up the first cell is.
+const CAPTURED_ROW_LINE = 'max-md:shadow-[inset_3px_0_0_var(--brand)]';
+const CAPTURED_CELL_LINE = 'md:shadow-[inset_3px_0_0_var(--brand)]';
 
 // The row saves on Enter, which would otherwise swallow a button's own press.
 function keepKeyOnButton(event: React.KeyboardEvent) {
@@ -337,6 +342,7 @@ export function EditableRow({
         data-highlighted={highlighted || undefined}
         className={cn(
           'max-md:grid max-md:grid-cols-2 max-md:gap-2 max-md:rounded-lg max-md:border max-md:p-3',
+          data.capture && CAPTURED_ROW_LINE,
           isNew && 'bg-accent/30',
           !isSpendingRecord(data) && 'opacity-80',
           highlighted &&
@@ -349,7 +355,10 @@ export function EditableRow({
           backFromSplitRef.current = false;
         }}
       >
-        <TableCell className="max-md:p-0">
+        <TableCell
+          className={cn('max-md:p-0', data.capture && CAPTURED_CELL_LINE)}
+        >
+          {data.capture && <span className="sr-only">Captured</span>}
           <Popover
             open={dateOpen && !saving && !hidden}
             onOpenChange={(open) => {
@@ -448,26 +457,14 @@ export function EditableRow({
           )}
         </TableCell>
         <TableCell className="max-md:col-span-2 max-md:p-0">
-          <div className="flex items-center gap-1.5">
-            {data.capture && (
-              <span
-                role="img"
-                aria-label="Captured"
-                title="Captured"
-                className="text-muted-foreground shrink-0"
-              >
-                <Smartphone aria-hidden className="size-3.5" />
-              </span>
-            )}
-            <Input
-              value={hidden ? '' : data.item}
-              disabled={hidden || saving}
-              onChange={(e) => update({ item: e.target.value })}
-              aria-label="Edit item / brand"
-              placeholder="Brand"
-              className={cn('h-9 w-full min-w-0 text-xs', FAINT_BORDER)}
-            />
-          </div>
+          <Input
+            value={hidden ? '' : data.item}
+            disabled={hidden || saving}
+            onChange={(e) => update({ item: e.target.value })}
+            aria-label="Edit item / brand"
+            placeholder="Brand"
+            className={cn('h-9 w-full min-w-0 text-xs', FAINT_BORDER)}
+          />
         </TableCell>
         <TableCell className="max-md:col-span-2 max-md:p-0">
           <Input

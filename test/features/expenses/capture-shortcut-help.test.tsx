@@ -46,7 +46,7 @@ describe('CaptureShortcutHelp copy', () => {
     expect(text).toContain('/api/capture');
     expect(text).toContain('Bearer <your capture key>');
     expect(text).toContain('Fynfo did not save this tap');
-    expect(container.querySelector('ol')?.children).toHaveLength(8);
+    expect(container.querySelector('ol')?.children).toHaveLength(10);
   });
 
   it('sends the amount untouched, skips empty taps and reports failures', () => {
@@ -63,13 +63,42 @@ describe('CaptureShortcutHelp copy', () => {
     const { container } = render(<CaptureShortcutHelp installUrl="" />);
     const text = container.textContent ?? '';
     const positions = [
-      'Use Model',
       'If Merchant has any value',
+      'Use Model',
       'Get Contents of URL',
       'Get Dictionary Value',
+      'Text action',
     ].map((step) => text.indexOf(step));
     expect(positions[0]).toBeGreaterThan(-1);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  it('describes the result check as inside the Merchant If', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    expect(container.textContent).toContain(
+      'This check stays inside the Merchant If'
+    );
+  });
+
+  it('states the Use Model device requirement', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('iPhone 15 Pro, 15 Pro Max, or iPhone 16 or later');
+    expect(text).toContain('Apple Intelligence on');
+    expect(text).toContain('On-Device');
+  });
+
+  it('keeps a note for iOS 26 and earlier', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    expect(container.textContent).toContain('On iOS 26 and earlier');
+    expect(container.textContent).toContain('Run Immediately');
+  });
+
+  it('says a working automation needs no change', () => {
+    const { container } = render(<CaptureShortcutHelp installUrl="" />);
+    expect(container.textContent).toContain(
+      'If your automation already works, you do not need to redo it.'
+    );
   });
 
   it('never shows a real key', () => {

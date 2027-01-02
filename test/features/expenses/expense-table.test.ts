@@ -1,5 +1,6 @@
 import {
   filterExpenses,
+  filtersHiding,
   sortExpenses,
 } from '@/features/expenses/lib/expense-table';
 import type { ExpenseData } from '@/features/expenses/types';
@@ -16,6 +17,13 @@ const row = (over: Partial<ExpenseData>): ExpenseData => ({
   splits: [],
   ...over,
 });
+
+const capture = {
+  v: 1 as const,
+  card: 'DBS Altitude',
+  at: '2026-06-01T12:00:00Z',
+  sgd: true,
+};
 
 const noFilter = { searchQuery: '', typeFilter: 'all', splitFilter: 'all' };
 
@@ -37,6 +45,21 @@ describe('filterExpenses', () => {
       filterExpenses(mixed, { ...noFilter, showFilter }).map((e) => e.id);
     expect(ids('spending')).toEqual(['e', 'r']);
     expect(ids('hidden')).toEqual(['t', 'c']);
+  });
+
+  it('filters by source', () => {
+    const mixed = [row({ id: 'tap', capture }), row({ id: 'typed' })];
+    const ids = (sourceFilter: 'all' | 'captured' | 'other') =>
+      filterExpenses(mixed, { ...noFilter, sourceFilter }).map((e) => e.id);
+    expect(ids('all')).toEqual(['tap', 'typed']);
+    expect(ids('captured')).toEqual(['tap']);
+    expect(ids('other')).toEqual(['typed']);
+  });
+
+  it('filtersHiding clears the source filter', () => {
+    const filters = { ...noFilter, sourceFilter: 'captured' as const };
+    expect(filtersHiding(row({}), filters)).toEqual({ sourceFilter: 'all' });
+    expect(filtersHiding(row({ capture }), filters)).toEqual({});
   });
 
   it('returns all rows with no active filters', () => {
