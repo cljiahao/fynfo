@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  HOUSEHOLD_PLAN_KEY,
   householdRecommendations,
   useHouseholdPlan,
   useUnlockHousehold,
+  type HouseholdPlanInput,
 } from '@/features/household';
 import { useAmountVisibility } from '@/features/privacy';
 import { formatSGD } from '@/lib/utils/currency';
@@ -14,6 +16,7 @@ import { QueryContent } from '@/components/widgets';
 import { useExpenses, type ExpenseData } from '@/features/expenses';
 import { useSalaryRecords } from '@/features/salary';
 import { PAGE_ROUTES } from '@/lib/constants/routes';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -256,8 +259,11 @@ function SalaryPlannerInner({
   const planQuery = useHouseholdPlan();
   const planInput = planQuery.data;
   // A failed refetch keeps the cached plan, which is still what is deducted.
-  const householdFailed = planInput === undefined && planQuery.isError;
+  // A retry puts a failed read back to pending, so "has settled once" is what
+  // keeps its row in place.
+  const householdFailed = planInput === undefined && planQuery.isFetched;
   const unlock = useUnlockHousehold();
+  const queryClient = useQueryClient();
   const readyInput =
     planInput && planInput.state === 'ready' ? planInput : null;
 
@@ -357,10 +363,18 @@ function SalaryPlannerInner({
         ? {
             state: 'locked',
             pending: unlock.isPending,
-            onUnlock: (onFailed) =>
+            onUnlock: (abandonFocus) =>
               unlock.mutate(undefined, {
+                // The unlock stays pending until the plan is read again.
+                onSuccess: () => {
+                  const read =
+                    queryClient.getQueryData<HouseholdPlanInput>(
+                      HOUSEHOLD_PLAN_KEY
+                    );
+                  if (read?.state !== 'ready') abandonFocus();
+                },
                 onError: () => {
-                  onFailed();
+                  abandonFocus();
                   toast.error(
                     'Unlock your personal vault first, then try again.'
                   );
@@ -368,7 +382,14 @@ function SalaryPlannerInner({
               }),
           }
         : householdFailed
-          ? { state: 'failed', onRetry: () => void planQuery.refetch() }
+          ? {
+              state: 'failed',
+              retrying: planQuery.isFetching,
+              onRetry: (abandonFocus) =>
+                void planQuery.refetch().then(({ data }) => {
+                  if (data?.state !== 'ready') abandonFocus();
+                }),
+            }
           : null;
 
   return (

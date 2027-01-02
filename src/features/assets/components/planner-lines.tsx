@@ -34,7 +34,7 @@ import { PLANNER_LINE_COLORS, type PlannerLineKey } from './planner-split-bar';
 const BUFFER_ADD_PCT = 5;
 
 // Compact with a mouse, full size on touch, where 16px text also stops iOS zooming.
-const FIELD_CLASS = 'h-8 px-2 pointer-coarse:h-10 pointer-coarse:text-base';
+const FIELD_CLASS = 'h-8 px-2 pointer-coarse:h-10 md:pointer-coarse:text-base';
 const PANEL_BUTTON_CLASS = 'text-xs pointer-coarse:h-10';
 const ACTION_CLASS =
   'text-primary w-12 shrink-0 text-right text-xs leading-5 underline';
@@ -92,9 +92,13 @@ export type HouseholdRow =
   | {
       state: 'locked';
       pending: boolean;
-      onUnlock: (onFailed: () => void) => void;
+      onUnlock: (abandonFocus: () => void) => void;
     }
-  | { state: 'failed'; onRetry: () => void };
+  | {
+      state: 'failed';
+      retrying: boolean;
+      onRetry: (abandonFocus: () => void) => void;
+    };
 
 export interface PlannerLinesProps {
   plan: SalaryPlan;
@@ -168,17 +172,29 @@ interface Line {
   action?: ReactNode;
 }
 
-/** The control of a row that cannot be opened, 40px tall for touch. */
-function RowAction(
-  props: Omit<ComponentProps<'button'>, 'type' | 'className'>
-) {
+/**
+ * The control of a row that cannot be opened, 40px tall for touch. Busy is
+ * aria-disabled because a disabled button drops keyboard focus.
+ */
+function RowAction({
+  busy,
+  onPress,
+  ...props
+}: Pick<ComponentProps<'button'>, 'aria-label' | 'children'> & {
+  busy: boolean;
+  onPress: () => void;
+}) {
   return (
     <button
       type="button"
       className={cn(
         ACTION_CLASS,
-        'focus-visible:ring-ring/50 -my-2 flex min-h-10 items-start justify-end rounded-md py-2 outline-none focus-visible:ring-[3px] disabled:opacity-50'
+        'focus-visible:ring-ring/50 -my-2 flex min-h-10 items-start justify-end rounded-md py-2 outline-none focus-visible:ring-[3px] aria-disabled:opacity-50'
       )}
+      aria-disabled={busy}
+      onClick={() => {
+        if (!busy) onPress();
+      }}
       {...props}
     />
   );
@@ -209,10 +225,12 @@ export function PlannerLines({
       focusAdd.current = false;
       addRef.current.focus();
     }
-    // The row becomes openable only once the unlocked plan has been read.
+    // The row becomes openable only once its plan has been read. By then the
+    // button that was pressed is gone, so focus anywhere else was moved there.
     if (focusHousehold.current && householdRef.current) {
       focusHousehold.current = false;
-      householdRef.current.focus();
+      if (document.activeElement === document.body)
+        householdRef.current.focus();
     }
   });
 
@@ -234,6 +252,13 @@ export function PlannerLines({
     onChange(patch);
     setOpen(key);
     focusInput.current = inputId(key);
+  };
+
+  const followHousehold = (start: (abandonFocus: () => void) => void) => {
+    focusHousehold.current = true;
+    start(() => {
+      focusHousehold.current = false;
+    });
   };
 
   const toggle = (key: PlannerLineKey) => {
@@ -398,13 +423,8 @@ export function PlannerLines({
                   aria-label={
                     household.pending ? undefined : 'Unlock household'
                   }
-                  disabled={household.pending}
-                  onClick={() => {
-                    focusHousehold.current = true;
-                    household.onUnlock(() => {
-                      focusHousehold.current = false;
-                    });
-                  }}
+                  busy={household.pending}
+                  onPress={() => followHousehold(household.onUnlock)}
                 >
                   {household.pending ? 'Unlocking' : 'Unlock'}
                 </RowAction>
@@ -412,7 +432,14 @@ export function PlannerLines({
             }
           : {
               amount: 'Not loaded',
-              action: <RowAction onClick={household.onRetry}>Retry</RowAction>,
+              action: (
+                <RowAction
+                  busy={household.retrying}
+                  onPress={() => followHousehold(household.onRetry)}
+                >
+                  {household.retrying ? 'Retrying' : 'Retry'}
+                </RowAction>
+              ),
             }),
       });
     }

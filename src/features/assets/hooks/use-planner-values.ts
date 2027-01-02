@@ -41,7 +41,9 @@ export function usePlannerValues(
   const salaryRecords = salary.data;
   const savedSettings = settings.data;
   const expenseRows = expenses.data;
-  const householdSettled = household.data !== undefined || household.isError;
+  // `isError` clears while a failed read is retried, which would take the
+  // figures, and anything open on them, off screen.
+  const householdSettled = household.data !== undefined || household.isFetched;
   const householdInput =
     household.data && household.data.state === 'ready' ? household.data : null;
 

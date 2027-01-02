@@ -158,6 +158,22 @@ describe('usePlannerValues', () => {
     });
   });
 
+  it('keeps the figures while a failed household read is tried again', async () => {
+    api.getHouseholdPlanInput.mockRejectedValueOnce(new Error('boom'));
+    api.getHouseholdPlanInput.mockImplementation(never);
+    const client = newClient();
+    const { result } = renderHook(() => usePlannerValues(SNAPSHOT, true), {
+      wrapper: wrapper(client),
+    });
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    act(() => void client.refetchQueries());
+    await waitFor(() =>
+      expect(api.getHouseholdPlanInput).toHaveBeenCalledTimes(2)
+    );
+    expect(result.current).toMatchObject({ householdIncluded: false });
+  });
+
   it('keeps returning values when a background refetch fails with cached data', async () => {
     const client = newClient();
     const { result } = renderHook(() => usePlannerValues(SNAPSHOT, true), {

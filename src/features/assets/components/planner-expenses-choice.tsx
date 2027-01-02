@@ -100,7 +100,7 @@ export function PlannerExpensesChoice({
             id={`${id}-own`}
             type="number"
             min="0"
-            className="h-8 w-32 px-2 pointer-coarse:h-10 pointer-coarse:text-base"
+            className="h-8 w-32 px-2 pointer-coarse:h-10 md:pointer-coarse:text-base"
             disabled={hidden}
             value={hidden ? '' : (draft ?? ownAmount ?? '')}
             onChange={(e) => {

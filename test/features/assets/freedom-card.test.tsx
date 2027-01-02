@@ -33,6 +33,7 @@ const api = vi.hoisted(() => ({
   saveFreedomAssumptions: vi.fn(),
   saveDividendAllowance: vi.fn(),
   getScenarios: vi.fn(),
+  createScenario: vi.fn(),
   getHouseholdPlanInput: vi.fn(),
 }));
 vi.mock('@/features/salary/actions/salary-actions', () => ({
@@ -49,7 +50,7 @@ vi.mock('@/features/assets/actions/planner-actions', () => ({
 }));
 vi.mock('@/features/assets/actions/scenario-actions', () => ({
   getScenarios: api.getScenarios,
-  createScenario: vi.fn(),
+  createScenario: api.createScenario,
   updateScenario: vi.fn(),
   deleteScenario: vi.fn(),
 }));
@@ -597,5 +598,68 @@ describe('FreedomCard what-if', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
     expect(screen.getByRole('button', { name: 'New what-if' })).toBeDisabled();
+  });
+});
+
+describe('FreedomCard new what-if inputs', () => {
+  async function savedInputs(planner: PlannerValues) {
+    api.getSalaryRecords.mockResolvedValue([salaryRow('2026-01', 6000, 0)]);
+    api.getPlannerSettings.mockResolvedValue({
+      ...WITH_ASSUMPTIONS,
+      insurancePct: 3,
+    });
+    api.createScenario.mockResolvedValue({
+      status: 'CREATED',
+      id: '11111111-1111-4111-8111-111111111111',
+      revision: '1',
+    });
+    render(
+      wrap(
+        <FreedomCard
+          planner={planner}
+          snapshot={{
+            id: '2026-10',
+            entries: [
+              { category: 'savings', account: 'Bank', amount: 12_000 },
+              { category: 'bonds', account: 'Bond', amount: 7_000 },
+            ],
+          }}
+        />
+      )
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Try a what-if/ })
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'New what-if' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Scenario name'), {
+      target: { value: 'New' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Save as new' })
+    );
+    await waitFor(() => expect(api.createScenario).toHaveBeenCalledOnce());
+    return api.createScenario.mock.calls[0][0].payload.inputs;
+  }
+
+  it('captures salary, balances, insurance and the household deduction', async () => {
+    const inputs = await savedInputs(
+      plannerValues({ goalsMonthly: 400, budgetsMonthly: 250 })
+    );
+    expect(inputs).toMatchObject({
+      salary: 6000,
+      expenses: 3000,
+      insurancePctInput: 3,
+      currentSavings: 12_000,
+      currentBonds: 7_000,
+      householdMonthlyDeduction: 650,
+    });
+    expect(inputs).not.toHaveProperty('householdReserve');
+  });
+
+  it('leaves out the deduction when there is none', async () => {
+    const inputs = await savedInputs(plannerValues());
+    expect(inputs).not.toHaveProperty('householdMonthlyDeduction');
+    expect(inputs).not.toHaveProperty('householdReserve');
   });
 });

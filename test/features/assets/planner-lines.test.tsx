@@ -372,12 +372,20 @@ describe('PlannerLines', () => {
 
   it('disables the button while unlocking', () => {
     show({ household: { state: 'locked', pending: true, onUnlock: vi.fn() } });
-    expect(screen.getByRole('button', { name: 'Unlocking' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Unlocking' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('ignores a press while busy', async () => {
+    const onRetry = vi.fn();
+    show({ household: { state: 'failed', retrying: true, onRetry } });
+    await userEvent.click(screen.getByRole('button', { name: 'Retrying' }));
+    expect(onRetry).not.toHaveBeenCalled();
   });
 
   it('offers Retry when the household was not loaded', async () => {
     const onRetry = vi.fn();
-    show({ household: { state: 'failed', onRetry } });
+    show({ household: { state: 'failed', retrying: false, onRetry } });
     const retry = screen.getByRole('button', { name: 'Retry' });
     expect(retry.closest('li')).toHaveTextContent(
       'Household Shared goals and budgets are not included Not loaded'

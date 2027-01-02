@@ -94,7 +94,9 @@ export function useUnlockHousehold() {
       void refreshQueriesAfterMutation(qc, HOUSEHOLD_KEY);
       void refreshQueriesAfterMutation(qc, GOALS_KEY);
       void refreshQueriesAfterMutation(qc, SPACES_KEY);
-      void refreshPlannerCommitment(qc);
+      // Returned so the unlock stays pending until the plan that replaces the
+      // locked one has been read.
+      return refreshPlannerCommitment(qc);
     },
   });
 }

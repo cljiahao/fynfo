@@ -107,6 +107,17 @@ function planInput(
   };
 }
 
+function deferred() {
+  let resolve: (value: unknown) => void = () => {};
+  let reject: (reason: Error) => void = () => {};
+  const promise = new Promise((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+type Deferred = ReturnType<typeof deferred>;
+
 function mount(
   snapshot?: React.ComponentProps<typeof SalaryPlanner>['snapshot']
 ) {
@@ -219,7 +230,7 @@ describe('planner household states', () => {
     expect(heading()).toBe(BEFORE);
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
-    expect(await unlockButton()).toBeEnabled();
+    expect(await unlockButton()).toHaveAttribute('aria-disabled', 'false');
   });
 
   it('says household is not included while loading, with no row', async () => {
@@ -233,7 +244,7 @@ describe('planner household states', () => {
   });
 
   it('keeps the row with Retry when the plan was not loaded', async () => {
-    api.getHouseholdPlanInput.mockRejectedValueOnce(new Error('boom'));
+    api.getHouseholdPlanInput.mockRejectedValue(new Error('boom'));
     mount();
     const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(retry.closest('li')).toHaveTextContent(
@@ -241,13 +252,53 @@ describe('planner household states', () => {
     );
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
     expect(heading()).toBe(BEFORE);
+  });
 
+  async function retryHeld() {
+    api.getHouseholdPlanInput.mockRejectedValueOnce(new Error('boom'));
+    const held = deferred();
+    api.getHouseholdPlanInput.mockReturnValueOnce(held.promise);
+    const client = mount();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    retry.focus();
     fireEvent.click(retry);
-    await waitFor(() => expect(screen.queryByText('Household')).toBeNull());
+    await waitFor(() => expect(retry).toHaveTextContent('Retrying'));
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveFocus();
+    expect(retry.closest('li')).toHaveTextContent('Not loaded');
+    expect(screen.queryByText(/Loading household/)).toBeNull();
+    expect(heading()).toBe(BEFORE);
+    return { held, retry, client };
+  }
+
+  it('moves focus to the Household row when Retry loads it', async () => {
+    const { held } = await retryHeld();
+    held.resolve(planInput('ready', 6000));
+    const row = await screen.findByRole('button', { name: /^Household/ });
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it('leaves focus on Retry when it fails again', async () => {
+    const { held, retry, client } = await retryHeld();
+    held.reject(new Error('boom'));
+    await waitFor(() => expect(retry).toHaveTextContent('Retry'));
     await waitFor(() =>
-      expect(screen.queryByText(/Loading household/)).toBeNull()
+      expect(retry).toHaveAttribute('aria-disabled', 'false')
     );
-    expect(api.getHouseholdPlanInput).toHaveBeenCalledTimes(2);
+    expect(retry).toHaveFocus();
+
+    retry.blur();
+    api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
+    await client.refetchQueries();
+    expect(
+      await screen.findByRole('button', { name: /^Household/ })
+    ).not.toHaveFocus();
+  });
+
+  it('drops the row when Retry finds no household', async () => {
+    const { held } = await retryHeld();
+    held.resolve(planInput('none'));
+    await waitFor(() => expect(screen.queryByText('Household')).toBeNull());
     expect(heading()).toBe(PLAIN);
   });
 
@@ -264,7 +315,7 @@ describe('planner household states', () => {
     fireEvent.click(await unlockButton());
     expect(
       await screen.findByRole('button', { name: 'Unlocking' })
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
 
     finish();
     const row = await screen.findByRole('button', { name: /^Household/ });
@@ -284,9 +335,61 @@ describe('planner household states', () => {
         'Unlock your personal vault first, then try again.'
       )
     );
-    expect(await unlockButton()).toBeEnabled();
+    expect(await unlockButton()).toHaveAttribute('aria-disabled', 'false');
 
     // An unlock that did not happen here must not take focus later.
+    api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
+    await client.refetchQueries();
+    expect(
+      await screen.findByRole('button', { name: /^Household/ })
+    ).not.toHaveFocus();
+  });
+
+  async function unlockHeld() {
+    api.getHouseholdPlanInput.mockResolvedValueOnce(planInput('locked'));
+    const held = deferred();
+    api.getHouseholdPlanInput.mockReturnValueOnce(held.promise);
+    api.unlockHousehold.mockResolvedValue(undefined);
+    const client = mount();
+    const unlock = await unlockButton();
+    unlock.focus();
+    fireEvent.click(unlock);
+    await waitFor(() =>
+      expect(api.getHouseholdPlanInput).toHaveBeenCalledTimes(2)
+    );
+    // The unlock has answered, but the plan it changes has not been read yet.
+    expect(unlock).toHaveTextContent('Unlocking');
+    expect(unlock).toHaveAttribute('aria-disabled', 'true');
+    return { held, unlock, client };
+  }
+
+  it('does not take focus back after it was moved elsewhere', async () => {
+    const { held } = await unlockHeld();
+    const elsewhere = screen.getByLabelText('Emergency fund months');
+    elsewhere.focus();
+    held.resolve(planInput('ready', 6000));
+    await screen.findByRole('button', { name: /^Household/ });
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it.each([
+    [
+      'the plan cannot be read',
+      (held: Deferred) => held.reject(new Error('boom')),
+    ],
+    [
+      'the plan still says locked',
+      (held: Deferred) => held.resolve(planInput('locked')),
+    ],
+  ])('frees Unlock and drops the focus move when %s', async (_name, end) => {
+    const { held, unlock, client } = await unlockHeld();
+    end(held);
+    await waitFor(() =>
+      expect(unlock).toHaveAttribute('aria-disabled', 'false')
+    );
+    expect(unlock).toHaveTextContent('Unlock');
+
+    unlock.blur();
     api.getHouseholdPlanInput.mockResolvedValue(planInput('ready', 6000));
     await client.refetchQueries();
     expect(

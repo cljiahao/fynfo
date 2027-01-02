@@ -107,13 +107,13 @@ Fixed    ■  Savings                      $500.00
 
 ### C. The Household row stays when locked
 
-| Household read (first match) | Row                                                                                                          | Headline label                                      | Note under headline                        |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------ |
-| Data says `none`             | none                                                                                                         | "You can invest each month"                         | none                                       |
-| Data says `locked`           | amount "Locked", action button "Unlock" (name "Unlock household"), reason as in the sketch; row not openable | "You can invest each month, before household goals" | removed (the row says it)                  |
-| Data says `ready`            | as today, with "Details"                                                                                     | "You can invest each month"                         | the 50/50 note, when it applies            |
-| No data, failed              | amount "Not loaded", action button "Retry" (refetches the plan), same reason                                 | "You can invest each month, before household goals" | removed                                    |
-| No data, loading             | none: it is not yet known whether there is a household                                                       | "You can invest each month"                         | today's "Loading household commitments..." |
+| Household read (first match) | Row                                                                                                                    | Headline label                                      | Note under headline                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| Data says `none`             | none                                                                                                                   | "You can invest each month"                         | none                                       |
+| Data says `locked`           | amount "Locked", action button "Unlock" (name "Unlock household"), reason as in the sketch; row not openable           | "You can invest each month, before household goals" | removed (the row says it)                  |
+| Data says `ready`            | as today, with "Details"                                                                                               | "You can invest each month"                         | the 50/50 note, when it applies            |
+| No data, failed              | amount "Not loaded", action button "Retry" (refetches the plan; the row stays, button busy as "Retrying"), same reason | "You can invest each month, before household goals" | removed                                    |
+| No data, first load          | none: it is not yet known whether there is a household                                                                 | "You can invest each month"                         | today's "Loading household commitments..." |
 
 - Cached data wins over a failed refetch. Today `isError` shows the "could not be loaded" note even
   when the cached plan is already deducted (`salary-planner.tsx:261-265`).
