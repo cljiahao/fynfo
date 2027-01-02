@@ -16,6 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import {
   ADD_EXPENSE_BUTTON_ID,
+  APPLE_PAY_SETUP_BUTTON_ID,
   parseSpendingAdd,
   parseSpendingSetup,
   parseSpendingView,
@@ -41,9 +42,12 @@ export function ApplePaySheet() {
     );
   };
 
-  // The sheet opens from a menu item that no longer exists when it closes.
+  // The sheet opens from the URL, so it has no trigger to return focus to, and
+  // a direct link can land on a tab without the setup button.
   const restoreFocus = (event: Event) => {
-    const button = document.getElementById(ADD_EXPENSE_BUTTON_ID);
+    const button =
+      document.getElementById(APPLE_PAY_SETUP_BUTTON_ID) ??
+      document.getElementById(ADD_EXPENSE_BUTTON_ID);
     if (!button) return;
     event.preventDefault();
     button.focus();

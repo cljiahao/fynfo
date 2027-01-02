@@ -15,6 +15,7 @@ export const DEFAULT_SPENDING_VIEW: SpendingView = 'overview';
 
 export const SPENDING_REVIEW_PARAM = 'review';
 export const ADD_EXPENSE_BUTTON_ID = 'add-expense';
+export const APPLE_PAY_SETUP_BUTTON_ID = 'apple-pay-setup';
 export type SpendingSetup = typeof SPENDING_SETUP_APPLE_PAY;
 
 export function parseSpendingSetup(

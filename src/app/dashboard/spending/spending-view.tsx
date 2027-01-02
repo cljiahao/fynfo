@@ -26,11 +26,12 @@ import {
   SPENDING_SETUP_PARAM,
 } from '@/lib/constants/routes';
 import { cn } from '@/lib/utils';
-import { ChevronDown, ClipboardCheck, Plus } from 'lucide-react';
+import { ChevronDown, ClipboardCheck, Plus, Smartphone } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ExpensesSkeleton } from '../expenses/expenses-skeleton';
 import {
   ADD_EXPENSE_BUTTON_ID,
+  APPLE_PAY_SETUP_BUTTON_ID,
   parseSpendingAdd,
   parseSpendingExpense,
   parseSpendingSetup,
@@ -39,6 +40,11 @@ import {
   spendingHref,
   type SpendingView as SpendingViewId,
 } from './spending-views';
+
+// Icon only on a phone to fit beside the tabs; the overlay widens its touch
+// area to 44px.
+const TAB_ACTION_CLASS =
+  "relative after:absolute after:-inset-[5px] after:content-[''] max-sm:w-9 max-sm:has-[>svg]:px-0 sm:after:hidden";
 
 export function SpendingView() {
   const router = useRouter();
@@ -73,6 +79,8 @@ export function SpendingView() {
     router.replace(spendingHref({ add, view, review: reviewOpen, setup }), {
       scroll: false,
     });
+  const openApplePaySetup = () =>
+    router.push(spendingHref({ add, view, setup: SPENDING_SETUP_APPLE_PAY }));
   const hasOwed = buildPersonGroups(expenses ?? []).length > 0;
 
   return (
@@ -96,19 +104,6 @@ export function SpendingView() {
               <DropdownMenuItem onSelect={() => changeAdd('import')}>
                 Import statement
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  router.push(
-                    spendingHref({
-                      add,
-                      view,
-                      setup: SPENDING_SETUP_APPLE_PAY,
-                    })
-                  )
-                }
-              >
-                Apple Pay setup
-              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         }
@@ -129,13 +124,21 @@ export function SpendingView() {
               view === 'overview' ? (
                 <Button
                   variant="outline"
-                  // Icon only on a phone to fit beside the tabs; the overlay
-                  // widens its touch area to 44px.
-                  className="relative after:absolute after:-inset-[5px] after:content-[''] max-sm:w-9 max-sm:has-[>svg]:px-0 sm:after:hidden"
+                  className={TAB_ACTION_CLASS}
                   onClick={() => changeReview(true)}
                 >
                   <ClipboardCheck className="size-4 sm:mr-2" />
                   <span className="max-sm:sr-only">Review month</span>
+                </Button>
+              ) : view === 'rules' ? (
+                <Button
+                  id={APPLE_PAY_SETUP_BUTTON_ID}
+                  variant="outline"
+                  className={TAB_ACTION_CLASS}
+                  onClick={openApplePaySetup}
+                >
+                  <Smartphone className="size-4 sm:mr-2" />
+                  <span className="max-sm:sr-only">Apple Pay setup</span>
                 </Button>
               ) : null
             }
