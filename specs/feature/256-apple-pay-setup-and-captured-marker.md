@@ -101,6 +101,7 @@ Owner review, 2027-01-02. Three things are wrong:
 8. Get Dictionary Value `result`.
 9. If it is not `ok`, show the notification.
 
+- Seen in the owner's iOS 27 shortcut (screenshots 2027-01-02): a Text action holding Dictionary Value sits between steps 8 and 9, which makes the text comparison available; the result check and notification sit inside the Merchant If, before its End If, or a skipped tap can raise a false alert; the trigger's arrow holds the Automation (on) and Notify (off) switches.
 - Add one short note for iOS 26 and earlier: Shortcuts app, Automation tab, New Automation, Transaction (may show as "Wallet"), Run Immediately.
 - Add a line saying that anyone whose automation already works does not need to redo it.
 - Add a troubleshooting line: if taps fail on mobile data, check Settings, Apps, Wallet, Mobile Data. Word it as a thing to try.
@@ -212,9 +213,9 @@ Manual:
 
 Owner checks on a real iPhone, answered before the setup wording is fixed. None of these is a known fact. Slice 2 stays blocked on them; slices 1 and 3 may proceed.
 
-- [ ] Q: On iOS 27, what does the automation trigger screen show (trigger name, card choice, the run-without-asking control)? — Owner: Clarence — A:
-- [ ] Q: Does Use Model run while the phone is locked? If not, should the steps drop it or warn? — Owner: Clarence — A:
-- [ ] Q: What does Get Contents of URL call the headers section? — Owner: Clarence — A:
+- [x] Q: On iOS 27, what does the automation trigger screen show (trigger name, card choice, the run-without-asking control)? — Owner: Clarence — A: answered by owner screenshots 2027-01-02. The trigger block reads "When Any Card is tapped"; "Any Card" picks cards; the arrow beside it opens Categories, Merchants, an Automation switch and a Notify switch. The Info button's Privacy screen is not in the screenshots.
+- [x] Q: Does Use Model run while the phone is locked? If not, should the steps drop it or warn? — Owner: Clarence — A: not tested; the step stays optional and says it has not been tested with the phone locked.
+- [x] Q: What does Get Contents of URL call the headers section? — Owner: Clarence — A: "Headers", with "Add new header" (owner screenshots 2027-01-02).
 
 Decisions to confirm at approval:
 

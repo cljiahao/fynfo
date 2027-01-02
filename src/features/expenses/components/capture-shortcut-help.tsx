@@ -59,53 +59,82 @@ export function CaptureShortcutHelp({
           and copy it. It is shown only once.
         </li>
         <li>
-          Shortcuts app, Automation, New Automation, Transaction (Wallet).
-          Select the cards to include and choose Run Immediately.
+          Create a shortcut, tap Edit, then Automation, and choose Transaction.
+          The first block reads &quot;When Any Card is tapped&quot;: tap
+          &quot;Any Card&quot; to pick cards. In the arrow beside it, keep
+          Automation on. Notify can stay off.
         </li>
         <li>
-          Optional: add the Use Model action (on-device) with this prompt,
-          inserting the Transaction&apos;s Merchant variable where{' '}
-          {'{Merchant}'} is. Output: text.
+          To run without asking, go to Edit, Info, Privacy and turn on
+          &quot;Allow Running When Locked&quot; (Apple&apos;s wording). Check
+          this first if taps are not saved while the phone is locked. Set any
+          action that still asks to run automatically.
+        </li>
+        <li>
+          Add If Merchant has any value. Keep steps 5 to 10 inside it, before
+          its End If. Pick Merchant, not Amount: Fynfo rejects a tap with no
+          merchant, such as public transport. Fares come in with the statement
+          import.
+        </li>
+        <li>
+          Optional: add Use Model (On-Device) with this prompt, inserting the
+          Merchant variable where {'{Merchant}'} is. Output: text. It needs an
+          iPhone 15 Pro, 15 Pro Max, or iPhone 16 or later, with Apple
+          Intelligence on. It has not been tested with the phone locked.
           <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-3 text-xs whitespace-pre-wrap">
             {CAPTURE_SHORTCUT_PROMPT}
           </pre>
         </li>
         <li>
-          Add If Merchant has any value and put the steps below inside it, so
-          public transport taps, which carry no merchant, are skipped. Fares
-          come in with the statement import.
-        </li>
-        <li>
-          Add Get Contents of URL with{' '}
+          Add Get Contents of URL (it reads &quot;Get contents of&quot;) with{' '}
           <code className="break-all">
             {'https://<your Fynfo address>'}
             {API_ROUTES.CAPTURE}
           </code>
-          . Method POST. Header <code>Authorization</code> ={' '}
+          . In its arrow, set Method to POST, then under Headers tap &quot;Add
+          new header&quot;: <code>Authorization</code> ={' '}
           <code>{'Bearer <your capture key>'}</code>.
         </li>
         <li>
-          Request Body JSON with two Text fields: <code>amt</code> = Amount,{' '}
-          <code>merchant</code> = Merchant. Send Amount as it is. Do not strip
-          the currency symbol: it may be the only sign that a tap is foreign. If
-          you added Use Model, add a third field <code>cat</code> with its text.
+          Set Request Body to JSON and use &quot;Add new field&quot; for two
+          Text fields: <code>amt</code> = Amount, <code>merchant</code> =
+          Merchant. Do not strip the currency symbol: it may be the only sign
+          that a tap is foreign. With Use Model, add <code>cat</code> with its
+          text.
         </li>
         <li>
-          Add Get Dictionary Value for the key <code>result</code> from Contents
-          of URL.
+          Add Get Dictionary Value for <code>result</code>. It reads &quot;Get
+          Value for result in Contents of URL&quot;.
         </li>
         <li>
-          Add If that value is not <code>ok</code> (or has no value), then Show
-          Notification &quot;Fynfo did not save this tap&quot; followed by the
-          Amount and Merchant variables, so you can see what was sent. Never add
-          your capture key to it. Remove any old Open URLs action.
+          Add a Text action holding Dictionary Value, so that the next step can
+          compare it as text.
+        </li>
+        <li>
+          Add If Text is not <code>ok</code>, then Show Notification &quot;Fynfo
+          did not save this tap&quot; with the Amount and Merchant variables.
+          Never add your capture key to it. This check stays inside the Merchant
+          If: outside it, a skipped tap leaves Text empty and can show a false
+          alert. Remove any old Open URLs action.
         </li>
       </ol>
-      <p className="text-muted-foreground mt-4">
-        A saved tap is silent and is filed the next time you unlock Fynfo. An
-        offline tap is not retried, so the statement import stays the source of
-        truth.
-      </p>
+      <div className="text-muted-foreground mt-4 space-y-2">
+        <p>
+          A saved tap is silent and is filed the next time you unlock Fynfo. An
+          offline tap is not retried, so the statement import stays the source
+          of truth.
+        </p>
+        <p>
+          To test, make a small purchase, then unlock Fynfo. The play button has
+          no tap to read from. If taps fail on mobile data, try checking
+          Settings, Apps, Wallet, Mobile Data.
+        </p>
+        <p>
+          On iOS 26 and earlier: Shortcuts app, Automation tab, New Automation,
+          Transaction (may show as &quot;Wallet&quot;), Run Immediately.
+        </p>
+        <p>If your automation already works, you do not need to redo it.</p>
+      </div>
       <details className="mt-4">
         <summary className="cursor-pointer font-medium">
           Old link method (fallback)
