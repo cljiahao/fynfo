@@ -359,6 +359,14 @@ export function ExpenseTable({
         onAddRow={addRow}
       />
 
+      {/* Touch screens have no hover to explain the line on a captured row. */}
+      {paginated.some((row) => row.capture) && (
+        <p className="text-muted-foreground flex items-center gap-2 text-xs">
+          <span aria-hidden className="bg-brand h-3.5 w-[3px] shrink-0" />
+          Captured from Apple Pay
+        </p>
+      )}
+
       <TableFrame
         // Phone cards carry their own borders, and their lists must not be cut.
         className="max-md:[&_[data-slot=table-container]]:overflow-visible max-md:[&>[data-slot=table-frame-box]]:overflow-visible max-md:[&>[data-slot=table-frame-box]]:border-0"

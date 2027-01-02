@@ -141,7 +141,8 @@ Owner review, 2027-01-02. Three things are wrong:
 
 - With the new-row tint: a new row never has `capture`, so they do not meet.
 - With the jump-to state: the tint sits behind the line. The outline is `--ring`, which equals `--brand`, so for a few seconds the line merges into the outline. It returns when the highlight ends.
-- Screen readers: keep the word "Captured" as `sr-only` text in the row's first cell.
+- Screen readers: "Captured from Apple Pay" as `sr-only` text in the row's first cell.
+- Saying what the line means (owner decision 2027-01-02, after seeing it live, asking for an "(i) or hover"). A hover does nothing on a phone, so there are both: a muted text line between the toolbar and the table, a 3px `--brand` bar (`aria-hidden`) followed by "Captured from Apple Pay", shown only while a row on the current page is captured; and a native `title` with the same words on a captured row's first cell. While amounts are hidden both stay, like the line. The filter option labels are unchanged.
 
 ### C. Source filter
 
@@ -186,7 +187,8 @@ Slice 2:
 
 Slice 3:
 
-- [ ] `expense-editing.test.tsx`: "marks only captured rows with a line and hidden text, and keeps the marker on save" (replaces the icon test).
+- [ ] `expense-editing.test.tsx`: "marks only captured rows with a line and hidden text, and keeps the marker on save" (replaces the icon test), covering the `title`.
+- [ ] `expense-table-filters.test.tsx`: "explains the captured line only while a captured row is on the page"; "shows no captured legend when nothing was captured".
 - [ ] `expense-table.test.ts`: "filters by source"; "filtersHiding clears the source filter".
 - [ ] `expense-table-filters.test.tsx`: "counts and clears the source filter"; "applies the source filter while amounts are hidden".
 - [ ] `expense-jump.test.tsx`: "clears the source filter to show the target".
@@ -222,3 +224,4 @@ Decisions to confirm at approval:
 
 - [x] Q: The guide only covers the old link method. Is rewriting it to lead with the background method, as in the table above, in scope? Proposed: yes, because the new steps have nowhere else to go. — Owner: Clarence — A: yes, owner approved 2027-01-02.
 - [x] Q: Does the setup button belong on the Rules tab or the Transactions tab? — Owner: Clarence — A: Transactions, decided 2027-01-02 after seeing it live. Setup is about how expenses get in, and captured expenses and the Source filter are on Transactions.
+- [x] Q: How does someone learn what the blue line means? — Owner: Clarence — A: asked for an "(i) or hover", 2027-01-02. Answered with a legend above the table, which works on a phone, and a hover title on the row.

@@ -224,10 +224,26 @@ describe('transactions search and filters', { timeout: 30_000 }, () => {
     await chooseInFilters('Source', 'Captured');
     await userEvent.click(screen.getByRole('button', { name: 'Hide amounts' }));
     expect(screen.getAllByPlaceholderText('Brand')).toHaveLength(1);
-    expect(screen.getByText('Captured')).toBeInTheDocument();
+    expect(screen.getByTitle('Captured from Apple Pay')).toBeInTheDocument();
+    expect(legend()).toBeInTheDocument();
     await chooseInFilters('Source', 'Not captured');
     expect(screen.getAllByPlaceholderText('Brand')).toHaveLength(1);
-    expect(screen.queryByText('Captured')).not.toBeInTheDocument();
+    expect(screen.queryByText('Captured from Apple Pay')).toBeNull();
+  });
+
+  const legend = () =>
+    screen.queryByText('Captured from Apple Pay', { selector: 'p' });
+
+  it('explains the captured line only while a captured row is on the page', async () => {
+    await mount(tapped);
+    expect(legend()).toBeInTheDocument();
+    await chooseInFilters('Source', 'Not captured');
+    expect(legend()).toBeNull();
+  });
+
+  it('shows no captured legend when nothing was captured', async () => {
+    await mount([record({ item: 'Typed' })]);
+    expect(legend()).toBeNull();
   });
 
   it('returns to the first page on every filter change', async () => {
