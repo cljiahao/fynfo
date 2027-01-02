@@ -3,7 +3,10 @@ import {
   type HouseholdPlan,
   type HouseholdPlanInput,
 } from '@/features/household';
-import { calculateMonthlyCpfForPlanning } from '@/features/salary';
+import {
+  calculateMonthlyCpfForPlanning,
+  type SalaryData,
+} from '@/features/salary';
 import {
   DEFAULT_DIVIDEND_SPEND_SHARE_PCT,
   DEFAULT_DIVIDEND_SPEND_THRESHOLD_PCT,
@@ -18,6 +21,18 @@ import {
   sumByCategory,
   type SalaryPlan,
 } from './salary-plan';
+
+/**
+ * The record the planner takes its salary from. Every figure that must agree
+ * with the plan reads it here; a bonus-only month has no salary to offer.
+ */
+export function latestSalaryRecord(
+  records: SalaryData[]
+): SalaryData | undefined {
+  return records.findLast((record) =>
+    record.lines.some((line) => line.type === 'salary')
+  );
+}
 
 export const DEFAULT_PLANNER_SETTINGS: PlannerSettingsData = {
   emergencyMonths: DEFAULT_EMERGENCY_MONTHS,

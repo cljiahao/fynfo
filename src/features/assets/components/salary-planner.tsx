@@ -35,7 +35,10 @@ import {
   plannerExpensesOverride,
   resolvePlannerExpenses,
 } from '../lib/planner-expenses';
-import { DEFAULT_PLANNER_SETTINGS } from '../lib/planner-figures';
+import {
+  DEFAULT_PLANNER_SETTINGS,
+  latestSalaryRecord,
+} from '../lib/planner-figures';
 import { buildPlannerValues, type PlannerValues } from '../lib/planner-values';
 import { safetyFundsPosition } from '../lib/safety-funds';
 import {
@@ -125,9 +128,7 @@ export function SalaryPlanner(props: SalaryPlannerProps) {
     </Card>
   ) : null;
 
-  const latestSalary = salaryRecords?.findLast((record) =>
-    record.lines.some((line) => line.type === 'salary')
-  );
+  const latestSalary = latestSalaryRecord(salaryRecords ?? []);
 
   return (
     <>

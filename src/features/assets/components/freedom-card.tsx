@@ -24,6 +24,7 @@ import {
 } from '../lib/freedom-projection';
 import {
   DEFAULT_PLANNER_SETTINGS,
+  latestSalaryRecord,
   plannerFormSettings,
 } from '../lib/planner-figures';
 import { sumByCategory, type SalaryPlanInput } from '../lib/salary-plan';
@@ -116,10 +117,7 @@ export function FreedomCard({ planner, snapshot }: FreedomCardProps) {
     return {
       ...settings,
       insurancePctInput: insurancePct,
-      salary:
-        salaryRecords?.findLast((record) =>
-          record.lines.some((line) => line.type === 'salary')
-        )?.recurring ?? 0,
+      salary: latestSalaryRecord(salaryRecords ?? [])?.recurring ?? 0,
       expenses: planner.expenses,
       currentSavings: sumByCategory(snapshot?.entries ?? [], 'savings'),
       currentBonds: sumByCategory(snapshot?.entries ?? [], 'bonds'),

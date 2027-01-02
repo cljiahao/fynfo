@@ -11,6 +11,7 @@ import {
 } from '../lib/planner-expenses';
 import {
   DEFAULT_PLANNER_SETTINGS,
+  latestSalaryRecord,
   plannerFormSettings,
 } from '../lib/planner-figures';
 import { buildPlannerValues, type PlannerValues } from '../lib/planner-values';
@@ -56,10 +57,7 @@ export function usePlannerValues(
     householdSettled &&
     snapshotReady
       ? buildPlannerValues({
-          salary:
-            salaryRecords.findLast((record) =>
-              record.lines.some((line) => line.type === 'salary')
-            )?.recurring ?? 0,
+          salary: latestSalaryRecord(salaryRecords)?.recurring ?? 0,
           expenses: resolved.amount,
           settings: plannerFormSettings(
             savedSettings ?? DEFAULT_PLANNER_SETTINGS

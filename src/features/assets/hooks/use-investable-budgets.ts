@@ -9,6 +9,7 @@ import { resolvePlannerExpenses } from '../lib/planner-expenses';
 import {
   computePlannerFigures,
   DEFAULT_PLANNER_SETTINGS,
+  latestSalaryRecord,
   plannerFormSettings,
 } from '../lib/planner-figures';
 import { useExpensesChoiceAtMount } from './use-expenses-override';
@@ -52,10 +53,7 @@ export function useInvestableBudgets(): MarketBudgets | null {
     household.isSuccess &&
     latest !== undefined
       ? computePlannerFigures({
-          salary:
-            salary.data.findLast((record) =>
-              record.lines.some((line) => line.type === 'salary')
-            )?.recurring ?? 0,
+          salary: latestSalaryRecord(salary.data)?.recurring ?? 0,
           expenses: resolvePlannerExpenses(choice, expenses.data, now).amount,
           settings: plannerFormSettings(
             settings.data ?? DEFAULT_PLANNER_SETTINGS
