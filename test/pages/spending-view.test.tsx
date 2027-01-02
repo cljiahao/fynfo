@@ -148,14 +148,14 @@ describe('SpendingView', () => {
     }
   });
 
-  it('puts Apple Pay setup on the tab row, on Rules only', () => {
-    nav.params = new URLSearchParams('view=rules');
+  it('puts Apple Pay setup on the tab row, on Transactions only', () => {
+    nav.params = new URLSearchParams('view=transactions');
     const { rerender } = render(<SpendingView />);
     const button = screen.getByRole('button', { name: 'Apple Pay setup' });
     const tabs = screen.getByRole('group', { name: 'Spending views' });
     expect(tabs).not.toContainElement(button);
     expect(tabs.parentElement).toContainElement(button);
-    for (const view of ['overview', 'transactions']) {
+    for (const view of ['overview', 'rules']) {
       nav.params = new URLSearchParams(`view=${view}`);
       rerender(<SpendingView />);
       expect(
@@ -232,14 +232,14 @@ describe('SpendingView', () => {
     );
   });
 
-  it('opens Apple Pay setup from the Rules button without dropping the panel', async () => {
-    nav.params = new URLSearchParams('view=rules&add=manual');
+  it('opens Apple Pay setup from the Transactions button without dropping the panel', async () => {
+    nav.params = new URLSearchParams('view=transactions&add=manual');
     render(<SpendingView />);
     await userEvent.click(
       screen.getByRole('button', { name: 'Apple Pay setup' })
     );
     expect(nav.push).toHaveBeenCalledWith(
-      '/dashboard/spending?view=rules&add=manual&setup=apple-pay'
+      '/dashboard/spending?view=transactions&add=manual&setup=apple-pay'
     );
   });
 });

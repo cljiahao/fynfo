@@ -134,6 +134,18 @@ describe('spending page', () => {
     );
   });
 
+  it('returns focus to the Transactions setup button when the sheet closes', async () => {
+    nav.query = 'view=transactions&setup=apple-pay';
+    const { rerender } = render(<SpendingPage />);
+    nav.query = 'view=transactions';
+    rerender(<SpendingPage />);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Apple Pay setup' })
+      ).toHaveFocus()
+    );
+  });
+
   it('does not push another history entry for the mode already open', async () => {
     nav.query = 'add=manual';
     render(<SpendingPage />);

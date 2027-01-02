@@ -130,7 +130,7 @@ export function SpendingView() {
                   <ClipboardCheck className="size-4 sm:mr-2" />
                   <span className="max-sm:sr-only">Review month</span>
                 </Button>
-              ) : view === 'rules' ? (
+              ) : view === 'transactions' ? (
                 <Button
                   id={APPLE_PAY_SETUP_BUTTON_ID}
                   variant="outline"
